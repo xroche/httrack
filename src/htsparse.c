@@ -4202,6 +4202,36 @@ typedef enum {
   CAPTURE_LINK_FAIL  // capture_record() failed, so abort the parse
 } capture_link_status;
 
+/* The page capture_link() works on, built once by htsparse(). */
+typedef struct capture_page {
+  httrackp *opt;
+  htsmoduleStruct *str;
+  htsmoduleStructExtended *stre;
+  htsblk *r;
+  struct_back *sback;
+  cache_back *cache;
+  hash_struct *hash;
+  int numero_passe;
+  int ptr;              /* the page's index in the heap */
+  const char *codebase; /* the applet codebase, or "" */
+  hts_buf catbuff;
+  const script_automate *saut;
+} capture_page;
+
+/* The link value capture_link() cuts, and where it reports back. */
+typedef struct capture_link_ctx {
+  hts_boolean from_parent; /* resolve against the parent page, not the script */
+  char quote;              /* the quote that ends the value, or '\0' */
+  int quoteinscript;       /* the closing quote is escaped, as in \" */
+  int noquote;             /* any quote ends the value */
+  const char *tag_attr_start;   /* the cursor where the link was found */
+  const char *sf_tag;           /* the tag a --single-file link sits in */
+  int sf_tagless_body;          /* the link sits in a tagless script body */
+  hts_fetch_meta *link_fetch;   /* out: how the link is fetched */
+  int *add_class_dots_to_patch; /* out: the dots in code="x.y.z" */
+  const char **p_flush;         /* out: flush up to here afterwards */
+} capture_link_ctx;
+
 /* The address a "//" link takes its scheme from: the base that applies, when
    it names http or https, or else page_adr. */
 static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
@@ -4245,18 +4275,17 @@ const char *hts_srcset_skip(const hts_span rest, const char quote,
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
    *P_FLUSH. Leaves the tag when the cut reaches its '>', and sets
    *stre->error_ when a callback refuses the link. */
-static capture_link_status
-capture_link(parse_state *const ps, const parse_link *const lk,
-             httrackp *const opt, htsmoduleStruct *const str,
-             htsmoduleStructExtended *const stre, htsblk *const r,
-             struct_back *const sback, cache_back *const cache,
-             hash_struct *const hash, const int numero_passe, const int ptr,
-             const hts_boolean from_parent, const char *const codebase,
-             const hts_buf catbuff, const script_automate *const saut, int ok,
-             const char quote, const int quoteinscript, const int noquote,
-             const char *const tag_attr_start, const char *const sf_tag,
-             const int sf_tagless_body, hts_fetch_meta *const link_fetch,
-             int *const add_class_dots_to_patch, const char **const p_flush) {
+static capture_link_status capture_link(parse_state *const ps,
+                                        const parse_link *const lk,
+                                        const capture_page *const pg,
+                                        const capture_link_ctx *const ln,
+                                        int ok) {
+  httrackp *const opt = pg->opt;
+  htsblk *const r = pg->r; // HT_add_adr reads r
+  const int ptr = pg->ptr;
+  const char quote = ln->quote;
+  const int quoteinscript = ln->quoteinscript;
+  const int noquote = ln->noquote;
   /* whitespace ends a value without quotes, and its srcset list with it */
   const hts_boolean unquoted =
       (!noquote || ps->script.inscriptgen) && quote == '\0';
@@ -4272,7 +4301,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   if (lk->srcset_p) {
     while (ps->html < r->adr + r->size &&
            (*ps->html == ',' || (!unquoted && is_realspace(*ps->html))))
-      hts_automate_increment(saut, 1);
+      hts_automate_increment(pg->saut, 1);
   }
   eadr = ps->html;
 
@@ -4283,7 +4312,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     // après on écrira soit les données initiales,
     // soir une URL/lien modifié!
   } else if (lk->p_type == HTS_LINK_APPLET_CODE)
-    *p_flush = ps->html; // flush up to here afterwards
+    *ln->p_flush = ps->html; // flush up to here afterwards
 
   if (ok != -1) { // continuer
     // découper le lien
@@ -4435,7 +4464,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       if (!RUN_CALLBACK1(opt, linkdetected, lien) ||
           !RUN_CALLBACK2(opt, linkdetected2, lien,
                          served_at(ps->served, r, ps->tag.intag_start))) {
-        *stre->error_ = 1;
+        *pg->stre->error_ = 1;
         hts_log_print(opt, LOG_ERROR, "Link %s refused by external wrapper",
                       url_nologin(opt, lien));
       }
@@ -4469,13 +4498,13 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       // commas are forbidden
       if (lk->archivetag_p) {
         if (strchr(lien, ',')) {
-          *stre->error_ = 1;
+          *pg->stre->error_ = 1;
           hts_log_print(opt, LOG_DEBUG, "link rejected (multiple-archive) %s",
                         url_nologin(opt, lien));
         }
       }
 
-      if (decode_link_escapes(str, stre, HTS_BUF(lien), catbuff))
+      if (decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff))
         report_too_long(opt, ps, lk, ptr, written);
 
       // convertir les éventuels \ en des / pour éviter des problèmes de
@@ -4506,26 +4535,26 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
         char *a = strrchr(lien, '.');
 
-        *add_class_dots_to_patch = 0;
+        *ln->add_class_dots_to_patch = 0;
         if (a) {
           char *b;
 
           do {
             b = strchr(lien, '.');
             if ((b != a) && (b)) {
-              (*add_class_dots_to_patch)++;
+              (*ln->add_class_dots_to_patch)++;
               *b = '/';
             }
           } while ((b != a) && (b));
         }
       }
-      origin = heap_relative_adr(opt, ptr, from_parent);
+      origin = heap_relative_adr(opt, ptr, ln->from_parent);
       if (strncmp(lien, "//", 2) == 0)
-        origin = link_scheme_origin(stre, lk->p_type, origin);
+        origin = link_scheme_origin(pg->stre, lk->p_type, origin);
       // drop the scheme's default port from the authority
       hts_strip_default_port(HTS_BUF(lien), origin);
       // vérifier que l'on ne doit pas ajouter de .class
-      if (!*stre->error_) {
+      if (!*pg->stre->error_) {
         if (lk->add_class) {
           const char *const a = hts_path_ext_dot(lien, "/");
 
@@ -4533,21 +4562,22 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             strcatbuff(lien, ".class");
         }
       }
-      if (!*stre->error_ && resolve_link_base(str, stre, HTS_BUF(lien), lk))
+      if (!*pg->stre->error_ &&
+          resolve_link_base(pg->str, pg->stre, HTS_BUF(lien), lk))
         report_too_long(opt, ps, lk, ptr, written);
       // transformer lien quelconque (http, relatif, etc) en une adresse
       // et un chemin+fichier (adr,fil)
-      if (!*stre->error_) {
+      if (!*pg->stre->error_) {
         int reponse;
 
         hts_log_print(
             opt, LOG_DEBUG, "build relative link %s with %s%s",
             url_nologin(opt, lien),
-            adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
-            heap_relative_fil(opt, ptr, from_parent));
+            adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
+            heap_relative_fil(opt, ptr, ln->from_parent));
         // the start page (ptr 0) holds the typed URLs, which may be local
         if ((reponse = (ptr == 0 ? ident_url_relatif_start : ident_url_relatif)(
-                 lien, origin, heap_relative_fil(opt, ptr, from_parent),
+                 lien, origin, heap_relative_fil(opt, ptr, ln->from_parent),
                  &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
           if (reponse == HTS_URL_TOO_LONG) {
@@ -4562,15 +4592,15 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             hts_log_print(
                 opt, LOG_DEBUG, "ident_url_relatif failed for %s with %s%s",
                 url_nologin(opt, lien),
-                adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
-                heap_relative_fil(opt, ptr, from_parent));
+                adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
+                heap_relative_fil(opt, ptr, ln->from_parent));
           }
         } else {
           hts_log_print(
               opt, LOG_DEBUG, "built relative link %s with %s%s -> %s%s",
               url_nologin(opt, lien),
-              adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
-              heap_relative_fil(opt, ptr, from_parent),
+              adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
+              heap_relative_fil(opt, ptr, ln->from_parent),
               adr_nologin(opt, afs.af.adr), afs.af.fil);
         }
       } else {
@@ -4597,13 +4627,14 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                           adr_nologin(opt, afs.af.adr), afs.af.fil);
             forbidden_url = hts_acceptlink(
                 opt, ptr, afs.af.adr, afs.af.fil, ps->tag.intag_name,
-                ps->tag.intag_name ? tag_attr_start : NULL, ps->script.css_file,
-                &set_prio_to, &just_test_it);
+                ps->tag.intag_name ? ln->tag_attr_start : NULL,
+                ps->script.css_file, &set_prio_to, &just_test_it);
             hts_log_print(opt, LOG_DEBUG, "result for wizard link test: %d",
                           forbidden_url);
             if (forbidden_url != 1 && !just_test_it &&
-                hts_robots_refuse_unread(opt, sback, cache, ptr, numero_passe,
-                                         afs.af.adr, afs.af.fil))
+                hts_robots_refuse_unread(opt, pg->sback, pg->cache, ptr,
+                                         pg->numero_passe, afs.af.adr,
+                                         afs.af.fil))
               forbidden_url = 1;
           }
         }
@@ -4647,9 +4678,10 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             /* Calc */
             last_adr[0] = '\0';
             strcpybuff(last_adr, afs.af.adr); // ancienne adresse
-            r_sv = url_savename(&afs, &former, heap_at(opt, ptr)->adr,
-                                heap_at(opt, ptr)->fil, opt, sback, cache, hash,
-                                ptr, numero_passe, NULL);
+            r_sv =
+                url_savename(&afs, &former, heap_at(opt, ptr)->adr,
+                             heap_at(opt, ptr)->fil, opt, pg->sback, pg->cache,
+                             pg->hash, ptr, pg->numero_passe, NULL);
             const hts_boolean host_moved =
                 strcmp(jump_identification_const(last_adr),
                        jump_identification_const(afs.af.adr)) != 0;
@@ -4664,7 +4696,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                 forbidden_url = (former.adr[0] != '\0' ? hts_acceptlink_quiet
                                                        : hts_acceptlink)(
                     opt, ptr, afs.af.adr, afs.af.fil, ps->tag.intag_name,
-                    ps->tag.intag_name ? tag_attr_start : NULL,
+                    ps->tag.intag_name ? ln->tag_attr_start : NULL,
                     ps->script.css_file, &set_prio_to, &just_test_it);
                 hts_log_print(opt, LOG_DEBUG,
                               "result for wizard moved link retest: %d",
@@ -4704,31 +4736,31 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                   ps->page.in_media != NULL || lk->p_type != HTS_LINK_PLAIN,
               .inscript = ps->script.inscript,
               .incss = ps->script.incss,
-              .tagless_body = sf_tagless_body};
+              .tagless_body = ln->sf_tagless_body};
 
-          parse_fetch_meta(opt, ptr, link_fetch, &flags, ps->page.link_frame,
-                           &ps->page.fetch_tag, sf_tag, tag_attr_start,
-                           afs.af.fil);
+          parse_fetch_meta(opt, ptr, ln->link_fetch, &flags,
+                           ps->page.link_frame, &ps->page.fetch_tag, ln->sf_tag,
+                           ln->tag_attr_start, afs.af.fil);
         }
         /* Naming followed redirects whose hops it does not keep. */
         if (former.adr[0] != '\0')
-          link_fetch->dest = HTS_FETCH_DEST_UNKNOWN;
+          ln->link_fetch->dest = HTS_FETCH_DEST_UNKNOWN;
         // resolve unresolved type
         if (r_sv != -1 && !link_role_is_base(lk->p_type) &&
             forbidden_url == 0 && IS_DELAYED_EXT(afs.save)) {
           time_t t;
 
           // pas d'erreur, on continue
-          r_sv = hts_wait_delayed(str, &afs, heap_at(opt, ptr)->adr,
+          r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
-                                  &forbidden_url, link_fetch);
+                                  &forbidden_url, ln->link_fetch);
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
           if (ps->page.user_interact_timestamp == 0 ||
               t - ps->page.user_interact_timestamp > 0) {
             ps->page.user_interact_timestamp = t;
-            hts_mirror_process_user_interaction(str, stre);
+            hts_mirror_process_user_interaction(pg->str, pg->stre);
           }
         }
         // record!
@@ -4762,18 +4794,19 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           // sf_span_fits in capture_rewrite() needs this size
           HTS_STATIC_ASSERT(sizeof(lien) == HTS_URLMAXSIZE * 2, lien_size);
           eadr = capture_rewrite(
-              ps, lk, opt, r, ptr, from_parent, &afs, forbidden_url, lien, eadr,
-              add_class_dots_to_patch, quote, noquote, *p_flush, sf_tag,
-              sf_tagless_body, tag_attr_start);
+              ps, lk, opt, r, ptr, ln->from_parent, &afs, forbidden_url, lien,
+              eadr, ln->add_class_dots_to_patch, quote, noquote, *ln->p_flush,
+              ln->sf_tag, ln->sf_tagless_body, ln->tag_attr_start);
 
           /* a probe, too, waits for its host's robots.txt */
-          if (just_test_it &&
-              hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe,
-                                        afs.af.adr, afs.af.fil))
+          if (just_test_it && hts_robots_unread_forbids(
+                                  opt, pg->sback, pg->cache, ptr,
+                                  pg->numero_passe, afs.af.adr, afs.af.fil))
             just_test_it = 0;
-          if (!capture_record(ps, opt, stre, hash, numero_passe, ptr, codebase,
-                              lk, &afs, &former, link_fetch, forbidden_url,
-                              just_test_it, set_prio_to, meme_adresse)) {
+          if (!capture_record(ps, opt, pg->stre, pg->hash, pg->numero_passe,
+                              ptr, pg->codebase, lk, &afs, &former,
+                              ln->link_fetch, forbidden_url, just_test_it,
+                              set_prio_to, meme_adresse)) {
             return CAPTURE_LINK_FAIL;
           }
 
@@ -4792,7 +4825,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       eadr++;
   }
   if (eadr > ps->html) {
-    hts_automate_increment(saut, (int) (eadr - 1 - ps->html));
+    hts_automate_increment(pg->saut, (int) (eadr - 1 - ps->html));
   }
 
   /* srcset candidate loop: skip the descriptor and comma, then
@@ -4804,7 +4837,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                     unquoted, &next);
     if (next != NULL) {
       hts_automate_increment(
-          saut, (int) (next - ps->html)); // keep the automate in sync
+          pg->saut, (int) (next - ps->html)); // keep the automate in sync
       return CAPTURE_LINK_NEXT;
     }
   }
@@ -4897,6 +4930,18 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->lastsaved = ps->html;
 
       const script_automate saut = {&ps->script, &ps->html};
+      const capture_page page = {.opt = opt,
+                                 .str = str,
+                                 .stre = stre,
+                                 .r = r,
+                                 .sback = sback,
+                                 .cache = cache,
+                                 .hash = hash,
+                                 .numero_passe = numero_passe,
+                                 .ptr = ptr,
+                                 .codebase = codebase,
+                                 .catbuff = HTS_BUF(catbuff),
+                                 .saut = &saut};
 
       /* Primary list or URLs */
       if (ptr == 0) {
@@ -5192,10 +5237,19 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
         srcset_next:
           switch (capture_link(
-              ps, &lk, opt, str, stre, r, sback, cache, hash, numero_passe, ptr,
-              from_parent, codebase, HTS_BUF(catbuff), &saut, ok, quote,
-              quoteinscript, noquote, tag_attr_start, sf_tag, sf_tagless_body,
-              &link_fetch, &add_class_dots_to_patch, &p_flush)) {
+              ps, &lk, &page,
+              &(const capture_link_ctx) {.from_parent = from_parent,
+                                         .quote = quote,
+                                         .quoteinscript = quoteinscript,
+                                         .noquote = noquote,
+                                         .tag_attr_start = tag_attr_start,
+                                         .sf_tag = sf_tag,
+                                         .sf_tagless_body = sf_tagless_body,
+                                         .link_fetch = &link_fetch,
+                                         .add_class_dots_to_patch =
+                                             &add_class_dots_to_patch,
+                                         .p_flush = &p_flush},
+              ok)) {
           case CAPTURE_LINK_NEXT:
             ok = 1;
             goto srcset_next;
