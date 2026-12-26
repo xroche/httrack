@@ -30,7 +30,7 @@ Changes	win,web,droid	setting	checkbox	--changes			agreed	0
 Charset		read_only	string				none		absent	
 CheckCert	qt	setting	checkbox	--check-cert			agreed	0		
 CheckType	win,web,droid	setting	list:0:3				agreed	1		
-CleanUrls		setting	checkbox	--clean-urls			agreed	0		
+CleanUrls	win,qt	setting	checkbox	--clean-urls			agreed	0		
 Cookies	win,web,droid	setting	checkbox		--cookies=0		agreed	1		
 CookiesFile	win,web,droid	setting	string				agreed		absent	
 CurrentAction	win,web,droid	project	list:0:7				agreed	0		
@@ -43,6 +43,7 @@ Debugging		setting	string							DebugMode
 DefaultReferer	win,droid	setting	string				agreed		absent	
 Depth	win,web,droid	setting	string				agreed		absent	
 Dos	win,web,droid	setting	bitmask				agreed	0		
+Events	win,qt	setting	checkbox	--events			agreed	0		
 ExtDepth	win,web,droid	setting	string				agreed		absent	
 FollowRobotsTxt	win,web,droid	setting	list:0:3				agreed	2		
 Footer	win,web,droid	setting	string				agreed	<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} -->	literal	
@@ -54,6 +55,7 @@ HostAlias	win,web,droid	setting	string				agreed		absent
 IPVersion	qt	setting	list:0:3				agreed	0		
 Index	win,web,droid	setting	checkbox		--index=0		agreed	1		
 KeepAlive	win,web,droid	setting	checkbox	--keep-alive	--keep-alive=0		agreed	1		
+KeepExtension	win,qt	setting	checkbox	-%t			agreed	0		
 KeepQueryOrder	win,web,droid	setting	checkbox	--keep-query-order			agreed	0		
 KeepSlashes	win,web,droid	setting	checkbox	--keep-double-slashes			agreed	0		
 KeepWww	win,web,droid	setting	checkbox	--keep-www-prefix			agreed	0		
@@ -76,6 +78,7 @@ MIMEDefsMime6	win,web,droid	setting	string				agreed		absent
 MIMEDefsMime7	win,web,droid	setting	string				agreed		absent	
 MIMEDefsMime8	win,web,droid	setting	string				agreed		absent	
 MailIndex	win,droid	setting	checkbox	--mime-html			agreed	0		
+Manifest	win,qt	setting	checkbox	--manifest			agreed	0		
 MaxAll	win,web,droid	setting	string				agreed		absent	
 MaxConn	win,web,droid	setting	string				agreed		absent	
 MaxHtml	win,web,droid	setting	string				agreed		absent	
@@ -122,6 +125,7 @@ Test	win,web,droid	setting	checkbox	--test			agreed	0
 TimeOut	win,web,droid	setting	string				agreed		absent	
 TolerantRequests	win,web,droid	setting	checkbox	--tolerant			agreed	0		
 Travel	win,web,droid	setting	list:0:4				agreed	1		
+TypeCheck	win,qt	setting	list:0:3				agreed	1		
 URLHack	win,web,droid	setting	checkbox	--urlhack	--urlhack=0		agreed	1		
 UpdateHack	win,web,droid	setting	checkbox	--updatehack			agreed	1		
 UseHTTPProxyForFTP	win,web,droid	setting	checkbox	--httpproxy-ftp	--httpproxy-ftp=0		agreed	1		
@@ -131,7 +135,7 @@ Wacz	win,web	setting	checkbox	--wacz		Warc	agreed	0
 Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx,Wacz	agreed	0		
 WarcCdx	win,web	setting	checkbox	--warc-cdx		Warc	agreed	0		
 WarcFile	web,droid	setting	string			Warc	none			
-WarcMaxSize	web	setting	string			Warc	none			
+WarcMaxSize	win,web,qt	setting	string			Warc	none			
 WildCardFilters	win,web,droid	setting	string				agreed	+*.png +*.gif +*.jpg +*.jpeg +*.webp +*.avif +*.svg +*.css +*.js +*.woff2 +*.woff +*.ttf +*.otf +*.mp4 +*.webm -ad.doubleclick.net/* -mime:application/foobar	literal	
 WordIndex	win,web,droid	setting	checkbox	--search-index	--search-index=0		agreed	0		
 

@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 將 WARC 封存檔、CDXJ 索引與鏡像頁面封裝成單一 WACZ 檔案。需要啟用 WARC 封存檔，且一律會寫入 CDXJ 索引。
 WARC segment size limit:
 WARC 分段大小上限：
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-目前分段超過此位元組數時開始新的 WARC 分段；留空或填 0 則保持單一檔案。
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+目前的 WARC 檔案達到此位元組數時，就開始新的 WARC 檔案，讓每個檔案都小到方便複製或上傳。留空或填 0 則只保留一個檔案。
 Host aliases:
 主機別名(alias=host)：
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 此網址列表檔案仍包含已移除的登入資訊，因此下次鏡像將會停止，直到您移除其 "#httrack-bundle=" 後綴：\n\n%1
 Spider:
 搜尋:
+Save pages as folders (clean URLs)
+將網頁儲存為資料夾 (簡潔網址)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+將每個網頁儲存為含有 index.html 的資料夾，讓網頁伺服器提供這份副本時，仍保有網站原本的網址。
+Keep the original file extensions
+保留原始副檔名
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+保留網站為每個檔案取的副檔名，而不依照伺服器傳送的類型修改它。當副本必須使用與網站相同的檔名時，請開啟此選項。
+Write a list of the downloaded files (hts-manifest.jsonl)
+寫入已下載檔案的清單 (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+為每個已下載的檔案寫入一行，包含其網址、本機路徑、大小與總和檢查碼，方便指令碼檢查這份副本。
+Write a list of the refused links (hts-events.jsonl)
+寫入被拒絕鏈結的清單 (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+為鏡像未跟隨的每個鏈結寫入一行並附上原因，可用來查出某個網頁為何缺少。
+Wait for each file's type:
+等待每個檔案的類型:
+No, guess it from the address\nYes (default)\nYes, also during updates
+否，從網址推測\n是 (預設)\n是，更新時也等待
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+先等伺服器說明每個檔案是什麼再為其命名，讓網頁取得正確的副檔名。更新時也等待會比較慢，但能發現類型已改變的檔案。
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+僅適用於「站點原有結構」或「使用者自定結構」。使用 DOS 檔案名 (8+3) 或 ISO9660 檔案名、獨立網頁、MHT 封存檔，或不等待每個檔案的類型時無法使用。
+Not available with self-contained pages.
+啟用獨立網頁時無法使用。
+HTTrack ignores these project settings:
+HTTrack 會忽略專案的以下選項:

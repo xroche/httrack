@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Regrouper l'archive WARC, son index CDXJ et les pages du miroir dans un seul fichier WACZ. Nécessite l'archive WARC et écrit toujours l'index CDXJ.
 WARC segment size limit:
 Taille maximale d'un segment WARC :
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Commencer un nouveau segment WARC dès que le courant dépasse ce nombre d'octets ; laissez vide ou 0 pour un fichier unique.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Commencer un nouveau fichier WARC dès que le fichier courant atteint ce nombre d'octets, afin que chaque fichier reste assez petit pour être copié ou envoyé facilement. Laissez vide ou 0 pour garder un seul fichier.
 Host aliases:
 Alias d'hôtes (alias=host) :
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 Ce fichier de liste d'adresses désigne encore les informations de connexion supprimées, la prochaine copie du site s'arrêtera donc tant que vous n'aurez pas retiré le suffixe "#httrack-bundle=" :\n\n%1
 Spider:
 Fouineur:
+Save pages as folders (clean URLs)
+Enregistrer les pages comme dossiers (URL propres)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Enregistrer chaque page comme un dossier contenant index.html, afin que la copie garde les adresses du site lorsqu'un serveur web la sert.
+Keep the original file extensions
+Conserver les extensions de fichier d'origine
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Garder l'extension de chaque fichier telle qu'elle est sur le site, au lieu de la changer selon le type envoyé par le serveur. À activer quand la copie doit utiliser les mêmes noms de fichiers que le site.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Écrire la liste des fichiers téléchargés (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Écrire une ligne par fichier téléchargé, avec son adresse, son chemin local, sa taille et sa somme de contrôle, afin qu'un script puisse vérifier la copie.
+Write a list of the refused links (hts-events.jsonl)
+Écrire la liste des liens refusés (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Écrire une ligne pour chaque lien que le miroir n'a pas suivi, avec la raison. Utile pour savoir pourquoi une page manque.
+Wait for each file's type:
+Attendre le type de chaque fichier :
+No, guess it from the address\nYes (default)\nYes, also during updates
+Non, le deviner d'après l'adresse\nOui (par défaut)\nOui, aussi pendant les mises à jour
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Attendre que le serveur indique la nature de chaque fichier avant de le nommer, afin que les pages reçoivent la bonne extension. Attendre aussi pendant les mises à jour est plus lent, mais repère un fichier dont le type a changé.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Disponible uniquement avec la structure du site ou une structure définie par l'utilisateur. Indisponible avec des noms DOS (8+3) ou ISO9660, des pages autonomes, une archive MHT, ou sans attendre le type de chaque fichier.
+Not available with self-contained pages.
+Indisponible avec des pages autonomes.
+HTTrack ignores these project settings:
+HTTrack ignore ces options du projet:

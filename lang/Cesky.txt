@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Sloučit archiv WARC, jeho index CDXJ a stažené stránky do jednoho souboru WACZ. Vyžaduje archiv WARC a vždy zapíše index CDXJ.
 WARC segment size limit:
 Největší velikost segmentu WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Začít nový segment WARC, jakmile aktuální překročí tento počet bajtů; ponech prázdné nebo 0 pro jeden soubor.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Začít nový soubor WARC, jakmile aktuální dosáhne tohoto počtu bajtů, aby každý soubor zůstal dost malý na snadné kopírování nebo nahrání. Ponech prázdné nebo 0, chceš-li jediný soubor.
 Host aliases:
 Aliasy hostitele (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 Tento soubor se seznamem adres stále uvádí odstraněné přihlášení, takže příští stahování se zastaví, dokud neodstraníte jeho příponu "#httrack-bundle=":\n\n%1
 Spider:
 Pavouk:
+Save pages as folders (clean URLs)
+Ukládat stránky jako adresáře (čisté URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Uložit každou stránku jako adresář obsahující index.html, aby kopie zachovala adresy webu, když ji poskytuje webový server.
+Keep the original file extensions
+Zachovat původní přípony souborů
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Ponechat příponu každého souboru tak, jak ji pojmenoval web, místo její změny podle typu, který posílá server. Zapni to, když kopie musí používat stejné názvy souborů jako web.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Zapsat seznam stažených souborů (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Zapsat jeden řádek pro každý stažený soubor s jeho adresou, místní cestou, velikostí a kontrolním součtem, aby skript mohl kopii zkontrolovat.
+Write a list of the refused links (hts-events.jsonl)
+Zapsat seznam odmítnutých odkazů (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Zapsat jeden řádek pro každý odkaz, který stahování nenásledovalo, s důvodem. Pomůže zjistit, proč nějaká stránka chybí.
+Wait for each file's type:
+Čekat na typ každého souboru:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Ne, odhadnout ho z adresy\nAno (výchozí)\nAno, i při aktualizacích
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Počkat, až server sdělí, co je každý soubor zač, před jeho pojmenováním, aby stránky dostaly správnou příponu. Čekání i při aktualizacích je pomalejší, ale zachytí soubor, jehož typ se změnil.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+K dispozici pouze se strukturou stránky nebo uživatelsky definovanou strukturou. Není k dispozici se jmény souborů v DOS (8+3) nebo názvy ISO9660, samostatnými stránkami, archivem MHT ani bez čekání na typ každého souboru.
+Not available with self-contained pages.
+Není k dispozici se samostatnými stránkami.
+HTTrack ignores these project settings:
+HTTrack ignoruje tato nastavení projektu:

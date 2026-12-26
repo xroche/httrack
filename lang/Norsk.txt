@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Samle WARC-arkivet, CDXJ-indeksen og de kopierte sidene i én WACZ-fil. Krever WARC-arkivet og skriver alltid CDXJ-indeksen.
 WARC segment size limit:
 Største størrelse på WARC-segment:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Begynn et nytt WARC-segment når det gjeldende overstiger dette antallet byte; la feltet stå tomt eller 0 for én fil.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Begynn en ny WARC-fil når den gjeldende når dette antallet byte, slik at hver fil forblir liten nok til å kopieres eller lastes opp enkelt. La feltet stå tomt eller sett det til 0 for å beholde én fil.
 Host aliases:
 Vertsaliaser (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 Denne adresselistefilen viser fortsatt til den fjernede innloggingen, så neste kopiering stopper til du fjerner suffikset "#httrack-bundle=" fra den:\n\n%1
 Spider:
 Webrobot:
+Save pages as folders (clean URLs)
+Lagre sider som mapper (rene URL-er)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Lagre hver side som en mappe som inneholder index.html, slik at kopien beholder nettstedets adresser når en webserver leverer den.
+Keep the original file extensions
+Behold de opprinnelige filendelsene
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Behold endelsen til hver fil slik nettstedet navngir den, i stedet for å endre den etter typen serveren sender. Slå det på når kopien må bruke de samme filnavnene som nettstedet.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Skriv en liste over nedlastede filer (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Skriv én linje for hver nedlastede fil, med adressen, den lokale stien, størrelsen og kontrollsummen, slik at et skript kan kontrollere kopien.
+Write a list of the refused links (hts-events.jsonl)
+Skriv en liste over avviste linker (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Skriv én linje for hver link kopieringen ikke fulgte, med årsaken. Bruk den til å finne ut hvorfor en side mangler.
+Wait for each file's type:
+Vent på typen til hver fil:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nei, gjett den ut fra adressen\nJa (standard)\nJa, også under oppdateringer
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Vent til serveren oppgir hva hver fil er før den får navn, slik at sidene får riktig endelse. Å vente også under oppdateringer er tregere, men fanger opp en fil hvis type har endret seg.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Bare tilgjengelig med sidestrukturen eller en brukerdefinert struktur. Ikke tilgjengelig med DOS-filnavn (8+3) eller ISO9660-filnavn, selvstendige sider, MHT-arkiv eller uten å vente på typen til hver fil.
+Not available with self-contained pages.
+Ikke tilgjengelig med selvstendige sider.
+HTTrack ignores these project settings:
+HTTrack ignorerer disse prosjektinnstillingene:

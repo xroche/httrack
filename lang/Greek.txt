@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Συγκέντρωση του αρχείου WARC, του ευρετηρίου CDXJ και των σελίδων του αντιγράφου σε ένα αρχείο WACZ. Απαιτεί το αρχείο WARC και γράφει πάντα το ευρετήριο CDXJ.
 WARC segment size limit:
 Μέγιστο μέγεθος τμήματος WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Έναρξη νέου τμήματος WARC μόλις το τρέχον ξεπεράσει αυτόν τον αριθμό byte. Αφήστε κενό ή 0 για ένα ενιαίο αρχείο.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Έναρξη νέου αρχείου WARC μόλις το τρέχον φτάσει αυτόν τον αριθμό byte, ώστε κάθε αρχείο να μένει αρκετά μικρό για εύκολη αντιγραφή ή μεταφόρτωση. Αφήστε κενό ή 0 για ένα μόνο αρχείο.
 Host aliases:
 Ψευδώνυμα host (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 Αυτό το αρχείο λίστας διευθύνσεων αναφέρει ακόμη τη σύνδεση που αφαιρέθηκε, οπότε η επόμενη αντιγραφή θα σταματήσει μέχρι να αφαιρέσετε το επίθημα "#httrack-bundle=":\n\n%1
 Spider:
 Ανιχνευτής:
+Save pages as folders (clean URLs)
+Αποθήκευση σελίδων ως φακέλων (καθαρά URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Αποθήκευση κάθε σελίδας ως φακέλου που περιέχει το index.html, ώστε το αντίγραφο να διατηρεί τις διευθύνσεις του ιστότοπου όταν το εξυπηρετεί ένας διακομιστής web.
+Keep the original file extensions
+Διατήρηση των αρχικών καταλήξεων αρχείων
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Διατήρηση της κατάληξης κάθε αρχείου όπως την ονομάζει ο ιστότοπος, αντί να αλλάζει ώστε να ταιριάζει με τον τύπο που στέλνει ο διακομιστής. Ενεργοποιήστε το όταν το αντίγραφο πρέπει να χρησιμοποιεί τα ίδια ονόματα αρχείων με τον ιστότοπο.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Εγγραφή λίστας των αρχείων που κατέβηκαν (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Εγγραφή μίας γραμμής για κάθε αρχείο που κατέβηκε, με τη διεύθυνση, την τοπική διαδρομή, το μέγεθος και το άθροισμα ελέγχου του, ώστε ένα script να μπορεί να ελέγξει το αντίγραφο.
+Write a list of the refused links (hts-events.jsonl)
+Εγγραφή λίστας των links που απορρίφθηκαν (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Εγγραφή μίας γραμμής για κάθε link που δεν ακολούθησε η αντιγραφή, με την αιτία. Χρησιμεύει για να βρείτε γιατί λείπει μια σελίδα.
+Wait for each file's type:
+Αναμονή για τον τύπο κάθε αρχείου:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Όχι, εικασία από τη διεύθυνση\nΝαι (προεπιλογή)\nΝαι, και κατά τις ενημερώσεις
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Αναμονή μέχρι ο διακομιστής να δηλώσει τι είναι κάθε αρχείο πριν του δοθεί όνομα, ώστε οι σελίδες να παίρνουν τη σωστή κατάληξη. Η αναμονή και κατά τις ενημερώσεις είναι πιο αργή, αλλά εντοπίζει ένα αρχείο του οποίου ο τύπος άλλαξε.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Διαθέσιμο μόνο με τη δομή τοποθεσίας ή με δομή καθορισμένη από τον χρήστη. Δεν είναι διαθέσιμο με ονόματα DOS (8+3) ή ISO9660, αυτόνομες σελίδες, αρχείο MHT ή χωρίς αναμονή για τον τύπο κάθε αρχείου.
+Not available with self-contained pages.
+Δεν είναι διαθέσιμο με αυτόνομες σελίδες.
+HTTrack ignores these project settings:
+Το HTTrack αγνοεί αυτές τις επιλογές της εργασίας:
