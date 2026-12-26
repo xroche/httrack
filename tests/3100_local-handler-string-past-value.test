@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A script string opened by an event handler's closing quote lies past the
-# value, and taking it as a link moved the parser back and aborted it.
+# A script or -%P string that runs past an event handler or a scanned value
+# is no link. Taking it moved the parser back and aborted it.
 
 set -euo pipefail
 
@@ -15,11 +15,21 @@ mkdir -p "$root"
 printf '<a href="b.html">b</a>\n' >"$root/index.html"
 cat >"$root/b.html" <<'HTML'
 <a onclick="a.href="/e1+\'",1)">x</a>
+<a onload=a.href='a b.html'>x</a>
+<a onclick=x="a b.html">x</a>
+<a href=javascript:x='a b.html'>x</a>
+<p data-x=x='a b.html'>x</p>
 <a onclick="a.href='inside.html'">y</a>
+<a onclick=a.href='unquoted.html'>y</a>
+<p data-y=x='dirty.html'>y</p>
 HTML
-echo '<html>t</html>' >"$root/inside.html"
+for f in "a b.html" a e1 inside.html unquoted.html dirty.html; do
+    echo '<html>t</html>' >"$root/$f"
+done
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
-    --found inside.html --not-found e1 \
+    --found inside.html --found unquoted.html --found dirty.html \
+    --not-found "a b.html" --not-found a --not-found e1 \
     --file-matches b.html '^<a onclick="a\.href="/e1\+' \
+    --file-matches b.html "^<a onload=a\\.href='a b\\.html'>x</a>\$" \
     httrack BASEURL/index.html -q -%v0 -r3 '+*'

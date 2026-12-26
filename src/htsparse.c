@@ -2004,6 +2004,7 @@ typedef struct parse_link {
   int module_base;           /* module specifier: resolve against the script */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
+  const char *scan_end; /* a script or -%P link must end before this, or NULL */
   hts_boolean escape_parens; /* is this a CSS url()? */
   char entity_end;           /* quote of an entity-quoted url() */
   int archivetag_p;          /* archive=: comma-separated archives */
@@ -3661,11 +3662,7 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
 
     if (hts_js_scan_link(opt, ps->html, r->adr, ps->script.inscript_tag,
                          attr_quote(&ps->tag.attr), ps->script.incss,
-                         &jslink) &&
-        // a string the handler's closing quote opens lies past its value
-        !(ps->script.inscript_tag &&
-          jslink.offset + jslink.length >
-              ps->script.handler_value_end - ps->html)) {
+                         &jslink)) {
       if ((opt->debug > 1) && (opt->log != NULL)) {
         char str[64];
 
@@ -4367,6 +4364,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           }
         }
       }
+      // a string that runs past the value is no link: leave it as is
+      if (ok == 1 && lk->scan_end != NULL && eadr >= lk->scan_end)
+        ok = -1;
       eadr++;
     } while (ok == 1);
 
@@ -4994,6 +4994,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.module_base = 0;
         lk.ending_p = '\0';
         lk.value_end = NULL;
+        lk.scan_end = NULL;
         lk.meta_quote = '\0';
         lk.escape_parens = HTS_FALSE;
         lk.entity_end = '\0';
@@ -5081,6 +5082,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             !is_realspace(*ps->html))
           parse_dirty_scan(ps, &lk, opt, r, inscript_state_pos_prev);
 
+        // a link a handler or a -%P scanned value holds stays inside it
+        lk.scan_end = ps->script.inscript_tag ? ps->script.handler_value_end
+                                              : ps->tag.dirty_end;
+        if (lk.scan_end != NULL && lk.p >= lk.scan_end - ps->html) {
+          lk.p = 0;
+          lk.valid_p = 0;
+        }
+
         if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
           // a module specifier takes the script's own base even in a .js
           const hts_boolean from_parent = parent_relative && !lk.module_base;
@@ -5122,7 +5131,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             while ((is_space(*ps->html) ||
                     (ps->script.inscriptgen && ps->html[0] == '\\' &&
                      is_space(ps->html[1]))) &&
-                   quote == '\0') {
+                   quote == '\0' &&
+                   (lk.scan_end == NULL || ps->html < lk.scan_end)) {
               if (!quote)
                 if ((*ps->html == '\"') || (*ps->html == '\'')) {
                   quote = *ps->html; // the closing quote to wait for
