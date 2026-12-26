@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Kopieringen ble ikke startet, fordi feltet Søkeregler inneholder ord som HTTraQt ikke sender videre til motoren:\n\n%1\n\nFjern dem, og prøv igjen.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Skriv inn høyst 1023 byte med vertsaliaser. Bokstaver som æ, ø og å og bokstaver med aksent tar to byte.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Nettleseren returnerte ingen informasjonskapsler (cookies), så ingenting ble lagret. En tidligere innlogging for prosjektet beholdes.

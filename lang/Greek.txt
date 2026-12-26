@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Η αντιγραφή δεν ξεκίνησε, επειδή το πλαίσιο Κανόνες Αναζήτησης περιέχει λέξεις που το HTTraQt δεν θα περάσει στη μηχανή:\n\n%1\n\nΑφαιρέστε τις και δοκιμάστε ξανά.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Εισαγάγετε έως 1023 byte ψευδωνύμων host. Ένα ελληνικό ή τονισμένο γράμμα καταλαμβάνει δύο byte.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Το πρόγραμμα περιήγησης δεν επέστρεψε cookies, οπότε δεν αποθηκεύτηκε τίποτα. Μια προηγούμενη σύνδεση της εργασίας διατηρείται.
