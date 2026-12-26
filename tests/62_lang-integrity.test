@@ -802,8 +802,9 @@ while IFS= read -r k; do
     nlists=$((nlists + 1))
 done <"$listkeys"
 [ "$nlists" -ge 14 ] || fail "only $nlists option lists in $listkeys"
-printf 'normal\\nextended\\ndebug\nnormal\\nextended\n' >"$tmp/list.txt"
-[ -n "$(list_drift "$tmp/list.txt" list.txt)" ] || fail "a dropped option-list row goes unnoticed"
+# An empty value renders as English, so only the dropped row counts.
+printf 'normal\\nextended\\ndebug\nnormal\\nextended\nIPv4 and IPv6\\nIPv4 only\\nIPv6 only\n\n' >"$tmp/list.txt"
+[ "$(list_drift "$tmp/list.txt" list.txt | wc -l)" -eq 1 ] || fail "the option-list row check misreads a known fixture"
 for f in "$langdir"/*.txt; do
     found=$(list_drift "$f" "${f##*/}")
     if [ -n "$found" ]; then
