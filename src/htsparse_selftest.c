@@ -565,10 +565,11 @@ matched:
     }
   }
 
-  /* A specifier is a URL when it is a path or carries a scheme. */
+  /* A specifier is a URL when it is a path or carries a fetched scheme. */
   if (w->url_only && strncmp(a, "/", 1) != 0 && strncmp(a, "./", 2) != 0 &&
       strncmp(a, "../", 3) != 0 && !hts_starts_with_ci(a, "http:") &&
-      !hts_starts_with_ci(a, "https:") && !hts_starts_with_ci(a, "ftp:"))
+      (!HTS_USEOPENSSL || !hts_starts_with_ci(a, "https:")) &&
+      !hts_starts_with_ci(a, "ftp:"))
     return HTS_FALSE;
 
   /* a leading ',' or ';' says this is code, a quote or a control byte says the
@@ -808,8 +809,11 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"from\"/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 5},
       {"export{a}from\"./x.js\";", 9, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 6},
       /* an absolute specifier is a URL too, and both spellings must agree */
-      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 14},
-      {"import \"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 14},
+      {"from\"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 13},
+      {"import \"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 13},
+      /* a build without OpenSSL never fetches https */
+      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_USEOPENSSL, 5,
+       14},
       /* a query rides along: the rule reads the leading bytes only */
       {"from\"./x.js?v=1\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 10},
       /* a module id the loader resolves. The ESM grammar wants a slash after

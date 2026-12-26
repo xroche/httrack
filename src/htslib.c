@@ -4918,6 +4918,21 @@ hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
   return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
 }
 
+size_t hts_fetched_scheme_len(hts_span link) {
+  static const char *const fetched[] = {"http:", "ftp:",
+#if HTS_USEOPENSSL
+                                        "https:",
+#endif
+                                        NULL};
+  size_t i;
+
+  for (i = 0; fetched[i] != NULL; i++) {
+    if (hts_span_starts_with_ci(link, hts_span_of(fetched[i])))
+      return strlen(fetched[i]);
+  }
+  return 0;
+}
+
 /* Parses URL into *V. With ADR, a "//"-less scheme may be a login or host. */
 static hts_boolean url_view_parse(hts_span url, hts_url_view *v,
                                   hts_boolean adr) {
