@@ -40,7 +40,8 @@ static unsigned long long now_ms(void) {
 #endif
 }
 
-/* One turn of the loop for a loaded backend: Windows messages, else a nap. */
+/* Turns the loop once for a loaded backend: it dispatches Windows messages,
+   or else it naps. */
 static void pump_loaded(void) {
 #ifdef _WIN32
   MSG msg;
@@ -58,7 +59,7 @@ static void pump_loaded(void) {
 #endif
 }
 
-/* The host loop blsuite_run() asks for. CTX is the pump to turn. */
+/* This is the host loop blsuite_run() asks for. CTX points to the pump. */
 static int loop(void *ctx, blsuite_pred_fn done, void *arg,
                 uint32_t timeout_ms) {
   void (*pump)(void) = *(void (**)(void)) ctx;
@@ -70,11 +71,39 @@ static int loop(void *ctx, blsuite_pred_fn done, void *arg,
   return r;
 }
 
+/* With --report-callback, the lines go through blsuite_options.report, as a
+   GUI gets them, and the program checks the report contract. */
+typedef struct report_count {
+  int fails, summaries, after_summary;
+  blsuite_verdict summary;
+} report_count;
+
+static void report_line(void *ctx, blsuite_verdict verdict,
+                        const char *case_name, const char *text, int line) {
+  static const char *const names[] = {"FAIL", "SKIP", "NOTE", "PASS"};
+  report_count *c = ctx;
+  const char *name = (unsigned) verdict < 4 ? names[verdict] : "?";
+
+  c->after_summary += c->summaries;
+  if (line == 0 && strcmp(case_name, "summary") == 0) {
+    c->summaries++;
+    c->summary = verdict;
+  } else if (verdict == BLSUITE_FAIL) {
+    c->fails++;
+  }
+  if (line > 0)
+    printf("%s %s: %s [blsuite.c:%d]\n", name, case_name, text, line);
+  else
+    printf("%s %s: %s\n", name, case_name, text);
+  fflush(stdout);
+}
+
 static void usage(void) {
   fprintf(stderr,
           "usage: blsuite --ready FILE --scratch DIR [--backend LIB]\n"
           "               [--engine fake|webview2|qt|wkwebview] "
           "[--absent-leg]\n"
+          "               [--report-callback]\n"
           "       blsuite --probe-tls: exit 0 when the fake speaks https\n");
 }
 
@@ -84,9 +113,11 @@ int main(int argc, char **argv) {
   void (*pump)(void) = pump_loaded;
   const hts_browser_login_api *api;
   const hts_browser_login_test_api *tapi;
+  report_count count;
   int i, r;
 
   memset(&o, 0, sizeof(o));
+  memset(&count, 0, sizeof(count));
   for (i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--ready") == 0 && i + 1 < argc)
       o.ready_file = argv[++i];
@@ -98,6 +129,10 @@ int main(int argc, char **argv) {
       o.engine = argv[++i];
     else if (strcmp(argv[i], "--absent-leg") == 0)
       o.absent_leg = 1;
+    else if (strcmp(argv[i], "--report-callback") == 0) {
+      o.report = report_line;
+      o.report_ctx = &count;
+    }
 #ifdef WITH_FAKE
     else if (strcmp(argv[i], "--probe-tls") == 0)
       return bl_http_has_tls() ? 0 : 1;
@@ -161,6 +196,19 @@ int main(int argc, char **argv) {
   if (r < 0) {
     fprintf(stderr, "blsuite: unknown engine, or unreadable ready file\n");
     return 2;
+  }
+  if (o.report != NULL) {
+    if (count.summaries != 1 || count.after_summary != 0 ||
+        count.fails != r || (count.summary == BLSUITE_PASS) != (r == 0)) {
+      fprintf(stderr,
+              "blsuite: the report callback got %d FAIL line(s) for %d "
+              "failure(s) and %d summaries\n",
+              count.fails, r, count.summaries);
+      return 3;
+    }
+    printf("blsuite: the report callback got %d FAIL line(s) and the "
+           "summary\n",
+           count.fails);
   }
   return r > 0 ? 1 : 0;
 }
