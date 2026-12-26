@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# A rewritten module specifier must start with "/", "./" or "../", because
-# the browser reads a bare name as a module id and refuses it.
+# The browser refuses a module specifier that is a bare name.
 
 set -euo pipefail
 
@@ -26,7 +25,7 @@ cat >"$root/index.html" <<'HTML'
 </body></html>
 HTML
 
-# Absolute sources, so a kept "./" cannot be the input copied through.
+# Sources are absolute, so a "./" comes from the rewrite.
 cat >"$root/assets/app.js" <<'JS'
 import a from "/assets/same.js";
 import b from "/assets/sub/deep.js";
