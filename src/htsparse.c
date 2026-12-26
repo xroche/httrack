@@ -3851,8 +3851,8 @@ static hts_boolean ref_stays_text(const hts_span ref, const char *const out,
   // the decoder reads a named no-break space as a space
   if (u8[0] == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  if ((unsigned char) u8[0] < 0x80)
-    return strcmp(out, u8) == 0;
+  if ((unsigned char) u8[0] < 0x80) // written as itself in any charset
+    return HTS_TRUE;
   for (c = out; *c != '\0'; c++) {
     if ((unsigned char) *c < 0x80)
       return HTS_FALSE;

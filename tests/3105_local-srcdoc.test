@@ -159,17 +159,17 @@ files+=(--file-matches latin.l1.html '^<iframe srcdoc="<img src=&quot;latin%c3%a
 # a no-break space separates no attribute, as on the page
 kept nbsp '<img&nbsp;src=@N><iframe srcdoc="<img&nbsp;src=@N><img src=@F>"></iframe>'
 # a non-ASCII one stays a reference where its bytes hold ASCII, and resolves
-# to its UTF-8 path, as a srcdoc document is UTF-8. U+3C69, U+2220 and
-# U+3E3C are "<i", "\" " and "><" in UTF-16BE.
+# to its UTF-8 path, as a srcdoc document is UTF-8. U+3C69, U+22E9 and
+# U+3E3C start with "<", "\"" and ">" in UTF-16BE.
 served u16be-lt u16be '<iframe srcdoc="&#x3C69;mg src=@N><img src=@F>"></iframe>'
-served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x2220;b\"><img src=@F>'></iframe>"
+served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x22E9;b\"><img src=@F>'></iframe>"
 served u16be-gt u16be '<iframe srcdoc="<img src=@N&#x3E3C;img&#x20;src=@N><img src=@F>"></iframe>'
 served u16le-lt u16le '<iframe srcdoc="&#x693C;mg src=@N><img src=@F>"></iframe>'
-served u16le-quot u16le "<iframe srcdoc='<img src=\"@N&#x2022;b\"><img src=@F>'></iframe>"
+served u16le-quot u16le "<iframe srcdoc='<img src=\"@N&#xA522;b\"><img src=@F>'></iframe>"
 served u16le-gt u16le '<iframe srcdoc="<img src=@N&#x3C3E;img&#x20;src=@N><img src=@F>"></iframe>'
 # U+00E9 is E9 00 there, cut short at its NUL
 served u16le-cut u16le '<iframe srcdoc="<img src=&quot;u16le-cut-&eacute;.html&quot;>"></iframe>'
-for f in u16be-quot-n.html∠b u16be-gt-n.html㸼img u16le-quot-n.html•b u16le-gt-n.html㰾img u16le-cut-é.html; do
+for f in u16be-quot-n.html⋩b u16be-gt-n.html㸼img u16le-quot-n.htmlꔢb u16le-gt-n.html㰾img u16le-cut-é.html; do
     printf 'target\n' >"$tmp/$f"
     checks+=(--found "$f")
 done
