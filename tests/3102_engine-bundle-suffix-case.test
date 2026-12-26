@@ -22,6 +22,8 @@ for suffix in httrack-bundle HTTRACK-BUNDLE HTTrack-Bundle; do
 done
 selftest_queue "bad: invalid login bundle name: use letters, digits, '.', '_' and '-'" \
     bundlecut 'http://s.test/#httrack-bundle=a#HTTRACK-BUNDLE=b'
+selftest_queue "bad: invalid login bundle name: use letters, digits, '.', '_' and '-'" \
+    bundlecut 'http://s.test/#HTTRACK-BUNDLE=a/b'
 selftest_queue 'refused: /bad.hts, line 2: invalid url' bundle "$dir" \
     'http://s.test/#httrack-bundle=bad'
 # controls: no suffix, so nothing is cut
