@@ -14,6 +14,8 @@ cat >"$tmp/js.html" <<'EOF2'
 <html><body>
 <a onclick=document.write( 'x') y>x</a>
 <a href=javascript:a.write( 'x') y>x</a>
+<a onclick=document.write( '') y>x</a>
+<a onclick=document.write(      'x') y>x</a>
 <a onclick="document.write('<img src=w.gif>')">t</a>
 </body></html>
 EOF2
@@ -23,5 +25,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --found js.html --found w.gif \
     --file-matches js.html "^<a onclick=document\.write\( 'x'\) y>x</a>$" \
     --file-matches js.html "^<a href=javascript:a\.write\( 'x'\) y>x</a>$" \
+    --file-matches js.html "^<a onclick=document\.write\( ''\) y>x</a>$" \
+    --file-matches js.html "^<a onclick=document\.write\(      'x'\) y>x</a>$" \
     --file-matches js.html "^<a onclick=\"document\.write\('<img src=w\.gif>'\)\">t</a>$" \
     httrack 'BASEURL/index.html' -r3 '+*'
