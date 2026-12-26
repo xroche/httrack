@@ -1,0 +1,61 @@
+#!/bin/bash
+#
+# A handler may quote its string with an entity, which the browser decodes
+# first, and may start with a bare location.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root"
+printf '<a href="b.html">b</a><a href="c.html">c</a><a href="k.html">k</a>\n' >"$root/index.html"
+cat >"$root/b.html" <<'HTML'
+<a onclick="location=&quot;p.html&quot;">x</a>
+<a onclick="a.href=&quot;/sub/q.html&quot;">x</a>
+<a onclick='location="l.html"'>x</a>
+<a onclick="a.href=&quot;o.html">x</a>
+<a onclick="a.href=&quot;m.html&#39;">x</a>
+<a onclick="a.href=&quot;v.html&quot; w">x</a>
+<p data-x="a.href=&quot;d.html&quot;">x</p>
+<a onclick='a.href="u.html'>x</a>
+<a onclick="x;location=&quot;g.html&quot;">x</a>
+<a onclick="a.href=&quot;e.html" title="&quot;">x</a>
+<a onclick="locationX=&quot;lx.html&quot;">x</a>
+HTML
+# code between two entity-quoted strings stays code
+cat >"$root/c.html" <<'HTML'
+<a onclick="s(&quot;x.href=&quot;+a.b+&quot;;&quot;)">x</a>
+<a onclick="alert(&quot;new location=&quot;+u+&quot;;&quot;)">x</a>
+<a onclick="f(&quot;from&quot;/n+&quot;;&quot;)">x</a>
+HTML
+# a quote entity inside a regex or a comment-like string opens nothing
+cat >"$root/k.html" <<'HTML'
+<a onclick="x=/a&#39;/; s(&#39;x.href=&#39;+a.b+&#39;;&#39;)">x</a>
+<a onclick="v=/[&quot;]/g;x('r.png')">x</a>
+<a href="javascript:s(&quot;/*&quot;);y('j.png')">x</a>
+<p style="content:&quot;/*&quot;;background:url(s.png)">x</p>
+HTML
+mkdir -p "$root/sub"
+for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html lx.html +a.b+ +u+ n r.png j.png s.png; do
+    echo '<html>t</html>' >"$root/$f"
+done
+
+# o: an entity that only opens; m: closed by the other quote; v: runs on past
+# the string; d: no handler; u: an unclosed string; g: location glued to ';';
+# e: closed past the value's end; lx: a longer name than location
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --found p.html --found sub/q.html --found l.html \
+    --found r.png --found j.png --found s.png \
+    --not-found o.html --not-found m.html --not-found v.html \
+    --not-found d.html --not-found u.html --not-found g.html --not-found e.html \
+    --not-found lx.html --not-found +a.b+ --not-found +u+ --not-found n \
+    --file-matches b.html '^<a onclick="a\.href=&quot;sub/q\.html&quot;">x</a>$' \
+    --file-matches c.html '^<a onclick="s\(&quot;x\.href=&quot;\+a\.b\+&quot;;&quot;\)">x</a>$' \
+    --file-matches c.html '^<a onclick="alert\(&quot;new location=&quot;\+u\+&quot;;&quot;\)">x</a>$' \
+    --file-matches k.html '^<a onclick="x=/a&#39;/; s\(&#39;x\.href=&#39;\+a\.b\+&#39;;&#39;\)">x</a>$' \
+    --file-matches c.html '^<a onclick="f\(&quot;from&quot;/n\+&quot;;&quot;\)">x</a>$' \
+    httrack BASEURL/index.html -q -%v0 -r3 '+*'
