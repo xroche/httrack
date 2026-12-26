@@ -388,13 +388,15 @@ typedef struct hts_challenge {
   hts_boolean hits_login;
   /* Read the two fields below only when hts_has_feature("challenge-target"),
      because an older engine's struct ends here. */
-  /** is the page a browser should open: location resolved against the URL
-      asked, without its fragment, or the URL asked for a bot challenge or an
-      empty location. It carries no user name or password. */
+  /** is the resolved page: location resolved against the URL asked,
+      without its fragment, or the URL asked for a bot challenge or an empty
+      location. It keeps any scheme, ftp: included, so a GUI opens it only
+      for http and https. It carries no user name or password. */
   const char *target;
   /** is the start URL that names the bundle, without "#httrack-bundle=" and
       the name, to pass as hts_bundle_args.url on a re-login, or NULL when
-      bundle is NULL. It carries no user name or password. */
+      bundle is NULL or its start URL is empty. It carries no user name or
+      password. */
   const char *bundle_url;
 } hts_challenge;
 

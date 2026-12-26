@@ -5938,7 +5938,8 @@ hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   challenge.bundle_url = NULL;
   if (challenge.bundle != NULL) {
     hts_bundle_start_url(opt, back->url_adr, HTS_BUF(bundle_url));
-    challenge.bundle_url = bundle_url;
+    if (bundle_url[0] != '\0')
+      challenge.bundle_url = bundle_url;
   }
   /* paused before the hook, so a resume from inside it is kept */
   marked = hts_cas_int(&opt->state._hts_setpause, 0, CHALLENGE_PAUSE_MARK);
