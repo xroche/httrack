@@ -463,8 +463,8 @@ static hts_boolean jsscan_model(httrackp *opt, const char *cursor,
       if (!in_tag || tag_lastc != prev)
         continue;
       break;
-    case JSGUARD_SPACE_BEFORE:
-      if (!hts_isspace((unsigned char) prev))
+    case JSGUARD_SPACE_BEFORE: /* or the start of the attribute */
+      if (!hts_isspace((unsigned char) prev) && !(in_tag && tag_lastc == prev))
         continue;
       break;
     case JSGUARD_NO_IDENT_BYTE:
@@ -729,6 +729,20 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       /* a bare location needs a space before it */
       {" location=\"a\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 10, 1},
       {"alocation=\"a\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* or the start of a handler, where the attribute's quote sits */
+      {"\"location='a';", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 10, 1},
+      /* a handler may quote its string with an entity */
+      {"x.href=&quot;a.html&quot;\"", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 12, 6},
+      {"x.href=&#39;a.html&#39;;", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 11, 6},
+      /* but not one that only opens, nor outside a tag */
+      {"x.href=&quot;a.html\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.href=&quot;a.html&#39;\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.href=&quot;a.html&quot;;", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* nor in a style attribute, outside url(), nor after a longer name */
+      {"@import &quot;a.css&quot;;", 1, HTS_TRUE, HTS_TRUE, HTS_FALSE, 0, 0},
+      {"x.src=&quot;a.png&quot;;", 1, HTS_TRUE, HTS_TRUE, HTS_FALSE, 0, 0},
+      {"\"locationX=&quot;a&quot;;", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {" locationX='a';", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
       /* a name ending in "url" is one identifier token, so neither its
          assignment nor its call carries a link (#1739) */
       {"aurl=\"pic.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
@@ -1141,7 +1155,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
     SCRIPT_STYLE,
     SCRIPT_CSS_FILE,
     SCRIPT_TEMPLATE,
-    SCRIPT_HANDLER
+    SCRIPT_HANDLER,
+    SCRIPT_STYLE_ATTR
   };
 
   static const struct {
@@ -1241,6 +1256,15 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       /* leading zeros decode as a browser reads them */
       {SCRIPT_JS, "a&#060; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_HANDLER, "a &#060 /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      /* a handler decodes a quote entity, which then opens or closes a string
+       */
+      {SCRIPT_HANDLER, "f(&quot;a&quot;)+x", "cccccccqqqqqqqcccc"},
+      {SCRIPT_HANDLER, "f(&#39;a\"&#39;)", "ccccccqqqqqqqcc"},
+      {SCRIPT_JS, "f(&quot;a&quot;)+x", "cccccccccccccccccc"},
+      {SCRIPT_HANDLER, "f(&#34;/a&#34;);x=\"y\"", "ccccccqqqqqqqcccccqqc"},
+      {SCRIPT_HANDLER, "f(&#x22;/a&#x22;);x=\"y\"", "cccccccqqqqqqqqcccccqqc"},
+      /* so does a style attribute */
+      {SCRIPT_STYLE_ATTR, "a:&quot;/*&quot;;x:\"y\"", "cccccccqqqqqqqqccccqqc"},
       /* the longest reference read is 62 bytes before its ';' */
       {SCRIPT_JS,
        "a&#000000000000000000000000000000000000000000000000000000000060; "
@@ -1406,11 +1430,12 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char buf[256];
     const int m = cases[i].mode;
-    const hts_script_states_mode mode = {.incss = m == SCRIPT_STYLE ||
-                                                  m == SCRIPT_CSS_FILE,
-                                         .css_file = m == SCRIPT_CSS_FILE,
-                                         .js_literals = m != SCRIPT_TEMPLATE,
-                                         .entities = m == SCRIPT_HANDLER};
+    const hts_script_states_mode mode = {
+        .incss =
+            m == SCRIPT_STYLE || m == SCRIPT_STYLE_ATTR || m == SCRIPT_CSS_FILE,
+        .css_file = m == SCRIPT_CSS_FILE,
+        .js_literals = m != SCRIPT_TEMPLATE,
+        .entities = m == SCRIPT_HANDLER || m == SCRIPT_STYLE_ATTR};
     const char *got =
         hts_script_states_selftest(cases[i].in, mode, HTS_BUF(buf));
 
