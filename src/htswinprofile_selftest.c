@@ -308,8 +308,8 @@ static const char *const wp_empty_argv[] = {
     "-mime:application/foobar",
     NULL};
 
-/* Each key WinHTTrack's mapping lacks alone, and the words it adds to the
-   empty profile's. */
+/* One key per row, set alone, and the words it adds to the empty profile's
+   argv. */
 static const struct {
   const char *profile;
   const char *words[3];
@@ -354,6 +354,7 @@ static const struct {
     {"Events=1", {"--events"}, NULL},
     {"Events=0", {NULL}, "--events"},
     {"TypeCheck=0", {"-%N0"}, NULL},
+    /* each TypeCheck=1 row rules out one of -%N0 and -%D0 */
     {"TypeCheck=1", {NULL}, "-%N0"},
     {"TypeCheck=1", {NULL}, "-%D0"},
     {"TypeCheck=2", {"-%D0"}, NULL},
@@ -371,9 +372,18 @@ static const struct {
     {"Warc=1\r\nWarcMaxSize=big", {"--warc"}, "--warc-max-size"},
     {"Warc=1\r\nWarcMaxSize=10M", {"--warc"}, "--warc-max-size"},
     {"Warc=1\r\nWarcMaxSize=-5", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=5000000000",
+     {"--warc", "--warc-max-size", "5000000000"},
+     NULL},
+    {"Warc=1\r\nWarcMaxSize=1", {"--warc", "--warc-max-size", "1"}, NULL},
+    {"Warc=1\r\nWarcMaxSize=9223372036854775808",
+     {"--warc"},
+     "--warc-max-size"},
+    {"WarcCdx=1\r\nWarcMaxSize=5000", {NULL}, "--warc-max-size"},
 };
 
-/* Do the HTTraQt keys each add their words, and nothing else? */
+/* Does each row's key add its words to the empty profile's argv, and nothing
+   else? */
 static int wp_qt_keys(void) {
   const size_t base = sizeof(wp_empty_argv) / sizeof(char *) - 1;
   size_t i;

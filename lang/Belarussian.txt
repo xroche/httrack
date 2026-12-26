@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Захоўваць пашырэнне кожнага файла такім, якім яго называе сайт, замест таго каб змяняць яго паводле тыпу, які дасылае сервер. Уключыце гэта, калі копія павінна мець тыя ж імёны файлаў, што і сайт.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Запісваць спіс запампаваных файлаў (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Запісваць па адным радку для кожнага запампаванага файла з яго адрасам, месцам захавання, памерам і кантрольнай сумай, каб скрыпт мог праверыць або апрацаваць копію.
 Write a list of the refused links (hts-events.jsonl)
 Запісваць спіс адхіленых спасылак (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Запісваць па адным радку для кожнай спасылкі, па якой люстэрка не перайшло, з прычынай, каб вы маглі даведацца, чаму старонкі няма ў копіі.
 Wait for each file's type:
 Чакаць тып кожнага файла:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Не, угадваць па адрасе\nТак (па змаўчанні)\nТак, і пры абнаўленні
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Чакаць, пакуль сервер паведаміць, што гэта за файл, перш чым даць яму імя, каб старонкі атрымлівалі правільнае пашырэнне. Чаканне і пры абнаўленні павольнейшае, але выяўляе файл, тып якога змяніўся.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Недаступна пры структуры, зададзенай карыстальнікам, DOS-імёнах (8+3) або імёнах ISO9660, аўтаномных старонках, архіве MHT або калі «Чакаць тып кожнага файла» мае значэнне «Не».
 Not available with self-contained pages.
 Недаступна, калі ўключаны аўтаномныя старонкі.

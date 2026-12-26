@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Behåll varje fils filändelse som webbplatsen anger den, i stället för att ändra den efter typen som servern skickar. Slå på det när kopian måste använda samma filnamn som webbplatsen.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Skriv en lista över hämtade filer (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Skriv en rad för varje hämtad fil, med dess adress, var den sparades, dess storlek och dess kontrollsumma, så att ett skript kan kontrollera eller bearbeta kopian.
 Write a list of the refused links (hts-events.jsonl)
 Skriv en lista över avvisade länkar (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Skriv en rad för varje länk som kopieringen inte följde, med orsaken, så att du kan ta reda på varför en sida saknas i kopian.
 Wait for each file's type:
 Vänta på varje fils typ:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Nej, gissa den från adressen\nJa (standard)\nJa, även vid uppdateringar
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Vänta tills servern anger vad varje fil är innan den får ett namn, så att sidorna får rätt filändelse. Att vänta även vid uppdateringar är långsammare, men det upptäcker en fil vars typ har ändrats.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Inte tillgängligt med användardefinierad struktur, DOS-namn (8+3) eller ISO9660-namn, fristående sidor eller ett MHT-arkiv, eller när ”Vänta på varje fils typ” står på ”Nej”.
 Not available with self-contained pages.
 Inte tillgängligt med fristående sidor.

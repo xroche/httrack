@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Behold endelsen til hver fil slik nettstedet navngir den, i stedet for å endre den etter typen serveren sender. Slå det på når kopien må bruke de samme filnavnene som nettstedet.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Skriv en liste over nedlastede filer (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Skriv én linje for hver nedlastede fil, med adressen, hvor den ble lagret, størrelsen og kontrollsummen, slik at et skript kan kontrollere eller behandle kopien.
 Write a list of the refused links (hts-events.jsonl)
 Skriv en liste over avviste linker (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Skriv én linje for hver link kopieringen ikke fulgte, med årsaken, slik at du kan finne ut hvorfor en side mangler i kopien.
 Wait for each file's type:
 Vent på typen til hver fil:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Nei, gjett den ut fra adressen\nJa (standard)\nJa, også under oppdateringer
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Vent til serveren oppgir hva hver fil er før den får navn, slik at sidene får riktig endelse. Å vente også under oppdateringer er tregere, men fanger opp en fil hvis type har endret seg.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Ikke tilgjengelig med brukerdefinert struktur, DOS-filnavn (8+3) eller ISO9660-filnavn, selvstendige sider eller MHT-arkiv, eller når «Vent på typen til hver fil» står på «Nei».
 Not available with self-contained pages.
 Ikke tilgjengelig med selvstendige sider.

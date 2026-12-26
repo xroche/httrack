@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Zadržati proširenje svake datoteke onako kako ga imenuje mrežno mjesto, umjesto da se mijenja prema vrsti koju šalje poslužitelj. Uključite ovo kada kopija mora koristiti iste nazive datoteka kao mrežno mjesto.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Zapisati popis preuzetih datoteka (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Zapisati po jedan redak za svaku preuzetu datoteku, s njezinom adresom, mjestom spremanja, veličinom i kontrolnim zbrojem, tako da skripta može provjeriti ili obraditi kopiju.
 Write a list of the refused links (hts-events.jsonl)
 Zapisati popis odbijenih poveznica (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Zapisati po jedan redak za svaku poveznicu koju zrcaljenje nije slijedilo, s razlogom, kako biste mogli otkriti zašto neka stranica nedostaje u kopiji.
 Wait for each file's type:
 Čekati vrstu svake datoteke:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ne, pogoditi je iz adrese\nDa (polazno)\nDa, i tijekom dogradnji
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Čekati da poslužitelj javi što je koja datoteka prije nego što joj se dodijeli naziv, tako da stranice dobiju ispravno proširenje. Čekanje i tijekom dogradnji je sporije, ali otkriva datoteku čija se vrsta promijenila.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Nije dostupno uz korisnikom određenu strukturu, nazive sukladno DOS-u (8+3) ili prema ISO9660, samostalne stranice ili arhivu MHT, ni kada je „Čekati vrstu svake datoteke” postavljeno na „Ne”.
 Not available with self-contained pages.
 Nije dostupno uz samostalne stranice.

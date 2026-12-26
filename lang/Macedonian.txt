@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Задржи ја екстензијата на секоја датотека онака како што ја именува сајтот, наместо да се менува според типот што го испраќа серверот. Вклучете ја кога копијата мора да ги користи истите имиња на датотеки како сајтот.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Запиши список на симнатите датотеки (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Запиши по еден ред за секоја симната датотека, со нејзината адреса, местото каде е зачувана, нејзината големина и контролната сума, за скрипта да може да ја провери или обработи копијата.
 Write a list of the refused links (hts-events.jsonl)
 Запиши список на одбиените линкови (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Запиши по еден ред за секој линк што копирањето на сајтот не го следеше, со причината, за да можете да откриете зошто некоја страница недостасува во копијата.
 Wait for each file's type:
 Чекај го типот на секоја датотека:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Не, погоди го од адресата\nДа (default)\nДа, и при update
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Чекај серверот да каже што е секоја датотека пред да ѝ се даде име, за страниците да ја добијат точната екстензија. Чекањето и при update е побавно, но открива датотека чиј тип се променил.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Не е достапно со структура дефинирана од корисникот, DOS имиња (8+3) или ISO 9660 имиња, самостојни страници или MHT архива, ниту кога „Чекај го типот на секоја датотека“ е поставено на „Не“.
 Not available with self-contained pages.
 Не е достапно со самостојни страници.

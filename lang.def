@@ -1069,7 +1069,7 @@ Save pages as folders (clean URLs)
 LANG_CLEANURLSTIP
 Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
 LANG_CLEANURLSBLOCKED
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 LANG_KEEPEXT
 Keep the original file extensions
 LANG_KEEPEXTTIP
@@ -1077,13 +1077,13 @@ Keep each file's extension as the site names it, rather than changing it to matc
 LANG_MANIFEST
 Write a list of the downloaded files (hts-manifest.jsonl)
 LANG_MANIFESTTIP
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 LANG_MANIFESTBLOCKED
 Not available with self-contained pages.
 LANG_EVENTS
 Write a list of the refused links (hts-events.jsonl)
 LANG_EVENTSTIP
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 LANG_TYPECHECK
 Wait for each file's type:
 LANG_TYPECHECKLIST

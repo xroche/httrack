@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Зберігати розширення кожного файлу таким, як його називає сайт, а не змінювати його відповідно до типу, який надсилає сервер. Увімкніть, якщо копія має використовувати ті самі імена файлів, що й сайт.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Записувати список завантажених файлів (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Записувати по одному рядку для кожного завантаженого файлу з його адресою, місцем збереження, розміром і контрольною сумою, щоб скрипт міг перевірити або обробити копію.
 Write a list of the refused links (hts-events.jsonl)
 Записувати список відхилених посилань (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Записувати по одному рядку для кожного посилання, за яким програма не перейшла під час створення дзеркала, із причиною, щоб можна було з'ясувати, чому сторінки бракує в копії.
 Wait for each file's type:
 Чекати на тип кожного файлу:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ні, вгадувати за адресою\nТак (за замовчуванням)\nТак, і під час оновлень
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Чекати, поки сервер повідомить, що являє собою кожен файл, перш ніж дати йому ім'я, щоб сторінки отримали правильне розширення. Очікування і під час оновлень повільніше, але дає змогу помітити файл, тип якого змінився.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Недоступно із заданою користувачем структурою, іменами DOS (8+3) або ISO9660, самостійними сторінками чи архівом MHT, а також коли «Чекати на тип кожного файлу» має значення «Ні».
 Not available with self-contained pages.
 Недоступно, якщо ввімкнено самостійні сторінки.

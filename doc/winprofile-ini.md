@@ -14,7 +14,7 @@ Neither GUI needs the file to run a mirror: the command line the wizard builds i
 
 `key=value`, one per line, CRLF, no `[section]` header despite the extension. The first `=` separates; later ones belong to the value. Lines are capped at 8192 bytes by WebHTTrack and 32000 by WinHTTrack; Android caps nothing.
 
-Neither GUI writes the other's full key set, so a missing key is the normal case rather than an edge: a WebHTTrack save drops `MailIndex`, `AcceptLanguage`, `OtherHeaders` and `DefaultReferer`, and WinHTTrack drops `WarcFile`. **A reader that does not find a key falls back to its own default, which is often not "off" or "zero"**: WinHTTrack defaults `ParseAll`, `Cache`, `Index`, `Log`, `KeepAlive`, `Cookies`, `CheckType` and `Travel` to 1, `FollowRobotsTxt` to 2 and `PrimaryScan` to 3 (the `MyGetProfileInt` defaults in `Read_profile`). Omission happens inside one GUI too: WinHTTrack skips a list key when its combo has no selection (`GetCurSel() != CB_ERR`). Write a key whenever you have a value for it.
+Neither GUI writes the other's full key set, so a missing key is the normal case rather than an edge: a WebHTTrack save drops `MailIndex`, `AcceptLanguage`, `OtherHeaders` and `DefaultReferer`, and WinHTTrack drops `WarcFile`. A WinHTTrack release without the WARC size field also drops `WarcMaxSize`. **A reader that does not find a key falls back to its own default, which is often not "off" or "zero"**: WinHTTrack defaults `ParseAll`, `Cache`, `Index`, `Log`, `KeepAlive`, `Cookies`, `CheckType` and `Travel` to 1, `FollowRobotsTxt` to 2 and `PrimaryScan` to 3 (the `MyGetProfileInt` defaults in `Read_profile`). Omission happens inside one GUI too: WinHTTrack skips a list key when its combo has no selection (`GetCurSel() != CB_ERR`). Write a key whenever you have a value for it.
 
 Two more divergences, both older than this document:
 
@@ -92,7 +92,8 @@ set, because the engine refuses a size it cannot scan. `Sitemap` also composes
 differently from the other two, since `htscore.c` ORs `opt->sitemap` with
 `sitemap_url`: WinHTTrack emits `--sitemap-url` instead of `--sitemap` where
 WebHTTrack and Android emit both. Read the column as a gate and nothing more.
-WinHTTrack does not read `WarcFile`. A custom archive name
+WinHTTrack does not read `WarcFile`, and a release without the WARC size field
+does not read `WarcMaxSize` either. A custom archive name
 therefore survives a round trip through it on disk, while a mirror run from it
 writes an auto-named archive.
 
@@ -163,8 +164,8 @@ writes them, and the engine call reads them:
   certificates (Windows), rather than run a mirror that trusts any
   certificate.
 
-The `win,qt` rows below are newer than WinHTTrack's original mapping, and the
-engine call reads them:
+These keys are newer than WinHTTrack's original mapping, and the engine call
+reads them:
 
 - `CleanUrls`, `KeepExtension`, `Manifest` and `Events` are checkboxes with the
   flags in the table: `--clean-urls`, `-%t`, `--manifest` and `--events`.
@@ -175,9 +176,11 @@ engine call reads them:
   `Warc` is 1 and the value is a whole number above 0. A value with a suffix
   such as `10M` sends nothing, because the engine takes bytes alone.
 
-The engine refuses `--clean-urls` with a custom structure, short names,
-`--single-file`, `--mime-html` or `-%N0`, and `--manifest` with
-`--single-file`. The engine call sends both anyway, so a GUI greys these out.
+The engine refuses `--clean-urls` with a preset structure other than the
+site's own, short names, `--single-file`, `--mime-html` or `-%N0`, and
+`--manifest` with `--single-file`. A user-defined `-N "..."` structure is
+accepted. The engine call sends both flags of such a pair, so the GUI must grey
+one out.
 
 `--filterlist` has no key. It reads every word of a local file named by the
 profile as a URL or a scan rule. That skips the checks on `WildCardFilters`.

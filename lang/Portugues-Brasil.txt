@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Manter a extensão de cada arquivo como o site a nomeia, em vez de alterá-la para corresponder ao tipo enviado pelo servidor. Ative quando a cópia precisar usar os mesmos nomes de arquivo do site.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Gravar uma lista dos arquivos baixados (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Gravar uma linha para cada arquivo baixado, com seu endereço, onde foi salvo, seu tamanho e sua soma de verificação, para que um script possa verificar ou processar a cópia.
 Write a list of the refused links (hts-events.jsonl)
 Gravar uma lista dos links recusados (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Gravar uma linha para cada link que o espelhamento não seguiu, com o motivo, para que você possa descobrir por que uma página está faltando na cópia.
 Wait for each file's type:
 Aguardar o tipo de cada arquivo:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Não, deduzir pelo endereço\nSim (padrão)\nSim, também durante atualizações
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Aguardar que o servidor informe o que é cada arquivo antes de nomeá-lo, para que as páginas recebam a extensão correta. Aguardar também durante as atualizações é mais lento, mas detecta um arquivo cujo tipo mudou.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Indisponível com estrutura definida pelo usuário, nomes DOS (8+3) ou ISO9660, páginas autônomas ou arquivo MHT, ou com “Aguardar o tipo de cada arquivo” em “Não”.
 Not available with self-contained pages.
 Indisponível com páginas autônomas.

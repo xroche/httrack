@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Ohrani končnico vsake datoteke, kot jo poimenuje spletno mesto, namesto da bi jo spremenil glede na tip, ki ga pošlje strežnik. Vklopite, kadar mora kopija uporabljati enaka imena datotek kot spletno mesto.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Zapiši seznam prenesenih datotek (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Zapiši eno vrstico za vsako preneseno datoteko z njenim naslovom, mestom shranjevanja, velikostjo in kontrolno vsoto, da lahko skript preveri ali obdela kopijo.
 Write a list of the refused links (hts-events.jsonl)
 Zapiši seznam zavrnjenih povezav (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Zapiši eno vrstico za vsako povezavo, ki ji zrcaljenje ni sledilo, z razlogom, da lahko ugotovite, zakaj v kopiji manjka stran.
 Wait for each file's type:
 Počakaj na tip vsake datoteke:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ne, ugani ga iz naslova\nDa (privzeto)\nDa, tudi med nadgradnjami
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Počakaj, da strežnik sporoči, kaj je posamezna datoteka, preden se ji določi ime, da strani dobijo pravilno končnico. Čakanje tudi med nadgradnjami je počasnejše, vendar zazna datoteko, katere tip se je spremenil.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Ni na voljo z uporabniško določeno strukturo, imeni DOS (8+3) ali ISO9660, samostojnimi stranmi ali arhivom MHT, niti ko je »Počakaj na tip vsake datoteke« nastavljeno na »Ne«.
 Not available with self-contained pages.
 Ni na voljo s samostojnimi stranmi.

@@ -1418,11 +1418,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Ponechat příponu každého souboru tak, jak ji pojmenoval web, místo její změny podle typu, který posílá server. Zapni to, když kopie musí používat stejné názvy souborů jako web.
 Write a list of the downloaded files (hts-manifest.jsonl)
 Zapsat seznam stažených souborů (hts-manifest.jsonl)
-Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
 Zapsat jeden řádek pro každý stažený soubor s jeho adresou, místem uložení, velikostí a kontrolním součtem, aby skript mohl kopii zkontrolovat nebo zpracovat.
 Write a list of the refused links (hts-events.jsonl)
 Zapsat seznam odmítnutých odkazů (hts-events.jsonl)
-Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
 Zapsat jeden řádek pro každý odkaz, který stahování nenásledovalo, s důvodem, aby šlo zjistit, proč v kopii chybí nějaká stránka.
 Wait for each file's type:
 Čekat na typ každého souboru:
@@ -1430,7 +1430,7 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ne, odhadnout ho z adresy\nAno (výchozí)\nAno, i při aktualizacích
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Počkat, až server sdělí, co je každý soubor zač, před jeho pojmenováním, aby stránky dostaly správnou příponu. Čekání i při aktualizacích je pomalejší, ale zachytí soubor, jehož typ se změnil.
-Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
 Není k dispozici s uživatelsky definovanou strukturou, jmény souborů v DOS (8+3) nebo názvy ISO9660, samostatnými stránkami nebo archivem MHT, ani když je „Čekat na typ každého souboru“ nastaveno na „Ne“.
 Not available with self-contained pages.
 Není k dispozici se samostatnými stránkami.
