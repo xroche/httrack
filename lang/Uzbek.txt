@@ -179,7 +179,7 @@ HTML fayli analizlanmoqda (havolalar tekshirilmoqda)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 To’xtatildi (davom etish uchun [Ko’zgu]ni/[Ko’chirishni to’xtatib turish]ni tanlang)
 Finishing pending transfers - Select [Cancel] to stop now!
-Qolgan ko’chirishlar tugatilmoqda - [Bekor qilmoq]ni bosing!
+Qolgan ko’chirishlar tugatilmoqda - to’xtatish uchun [Bekor qilmoq]ni bosing!
 scanning
 tekshirilmoqda
 Waiting for scheduled time..
@@ -675,7 +675,7 @@ Sayt ko’zgusini yaratish
 Mirror domain
 Domen ko’zgusini yaratish
 Ignore all
-Hammasini o’tkaz
+Barini o’tkaz
 Wizard query
 Yaratuvchi savoli
 NO
