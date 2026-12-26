@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# Drives -#test=cookielong: a long cookies.txt loads in linear time.
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+selftest_queue "cookielong: OK" cookielong "$dir"
+selftest_run_queued

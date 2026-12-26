@@ -97,7 +97,7 @@ someweb\r\nFindet Links wie www.someweb.com/.., www.test.abc/fromsomeweb/index.h
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
 www.test.com/test/someweb.html\r\nFindet nur die Datei 'www.test.com/test/someweb.html'. Bitte beachten: Der Pfad muss vollständig angegeben werden (URL und Pfadangabe).
 All links will match
-Alle Verknüpfungen sind eingeschlossen
+Findet alle Verknüpfungen
 Add exclusion filter
 Ausschlussfilter hinzufügen
 Add inclusion filter
@@ -149,7 +149,7 @@ Hinweisprotokoll
 Warning/Errors log file
 Fehler/Hinweise
 Unable to initialize the OLE system
-OLE System kann nicht gestartet werden
+OLE-System kann nicht gestartet werden
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 WinHTTrack kann im angegebenen Ordner keine unterbrochene Site-Kopie finden!
 Could not connect to provider
@@ -169,17 +169,17 @@ Fehler
 Receiving files..
 Empfang der Dateien...
 Parsing HTML file..
-Analysieren der HTML Datei...
+Analysieren der HTML-Datei...
 Purging files..
 Dateien löschen...
 Loading cache in progress..
 Zwischenspeicher wird geladen...
 Parsing HTML file (testing links)..
-Analysieren der HTML Datei (Links testen)...
+Analysieren der HTML-Datei (Links testen)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Pause - fortfahren mit Menübefehl [Site-Kopie]/[Übertragung anhalten]
 Finishing pending transfers - Select [Cancel] to stop now!
-Laufende Ubertragungen werden abgeschlossen - Sofortiger Stopp mit [Abbrechen]
+Laufende Übertragungen werden abgeschlossen - Sofortiger Stopp mit [Abbrechen]
 scanning
 scannen
 Waiting for scheduled time..
@@ -207,7 +207,7 @@ Kopiervorgang abgeschlossen.\n'Beenden' beendet WinHTTrack.\nIn den Protokolldat
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Der Kopiervorgang wurde vorzeitig beendet.\nDie bereits heruntergeladenen Dateien bleiben erhalten.\nPrüfen Sie bei Bedarf die Protokolldateien.\n\nDanke, dass Sie WinHTTrack benutzt haben!
 \n\nTip: Click [View log file] to see warning or error messages
-\r\n\n\nTipp: Ein Klick auf [Protokoll zeigen] zeigt Warnungen und Fehlermeldungen an
+\r\n\n\nTipp: Ein Klick auf [Protokolldateien anzeigen] zeigt Warnungen und Fehlermeldungen an
 Do you really want to quit WinHTTrack Website Copier?
 WinHTTrack Website Copier beenden?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -227,7 +227,7 @@ Protokollordner
 Path
 Pfad
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Link-Listen-Modus -\n\nBitte in das URL-Feld die Adressen der Seiten eintragen, deren Verknüpfungen aufgelistet werden sollen.
+- Link-Listen-Modus -\n\nBitte in das URL-Feld die Adressen der Seiten eintragen, deren Verknüpfungen kopiert werden sollen.
 New project / Import?
 Neues Projekt / Importieren?
 Choose criterion
@@ -349,7 +349,7 @@ Fehler:
 In progress:
 In Bearbeitung:
 Get non-HTML files linked from a page, even on other sites
-Externe Verknüpfungen durchsuchen
+Verknüpfte Nicht-HTML-Dateien laden, auch von anderen Websites
 Test all links in pages
 Alle Verknüpfungen prüfen
 Try to ferret out all links
@@ -449,7 +449,7 @@ Alle Dateien in Zwischenspeicher schreiben, nicht nur HTML-Dateien
 Log file type (if generated)
 Dateityp des Protokolls (falls generiert)
 Maximum mirroring depth from root address
-Maximale Suchtiefe ab der erste Adresse
+Maximale Suchtiefe ab der ersten Adresse
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
 Maximale Suchtiefe für externe/verbotene Adressen. (Standard ist 0, also keine externe Suche.)
 Create a debugging file
@@ -501,7 +501,7 @@ Suchmethode
 Global travel mode
 Globale Suchmethode
 These options should be modified only exceptionally
-Normalerweise solten diese Einstellungen nicht geändert werden.
+Normalerweise sollten diese Einstellungen nicht geändert werden.
 Activate Debugging Mode (winhttrack.log)
 HTTP-Header protokollieren (hts-ioinfo.txt)
 Rewrite links: internal / external
@@ -759,7 +759,7 @@ Speichern &unter...
 User-defined structure
 Benutzerdefinierte Struktur
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tName der Datei ohne Dateityp (Bsp: Bild)\r\n%N\tName der Datei, mit Dateityp (Bsp: Bild.gif)\r\n%t\tDateityp (Bsp: gif)\r\n%p\tPfad [ohne letzten /] (Bsp: /Bilder)\r\n%h\tDomainname (Bsp: www.someweb.com)\r\n%M\tURL MD5 (128 Bits, 32 ASCII-Bytes)\r\n%Q\tAbfragetext MD5 (128 Bits, 32 ASCII-Bytes)\r\n%q\tKurzer Abfragetext MD5 (16 Bits, 4 ASCII-Bytes)\r\n\r\n%s?\tKurzname DOS(ex: %sN)
+%n\tName der Datei ohne Dateityp (Bsp: Bild)\r\n%N\tName der Datei, mit Dateityp (Bsp: Bild.gif)\r\n%t\tDateityp (Bsp: gif)\r\n%p\tPfad [ohne letzten /] (Bsp: /Bilder)\r\n%h\tDomainname (Bsp: www.someweb.com)\r\n%M\tURL MD5 (128 Bits, 32 ASCII-Bytes)\r\n%Q\tAbfragetext MD5 (128 Bits, 32 ASCII-Bytes)\r\n%q\tKurzer Abfragetext MD5 (16 Bits, 4 ASCII-Bytes)\r\n\r\n%s?\tKurzname DOS (Bsp: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Beispiel:\t%h%p/%n%q.%t\n->\t\tc:\\Spiegelung\\www.someweb.com\\Bilder\\Bild.gif
 Proxy settings
@@ -897,7 +897,7 @@ Willkommen beim WinHTTrack Website Copier!\n\nBitte auf WEITER klicken,\n\n- um 
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Dateityp:\nDateiname enthält:\nDiese Datei:\nPfadname enthält:\nDieser Pfad:\nLinks zu dieser Domain:\nDomainname enthält:\nLinks zu diesem Server:\nLink enthält:\nDieser Link:\nALLE LINKS
 Show all\nHide debug\nHide infos\nHide debug and infos
-Alles zeigen\nInfos für Fehlersuche speichern\nAllgemeine Hinweise speichern\nFehler und Hinweise speichern
+Alles zeigen\nInfos für Fehlersuche ausblenden\nAllgemeine Hinweise ausblenden\nFehlersuche und Hinweise ausblenden
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Site-Struktur (Standard)\nHtml in web/, Bilder und anderes in web/images/\nHtml in web/html, Bilder und anderes in web/images\nHtml in web/, Bilder und anderes in web/\nHtml in web/, Bilder und anderes in web/xxx, mit xxx wie Dateityp\nHtml in web/html, Bilder und anderes in web/xxx\nSite-Struktur, ohne www.domain.xxx/\nHtml in site_name/, Bilder und anderes in site_name/images/\nHtml in site_name/html, Bilder und anderes in site_name/images\nHtml in site_name/, Bilder und anderes in site_name/\nHtml in site_name/, Bilder und anderes in site_name/xxx\nHtml in site_name/html, Bilder und anderes in site_name/xxx\nAlle Dateien in web/, mit Zufallsnamen (Spielerei!)\nAlle Dateien in site_name/, mit Zufallsnamen (Spielerei!)\nBenutzerdefinierte Struktur...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
@@ -915,7 +915,7 @@ Normal\nErweitert\nFehlersuche
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Automatische Web-Site-Kopie\nWeb-Site-Kopie mit Rückfrage\nSpezielle Dateien laden\nZu allen Links verzweigen (Kopie mehrerer Sites)\nLinks auf den Seiten testen (Lesezeichen prüfen)\n* Unterbrochenen Kopiervorgang fortsetzen\n* Vorhandene Kopie aktualisieren
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Relative URL / Absolute URL (Standard)\nAbsolute URL / Absolute URL\nAbsolute URL / Absolute URL\nUnveränderte URL / Unveränderte URL
+Relative URL / Absolute URL (Standard)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nUnveränderte URL / Unveränderte URL
 Open Source offline browser
 Open source Offline-Browser
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -923,7 +923,7 @@ Webseiten-Kopierer/Offline-Browser. Kopien kompletter Internetangebote auf dem e
 httrack, winhttrack, webhttrack, offline browser
 httrack, winhttrack, webhttrack, Offline-Browser
 URL list (.txt)
-URL Liste (.txt)
+URL-Liste (.txt)
 Previous
 Zurück
 Next
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 WARC-Archiv, CDXJ-Index und die kopierten Seiten in einer einzigen WACZ-Datei bündeln. Setzt das WARC-Archiv voraus und schreibt immer den CDXJ-Index.
 WARC segment size limit:
 Maximale Größe eines WARC-Segments:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Ein neues WARC-Segment beginnen, sobald das aktuelle diese Anzahl Bytes überschreitet; leer lassen oder 0 für eine einzige Datei.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Eine neue WARC-Datei beginnen, sobald die aktuelle diese Anzahl Bytes erreicht, damit jede Datei klein genug bleibt, um sie leicht zu kopieren oder hochzuladen. Leer lassen oder 0 eingeben, damit es bei einer einzigen Datei bleibt.
 Host aliases:
 Host-Aliase (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1173,7 +1173,7 @@ Fortschritt
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 Beispiel:\t%h%p/%n%q.%t\n->\t\t%HOME%/Spiegelung/www.someweb.com/Bilder/Bild.gif
 URL list (*.txt)
-URL Liste (*.txt)
+URL-Liste (*.txt)
 Wrong URL(s)!
 Ungültige URL(s)!
 How You can thank a developer:
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 Diese Textdatei mit Adressenliste verweist noch auf die entfernte Anmeldung, daher hält die nächste Kopie an, bis Sie das Suffix "#httrack-bundle=" daraus entfernen:\n\n%1
 Spider:
 Crawler:
+Save pages as folders (clean URLs)
+Seiten als Ordner speichern (saubere URLs)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Jede Seite als Ordner mit einer index.html speichern, damit die Kopie die Adressen der Website behält, wenn ein Webserver sie ausliefert.
+Keep the original file extensions
+Ursprüngliche Dateiendungen beibehalten
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Die Endung jeder Datei so beibehalten, wie die Website sie benennt, statt sie an den vom Server gesendeten Typ anzupassen. Aktivieren Sie dies, wenn die Kopie dieselben Dateinamen wie die Website verwenden muss.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Liste der heruntergeladenen Dateien schreiben (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Für jede heruntergeladene Datei eine Zeile mit Adresse, lokalem Pfad, Größe und Prüfsumme schreiben, damit ein Skript die Kopie prüfen kann.
+Write a list of the refused links (hts-events.jsonl)
+Liste der abgelehnten Links schreiben (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Für jeden Link, dem der Kopiervorgang nicht gefolgt ist, eine Zeile mit dem Grund schreiben. So finden Sie heraus, warum eine Seite fehlt.
+Wait for each file's type:
+Auf den Typ jeder Datei warten:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nein, aus der Adresse erraten\nJa (Standard)\nJa, auch bei Aktualisierungen
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Warten, bis der Server meldet, was jede Datei ist, bevor sie benannt wird, damit Seiten die richtige Endung erhalten. Auch bei Aktualisierungen zu warten ist langsamer, erkennt aber eine Datei, deren Typ sich geändert hat.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Nur mit der Site-Struktur oder einer benutzerdefinierten Struktur verfügbar. Nicht verfügbar bei DOS-Namen (8+3) oder ISO9660-Namen, eigenständigen Seiten, einem MHT-Archiv oder ohne Warten auf den Typ jeder Datei.
+Not available with self-contained pages.
+Nicht verfügbar bei eigenständigen Seiten.
+HTTrack ignores these project settings:
+HTTrack ignoriert diese Projekteinstellungen:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Der Kopiervorgang wurde nicht gestartet, weil das Feld Filterregeln Wörter enthält, die HTTraQt nicht an die Engine weitergibt:\n\n%1\n\nEntfernen Sie diese Wörter und versuchen Sie es erneut.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Geben Sie höchstens 1023 Byte an Host-Aliasen ein. Ein Buchstabe mit Akzent oder Umlaut belegt zwei Byte.

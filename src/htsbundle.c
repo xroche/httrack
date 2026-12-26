@@ -1060,6 +1060,8 @@ void hts_bundle_start_url(httrackp *opt, const char *adr, hts_buf url) {
   if (b == NULL || TypedArraySize(b->start_urls) == 0)
     return;
   start = hts_typed_url_start(TypedArrayNth(b->start_urls, 0));
+  if (*start == '\0')
+    return;
   hts_buf_printf_clip(url, "%s%s", login_start(start) == start ? "http://" : "",
                       hts_url_drop_login(HTS_BUF(bare), start, HTS_URL_TYPED));
 }

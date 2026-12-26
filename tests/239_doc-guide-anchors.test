@@ -2,7 +2,8 @@
 #
 # httrack-android deep-links these ids as "guide.html#droid/<id>", and an
 # installed release outlives its engine pin. tools/doc-links.py resolves the
-# links the doc set itself carries; nothing else pins this set.
+# links the doc set itself carries; nothing else pins this set. The opt-* ids
+# at the end pin the new options' sections, so a rename fails here.
 
 set -euo pipefail
 
@@ -17,8 +18,8 @@ test -r "${guide}" || {
 # The table of contents repeats every heading, so only <main> holds real anchors.
 main=$(awk '/<main[ >]/ { inmain = 1 } inmain { print } /<\/main>/ { inmain = 0 }' "${guide}")
 
-check() { # check <anchor>: present once, and reachable on Android
-    local hits tag platforms
+check() { # check <anchor> [platform]: present once, and visible there (droid)
+    local hits tag platforms want="${2:-droid}"
     hits=$(grep -o "id=\"$1\"" <<<"${main}" | wc -l || true)
     test "${hits}" -eq 1 || {
         echo "FAIL: ${hits} elements inside <main> carry id=\"$1\", want 1" >&2
@@ -30,9 +31,9 @@ check() { # check <anchor>: present once, and reachable on Android
     # win-only element scrolls nowhere.
     if test -n "${platforms}"; then
         case " ${platforms} " in
-        *" droid "*) ;;
+        *" ${want} "*) ;;
         *)
-            echo "FAIL: id=\"$1\" sits on a data-for=\"${platforms}\" element, hidden from droid" >&2
+            echo "FAIL: id=\"$1\" sits on a data-for=\"${platforms}\" element, hidden from ${want}" >&2
             return 1
             ;;
         esac
@@ -53,4 +54,12 @@ for anchor in droid-first-launch step-start step-project step-address options \
 done
 test "${fail}" -eq 0 || exit 1
 
-echo "guide anchors: the nine Android help targets are present and droid-visible"
+for anchor in opt-clean-urls opt-keep-extension opt-warc-max-size opt-manifest \
+    opt-events opt-type-check; do
+    for platform in win qt; do
+        check "${anchor}" "${platform}" || fail=1
+    done
+done
+test "${fail}" -eq 0 || exit 1
+
+echo "guide anchors: the Android and new option help targets are present and visible"

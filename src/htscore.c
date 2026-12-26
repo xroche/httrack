@@ -1731,6 +1731,15 @@ hts_boolean hts_purge_deletes(const httrackp *opt) {
   return opt->delete_old && !opt->links_unqueued && saves_all_types(opt);
 }
 
+/* Would the engine refuse to save a page as rel, a path under path_html? */
+static hts_boolean engine_reserved_path(const char *rel) {
+  char BIGSTK esc[HTS_URLMAXSIZE * 2 + 2];
+
+  strcpybuff(esc, rel);
+  url_savename_escape_reserved(HTS_BUF(esc));
+  return strcmp(esc, rel) != 0 ? HTS_TRUE : HTS_FALSE;
+}
+
 /* --changes and --purge-old: compare old.lst with new.lst, report the files
    this run dropped, and with --purge-old delete them. */
 static void mirror_purge_old(httrackp *opt) {
@@ -1770,6 +1779,9 @@ static void mirror_purge_old(httrackp *opt) {
 
       for (pos = 0; pos < (size_t) old_sz;) {
         if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
+          continue;
+        /* an older mirror's page there is now a login bundle or the cache */
+        if (engine_reserved_path(file + root))
           continue;
         if (!strstr(new_lst, line)) { // not found in the new list?
           if (fexist_utf8(file)) {    // still on disk

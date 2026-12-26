@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><title>ES module specifiers</title></head><body>
+<script type="module" src="app.js"></script>
+<script type="module">import "/esm/inl.js";</script>
+<script type="text/x-template"><p>Photo from "/esm/same.js"
+</p></script>
+<script type="text/x-template"><style>@import "/esm/t.css";</style></script>
+<style>p{background:import("/esm/bg.png")}</style>
+</body></html>

@@ -190,10 +190,10 @@ for ((round = 1; round <= rounds; round++)); do
 done
 ok "the lock serialises ${workers} holders, ${rounds} rounds"
 
-# A holder killed outright leaves a lock only it may remove. Every waiter must
-# refuse and name the file, and the lock must stay.
+# A holder killed outright leaves its lock behind. The waiters must take it over
+# one at a time, and leave no lock and no takeover directory.
 for ((round = 1; round <= rounds; round++)); do
-    rm -f "${BARRIER}" "${work}/stale.log"
+    rm -f "${BARRIER}"
     : >"${SECTIONS}"
     touch "${BARRIER}"
     USE_LOCK=1 HOLD=1 bash "${worker}" &
@@ -205,24 +205,22 @@ for ((round = 1; round <= rounds; round++)); do
     done
     kill -9 "${corpse}" 2>/dev/null || true
     wait "${corpse}" 2>/dev/null || true
+    : >"${SECTIONS}"
     pids=()
     for ((i = 0; i < workers; i++)); do
-        USE_LOCK=1 INSTALL_LOCK_STALE=1 bash "${worker}" 2>>"${work}/stale.log" &
+        USE_LOCK=1 bash "${worker}" &
         pids+=($!)
     done
     for p in "${pids[@]}"; do
-        wait "${p}" && fail "round ${round}: a waiter took the lock a killed holder left"
+        wait "${p}" || fail "round ${round}: a waiter could not take over a killed holder's lock"
     done
-    test "$(lines_of "${SECTIONS}")" -eq 1 ||
-        fail "round ${round}: a waiter ran its section anyway: $(tr '\n' ' ' <"${SECTIONS}")"
-    install_lock_read_pid "${INSTALL_LOCK}"
-    test "${INSTALL_LOCK_PID}" = "${corpse}" ||
-        fail "round ${round}: the stale lock was removed, pid is now [${INSTALL_LOCK_PID}]"
-    grep -q "${INSTALL_LOCK}" "${work}/stale.log" ||
-        fail "round ${round}: the refusal does not name the file to remove"
-    rm -f "${INSTALL_LOCK}"
+    test "$(lines_of "${SECTIONS}")" -eq $((workers * 2)) ||
+        fail "round ${round}: wanted $((workers * 2)) section lines, got $(lines_of "${SECTIONS}")"
+    serialised || fail "round ${round}: two waiters took the stale lock: $(tr '\n' ' ' <"${SECTIONS}")"
+    test ! -e "${INSTALL_LOCK}" || fail "round ${round}: the lock was left behind"
+    test ! -e "${INSTALL_LOCK}.takeover" || fail "round ${round}: the takeover directory was left behind"
 done
-ok "a lock left by a killed holder is refused and named, never taken, ${rounds} rounds"
+ok "${workers} waiters take over a killed holder's lock one at a time, ${rounds} rounds"
 
 # A live holder is never evicted: past the deadline the waiter fails the run rather
 # than install alongside it.

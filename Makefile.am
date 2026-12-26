@@ -54,6 +54,7 @@ dist-hook:
 # The suite's staged installs serialise on this; a killed holder leaves it behind.
 clean-local:
 	-rm -f $(builddir)/.install-lock
+	-rm -rf $(builddir)/.install-lock.takeover
 
 # Build the signed Debian packages from a clean source export. Pass the signing
 # key and other options through DEB_FLAGS, e.g.:

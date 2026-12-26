@@ -132,7 +132,7 @@ void url_savename_addstr(hts_buf d, const char *s);
    save.size counts the NUL. A full buffer gets co_.txt, and nothing aborts. */
 void url_savename_escape_reserved(hts_buf save);
 /* Return where to put '_' in c so that it stops naming an engine file of the
-   project folder (hts-*, cookies.txt, httrackrc, a plugin), or 0. */
+   project folder (hts-*, *.hts, cookies.txt, httrackrc, a plugin), or 0. */
 size_t hts_engine_name_len(const char *c);
 /* Append sep+s to d whole, cutting d's tail (never inside a UTF-8 character)
    for room, so the suffix always survives; nothing happens if it alone fills

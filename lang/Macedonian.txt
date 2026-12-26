@@ -61,17 +61,17 @@ Add
 Scan Rules
 Scan филтри
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Користете џокери за да додадете/избришете URL или линкови. Можете да ставите повеќе scan стрингови на истата линија. \nКористете прази места за одвојување.\n\nПример:  +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi\r\n
+Користете џокери за да додадете/исклучите URL или линкови.\nМожете да ставите повеќе scan стрингови на истата линија. \nКористете празни места за одвојување.\n\nПример:  +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
-Избришете ги линковите
+Исклучете ги линковите
 Include link(s)
 Додадете линкови
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Совет: За да ги имате додадено сите GIF датотеки, користете нешто како +www.некојвеб.com/*.gif. \n(+*.gif / -*.gif ќе ги додаде/избрише СИТЕ GIF-ови од СИТЕ сајтови)
+Совет: За да ги имате додадено сите GIF датотеки, користете нешто како +www.некојвеб.com/*.gif. \n(+*.gif / -*.gif ќе ги додаде/исклучи СИТЕ GIF-ови од СИТЕ сајтови)
 Save prefs
 Зачувај ги преференците
 Matching links will be excluded:
-Истите линкови ќе бидат избришани:
+Истите линкови ќе бидат исклучени:
 Matching links will be included:
 Истите линкови ќе бидат додадени:
 Example:
@@ -79,7 +79,7 @@ Example:
 gif\r\nWill match all GIF files
 gif\r\nЌе ги најде сите GIF датотеки
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
-blue\r\nЌе ги најде сите датотеки кои содржат 'blue'суб-стринг како на пример 'bluesky-small.jpeg'
+blue\r\nЌе ги најде сите датотеки кои содржат 'blue' суб-стринг како на пример 'bluesky-small.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
 bigfile.mov\r\nЌе ја најде датотеката 'bigfile.mov', но не и 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
@@ -95,9 +95,9 @@ www.someweb.com\r\nЌе најде линкови како 'www.someweb.com' (н
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 someweb\r\nЌе ги најде сите линкови од типот на  www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html итн.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nЌе ја најде само  'www.test.com/test/someweb.html датотеката. Запомнете дека морате да го напишете комплетниот path (URL + сајт path)
+www.test.com/test/someweb.html\r\nЌе ја најде само  'www.test.com/test/someweb.html' датотеката. Запомнете дека морате да го напишете комплетниот path (URL + сајт path)
 All links will match
-Сите линкови се дозволени
+Ќе ги најде сите линкови
 Add exclusion filter
 Додади филтер за исклучување
 Add inclusion filter
@@ -151,7 +151,7 @@ Log датотека за предупредувања и грешки
 Unable to initialize the OLE system
 Не може да се иницијализира OLE системот
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-WinHTTrack не може да најде ниедна прекината download keш датотека во бараниот фолдер
+WinHTTrack не може да најде ниедна прекината download кеш датотека во бараниот фолдер
 Could not connect to provider
 Не може да се поврзе со провајдерот
 receive
@@ -177,7 +177,7 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 Анализирање на HTML датотеките (тестирање на линковите)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Пауза - Изберете [Mirror]/[Паузирање на симнувањето] за продолжување на операцијата
+Пауза - Изберете [Копија на сајтот]/[Пауза на трансферот] за продолжување на операцијата
 Finishing pending transfers - Select [Cancel] to stop now!
 Завршување на трансфери кои чекаат - Изберете [Откажи] за стопирање!
 scanning
@@ -189,7 +189,7 @@ Transferring data..
 Connecting to provider
 Поврзување со провајдерот
 [%d seconds] to go before start of operation
-Остануваат уште [%d seconds] до стартот на операцијата
+Остануваат уште [%d секунди] до стартот на операцијата
 Site mirroring in progress [%s, %s bytes]
 Во тек е копирање на сајтот [%s, %s бајти]
 Site mirroring finished!
@@ -199,35 +199,35 @@ A problem occurred during the mirroring operation\n
 \nDuring:\n
 \nВо тек:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nВиди ја log датотеката доколку е потребно.\n\nКликни ДОБРО за излез од WinHTTrack Website Copier.\n\nБлагодариме за користењето на WinHTTrack!
+\nВиди ја log датотеката доколку е потребно.\n\nКликни ЗАВРШИ за излез од WinHTTrack Website Copier.\n\nБлагодариме за користењето на WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
 Копирањето на сајтот заврши.\nКликни Излез за исклучување на WinHTTrack.\nВиди ги log датотеките за да провериш дали се е в ред.\n\nБлагодариме за користењето на WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-**ГРЕШКА ПРИ КОПИРАЊЕТО**\r\nHTTrack откри дека сегашниот кеш е празен. Ако бил update, претходната копија е повратена.\r\nПричина: првите страници или не можат да бидат пронајдени, или се случиј проблем со конекцијата.\r\n=> Осигурете се дали веб сајтот сеуште постои, и/или проверете ги вашите proxy сетинзи!<=
+**ГРЕШКА ПРИ КОПИРАЊЕТО**\r\nHTTrack откри дека сегашната копија е празна. Ако бил update, претходната копија е повратена.\r\nПричина: првите страници или не можат да бидат пронајдени, или се случи проблем со конекцијата.\r\n=> Осигурете се дали веб сајтот сеуште постои, и/или проверете ги вашите proxy сетинзи!<=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Копирањето на сајтот запре пред крајот.\nВеќе симнатите датотеки се зачувани.\nВиди ги log датотеките ако е потребно.\n\nБлагодариме за користењето на WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-n\nСовет: Кликни [Види ја log датотеката] за да видите пораки за грешки или предупредување
+\n\nСовет: Кликни [Види ги log датотеките] за да видите пораки за грешки или предупредување
 Do you really want to quit WinHTTrack Website Copier?
 Дали навистина сакате да го исклучите WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Начини за копирање на сајтот -\n\nВнесете адреси во URL полето
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
-- Интерактивен wizard начин (прашања) -n\nВнесете адреси во URL полето
+- Интерактивен wizard начин (прашања) -\n\nВнесете адреси во URL полето
 - File Download Mode -\n\nEnter file address(es) in URL box
-- Начин за симнување на датотеки -n\nВнесете ги адресите на датотеките во URL полето
+- Начин за симнување на датотеки -\n\nВнесете ги адресите на датотеките во URL полето
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
-- Начин за тестирање на линкот -n\nВнесете Веб адреси со линкови за тестирање во URL полето
+- Начин за тестирање на линкот -\n\nВнесете Веб адреси со линкови за тестирање во URL полето
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Начин за надградување -n\nПотврдете ги адресите во URL полето, проверете ги параметрите доколку е потребно, потоа кликнете на 'ПОНАТАМУ' копчето
+- Начин за надградување -\n\nПотврдете ги адресите во URL полето, проверете ги параметрите доколку е потребно, потоа кликнете на 'ПОНАТАМУ' копчето
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Начин за продолжување (Прекината опрација) -n\nПотврдете ги адресите во URL полето, проверете ги параметрите доколку е потребно, потоа кликнете на 'ПОНАТАМУ' копчето
+- Начин за продолжување (Прекината операција) -\n\nПотврдете ги адресите во URL полето, проверете ги параметрите доколку е потребно, потоа кликнете на 'ПОНАТАМУ' копчето
 Log files Path
 Path за log датотеките
 Path
 Патека
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Начин за листање на линковите -n\nКористете го URL полето за внесување на адреси или страници кои содржат линкови за копијата.
+- Начин за листање на линковите -\n\nКористете го URL полето за внесување на адреси или страници кои содржат линкови за копијата.
 New project / Import?
 Нов проект/ Импортирај?
 Choose criterion
@@ -271,7 +271,7 @@ Load URL(s) from text file
 WinHTTrack preferences (*.opt)|*.opt||
 WinHTTrack преференци (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
-Текст датотека со листа на адреси (*.txt)|*.txt|
+Текст датотека со листа на адреси (*.txt)|*.txt||
 File not found!
 Датотеката не е пронајдена!
 Do you really want to change the project name/path?
@@ -289,7 +289,7 @@ Action:
 Max Depth
 Максимална длабочина
 Maximum external depth:
-Максимална надворешна длaбочина:
+Максимална надворешна длабочина:
 Filters (refuse/accept links) :
 Филтри (одбиј/прифати ги линковите) :
 Paths
@@ -349,7 +349,7 @@ Errors:
 In progress:
 Во тек:
 Get non-HTML files linked from a page, even on other sites
-Следи ги надворешните линкови
+Земи ги не-HTML датотеките поврзани од страница, дури и на други сајтови
 Test all links in pages
 Тестирај ги сите линкови во страниците
 Try to ferret out all links
@@ -401,7 +401,7 @@ Maximum number of retries on non-fatal errors
 Maximum size for any single HTML file
 Максимална големина за било која единечна HTML датотека
 Maximum size for any single non-HTML file
-Максимална големина за било кој единечна не-HTML датотека
+Максимална големина за било која единечна не-HTML датотека
 Maximum amount of bytes to retrieve from the Web
 Максимално количество на бајти за симнување од Вебот
 Make a pause after downloading this amount of bytes
@@ -457,7 +457,7 @@ Create a debugging file
 Use non-standard requests to get round some server bugs
 Користете не-стандардни молби за да заобиколите некои грешки на серверот
 Use old HTTP/1.0 requests (limits engine power!)
-Користете стари HTML/1.0 молби (ограничена е можноста на програмата)
+Користете стари HTTP/1.0 молби (ограничена е можноста на програмата)
 Attempt to limit retransfers through several tricks (file size test..)
 Обиди се да се ограничат повторните трансфери преку некои трикови (тест на големината на датотеката...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
@@ -489,7 +489,7 @@ Build a mail archive
 Log files
 Log датотеки
 DOS names (8+3)
-DOS имиња (8+3)*/
+DOS имиња (8+3)
 ISO9660 names (CDROM)
 ISO 9660 имиња (CDROM)
 No error pages
@@ -569,7 +569,7 @@ Parse java files
 Store ALL files in cache
 Смести ги СИТЕ датотеки во кешот
 Tolerant requests (for servers)
-Толеранти молби (за сервери)
+Толерантни молби (за сервери)
 Update hack (limit re-transfers)
 Update hack (ограничи ги повторните трансфери)
 URL hacks (join similar URLs)
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Старт
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Ве молиме подесете ги параметрите за конекцијата доколку е потребно,\nпотоа стиснете ДОБРО за почнување на копирањето на сајтот
+Ве молиме подесете ги параметрите за конекцијата доколку е потребно,\nпотоа стиснете ЗАВРШИ за почнување на копирањето на сајтот
 Save settings only, do not launch download now.
 Зачувај ги само сетинзите, не почнувај со симнување сега.
 On hold
@@ -711,9 +711,9 @@ Check program updates...
 &Toolbar
 Toolbar
 &Status Bar
-Statusbar
+&Statusbar
 S&plit
-Раздели
+&Раздели
 File
 Датотека
 Preferences
@@ -783,7 +783,7 @@ Enter proxy login
 Enter proxy password
 Внеси ја proxy лозинката
 Enter project name here
-Внеси го името на пректот овде
+Внеси го името на проектот овде
 Enter saving path here
 Внеси го path-от за зачувување овде
 Select existing project to update
@@ -835,7 +835,7 @@ Use this capture tool for links that can only be accessed through forms or javas
 Choose language according to preference
 Избери јазик
 Catch URL!
-Фати го URL-to!
+Фати го URL-то!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
 Ве молиме подесете ги temporary browser proxy сетинзите на следниве вредности (Copy/Paste Proxy адресата и портата).\nПотоа кликнете на копчето 'submit' во вашата страница во пребарувачот, или пак кликнете на линкот кој сакате да го фатите.
 This will send the desired link from your browser to WinHTTrack.
@@ -893,9 +893,9 @@ Freeze Window
 More information:
 Повеќе информации:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Добродојдовте во WinHTTrack Webiste Copier!\n\nВе молиме кликнете на копчето 'ПОНАТАМУ' за да\n\n- почнете нов проект\n- или продолжите со парцијално симнување
+Добродојдовте во WinHTTrack Website Copier!\n\nВе молиме кликнете на копчето 'ПОНАТАМУ' за да\n\n- почнете нов проект\n- или продолжите со парцијално симнување
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Имиња на датотеки со екстензија:\nИмиња на датотеки кои содржат:\nОва име на датотеката:\nИмиња на фолдери кои содржат:\nИме на овој фолдер:\nЛинкови на овој домен:\nЛинови на домени кои содржат:\nЛинкови од овој хост:\nЛинкови кои содржат:\nОвој линк:\nСИТЕ ЛИНКОВИ
+Имиња на датотеки со екстензија:\nИмиња на датотеки кои содржат:\nОва име на датотеката:\nИмиња на фолдери кои содржат:\nИме на овој фолдер:\nЛинкови на овој домен:\nЛинкови на домени кои содржат:\nЛинкови од овој хост:\nЛинкови кои содржат:\nОвој линк:\nСИТЕ ЛИНКОВИ
 Show all\nHide debug\nHide infos\nHide debug and infos
 Покажи ги сите\nСокриј debug\nСокриј ги информациите\nСокриј debug и информации
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -913,7 +913,7 @@ no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 normal\nextended\ndebug
 нормално\nпроширено\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Симни веб сајтови\nСимни веб сајтови + прашања\nЗеми посебни датотеки\nСимни ги сите сајтови во страници (повеќекратна копија)\nТестирај ги линковите во страниците (bookmark тест)\n*Продолжи го прекинатото симнување\n*Направи update na постоечкото симнувањеEnglish
+Симни веб сајтови\nСимни веб сајтови + прашања\nЗеми посебни датотеки\nСимни ги сите сајтови во страници (повеќекратна копија)\nТестирај ги линковите во страниците (bookmark тест)\n*Продолжи го прекинатото симнување\n*Направи update на постоечкото симнување
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Релативен URI / Апсолутен URL (стандарден)\nАпсолутен URL / Апсолутен URL\nАпсолутен URI / Апсолутен URL\nОригинален URL / Оригинален URL
 Open Source offline browser
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Собери ги WARC архивата, нејзиниот CDXJ индекс и копираните страници во една WACZ датотека. Ја бара WARC архивата и секогаш го запишува CDXJ индексот.
 WARC segment size limit:
 Најголема големина на WARC сегмент:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Започни нов WARC сегмент кога тековниот ќе го надмине овој број бајти; оставете празно или 0 за една датотека.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Започни нова WARC датотека штом тековната ќе го достигне овој број бајти, за секоја датотека да остане доволно мала за лесно копирање или поставување. Оставете празно или 0 за една датотека.
 Host aliases:
 Алијаси на хостот (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 Оваа датотека со листа на адреси сè уште ја наведува отстранетата најава, затоа следното копирање ќе запре додека не го отстраните нејзиниот суфикс "#httrack-bundle=":\n\n%1
 Spider:
 Пајак:
+Save pages as folders (clean URLs)
+Зачувај ги страниците како фолдери (чисти URL-адреси)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Зачувај ја секоја страница како фолдер што содржи index.html, за копијата да ги задржи адресите на сајтот кога ја опслужува веб сервер.
+Keep the original file extensions
+Задржи ги оригиналните екстензии на датотеките
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Задржи ја екстензијата на секоја датотека онака како што ја именува сајтот, наместо да се менува според типот што го испраќа серверот. Вклучете ја кога копијата мора да ги користи истите имиња на датотеки како сајтот.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Запиши список на симнатите датотеки (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Запиши по еден ред за секоја симната датотека, со нејзината адреса, локалната патека, големината и контролната сума, за скрипта да може да ја провери копијата.
+Write a list of the refused links (hts-events.jsonl)
+Запиши список на одбиените линкови (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Запиши по еден ред за секој линк што копирањето на сајтот не го следеше, со причината. Користете го за да откриете зошто недостасува некоја страница.
+Wait for each file's type:
+Чекај го типот на секоја датотека:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Не, погоди го од адресата\nДа (default)\nДа, и при update
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Чекај серверот да каже што е секоја датотека пред да ѝ се даде име, за страниците да ја добијат точната екстензија. Чекањето и при update е побавно, но открива датотека чиј тип се променил.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Достапно само со структурата на сајтот или структура дефинирана од корисникот. Не е достапно со DOS имиња (8+3) или ISO 9660 имиња, самостојни страници, MHT архива ниту без чекање на типот на секоја датотека.
+Not available with self-contained pages.
+Не е достапно со самостојни страници.
+HTTrack ignores these project settings:
+HTTrack ги игнорира овие опции на проектот:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Копирањето на сајтот не започна, бидејќи полето Scan филтри содржи зборови кои HTTraQt не ги предава на јадрото на програмата:\n\n%1\n\nОтстранете ги, па обидете се повторно.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Внесете најмногу 1023 бајти алијаси на хостот. Кирилична буква или буква со акцент зафаќа два бајти.

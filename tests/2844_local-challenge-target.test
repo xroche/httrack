@@ -25,6 +25,10 @@ start other.example -" \
     'b.example/#httrack-bundle=bare' start:https://www.a.example \
     start:b.example start:other.example
 
+# A bundle named by an empty start URL gives the hook a NULL bundle_url.
+printf '%s\n' '# HTTrack bundle 1' 'scope b.example' cookies >"$tmpdir/bare.hts"
+assert_selftest "challengebundle: OK" challengebundle "$dir"
+
 if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
     echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
     exit 77

@@ -51,7 +51,7 @@ Pridať toto pravidlo
 Please enter one or several keyword(s) for the rule
 Vlož jedno alebo niekoľko kľúčových slov pre pravidlo
 Add Scan Rule
-Pridaj previdlo pre vyhľadávanie
+Pridaj pravidlo pre vyhľadávanie
 Criterion
 Kritériá
 String
@@ -67,7 +67,7 @@ Vylúčiť linky
 Include link(s)
 Pridať linky
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: Ak sa majú zaradiť všetky GIFy, použiť napr. *www.stránka.com/.gif.\n(+*.gif /-*.gif bude onsahovať/vylúči vešetky GIFy zo všetkých stránok).
+Tip: Ak sa majú zaradiť všetky GIFy, použiť napr. +www.stránka.com/*.gif.\n(+*.gif /-*.gif bude obsahovať/vylúči všetky GIFy zo všetkých stránok).
 Save prefs
 Uložiť nastavenia
 Matching links will be excluded:
@@ -113,7 +113,7 @@ Potvrdiť kliknutím
 No log files in %s!
 V %s neexistuje protokol!
 No 'index.html' file in %s!
-V %s neexistuje súbor 'index.html !
+V %s neexistuje súbor 'index.html'!
 Click to quit WinHTTrack Website Copier
 Vystúpiť z WinHTTrack Website Copier
 View log files
@@ -125,7 +125,7 @@ Koniec sťahovania
 View log files
 Zobraziť protokoly
 Browse Mirrored Website
-Prezrieť stihnutú stránku
+Prezrieť stiahnutú stránku
 New project...
 Nový projekt ...
 View error and warning reports
@@ -149,9 +149,9 @@ Protokol informácií
 Warning/Errors log file
 Protokol chýb / varovaní
 Unable to initialize the OLE system
-Nedá sa incializovať OLE systém
+Nedá sa inicializovať OLE systém
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-WinHTTrack nenašiel žiaden cache prerušeného súboru v špecifikovanom adresári\r\n
+WinHTTrack nenašiel žiaden cache prerušeného súboru v špecifikovanom adresári
 Could not connect to provider
 Nedá sa spojiť s providerom
 receive
@@ -173,11 +173,11 @@ Analýza HTML súboru...
 Purging files..
 Uvoľnenie súboru
 Loading cache in progress..
-Prebieha napĺňanie chache..
+Prebieha napĺňanie cache..
 Parsing HTML file (testing links)..
 Analýza HTML súboru (testovanie linkov)
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pauza - Pokračovať [Stránka - Kópia]/[Zastaviť kopírovanie]
+Pauza - Pokračovať [Zrkadlo]/[Prestávka kopírovania]
 Finishing pending transfers - Select [Cancel] to stop now!
 Ukončenie prebiehajúcich prenosov - Zvoľ [Zrušiť]!
 scanning
@@ -199,17 +199,17 @@ Počas kopírovania sa vyskytol problém\n
 \nDuring:\n
 \nPočas:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nAk treba, pozrieť protokol.\n\n\r\nKliknutím na KONIEC opustiť WinHTTrack Website Copier.\n\nVďaka za použitie WinHTTrack!\r\n
+\nAk treba, pozrieť protokol.\n\nKliknutím na KONIEC opustiť WinHTTrack Website Copier.\n\nVďaka za použitie WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Operácia kopírovania ukončená.\nKliknutím na Exit opustiť WinHTTrack.\nPozrieť protokoly súbor(y), ak sa treba uistiť, že všetkoje v poriadku.\n\nVďaka za použitie WinHTTrack!\r\n
+Operácia kopírovania ukončená.\nKliknutím na Ukončiť opustiť WinHTTrack.\nPozrieť protokoly súbor(y), ak sa treba uistiť, že všetko je v poriadku.\n\nVďaka za použitie WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * CHYBA KOPÍROVANIA! * *\r\nHTTrack zistil, že táto kópia je prázdna. Ak mala byť aktualizovaná, predchádzajúca kópia bola obnovená.\r\nDôvod: Úvodná stránka buď nebola nájdená, alebo nastal problém so spojením.\r\n=> Presvedčiť sa,  či webstránka ešte existuje a/alebo skontrolovať vlastné nastavenie proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Kopírovanie bolo zastavené pred dokončením.\nUž stiahnuté súbory sú zachované.\nAk treba, pozrite protokol(y).\n\nVďaka za použitie WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nTip: Kliknúť na [Zobraziť protokol] a pozrieť na upozornania alebo chybové hlásenia
+\n\nTip: Kliknúť na [Zobraziť protokol] a pozrieť na upozornenia alebo chybové hlásenia
 Do you really want to quit WinHTTrack Website Copier?
-Naozaj opustiť WinHTTrack Website Copier?\r\n
+Naozaj opustiť WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Mód kopírovania -\n\nUdať adresu(y) do políčka URL
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
@@ -219,15 +219,15 @@ Naozaj opustiť WinHTTrack Website Copier?\r\n
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Mód testovania linkov -\n\nUdať adresu(y) www s linkami na otestovanie do políčka URL
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Mód aktualizácie -\n\nOveriť si adresu(y) v políčku URL, ak je nutné, skontrolovať parametre, potom kliknúť na 'Next'
+- Mód aktualizácie -\n\nOveriť si adresu(y) v políčku URL, ak je nutné, skontrolovať parametre, potom kliknúť na 'Ďalej'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Mód pokračovania (prerušenej operácie) -\n\nOveriť si adresu(y) v políčku URL, ak je nutné, skontrolovať parametre, potom kliknúť na 'Next'
+- Mód pokračovania (prerušenej operácie) -\n\nOveriť si adresu(y) v políčku URL, ak je nutné, skontrolovať parametre, potom kliknúť na 'Ďalej'
 Log files Path
 Cesta k súborom s protokolmi
 Path
 Cesta
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Mód zoznamu linkov -\n\nPoužiť políčko URL na zadanie adresy (adries) súboru(ov) obsahujúcich linky ku kópii\r\n
+- Mód zoznamu linkov -\n\nPoužiť políčko URL na zadanie adresy (adries) súboru(ov) obsahujúcich linky ku kópii
 New project / Import?
 Nový projekt / Import?
 Choose criterion
@@ -265,7 +265,7 @@ Kliknutím pokračovať
 Click to define options
 Kliknúť a definovať nastavenia
 Click to add a URL
-Klikuntím vlož URL
+Kliknutím vlož URL
 Load URL(s) from text file
 Načítať URL z textového súboru
 WinHTTrack preferences (*.opt)|*.opt||
@@ -319,7 +319,7 @@ Zastaviť operáciu kopírovania
 Minimize to System Tray
 Minimalizovať na systémovú lištu
 Click to skip a link or stop parsing
-Klinutím preskočiť link alebo zastaviť analýzu
+Kliknutím preskočiť link alebo zastaviť analýzu
 Click to skip a link
 Kliknutím preskočiť link
 Bytes saved
@@ -349,17 +349,17 @@ Chyby:
 In progress:
 Spracováva sa:
 Get non-HTML files linked from a page, even on other sites
-Prehľadať vonkajšie linky
+Prebrať iné než HTML súbory, na ktoré odkazuje stránka, aj z iných stránok
 Test all links in pages
 Testovať všetky linky na stránkach
 Try to ferret out all links
-SKúsiť prehľadať všetky linky
+Skúsiť prehľadať všetky linky
 Download HTML files first (faster)
 Skopírovať najprv súbory HTML (rýchlejšie)
 Choose local site structure
 Zvoliť vnútornú štruktúru stránky
 Set user-defined structure on disk
-Nastaviť užívateľsky definovnú štruktúru na disku
+Nastaviť užívateľsky definovanú štruktúru na disku
 Use a cache for updates and retries
 Použiť cache pre aktualizácie a obnovenia
 Do not update zero size or user-erased files
@@ -367,7 +367,7 @@ Neaktualizovať prázdne súbory alebo súbory vymazané užívateľom
 Create a Start Page
 Vytvoriť úvodnú stránku
 Create a word database of all html pages
-Vytvoriť databázu všetkých slov ako html stránky
+Vytvoriť databázu všetkých slov z html stránok
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Vytvoriť úplný poštový archív RFC822 (MHT/EML) zrkadla
 Create error logging and report files
@@ -381,11 +381,11 @@ Nevytvárať HTML chybové stránky
 Select file types to be saved to disk
 Vybrať typy súborov, ktoré majú byť uložené na disk
 Select parsing direction
-Vybrať poradie anaklýzy
+Vybrať poradie analýzy
 Select global parsing direction
 Vybrať globálnu analýzu
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Nastav URL prepísaním pravidiel pre vnútorné linky (už skopírované) a vonkajšie linky (ešte neskopírované).
+Nastav pravidlá prepisovania URL pre vnútorné linky (už skopírované) a vonkajšie linky (ešte neskopírované).
 Max simultaneous connections
 Maximum súčasných spojení
 File timeout
@@ -405,9 +405,9 @@ Maximálna veľkosť pre jednotlivý nie-HTML súbor
 Maximum amount of bytes to retrieve from the Web
 Maximálny počet bytov kopírovaných z www
 Make a pause after downloading this amount of bytes
-Po skopírovaní tohoto množstva urobiť pauzu
+Po skopírovaní tohto množstva urobiť pauzu
 Maximum duration time for the mirroring operation
-Maximálny čas pre kokpírovanie
+Maximálny čas pre kopírovanie
 Maximum transfer rate
 Maximálna úroveň kopírovania
 Maximum connections/seconds (avoid server overload)
@@ -449,15 +449,15 @@ Uložiť všetky súbory v cache, nie iba v HTML
 Log file type (if generated)
 Typ protokolu (ak bol vytvorený)
 Maximum mirroring depth from root address
-Maximálny hĺbka kopírovania od koreňovej adresy
+Maximálna hĺbka kopírovania od koreňovej adresy
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Maximálna hĺbka kopírovania externých/zakázaných adries (0 znamené žiadna - základné nastavenie)
+Maximálna hĺbka kopírovania externých/zakázaných adries (0 znamená žiadna - základné nastavenie)
 Create a debugging file
 Vytvoriť debugovací súbor
 Use non-standard requests to get round some server bugs
 Použiť neštandardné požiadavky na obídenie jednotlivých chýb servera
 Use old HTTP/1.0 requests (limits engine power!)
-Použiť staré HTTP/1.0 požuadavky (obmdzuje pracovné tempo!)
+Použiť staré HTTP/1.0 požiadavky (obmedzuje pracovné tempo!)
 Attempt to limit retransfers through several tricks (file size test..)
 Pokúsiť sa rôznymi trikmi obmedziť opakované transféry (test veľkosti súborov).
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
@@ -465,7 +465,7 @@ Pokúsiť sa obmedziť počet linkov preskočením podobných URL (www.foo.com==
 Write external links without login/password
 Zadať vonkajšie linky bez užívateľského mena/hesla
 Write internal links without query string
-Písať vnútorné linky bez overovacích reťazcov
+Písať vnútorné linky bez vyhľadávacích reťazcov
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Prebrať iné, než HTML súbory súvisiace s linkom, napr. externé ZIP súbory alebo obrázky
 Test all links (even forbidden ones)
@@ -477,7 +477,7 @@ Prebrať najprv HTML súbory!
 Structure type (how links are saved)
 Typ štruktúry (ako budú linky uložené)
 Use a cache for updates
-Na aktualiizáciu použiť cache
+Na aktualizáciu použiť cache
 Do not re-download locally erased files
 Nesťahovať znovu lokálne vymazané súbory
 Make an index
@@ -537,7 +537,7 @@ Interval(y) čakania
 Persistent connections (Keep-Alive)
 Trvalé spojenie (Udržať-živé)
 Reduce connection time and type lookup time using persistent connections
-Zníž dobu pripojenia a zadaj čas vyhľadávania pri trvalých spojeniach
+Zníž dobu pripojenia a čas vyhľadávania typu pri trvalých spojeniach
 Retries
 Opätovné pokusy
 Size limit
@@ -559,7 +559,7 @@ Použiť pravidlá z robots.txt
 No external pages
 Žiadne externé stránky
 Do not purge old files
-Nevyprázdňvať staré súbory
+Nevyprázdňovať staré súbory
 Accept cookies
 Prijať  cookies
 Check document type
@@ -567,7 +567,7 @@ Overiť typ dokumentu
 Parse java files
 Analyzovať súbory v Jave
 Store ALL files in cache
-Všetky súbory uložiť do cahce
+Všetky súbory uložiť do cache
 Tolerant requests (for servers)
 Prípustné požiadavky (pre servery)
 Update hack (limit re-transfers)
@@ -577,7 +577,7 @@ Triky s URL (spájať podobné URL)
 Force old HTTP/1.0 requests (no 1.1)
 Použiť staré pravidlá HTTP/1.0 (nie 1.1)
 Max connections / seconds
-Maximálny počet spojení
+Maximálny počet spojení/s
 Maximum number of links
 Maximálny počet linkov
 Pause after downloading..
@@ -613,7 +613,7 @@ Naozaj chceš ukončiť WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
 Nepripájať providera (už je pripojený)
 Do not use remote access connection
-Nepouživať spojenie diaľkového ovládania
+Nepoužívať spojenie diaľkového ovládania
 Schedule the mirroring operation
 Naplánovať kopírovanie
 Quit WinHTTrack Website Copier
@@ -633,9 +633,9 @@ Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
 V prípade potreby nastaviť parametre spojenia,\npotom stlačiť DOKONČIŤ na spustenie kopírovania.
 Save settings only, do not launch download now.
-Uložiť nastvenia, nespúšťať teraz kopírovanie.
+Uložiť nastavenia, nespúšťať teraz kopírovanie.
 On hold
-Zastaviť
+Čakanie
 Transfer scheduled for: (hh/mm/ss)
 Kopírovanie naplánované na: (hh/mm/ss)
 Start
@@ -663,7 +663,7 @@ Nájdený link.
 Choose a rule
 Zvoliť pravidlo
 Ignore this link
-Ignoroavť tento link
+Ignorovať tento link
 Ignore directory
 Ignorovať adresár
 Ignore domain
@@ -671,9 +671,9 @@ Ignorovať doménu
 Catch this page only
 Prebrať iba túto stranu
 Mirror site
-Umiestnenie zrkadla
+Kopírovať stránku
 Mirror domain
-Doména zrkadla
+Kopírovať doménu
 Ignore all
 Ignorovať všetky
 Wizard query
@@ -701,7 +701,7 @@ Ukázať protokol
 View error log
 Ukázať protokol chýb
 View file transfers
-Ukázať prenosy súbporov
+Ukázať prenosy súborov
 Hide
 Skryť
 About WinHTTrack Website Copier
@@ -729,11 +729,11 @@ Pomoc
 Exit
 Zavrieť
 Load default options
-Načítať povinné nastavenia
+Načítať základné nastavenia
 Save default options
-Uložiť povinné nastavenia
+Uložiť základné nastavenia
 Reset to default options
-Obnoviť povinné nastavenia
+Obnoviť základné nastavenia
 Load options...
 Načítať nastavenia...
 Save options as...
@@ -743,7 +743,7 @@ Nastavenia jazyka...
 Contents...
 Obsah...
 About WinHTTrack...
-O Win HTTrack...
+O WinHTTrack...
 New project\tCtrl+N
 Nový projekt\tCtrl+N
 &Open...\tCtrl+O
@@ -751,7 +751,7 @@ Nový projekt\tCtrl+N
 &Save\tCtrl+S
 &Uložiť\tCtrl+S
 Save &As...
-Uložiť ako...
+Uložiť &ako...
 &Delete...
 &Vymazať...
 &Browse sites...
@@ -759,7 +759,7 @@ Uložiť ako...
 User-defined structure
 Štruktúra definovaná užívateľom
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tNázov súboru bez udania typu (napr.: obrázok)\r\n%N\tNázov súboru vrátane typu (napr.: obrázok.gif)\r\n%t\tIba typ súboru (napr.: gif)\r\n%p\tCesta bez ukončenia /] (napr.: /obrázky)\r\n%h\tNázov zdroja (napr.: www.someweb.com)\r\n%M\tMD5 URL (128 bitov, 32 ascii bytov)\r\n%Q\tMD5 vyhľadávací reťazec (128 bitov, 32 ascii bytov)\r\n%q\tMD5 malý vyhľadávací reťazec (16 bitov, 4 ascii bytov)\r\n\r\n%s?\tKrátky názov (napr.: %sN)
+%n\tNázov súboru bez udania typu (napr.: obrázok)\r\n%N\tNázov súboru vrátane typu (napr.: obrázok.gif)\r\n%t\tIba typ súboru (napr.: gif)\r\n%p\tCesta [bez ukončenia /] (napr.: /obrázky)\r\n%h\tNázov zdroja (napr.: www.someweb.com)\r\n%M\tMD5 URL (128 bitov, 32 ascii bytov)\r\n%Q\tMD5 vyhľadávací reťazec (128 bitov, 32 ascii bytov)\r\n%q\tMD5 malý vyhľadávací reťazec (16 bitov, 4 ascii bytov)\r\n\r\n%s?\tKrátky názov (napr.: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Príklad:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -799,7 +799,7 @@ Názov nového projektu:
 Existing project name:
 Názov existujúceho projektu:
 Project name:
-Názov porjektu:
+Názov projektu:
 Base path:
 Základná cesta:
 Project category:
@@ -807,7 +807,7 @@ Kategória projektu:
 C:\\My Web Sites
 C:\\Moje webové stránky
 Type a new project name, \r\nor select existing project to update/resume
-Napísať názov nového projektu, alebo zvoliť existujúci projekt, \r\nv ktorom sa má pokračovať alebo aktualizovať\r\n
+Napísať názov nového projektu, alebo zvoliť existujúci projekt, \r\nv ktorom sa má pokračovať alebo aktualizovať
 New project
 Nový projekt
 Insert URL
@@ -837,7 +837,7 @@ Zvoliť jazyk podľa nastavení
 Catch URL!
 Prebrať URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Nastaviť dočasne nastavenia proxy prehliadača na tieto hodnoty (Kopírovať/Vložiť adresa a port proxy).\n\rPotom kliknúť na tlačidlo POŠLI na stránke prehliadača, alebo kliknúť na konkrétny link, ktorý sa má prevziať.\r\n
+Nastaviť dočasne nastavenia proxy prehliadača na tieto hodnoty (Kopírovať/Vložiť adresu a port proxy).\nPotom kliknúť na tlačidlo POŠLI na stránke prehliadača, alebo kliknúť na konkrétny link, ktorý sa má prevziať.
 This will send the desired link from your browser to WinHTTrack.
 Toto odošle požadovaný link z tvojho prehliadača do WinHTTrack.
 ABORT
@@ -851,11 +851,11 @@ Neviem nájsť súbory nápovedy!
 Unable to save parameters!
 Nemôžem uložiť parametre!
 Please drag only one folder at a time
-Sťahovať súčasne iba jediný adresár
+Ťahať súčasne iba jediný adresár
 Please drag only folders, not files
-Sťahovať iba adresáre, nie súbory
+Ťahať iba adresáre, nie súbory
 Please drag folders only
-Sťahovať iba adresáre
+Ťahať iba adresáre
 Select user-defined structure?
 Vybrať štruktúru definovanú užívateľom?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
@@ -893,9 +893,9 @@ Fixovať okno
 More information:
 Viac informácií
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Vitaj vo WinHTTrack Website Copier!\n\nKliknúť na tlačidlo NEXT \n\n- a spustiť nový projekt\n- alebo pokračovať v čiastočne skopírovanom
+Vitaj vo WinHTTrack Website Copier!\n\nKliknúť na tlačidlo ĎALEJ \n\n- a spustiť nový projekt\n- alebo pokračovať v čiastočne skopírovanom
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Názvy súborov s príponou:\nNázvy súborov obsahujúcich:\nNázov tohoto súboru:\nNázvy adresárov obsahujúcich:\nNázov tohoto adresára:\nLinky na tejto doméne:\nLinky na doménach obsahujúcich:\nLinky z tohoto hostu:\nLinky obsahujúce:\nTento link:\nVŠETKY LINKY
+Názvy súborov s príponou:\nNázvy súborov obsahujúcich:\nNázov tohto súboru:\nNázvy adresárov obsahujúcich:\nNázov tohto adresára:\nLinky na tejto doméne:\nLinky na doménach obsahujúcich:\nLinky z tohto hostu:\nLinky obsahujúce:\nTento link:\nVŠETKY LINKY
 Show all\nHide debug\nHide infos\nHide debug and infos
 Ukázať všetko\nSkryť ladenie\nSkryť informácie\nSkryť ladenie a informácie
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -909,13 +909,13 @@ Ostať na tej istej adrese (default)\nOstať na tej istej doméne\nOstať -//- n
 Never\nIf unknown (except /)\nIf unknown
 Nikdy\nAk nie je známe (s výnimkou/)\nAk nie je známe
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
-Ignorovať pravidlá v robots.txt\nPrevzať pravidlá robots.txt okrem filtrov\nPrevziať všetky pravidlá v robots.txt
+Ignorovať pravidlá v robots.txt\nPrevziať pravidlá robots.txt okrem filtrov\nPrevziať všetky pravidlá v robots.txt
 normal\nextended\ndebug
 normálny\nrozšírený\nladenie
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Skopíruj web stránku(y)\nSkopíruj web stránku(y) + otázky\nPreber jednotlivé súbory\nSkopíruj všetky umiestnenia na stánkach (viacnásobné zrkadlo)\nOtestuj linky na stránkach (testuj záložky)\n* Pokračuj v prerušenom kopírovaní\n* Aktualizuj existujúce kópie
+Skopíruj web stránku(y)\nSkopíruj web stránku(y) + otázky\nPreber jednotlivé súbory\nSkopíruj všetky umiestnenia na stránkach (viacnásobné zrkadlo)\nOtestuj linky na stránkach (testuj záložky)\n* Pokračuj v prerušenom kopírovaní\n* Aktualizuj existujúce kópie
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Relatívna URI / Absolútna URL (prednastavené)\nABsolútna URL / Absolútna URL\nAbsolútna URL\nPôvodná URL / Pôvodná URL
+Relatívna URI / Absolútna URL (prednastavené)\nAbsolútna URL / Absolútna URL\nAbsolútna URI / Absolútna URL\nPôvodná URL / Pôvodná URL
 Open Source offline browser
 Offline prehliadač s otvoreným zdrojovým kódom
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Zlúčiť archív WARC, jeho index CDXJ a skopírované stránky do jedného súboru WACZ. Vyžaduje archív WARC a vždy zapíše index CDXJ.
 WARC segment size limit:
 Najväčšia veľkosť segmentu WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Začať nový segment WARC, keď aktuálny prekročí tento počet bajtov; ponechajte prázdne alebo 0 pre jeden súbor.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Začať nový súbor WARC, keď aktuálny dosiahne tento počet bajtov, aby každý súbor zostal dostatočne malý na jednoduché kopírovanie alebo nahrávanie. Ak chcete ponechať jeden súbor, nechajte pole prázdne alebo zadajte 0.
 Host aliases:
 Aliasy hostiteľa (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 Tento súbor so zoznamom adries stále uvádza odstránené prihlásenie, takže ďalšie kopírovanie sa zastaví, kým neodstránite jeho príponu "#httrack-bundle=":\n\n%1
 Spider:
 Pavúk:
+Save pages as folders (clean URLs)
+Uložiť stránky ako adresáre (čisté URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Uložiť každú stránku ako adresár so súborom index.html, aby kópia zachovala adresy webu, keď ju poskytuje webový server.
+Keep the original file extensions
+Zachovať pôvodné prípony súborov
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Zachovať príponu každého súboru tak, ako ju pomenúva web, namiesto jej zmeny podľa typu, ktorý posiela server. Zapnite, ak kópia musí používať rovnaké názvy súborov ako web.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Zapísať zoznam stiahnutých súborov (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Zapísať jeden riadok pre každý stiahnutý súbor s jeho adresou, miestnou cestou, veľkosťou a kontrolným súčtom, aby skript mohol kópiu overiť.
+Write a list of the refused links (hts-events.jsonl)
+Zapísať zoznam odmietnutých linkov (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Zapísať jeden riadok pre každý link, ktorý kopírovanie nenasledovalo, s dôvodom. Pomôže vám zistiť, prečo chýba stránka.
+Wait for each file's type:
+Čakať na typ každého súboru:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nie, odhadnúť ho z adresy\nÁno (default)\nÁno, aj počas aktualizácií
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Počkať, kým server oznámi, čo je každý súbor, a až potom ho pomenovať, aby stránky dostali správnu príponu. Čakanie aj počas aktualizácií je pomalšie, ale odhalí súbor, ktorého typ sa zmenil.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+K dispozícii len so štruktúrou stránky alebo užívateľom definovanou štruktúrou. Nie je k dispozícii s DOS názvami (8+3) alebo názvami ISO9660, samostatnými stránkami, archívom MHT ani bez čakania na typ každého súboru.
+Not available with self-contained pages.
+Nie je k dispozícii so samostatnými stránkami.
+HTTrack ignores these project settings:
+HTTrack ignoruje tieto nastavenia projektu:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Kopírovanie nebolo spustené, pretože políčko Pravidlá pre vyhľadávanie obsahuje slová, ktoré HTTraQt neodovzdá jadru programu:\n\n%1\n\nOdstráňte ich a skúste to znova.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Zadajte najviac 1023 bajtov aliasov hostiteľa. Písmeno s diakritikou zaberá dva bajty.

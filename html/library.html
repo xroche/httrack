@@ -93,7 +93,10 @@ include path and links <tt>-lhttrack</tt>.
 <li><tt>htsstrings.h</tt></li>
 <li><tt>htsarrays.h</tt></li>
 <li><tt>htssafe.h</tt></li>
+<li><tt>htsbrowserlogin.h</tt></li>
 </ul>
+
+<p><tt>htsbrowserlogin.h</tt> is the browser login window API that GUI backends implement. It needs no libhttrack.</p>
 
 <p>Every other header under <tt>src/</tt> is engine-internal, so a file that includes one of them
 compiles only inside the source tree.</p>

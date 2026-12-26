@@ -1,0 +1,103 @@
+#!/bin/bash
+#
+# A lock naming a dead pid is taken over at once and by one waiter at a time, and
+# a lock naming a live pid is never taken.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+TESTLIB=$(cd "$(dirname "$0")" && pwd)/testlib.sh
+export TESTLIB
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/installstale.XXXXXX") || fail "no tmpdir"
+live=
+cleanup() {
+    test -z "${live}" || kill "${live}" 2>/dev/null
+    rm -rf "${work}"
+}
+cleanup_push cleanup
+
+export INSTALL_LOCK="${work}/lock"
+# Long enough that only a takeover, never the stale report, ends a wait.
+export INSTALL_LOCK_STALE=60
+
+dead_pid() {
+    bash -c 'exit 0' &
+    DEAD=$!
+    wait "${DEAD}" || true
+    ! kill -0 "${DEAD}" 2>/dev/null || skip "pid ${DEAD} was reused at once"
+}
+
+# A dead owner: the next acquire must take the lock well before its deadline.
+dead_pid
+printf '%s\n' "${DEAD}" >"${INSTALL_LOCK}"
+start=${SECONDS}
+INSTALL_LOCK_TIMEOUT=10 run_with_install_lock touch "${work}/ran" 2>"${work}/dead.log" ||
+    fail_dump "a lock naming dead pid ${DEAD} was not taken over" "${work}/dead.log"
+test $((SECONDS - start)) -lt 5 || fail "the takeover took $((SECONDS - start))s"
+test -e "${work}/ran" || fail "the command did not run"
+test ! -e "${INSTALL_LOCK}" || fail "the lock outlived its release"
+test ! -e "${INSTALL_LOCK}.takeover" || fail "the takeover directory was left behind"
+ok "a lock naming a dead pid is taken over"
+
+# A live owner: the acquire must time out and leave its lock alone.
+sleep 60 &
+live=$!
+printf '%s\n' "${live}" >"${INSTALL_LOCK}"
+INSTALL_LOCK_TIMEOUT=2 run_with_install_lock touch "${work}/ran-live" 2>"${work}/live.log" &&
+    fail "a waiter took the lock of live pid ${live}"
+test ! -e "${work}/ran-live" || fail "the command ran without the lock"
+install_lock_read_pid "${INSTALL_LOCK}"
+test "${INSTALL_LOCK_PID}" = "${live}" ||
+    fail "the live holder's lock was removed, pid is now [${INSTALL_LOCK_PID}]"
+grep -q "held by ${live}" "${work}/live.log" || fail_dump "the timeout was not reported" "${work}/live.log"
+kill "${live}" 2>/dev/null || true
+wait "${live}" 2>/dev/null || true
+live=
+rm -f "${INSTALL_LOCK}"
+ok "a lock naming a live pid is never taken"
+
+# Many waiters against one dead lock: each section must close before the next opens.
+export SECTIONS="${work}/sections" BARRIER="${work}/go"
+worker=${work}/worker.sh
+cat >"${worker}" <<'EOF'
+set -u
+. "${TESTLIB}"
+# Widen the gap between reading the lock and removing it, where a takeover races.
+kill() {
+    sleep 0.1
+    builtin kill "$@"
+}
+section() {
+    printf 'IN %s\n' "$$" >>"${SECTIONS}"
+    sleep 0.2
+    printf 'OUT %s\n' "$$" >>"${SECTIONS}"
+}
+until test -e "${BARRIER}"; do sleep 0.02; done
+INSTALL_LOCK_TIMEOUT=30 run_with_install_lock section
+EOF
+workers=6
+rounds=3
+for ((round = 1; round <= rounds; round++)); do
+    dead_pid
+    rm -f "${BARRIER}"
+    : >"${SECTIONS}"
+    printf '%s\n' "${DEAD}" >"${INSTALL_LOCK}"
+    pids=()
+    for ((i = 0; i < workers; i++)); do
+        bash "${worker}" &
+        pids+=($!)
+    done
+    touch "${BARRIER}"
+    for p in "${pids[@]}"; do wait "${p}" || fail "round ${round}: a waiter never got the lock"; done
+    test "$(lines_of "${SECTIONS}")" -eq $((workers * 2)) ||
+        fail "round ${round}: wanted $((workers * 2)) section lines, got $(lines_of "${SECTIONS}")"
+    awk '{ if (NR % 2) { want = ($1 == "IN"); pid = $2 }
+           else { want = ($1 == "OUT" && $2 == pid) }
+           if (!want) exit 1 }' "${SECTIONS}" ||
+        fail "round ${round}: two waiters held the lock at once: $(tr '\n' ' ' <"${SECTIONS}")"
+    test ! -e "${INSTALL_LOCK}" || fail "round ${round}: the lock was left behind"
+done
+ok "${workers} waiters take over one dead lock one at a time, ${rounds} rounds"

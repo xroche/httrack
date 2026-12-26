@@ -13,7 +13,8 @@ DevIncludes_DATA = \
 	htsdefines.h \
 	htsstrings.h \
 	htsarrays.h \
-	htssafe.h
+	htssafe.h \
+	htsbrowserlogin.h
 
 # What hands a consumer the include path and the rpath the @rpath id needs (#978).
 pkgconfigdir = $(libdir)/pkgconfig
@@ -135,7 +136,7 @@ libhttrack_la_SOURCES += htsselftest.c htsselftest_util.c \
 	htswizard_selftest.c htswinprofile_selftest.c
 endif
 
-EXTRA_DIST = htsstats.h webhttrack.in \
+EXTRA_DIST = htsstats.h htsbrowserlogin.h webhttrack.in \
 		version.rc \
 		libhttrack.rc \
 		httrack.rc \

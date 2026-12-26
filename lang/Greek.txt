@@ -83,19 +83,19 @@ blue\r\nΘα βρει όλα τα αρχεία με τη φράση 'blue' όπ�
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
 bigfile.mov\r\nΘα ταιριάξει το αρχείο 'bigfile.mov', αλλά όχι το 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
-cgi\r\nΘα βρεί links με όνομα φακέλου που περιέχει το 'cgi', όπως /cgi-bin/somecgi.cgi
+cgi\r\nΘα βρει links με όνομα φακέλου που περιέχει το 'cgi', όπως /cgi-bin/somecgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
-cgi-bin\r\nΘα βρεί links με όνομα φακέλου που ταιριάζει με όλο το 'cgi-bin', αλλά όχι το 'cgi-bin-2'
+cgi-bin\r\nΘα βρει links με όνομα φακέλου που ταιριάζει με όλο το 'cgi-bin', αλλά όχι το 'cgi-bin-2'
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
-someweb.com\r\nΘα βρεί links που περιέχουν τη φράση, σαν τα www.someweb.com, private.someweb.com κλπ.
+someweb.com\r\nΘα βρει links που περιέχουν τη φράση, σαν τα www.someweb.com, private.someweb.com κλπ.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nΘα βρεί links σε φακέλους που περιέχουν τη φράση, σαν τα www.someweb.com, www.someweb.edu, private.someweb.otherweb.com κλπ.
+someweb\r\nΘα βρει links σε φακέλους που περιέχουν τη φράση, σαν τα www.someweb.com, www.someweb.edu, private.someweb.otherweb.com κλπ.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
-www.someweb.com\r\nΘα βρεί links που ταιριάζουν με όλο το 'www.someweb.com', αλλά όχι το 'private.someweb.com'.
+www.someweb.com\r\nΘα βρει links που ταιριάζουν με όλο το 'www.someweb.com', αλλά όχι το 'private.someweb.com'.
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nΘα βρεί links που περιέχουν τη φράση οπουδήποτε στο URL, όπως τα www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html κλπ.
+someweb\r\nΘα βρει links που περιέχουν τη φράση οπουδήποτε στο URL, όπως τα www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html κλπ.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nΘα βρεί μόνο το αρχείο 'www.test.com/test/someweb.html'. Προσέξτε ότι θα πρέπει να γράψετε όλη τη διαδρομή.
+www.test.com/test/someweb.html\r\nΘα βρει μόνο το αρχείο 'www.test.com/test/someweb.html'. Προσέξτε ότι θα πρέπει να γράψετε όλη τη διαδρομή.
 All links will match
 Όλα τα links θα ταιριάξουν
 Add exclusion filter
@@ -177,9 +177,9 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 Πάρσιμο αρχείου HTML (έλεγχος των links)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Παύση - Επιλέξτε [Αντίγραφο]/[Παύση κατεβάσματος] για συνέχεια της διαδικασίας
+Παύση - Επιλέξτε [Αντίγραφο]/[Παύση μεταφοράς] για συνέχεια της διαδικασίας
 Finishing pending transfers - Select [Cancel] to stop now!
-Τελείωμα ενεργών μεταφορών - Επιλέξτε [Ακύρωση] για να άμεση διακοπή!
+Τελείωμα ενεργών μεταφορών - Επιλέξτε [Άκυρο] για άμεση διακοπή!
 scanning
 σάρωση
 Waiting for scheduled time..
@@ -197,7 +197,7 @@ Site mirroring finished!
 A problem occurred during the mirroring operation\n
 Δημιουργήθηκε ένα πρόβλημα κατά την διαδικασία αντιγραφής\n
 \nDuring:\n
-\nΚατα τη διάρκεια:\n
+\nΚατά τη διάρκεια:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nΔείτε το αρχείο γεγονότων αν είναι απαραίτητο.\n\nΚλικ στο ΤΕΛΟΣ για να εγκαταλείψετε το WinHTTrack Website Copier.\n\nΣας ευχαριστώ για την χρήση του WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
@@ -207,17 +207,17 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Η διαδικασία αντιγραφής σταμάτησε πριν το τέλος.\nΤα αρχεία που έχουν ήδη κατέβει διατηρούνται.\nΔείτε το αρχείο γεγονότων αν είναι απαραίτητο.\n\nΣας ευχαριστώ για την χρήση του WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nΣυμβουλή: Κλικ στο [Προβολή αρχείο γεγονότων] για να δείτε μηνύματα προειδοποιήσεων ή λαθών
+\n\nΣυμβουλή: Κλικ στο [Αρχείο γεγονότων] για να δείτε μηνύματα προειδοποιήσεων ή λαθών
 Do you really want to quit WinHTTrack Website Copier?
 Θέλετε πράγματι να εγκαταλείψετε το WinHTTrack Website Copier;
 - Mirroring Mode -\n\nEnter address(es) in URL box
-- Κατάσταση αντιγραφής -\n\nΤοποθετείστε διεύθυνση(εις) στη θέση URL
+- Κατάσταση αντιγραφής -\n\nΤοποθετήστε διεύθυνση(εις) στη θέση URL
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
-- Κατάσταση βοηθού με αλληλεπίδραση (ερωτήσεις) --\n\nΤοποθετείστε διεύθυνση(εις) στη θέση URL
+- Κατάσταση βοηθού με αλληλεπίδραση (ερωτήσεις) -\n\nΤοποθετήστε διεύθυνση(εις) στη θέση URL
 - File Download Mode -\n\nEnter file address(es) in URL box
-- Κατάσταση κατεβάσματος αρχείου -\n\nΤοποθετείστε διεύθυνση(εις) αρχείου στη θέση URL
+- Κατάσταση κατεβάσματος αρχείου -\n\nΤοποθετήστε διεύθυνση(εις) αρχείου στη θέση URL
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
-- Κατάσταση ελέγχου link -\n\nΤοποθετείστε διεύθυνση(εις) με link(s) για έλεγχο στη θέση URL
+- Κατάσταση ελέγχου link -\n\nΤοποθετήστε διεύθυνση(εις) με link(s) για έλεγχο στη θέση URL
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Κατάσταση ενημέρωσης -\n\nΕπιβεβαιώστε την(τις) διεύθυνση(εις) στη θέση URL, ελέγξτε τις παραμέτρους αν είναι απαραίτητο και μετά κλικ στο 'Επόμενο'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
@@ -349,7 +349,7 @@ Errors:
 In progress:
 Ενέργειες:
 Get non-HTML files linked from a page, even on other sites
-Ακολούθηση εξωτερικών links
+Κατέβασμα μη-HTML αρχείων που συνδέονται από μια σελίδα, ακόμα και σε άλλες τοποθεσίες
 Test all links in pages
 Έλεγχος όλων των links στις σελίδες
 Try to ferret out all links
@@ -475,7 +475,7 @@ Try to catch all URLs (even in unknown tags/code)
 Get HTML files first!
 Κατέβασμα αρχικά των αρχείων HTML!
 Structure type (how links are saved)
-Τύπος δομής (πως σώζονται τα links)
+Τύπος δομής (πώς σώζονται τα links)
 Use a cache for updates
 Χρήση της cache για ενημερώσεις
 Do not re-download locally erased files
@@ -537,7 +537,7 @@ TimeOut(s)
 Persistent connections (Keep-Alive)
 Συνεχείς συνδέσεις (διατήρηση)
 Reduce connection time and type lookup time using persistent connections
-Μείωση χρόνου σύνδεσης και τύπου αναζήτησης τοποθεσιών, κάνοντας χρήση συνεχών συνδέσεων
+Μείωση χρόνου σύνδεσης και χρόνου αναζήτησης τύπου, κάνοντας χρήση συνεχών συνδέσεων
 Retries
 Προσπάθειες
 Size limit
@@ -583,7 +583,7 @@ Maximum number of links
 Pause after downloading..
 Παύση μετά το κατέβασμα...
 Hide passwords
-Απόκρυψη λέξεων-κλειδιών
+Απόκρυψη συνθηματικών
 Hide query strings
 Απόκρυψη χαρακτήρων αναζήτησης
 Links
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Έναρξη
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Παρακαλώ ρυθμίστε τις παραμέτρους της σύνδεσης αν είναι απαραίτητο και μετά πατήστε ΤΕΛΟΣ για να ξεκινήσει η διαδικασία αντιγραφής.
+Παρακαλώ ρυθμίστε τις παραμέτρους της σύνδεσης αν είναι απαραίτητο\nκαι μετά πατήστε ΤΕΛΟΣ για να ξεκινήσει η διαδικασία αντιγραφής.
 Save settings only, do not launch download now.
 Αποθήκευση των ρυθμίσεων, χωρίς έναρξη μεταφοράς.
 On hold
@@ -653,9 +653,9 @@ Disconnect modem on completion
 About WinHTTrack Website Copier
 Σχετικά με το WinHTTrack Website Copier
 Please visit our Web page
-Παρακαλώ επισκευθείτε την σελίδα μας
+Παρακαλώ επισκεφθείτε την σελίδα μας
 Wizard query
-Αναζήτηση με βοηθό
+Ερώτηση του βοηθού
 Your answer:
 Η απάντησή σας:
 Link detected..
@@ -677,7 +677,7 @@ Mirror domain
 Ignore all
 Αγνόηση όλων
 Wizard query
-Αναζήτηση με βοηθό
+Ερώτηση του βοηθού
 NO
 ΟΧΙ
 File
@@ -775,29 +775,29 @@ Login
 Password
 Κωδικός
 Enter proxy address here
-Τοποθετείστε την διεύθυνση του proxy εδώ
+Τοποθετήστε την διεύθυνση του proxy εδώ
 Enter proxy port here
-Τοποθετείστε την port του proxy εδώ
+Τοποθετήστε την port του proxy εδώ
 Enter proxy login
-Τοποθετείστε το όνομα χρήστη του proxy
+Τοποθετήστε το όνομα χρήστη του proxy
 Enter proxy password
-Τοποθετείστε το συνθηματικό του proxy
+Τοποθετήστε το συνθηματικό του proxy
 Enter project name here
-Τοποθετείστε το όνομα της εργασίας εδώ
+Τοποθετήστε το όνομα της εργασίας εδώ
 Enter saving path here
-Τοποθετείστε τη διαδρομή αποθήκευσης εδώ
+Τοποθετήστε τη διαδρομή αποθήκευσης εδώ
 Select existing project to update
 Επιλογή εργασίας για ανανέωση
 Click here to select path
 Κλικ εδώ για επιλογή διαδρομής
 Select or create a new category name, to sort your mirrors in categories
-Επιλέξτε ή δημιουργήστε ένα νέο όνομα κατηγορία, για να κατατάξετε τα αντίγραφά σας σε κατηγορίες
+Επιλέξτε ή δημιουργήστε ένα νέο όνομα κατηγορίας, για να κατατάξετε τα αντίγραφά σας σε κατηγορίες
 HTTrack Project Wizard...
 Βοηθός δημιουργίας εργασίας HTTrack...
 New project name:
 Νέο όνομα εργασίας:
 Existing project name:
-Υπάρχων όνομα εργασίας:
+Υπάρχον όνομα εργασίας:
 Project name:
 Όνομα εργασίας:
 Base path:
@@ -807,7 +807,7 @@ Project category:
 C:\\My Web Sites
 C:\\Οι Τοποθεσίες μου
 Type a new project name, \r\nor select existing project to update/resume
-Τοποθετείστε ένα νέο όνομα εργασίας, \r\nή επιλέξτε μία υπάρχουσα εργασία για ανανέωση/συνέχιση
+Τοποθετήστε ένα νέο όνομα εργασίας, \r\nή επιλέξτε μία υπάρχουσα εργασία για ανανέωση/συνέχιση
 New project
 Νέα εργασία
 Insert URL
@@ -825,11 +825,11 @@ Forms or complex links:
 Capture URL...
 Σύλληψη URL...
 Enter URL address(es) here
-Τοποθετείστε URL διεύθυνση(εις) εδώ
+Τοποθετήστε URL διεύθυνση(εις) εδώ
 Enter site login
-Τοποθετείστε όνομα χρήστη για την τοποθεσία
+Τοποθετήστε όνομα χρήστη για την τοποθεσία
 Enter site password
-Τοποθετείστε συνθηματικό για την τοποθεσία
+Τοποθετήστε συνθηματικό για την τοποθεσία
 Use this capture tool for links that can only be accessed through forms or javascript code
 Χρησιμοποιήστε αυτό το εργαλείο σύλληψης για links που μπορούν να προσπελαστούν μόνο μέσα από φόρμες ή κώδικα javascript
 Choose language according to preference
@@ -837,7 +837,7 @@ Choose language according to preference
 Catch URL!
 Σύλληψη URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Παρακαλώ τοποθετείστε προσωρινά τις ρυθμίσεις proxy του browser σας στις ακόλουθες τιμές (Αντιγράψτε/Επικολλήστε διεύθυνση proxy και port).\nΜετά κλικ στο κουμπί αποστολής της φόρμας, στην σελίδα του browser σας ή κλικ στο συγκεκριμένο link που θέλετε να συλληφθεί.
+Παρακαλώ τοποθετήστε προσωρινά τις ρυθμίσεις proxy του browser σας στις ακόλουθες τιμές (Αντιγράψτε/Επικολλήστε διεύθυνση proxy και port).\nΜετά κλικ στο κουμπί αποστολής της φόρμας, στην σελίδα του browser σας ή κλικ στο συγκεκριμένο link που θέλετε να συλληφθεί.
 This will send the desired link from your browser to WinHTTrack.
 Αυτό θα στείλει το επιθυμητό link από τον browser σας στο WinHTTrack.
 ABORT
@@ -879,7 +879,7 @@ File types:
 MIME identity:
 Ταυτότητα MIME:
 Select or modify your file type(s) here
-Επιλογή ή τροποποίηση του(ων) αρχείου(ων) εδώ
+Επιλογή ή τροποποίηση του(ων) τύπου(ων) αρχείου(ων) εδώ
 Select or modify your MIME type(s) here
 Επιλογή ή τροποποίηση του(ων) MIME τύπου(ων) εδώ
 Go up
@@ -939,7 +939,7 @@ Thank you
 You can now close this window
 Τώρα μπορείτε να κλείσετε αυτό το παράθυρο
 Server terminated
-Ακυρώθηκε από τον εξυπηρετητή
+Ο εξυπηρετητής τερματίστηκε
 A fatal error has occurred during this mirror
 Ένα καταστροφικό σφάλμα προκλήθηκε κατά την αντιγραφή αυτού του τόπου
 View Documentation
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Συγκέντρωση του αρχείου WARC, του ευρετηρίου CDXJ και των σελίδων του αντιγράφου σε ένα αρχείο WACZ. Απαιτεί το αρχείο WARC και γράφει πάντα το ευρετήριο CDXJ.
 WARC segment size limit:
 Μέγιστο μέγεθος τμήματος WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Έναρξη νέου τμήματος WARC μόλις το τρέχον ξεπεράσει αυτόν τον αριθμό byte. Αφήστε κενό ή 0 για ένα ενιαίο αρχείο.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Έναρξη νέου αρχείου WARC μόλις το τρέχον φτάσει αυτόν τον αριθμό byte, ώστε κάθε αρχείο να μένει αρκετά μικρό για εύκολη αντιγραφή ή μεταφόρτωση. Αφήστε κενό ή 0 για ένα μόνο αρχείο.
 Host aliases:
 Ψευδώνυμα host (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1301,7 +1301,7 @@ Double-click a project to open it
 Pattern for the local file names, for example %h%p/%n.%t
 Μοτίβο για τα ονόματα των τοπικών αρχείων, για παράδειγμα %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Ο εξερευνητής που δηλώνει ότι είναι το HTTrack, στην κεφαλίδα User-Agent
+Ο εξερευνητής που το HTTrack δηλώνει ότι είναι, στην κεφαλίδα User-Agent
 Operating system named in the User-Agent header
 Λειτουργικό σύστημα που αναφέρεται στην κεφαλίδα User-Agent
 Type your own User-Agent text instead of the one built from the lists above
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 Αυτό το αρχείο λίστας διευθύνσεων αναφέρει ακόμη τη σύνδεση που αφαιρέθηκε, οπότε η επόμενη αντιγραφή θα σταματήσει μέχρι να αφαιρέσετε το επίθημα "#httrack-bundle=":\n\n%1
 Spider:
 Ανιχνευτής:
+Save pages as folders (clean URLs)
+Αποθήκευση σελίδων ως φακέλων (καθαρά URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Αποθήκευση κάθε σελίδας ως φακέλου που περιέχει το index.html, ώστε το αντίγραφο να διατηρεί τις διευθύνσεις του ιστότοπου όταν το εξυπηρετεί ένας διακομιστής web.
+Keep the original file extensions
+Διατήρηση των αρχικών καταλήξεων αρχείων
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Διατήρηση της κατάληξης κάθε αρχείου όπως την ονομάζει ο ιστότοπος, αντί να αλλάζει ώστε να ταιριάζει με τον τύπο που στέλνει ο διακομιστής. Ενεργοποιήστε το όταν το αντίγραφο πρέπει να χρησιμοποιεί τα ίδια ονόματα αρχείων με τον ιστότοπο.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Εγγραφή λίστας των αρχείων που κατέβηκαν (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Εγγραφή μίας γραμμής για κάθε αρχείο που κατέβηκε, με τη διεύθυνση, την τοπική διαδρομή, το μέγεθος και το άθροισμα ελέγχου του, ώστε ένα script να μπορεί να ελέγξει το αντίγραφο.
+Write a list of the refused links (hts-events.jsonl)
+Εγγραφή λίστας των links που απορρίφθηκαν (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Εγγραφή μίας γραμμής για κάθε link που δεν ακολούθησε η αντιγραφή, με την αιτία. Χρησιμεύει για να βρείτε γιατί λείπει μια σελίδα.
+Wait for each file's type:
+Αναμονή για τον τύπο κάθε αρχείου:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Όχι, εικασία από τη διεύθυνση\nΝαι (προεπιλογή)\nΝαι, και κατά τις ενημερώσεις
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Αναμονή μέχρι ο διακομιστής να δηλώσει τι είναι κάθε αρχείο πριν του δοθεί όνομα, ώστε οι σελίδες να παίρνουν τη σωστή κατάληξη. Η αναμονή και κατά τις ενημερώσεις είναι πιο αργή, αλλά εντοπίζει ένα αρχείο του οποίου ο τύπος άλλαξε.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Διαθέσιμο μόνο με τη δομή τοποθεσίας ή με δομή καθορισμένη από τον χρήστη. Δεν είναι διαθέσιμο με ονόματα DOS (8+3) ή ISO9660, αυτόνομες σελίδες, αρχείο MHT ή χωρίς αναμονή για τον τύπο κάθε αρχείου.
+Not available with self-contained pages.
+Δεν είναι διαθέσιμο με αυτόνομες σελίδες.
+HTTrack ignores these project settings:
+Το HTTrack αγνοεί αυτές τις επιλογές της εργασίας:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Η αντιγραφή δεν ξεκίνησε, επειδή το πλαίσιο Κανόνες Αναζήτησης περιέχει λέξεις που το HTTraQt δεν θα περάσει στη μηχανή:\n\n%1\n\nΑφαιρέστε τις και δοκιμάστε ξανά.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Εισαγάγετε έως 1023 byte ψευδωνύμων host. Ένα ελληνικό ή τονισμένο γράμμα καταλαμβάνει δύο byte.

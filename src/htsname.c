@@ -84,7 +84,8 @@ static const char *const hts_tbdev[] = {
 /* clang-format on */
 
 /* A URL naming an engine directory would destroy the cache (#774). */
-static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
+static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp",
+                                             "hts-bundles", ""};
 
 /* True when spaces then an extension, or the component's end, follow: Windows
    drops those spaces, so "nul .txt" is NUL. */
@@ -177,8 +178,15 @@ size_t hts_engine_name_len(const char *c) {
                                       ""};
   int i;
 
-  if (hts_starts_with_ci(c, "hts-") && strchr(c, '/') == NULL)
-    return 3; /* hts_-, so a second pass leaves it alone */
+  if (strchr(c, '/') == NULL) {
+    const hts_span name = hts_span_trim(hts_span_of(c), "", " .");
+
+    if (hts_starts_with_ci(c, "hts-"))
+      return 3; /* hts_-, so a second pass leaves it alone */
+    /* a login bundle */
+    if (hts_span_ends_with_ci(name, hts_span_of(".hts")))
+      return name.len;
+  }
   for (i = 0; names[i][0] != '\0'; i++) {
     const size_t len = strlen(names[i]);
 

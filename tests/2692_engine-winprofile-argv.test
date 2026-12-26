@@ -2,9 +2,10 @@
 #
 # hts_winprofile_argv() builds WinHTTrack's options from a profile, and reads
 # every WinHTTrack or HTTraQt setting row of winprofile-keys.tsv and no other.
-# hts_winprofile_argv_dropped() also lists the scan-rule words it refuses.
+# hts_winprofile_argv_dropped() also lists the scan-rule words and host-alias
+# rules it refuses.
 
 set -euo pipefail
 
 out=$(httrack -O /dev/null -#test=winprofile-argv)
-grep -qx "winprofile-argv self-test OK, 116 rows" <<<"$out"
+grep -qx "winprofile-argv self-test OK, 122 rows" <<<"$out"

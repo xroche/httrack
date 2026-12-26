@@ -61,7 +61,7 @@ Add
 Scan Rules
 Фільтри
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Використовуючи маски ви можете виключити/уключити відразу кілька адрес\nяк роздільник фільтрів використовуйте коми чи пробіли.\nнаприклад: +*.zip -www.*.com,-www.*.edu/cgi-bin/*.cgi
+Використовуючи маски ви можете виключити/уключити відразу кілька адрес\nяк роздільник фільтрів використовуйте пробіли.\nнаприклад: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Виключити...
 Include link(s)
@@ -79,17 +79,17 @@ Example:
 gif\r\nWill match all GIF files
 gif\r\nзнайде усі gif (чи GIF) файли
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
-blue\r\nзнайдеайли, що містять в імені подстроку 'blue', наприклад 'bluesky-small.jpeg'
+blue\r\nзнайде файли, що містять в імені підрядок 'blue', наприклад 'bluesky-small.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
-bigfile.mov\r\nзнайде'bigfile.mov', але, у теж час, пропустить файл 'bigfile2.mov'
+bigfile.mov\r\nзнайде 'bigfile.mov', але, у той же час, пропустить файл 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
-cgi\r\nзнайде адреси, що містять каталоги з подстрокой 'cgi', такі як /cgi-bin/somecgi.cgi
+cgi\r\nзнайде адреси, що містять каталоги з підрядком 'cgi', такі як /cgi-bin/somecgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
 cgi-bin\r\nзнайде адреси, що містять каталог 'cgi-bin' (але не cgi-bin-2, наприклад)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
-someweb.com\r\nзнайде такі лінки, як www.someweb.com, private.someweb.com і т.п..
+someweb.com\r\nзнайде такі лінки, як www.someweb.com, private.someweb.com і т.п.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nзнайде адреси типу www.someweb.com, www.someweb.edu, private.someweb.otherweb.com і т.д.\r\n
+someweb\r\nзнайде адреси типу www.someweb.com, www.someweb.edu, private.someweb.otherweb.com і т.д.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nзнайде адреси, такі як www.someweb.com/... (але не такі, як private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
@@ -113,7 +113,7 @@ Click to confirm
 No log files in %s!
 Відсутні лог файли в %s!
 No 'index.html' file in %s!
-Отсутствует файл index.html у %s!
+Відсутній файл index.html у %s!
 Click to quit WinHTTrack Website Copier
 Вийти з програми WinHTTrack Website Copier
 View log files
@@ -153,7 +153,7 @@ Unable to initialize the OLE system
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 У зазначеному каталозі WinHTTrack не може знайти жодного кешу перерваного завантаження!
 Could not connect to provider
-Не можливо з'єднатися з провайдером
+Неможливо з'єднатися з провайдером
 receive
 одержання
 request
@@ -197,21 +197,21 @@ Site mirroring finished!
 A problem occurred during the mirroring operation\n
 У процесі завантаження відбулася помилка\n
 \nDuring:\n
-У плині:\n
+\nУ плині:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-У разі потреби, дивіться лог файл.\n\nдля виходу з WinHTTrack натисніть кнопку OK.\n\nдякуємо за використання WinHTTrack!
+\nУ разі потреби, дивіться лог файл.\n\nдля виходу з WinHTTrack натисніть кнопку Вихід.\n\nдякуємо за використання WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Створення дзеркала завершене.\nдля виходу з програми натисніть кнопку OK.\nдля перевірки успішності завантаження подивитеся лог файл(и).\n\nдякуємо за використання WinHTTrack!
+Створення дзеркала завершене.\nдля виходу з програми натисніть кнопку Вихід.\nдля перевірки успішності завантаження подивіться лог файл(и).\n\nдякуємо за використання WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ПОМИЛКА! * *\r\nце дзеркало - порожнє. Якщо це було відновлення, версія дзеркала відновлена.\r\nпричина: перша сторінка(и) чи не знайдена, чи були проблеми з з'єднанням.\r\n=> Переконайтеся, що вебсайт ще існує, і/чи перевірте  установки проксі-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Створення дзеркала зупинено до завершення.\nВже завантажені файли збережено.\nЗа потреби подивіться лог файл(и).\n\nДякуємо за використання WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\nподсказка:Для перегляду повідомлень про помилки і попереджень натисніть [Перегляд лог файлу]
+\n\nпідказка: Для перегляду повідомлень про помилки і попереджень натисніть [Перегляд лог файлів]
 Do you really want to quit WinHTTrack Website Copier?
 Ви дійсно хочете вийти з WinHTTrack?
 - Mirroring Mode -\n\nEnter address(es) in URL box
-- Мода зеркалізациї -\n\nвведіть адресу(и) у поле URL.
+- Мода дзеркалізації -\n\nвведіть адресу(и) у поле URL.
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
 - Інтерактивна мода - Майстер створення дзеркала (будуть задані питання) -\n\nвведіть адресу(и) у поле URL.
 - File Download Mode -\n\nEnter file address(es) in URL box
@@ -221,7 +221,7 @@ Do you really want to quit WinHTTrack Website Copier?
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Мода відновлення -\n\nперевірте адресу(и) у полі URL, потім натисніть кнопку 'ДАЛІ' і перевірте параметри.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Мода продовження раніше перерваного створення дзеркала -\n\nперевірте адресу(и) у поле URL, потім натисніть кнопку 'ДАЛІ' і перевірте параметри.
+- Мода продовження раніше перерваного створення дзеркала -\n\nперевірте адресу(и) у полі URL, потім натисніть кнопку 'ДАЛІ' і перевірте параметри.
 Log files Path
 Шлях до лог файлів
 Path
@@ -293,7 +293,7 @@ Maximum external depth:
 Filters (refuse/accept links) :
 Фільтри (уключити/виключити лінки)
 Paths
-Шляху
+Шляхи
 Save prefs
 Зберегти настроювання
 Define..
@@ -301,7 +301,7 @@ Define..
 Set options..
 Задати параметри...
 Preferences and mirror options:
-Настроювання параметрів завантаження::
+Настроювання параметрів завантаження:
 Project name
 Назва проекту
 Add a URL...
@@ -367,7 +367,7 @@ Do not update zero size or user-erased files
 Create a Start Page
 Створити початкову сторінку
 Create a word database of all html pages
-Стоврити базу даних слів зі всіх html сторінок
+Створити базу даних слів зі всіх html сторінок
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Створити повний поштовий архів RFC822 (MHT/EML) дзеркала
 Create error logging and report files
@@ -377,7 +377,7 @@ Generate DOS 8-3 filenames ONLY
 Generate ISO9660 filenames ONLY for CDROM medias
 Генерувати імена файлів в форматі ISO9660 для запису на  CDROM
 Do not create HTML error pages
-Generate ISO9660 filenames ONLY for CDROM medias
+Не створювати HTML сторінки помилок
 Select file types to be saved to disk
 Виберіть типи файлів, що зберігаються на диску
 Select parsing direction
@@ -389,7 +389,7 @@ Setup URL rewriting rules for internal links (downloaded ones) and external link
 Max simultaneous connections
 Максимальне число з'єднань
 File timeout
-Максимальний час не активності завантаження
+Максимальний час неактивності завантаження
 Cancel all links from host if timeout occurs
 У випадку перевищення часу чекання скасувати всі лінки з даного хоста
 Minimum admissible transfer rate
@@ -397,7 +397,7 @@ Minimum admissible transfer rate
 Cancel all links from host if too slow
 У випадку, якщо хост занадто повільний, скасувати всі лінки з даного хоста
 Maximum number of retries on non-fatal errors
-Максимальне число повторних спроб, у випадку не фатальних помилок.
+Максимальне число повторних спроб, у випадку нефатальних помилок.
 Maximum size for any single HTML file
 Максимальний розмір будь-якого html-файлу
 Maximum size for any single non-HTML file
@@ -413,7 +413,7 @@ Maximum transfer rate
 Maximum connections/seconds (avoid server overload)
 Макс. кількість з'єднань у секунду (не перевантажувати сервер)
 Maximum number of links that can be tested (not saved!)
-Максимальне число лінків, що можна тестувати (опція не записується!)
+Максимальне число лінків, що можна тестувати (а не зберігати!)
 Browser identity
 Ідентифікація броузера (рядок User-Agent)
 Comment to be placed in each HTML file
@@ -443,7 +443,7 @@ Accept cookies?
 Check document type when unknown?
 Перевіряти тип документа, у випадку коли він не відомий?
 Parse java applets to retrieve included files that must be downloaded?
-Аналізувати java-апплети з метою визначення включення файлів?
+Аналізувати java-аплети з метою визначення включення файлів?
 Store all files in cache instead of HTML only
 Примусово зберігати усі файли в кеші, а не тільки файли HTML
 Log file type (if generated)
@@ -451,11 +451,11 @@ Log file type (if generated)
 Maximum mirroring depth from root address
 Макс. глибина створення дзеркала від початкової адреси
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Максимальна глибина завантаження для зовнішніх/заборонених адрес (0, тобто, немає обмежень, це значення по-замовчуванню)
+Максимальна глибина завантаження для зовнішніх/заборонених адрес (0, тобто, не завантажувати, це значення по-замовчуванню)
 Create a debugging file
 Створити файл з інформацією відлагодження
 Use non-standard requests to get round some server bugs
-Спробувати обійти помилки деяких серверів, використовуючи не стандартні запити
+Спробувати обійти помилки деяких серверів, використовуючи нестандартні запити
 Use old HTTP/1.0 requests (limits engine power!)
 Використовувати старий протокол HTTP/1.0 (обмежить можливості програми!)
 Attempt to limit retransfers through several tricks (file size test..)
@@ -471,7 +471,7 @@ Get non-HTML files related to a link, eg external .ZIP or pictures
 Test all links (even forbidden ones)
 Перевіряти дійсність усіх лінків (навіть зовнішніх)
 Try to catch all URLs (even in unknown tags/code)
-Намагатися визначати всі URL'и (навіть у непізнаних тегах/скріптах)
+Намагатися визначати всі URL'и (навіть у непізнаних тегах/скриптах)
 Get HTML files first!
 Одержати спочатку HTML файли!
 Structure type (how links are saved)
@@ -505,7 +505,7 @@ These options should be modified only exceptionally
 Activate Debugging Mode (winhttrack.log)
 Записувати HTTP заголовки (hts-ioinfo.txt)
 Rewrite links: internal / external
-Перезапис лінків: внутріщні/зовнішні
+Перезапис лінків: внутрішні/зовнішні
 Flow control
 Контроль напрямку сканування
 Limits
@@ -527,7 +527,7 @@ Abandon host if error
 Minimum transfer rate (B/s)
 Мінімальна швидкість завантаження (B/s)
 Abandon host if too slow
-Припинити завантаження з хоста, якщо вона занадто повільна
+Припинити завантаження з хоста, якщо він занадто повільний
 Configure
 Настроїти
 Use proxy for ftp transfers
@@ -567,7 +567,7 @@ Check document type
 Parse java files
 Аналіз java файлів
 Store ALL files in cache
-Зберігати УСІ файли в кеше
+Зберігати УСІ файли в кеші
 Tolerant requests (for servers)
 Толерантні запити (до серверів)
 Update hack (limit re-transfers)
@@ -603,7 +603,7 @@ Scan Rules
 Spider
 Качалка
 Log, Index, Cache
-Лог, Індекс. Кеш
+Лог, Індекс, Кеш
 Proxy
 Проксі
 MIME Types
@@ -613,7 +613,7 @@ Do you really want to quit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
 Не з'єднуватися з провайдером (з'єднання уже встановлене)
 Do not use remote access connection
-Не використовувати під'єднаннь віддаленого доступу
+Не використовувати під'єднань віддаленого доступу
 Schedule the mirroring operation
 Завантаження за розкладом
 Quit WinHTTrack Website Copier
@@ -625,7 +625,7 @@ Click to start!
 No saved password for this connection!
 Немає збереженого пароля для цього з'єднання
 Can not get remote connection settings
-Не можу одержати установки вилученого з'єднання
+Не можу одержати установки віддаленого з'єднання
 Select a connection provider
 Виберіть провайдера, до якого установити з'єднання
 Start
@@ -709,11 +709,11 @@ About WinHTTrack Website Copier
 Check program updates...
 Перевірити наявність обновленої програми...
 &Toolbar
-Панель інструментів
+&Панель інструментів
 &Status Bar
-Панель стану
+Панель &стану
 S&plit
-Розділити
+&Розділити
 File
 Файл
 Preferences
@@ -769,9 +769,9 @@ Proxy address:
 Proxy port:
 Номер порту:
 Authentication (only if needed)
-Аутентифiкацiя (якщо потрібно)
+Аутентифікація (якщо потрібно)
 Login
-Логiн
+Логін
 Password
 Пароль
 Enter proxy address here
@@ -779,7 +779,7 @@ Enter proxy address here
 Enter proxy port here
 Введіть номер порту проксі сервера
 Enter proxy login
-Введіть логин проксі
+Введіть логін проксі
 Enter proxy password
 Введіть пароль для проксі сервера
 Enter project name here
@@ -825,7 +825,7 @@ Forms or complex links:
 Capture URL...
 Засікти URL...
 Enter URL address(es) here
-Введіть URL адреса
+Введіть URL адреси
 Enter site login
 Введіть логін для доступу до сайту
 Enter site password
@@ -837,7 +837,7 @@ Choose language according to preference
 Catch URL!
 Піймати URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Тимчасово встановіть в настроюваннях проксі вашого броузера зазначені нижче значення адреси і номера порту.\nдалі, у броузері виконайте необхідні дії (послати форму, активізувати скріпт і т.п.) .
+Тимчасово встановіть в настроюваннях проксі вашого броузера зазначені нижче значення адреси і номера порту.\nдалі, у броузері виконайте необхідні дії (послати форму, активізувати скрипт і т.п.) .
 This will send the desired link from your browser to WinHTTrack.
 У такий спосіб ви зможете передати бажаний лінк із браузера в HTTrack.
 ABORT
@@ -849,7 +849,7 @@ Cancel
 Unable to find Help files!
 Не знайдені файли допомоги!
 Unable to save parameters!
-Не можливо зберегти параметри!
+Неможливо зберегти параметри!
 Please drag only one folder at a time
 Будь ласка, перетягуйте тільки одну папку
 Please drag only folders, not files
@@ -871,17 +871,17 @@ Unknown operation!
 Add this URL?\r\n
 Додати цей URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
-Увага: програма не відповідає на запити, не можливо додати URL'и...
+Увага: програма не відповідає на запити, неможливо додати URL'и...
 Type/MIME associations
 Відповідність типу файлів (Type/MIME)
 File types:
 Типи файлів:
 MIME identity:
-MIME identity
+Тип MIME:
 Select or modify your file type(s) here
 Вибрати чи змінити типи файлів
 Select or modify your MIME type(s) here
-Вибрати чи змінити типи файлів
+Вибрати чи змінити типи MIME
 Go up
 Нагору
 Go down
@@ -893,11 +893,11 @@ Freeze Window
 More information:
 Додаткова інформація:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Ласкаво просимо в програму WinHTTrack Website Copier!\n\nбудь-ласка натисніть кнопку ДАЛІ для того, щоб\n\n- почати новий проект\n- чи відновити часткове завантаження
+Ласкаво просимо в програму WinHTTrack Website Copier!\n\nбудь ласка натисніть кнопку ДАЛІ для того, щоб\n\n- почати новий проект\n- чи відновити часткове завантаження
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Імена файлів з розширенням:\nімена файлів, що містять:\nцей файл:\nімена папок містять:\nця папка:\nлінки з цього домена:\nлінки з доменів, що містять:\nлінки з цього хоста:\nлінки утримуючі:\nцей лінк:\nвсі ЛІНКИ
+Імена файлів з розширенням:\nімена файлів, що містять:\nцей файл:\nімена папок містять:\nця папка:\nлінки з цього домена:\nлінки з доменів, що містять:\nлінки з цього хоста:\nлінки, що містять:\nцей лінк:\nвсі ЛІНКИ
 Show all\nHide debug\nHide infos\nHide debug and infos
-Показати всі\nсховати налагодження\nсховати инфо\nсховати налагодження і інфо
+Показати всі\nсховати налагодження\nсховати інфо\nсховати налагодження і інфо
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Структура сайту (за замовчуванням)\nHtml у web/, файли зображень/інші файли в web/images/\nHtml у web/html, файли зображень/інші файли в web/images\nHtml у web/, файли зображень/інші файли в web/\nHtml у web/, файли зображень/інші файли в web/xxx, де xxx - розширення файлу\nHtml у web/html, файли зображень/інші файли в web/xxx\nструктура сайту без www.domain.xxx/\nHtml у site_name/ файли зображень/інші файли в site_name/images/\nHtml у site_name/html, файли зображень/інші файли в site_name/images\nHtml у site_name/, файли зображень/інші файли в site_name/\nHtml у site_name/, файли зображень/інші файли в site_name/xxx\nHtml у site_name/html, файли зображень/інші файли в site_name/xxx\nвсі файли з web/, з довільними іменами (новинка !)\nвсі файли з site_name/, з довільними іменами (новинка !)\nзадана користувачем структура...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
@@ -905,17 +905,17 @@ Just scan\nStore html files\nStore non html files\nStore all files (default)\nSt
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Залишатися в тій же директорії\nможна рухатися вниз (за замовчуванням)\nможна рухатися нагору\nможна рухатися нагору і вниз
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Залишатися на тій же адресі (по замовчуванню)\nозалишатися на тім же домені\nзалишатися на тім же домені верхнього рівня\nідти куди завгодно
+Залишатися на тій же адресі (по замовчуванню)\nзалишатися на тім же домені\nзалишатися на тім же домені верхнього рівня\nідти куди завгодно
 Never\nIf unknown (except /)\nIf unknown
 Ніколи\nякщо невідомо (крім /)\nякщо невідомо
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 Не підкорятися правилам robots.txt\nrobots.txt крім Майстра\nслухатися правил robots.txt
 normal\nextended\ndebug
-Звичайна\nразширена\nвідлагодження
+Звичайна\nрозширена\nвідлагодження
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Скачати сайт(и)\nСкачати сайт(и) + запитання\nОтримати деякі файли\nОтримати всі сайти з сторінки\nТестувати лінки зі сторінки\n* Продовжити перервану завантаження\n* Поновити існуюче завантаження
+Скачати сайт(и)\nСкачати сайт(и) + запитання\nОтримати деякі файли\nОтримати всі сайти з сторінки\nТестувати лінки зі сторінки\n* Продовжити перерване завантаження\n* Поновити існуюче завантаження
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Відносний URI / Абсолютний URL (default)\nАбсолютний URL / Абсолютний URL\nАбсолютний URI / Абсолютний URL\nОригінальний URL / Оригінальний URL
+Відносний URI / Абсолютний URL (за замовчуванням)\nАбсолютний URL / Абсолютний URL\nАбсолютний URI / Абсолютний URL\nОригінальний URL / Оригінальний URL
 Open Source offline browser
 Офлайн-браузер з відкритим кодом
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Об'єднати WARC-архів, його CDXJ-індекс і сторінки дзеркала в один файл WACZ. Потребує WARC-архіву і завжди записує CDXJ-індекс.
 WARC segment size limit:
 Найбільший розмір сегмента WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Починати новий сегмент WARC, коли поточний перевищить цю кількість байтів; залиште порожнім або 0 для одного файлу.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Починати новий WARC-файл, коли поточний досягне цієї кількості байтів, щоб кожен файл залишався достатньо малим для зручного копіювання чи надсилання. Залиште порожнім або 0, щоб зберігати все в один файл.
 Host aliases:
 Псевдоніми хоста (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 У цьому файлі списку адрес досі вказано видалені дані входу, тому наступне створення дзеркала зупиниться, доки ви не видалите їхній суфікс "#httrack-bundle=":\n\n%1
 Spider:
 Качалка:
+Save pages as folders (clean URLs)
+Зберігати сторінки як папки (чисті URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Зберігати кожну сторінку як папку з файлом index.html, щоб копія зберігала адреси сайту, коли її віддає веб-сервер.
+Keep the original file extensions
+Зберігати початкові розширення файлів
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Зберігати розширення кожного файлу таким, як його називає сайт, а не змінювати його відповідно до типу, який надсилає сервер. Увімкніть, якщо копія має використовувати ті самі імена файлів, що й сайт.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Записувати список завантажених файлів (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Записувати по одному рядку для кожного завантаженого файлу з його адресою, локальним шляхом, розміром і контрольною сумою, щоб скрипт міг перевірити копію.
+Write a list of the refused links (hts-events.jsonl)
+Записувати список відхилених посилань (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Записувати по одному рядку для кожного посилання, за яким програма не перейшла під час створення дзеркала, із причиною. Допомагає з'ясувати, чому бракує сторінки.
+Wait for each file's type:
+Чекати на тип кожного файлу:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Ні, вгадувати за адресою\nТак (за замовчуванням)\nТак, і під час оновлень
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Чекати, поки сервер повідомить, що являє собою кожен файл, перш ніж дати йому ім'я, щоб сторінки отримали правильне розширення. Очікування і під час оновлень повільніше, але дає змогу помітити файл, тип якого змінився.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Доступно лише зі структурою сайту або заданою користувачем структурою. Недоступно з іменами DOS (8+3) або ISO9660, самостійними сторінками, архівом MHT або без очікування типу кожного файлу.
+Not available with self-contained pages.
+Недоступно, якщо ввімкнено самостійні сторінки.
+HTTrack ignores these project settings:
+HTTrack ігнорує ці настроювання проекту:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Створення дзеркала не запущено, бо поле «Фільтри» містить слова, які HTTraQt не передасть рушію:\n\n%1\n\nВилучіть їх і спробуйте ще раз.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Введіть не більше 1023 байтів псевдонімів хоста. Літера кирилиці або літера з діакритичним знаком займає два байти.

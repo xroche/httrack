@@ -105,6 +105,7 @@
 @INCLUDEDIR@/httrack/htsarrays.h
 @INCLUDEDIR@/httrack/htsbasenet.h
 @INCLUDEDIR@/httrack/htsbauth.h
+@INCLUDEDIR@/httrack/htsbrowserlogin.h
 @INCLUDEDIR@/httrack/htsconfig.h
 @INCLUDEDIR@/httrack/htsdefines.h
 @INCLUDEDIR@/httrack/htsfeatures.h

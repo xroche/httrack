@@ -9,7 +9,7 @@ Jadran Rudec,iur.\r\njrudec@email.si \r\n
 LANGUAGE_WINDOWSID
 Slovenian
 OK
-Vredu
+V redu
 Cancel
 Opusti
 Exit
@@ -49,7 +49,7 @@ Opusti
 Add this rule
 Dodaj to pravilo
 Please enter one or several keyword(s) for the rule
-Vpišite eno individualno besedo ključno besedo za pravilo
+Vpišite eno ali več ključnih besed za pravilo
 Add Scan Rule
 Dodaj iskano besedo
 Criterion
@@ -61,13 +61,13 @@ Dodaj
 Scan Rules
 Išči pravila
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Uporabite joker za izključitev/vključitev URL-jev ali povezav.\nLahko vstavite posamičen string v eni vrstici.\nUporabite presledke ali separatorje.\n\nPrimer: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Uporabite joker za izključitev/vključitev URL-jev ali povezav.\nLahko vstavite več stringov v eni vrstici.\nUporabite presledke kot separatorje.\n\nPrimer: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Izključi povezave
 Include link(s)
 Vključi povezave
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Namig: Za vključitev vseh GIF datotek uporabite kot npr. +www.spletnastran.com/*.gif. \n(+*.gif / -*.gif bo vključil/izključil vseh GIF-e z vseh spletnih strani)
+Namig: Za vključitev vseh GIF datotek uporabite kot npr. +www.spletnastran.com/*.gif. \n(+*.gif / -*.gif bo vključil/izključil vse GIF-e z vseh spletnih strani)
 Save prefs
 Shrani lastnosti
 Matching links will be excluded:
@@ -79,17 +79,17 @@ Primer:
 gif\r\nWill match all GIF files
 gif\r\nBo vseboval vse GIF datoteke
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
-blue\r\nNašel bo vse datoteke z zadetki 'modro' pod string kot 'bluesky-small.jpeg'
+blue\r\nNašel bo vse datoteke z zadetki 'blue' pod string kot 'bluesky-small.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
 bigfile.mov\r\nBo zadel datoteko 'bigfile.mov' toda ne 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
-cgi\r\nNašel bo povezave z mapo kot zadetek z imenom pod string 'cgi' kot /cgi-bin/poljubwencgi.cgi
+cgi\r\nNašel bo povezave z mapo kot zadetek z imenom pod string 'cgi' kot /cgi-bin/poljubencgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
-cgi-bin\r\nNašel bopovezave z zadetim imenom mapeing v celoti 'cgi-bin' string (toda ne cgi-bin-2, kot primer)
+cgi-bin\r\nNašel bo povezave z zadetim imenom mape v celoti 'cgi-bin' string (toda ne cgi-bin-2, kot primer)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
-someweb.com\r\nNael bo povezave z zadetim pod stringom kot www.spletnastran.com, private.spletnastran.com itn.
+someweb.com\r\nNašel bo povezave z zadetim pod stringom kot www.someweb.com, private.someweb.com itn.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nNašel bo povezave z zadeto mapo podstringa kot www.spletnastran.com, www.semeweb.edu, private.someweb.otherweb.com etc.
+someweb\r\nNašel bo povezave z zadeto mapo podstringa kot www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nNašel bo povezave zadete kot 'www.someweb.com' pod string (toda ne povezave kot so private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
@@ -101,7 +101,7 @@ Vse povezave bodo zadete
 Add exclusion filter
 Dodaj izključitveni filter
 Add inclusion filter
-Dodaj vključtveni filter
+Dodaj vključitveni filter
 Existing filters
 Obstoječi filtri
 Cancel changes
@@ -129,7 +129,7 @@ Prebrskaj zrcaljeno stran
 New project...
 Novi projekt...
 View error and warning reports
-Preglej napake in varnostna poročila
+Preglej napake in opozorilna poročila
 View report
 Preglej poročilo
 Close the log file window
@@ -147,9 +147,9 @@ Poišči besedo
 Info log file
 Informacije o log datoteki
 Warning/Errors log file
-Napaka/Napaka log datoteke
+Opozorilo/Napaka log datoteke
 Unable to initialize the OLE system
-Omogoči inicializacijo OLE sistema
+Ne morem inicializirati OLE sistema
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 WinHTTrack ne najde nobene prekinitve naložene datoteke v določeni mapi!
 Could not connect to provider
@@ -167,7 +167,7 @@ pripravljen
 error
 napaka
 Receiving files..
-Prejete datoteke..
+Prejemanje datotek..
 Parsing HTML file..
 Razčlenjujem HTML datoteko..
 Purging files..
@@ -177,9 +177,9 @@ Nalaganje predpomnilnika poteka..
 Parsing HTML file (testing links)..
 Razčlenjujem HTML datoteko (preverjam povezave)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pavza - Stikalo [Zrcaljenje]/[Pavza prenosa] za dokončanje opravila
+Pavza - Stikalo [Zrcaljena stran]/[Pavza med prenosom] za nadaljevanje
 Finishing pending transfers - Select [Cancel] to stop now!
-Dokončanje prenosov - Izbor [Opusti] za takojšnjo zavstavitev!
+Dokončanje prenosov - Izbor [Opusti] za takojšnjo zaustavitev!
 scanning
 iskanje
 Waiting for scheduled time..
@@ -199,17 +199,17 @@ Prišlo je do napake med zrcaljenjem strani\n
 \nDuring:\n
 \nmed:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nPreberite log datoteko, če je potrebno.\n\nKliknite na gumb KONČANO za konec dele z WinHTTrack Website Copier.\n\nZahvaljujemo se za to, da ste uporabljali WinHTTrack!
+\nPreberite log datoteko, če je potrebno.\n\nKliknite na gumb KONČANO za konec dela z WinHTTrack Website Copier.\n\nZahvaljujemo se za to, da ste uporabljali WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Zrcaljenje je popolnoma dokončano.\nKliknite na gumb Izhod za konec dela s programom WinHTTrack.\nPreberite log datoteko(e), če se želite prepričati, da je bilo vse vredu.\n\nZahvaljujemo se za to, da ste uporabljali WinHTTrack!
+Zrcaljenje je popolnoma dokončano.\nKliknite na gumb Izhod za konec dela s programom WinHTTrack.\nPreberite log datoteko(e), če se želite prepričati, da je bilo vse v redu.\n\nZahvaljujemo se za to, da ste uporabljali WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * NAPAKA MED ZRCALJENJEM! * *\r\nHTTrack je ugotovil, da je aktivno zrcaljenje prazno. Če je bilo nadgrajeno bo obnovljeno prejšnje zrcaljenje.\r\nVzrok: prva stran ni bila najdena ali pa vsebuje napake.\r\n=> Prepričajte se ali spletna stran sploh obstaja in/ ali ste preverili vaše nastavitve proxy strežnika! <=
+* * NAPAKA MED ZRCALJENJEM! * *\r\nHTTrack je ugotovil, da je aktivno zrcaljenje prazno. Če je bilo nadgrajeno, je bilo obnovljeno prejšnje zrcaljenje.\r\nVzrok: prva stran ni bila najdena ali pa je prišlo do težave s povezavo.\r\n=> Prepričajte se ali spletna stran sploh obstaja in/ ali ste preverili vaše nastavitve proxy strežnika! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Zrcaljenje se je ustavilo pred koncem.\nŽe prenesene datoteke so ohranjene.\nPo potrebi preberite log datoteko(e).\n\nZahvaljujemo se za to, da ste uporabljali WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nNamig: Kliknite na [Preglej log datoteko] kjer boste lahko prebrali vsa opozorila in sporočila o napakah
 Do you really want to quit WinHTTrack Website Copier?
-Zares želite končadi delo z WinHTTrack Website Copierom?
+Zares želite končati delo z WinHTTrack Website Copierom?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Način z zrcaljenjem -\n\nVpišite naslov(e) v URL okence
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
@@ -221,13 +221,13 @@ Zares želite končadi delo z WinHTTrack Website Copierom?
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Nadgrajevalni način -\n\nPreverite naslov(e) znotraj URL okenca, preverite parametre, če je to potrebno in kliknite na gumb 'NAPREJ' !
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Strnjeni način (Prekinjena opravila) -\n\nPreverite naslov(e) znotraj URL okenca, preverite parametre, če je to potrebno in kliknite na gumb 'NAPREJ' !
+- Način nadaljevanja (Prekinjena opravila) -\n\nPreverite naslov(e) znotraj URL okenca, preverite parametre, če je to potrebno in kliknite na gumb 'NAPREJ' !
 Log files Path
 Pot do log datotek
 Path
 Pot
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Način z seznamom povezav -\n\nUporabite URL okence za vpis naslova (ov spletne (straneh) za povezovanje zrcaljenja
+- Način s seznamom povezav -\n\nUporabite URL okence za vpis naslova(ov) spletne(ih) strani s povezavami za zrcaljenje
 New project / Import?
 Novi projekt / Uvoz?
 Choose criterion
@@ -291,7 +291,7 @@ Največja globina
 Maximum external depth:
 Največja zunanja globina:
 Filters (refuse/accept links) :
-Filtri (zlitje/uvaževanje povezav) :
+Filtri (zavračanje/sprejemanje povezav) :
 Paths
 Poti
 Save prefs
@@ -313,13 +313,13 @@ Naj ustavim WinHTTrack?
 No log files in %s!
 Ni log datotek v %s!
 Pause Download?
-Začsno zaustavim prenos?
+Začasno zaustavim prenos?
 Stop the mirroring operation
 Ustavi postopek zrcaljenja
 Minimize to System Tray
 Pomanjšaj v sistemsko programsko vrstico
 Click to skip a link or stop parsing
-Kliknite za preskok povezave ali zavstavitev razčlenitve
+Kliknite za preskok povezave ali zaustavitev razčlenitve
 Click to skip a link
 Kliknite za preskok povezave
 Bytes saved
@@ -349,11 +349,11 @@ Napake:
 In progress:
 Poteka:
 Get non-HTML files linked from a page, even on other sites
-Sledi zunanjim povezavam
+Vzemi ne-HTML datoteke, na katere kaže stran, tudi z drugih spletnih mest
 Test all links in pages
 Preverjaj vse povezave znotraj strani
 Try to ferret out all links
-Poskusi zavreči vse skrite povezave
+Poskusi najti vse skrite povezave
 Download HTML files first (faster)
 Najprej prenesi HTML datoteke (hitreje)
 Choose local site structure
@@ -385,27 +385,27 @@ Izberi smer razčlenjevanja
 Select global parsing direction
 Izberi splošno smer razčlenjevanja
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Namesti pravila URL ponovnega branja za notranje povezave (prenesi enkrat) in zunanje povezave (ne prenesi enkrat)
+Namesti pravila URL ponovnega zapisovanja za notranje povezave (prenesene) in zunanje povezave (neprenesene)
 Max simultaneous connections
 Največ sočasnih priključitev/povezav
 File timeout
 Pretek časa za datoteko
 Cancel all links from host if timeout occurs
-Opusti vse povezave z gostiteljem, če je potekal čas
+Opusti vse povezave z gostiteljem, če je potekel čas
 Minimum admissible transfer rate
-Najkrajši sprejemljivi prenosni čas
+Najmanjša sprejemljiva hitrost prenosa
 Cancel all links from host if too slow
 Opusti vse povezave z gostiteljem, če je le-ta prepočasen
 Maximum number of retries on non-fatal errors
-Največje število ponovitev on običajnih napakah (ne fatalnih)
+Največje število ponovitev ob običajnih napakah (ne fatalnih)
 Maximum size for any single HTML file
 Največja velikost posamezne HTML datoteke
 Maximum size for any single non-HTML file
 Največja velikost posamezne ne-HTML datoteke
 Maximum amount of bytes to retrieve from the Web
-Največa količina bytov za obnovo z spleta
+Največja količina bytov za obnovo s spleta
 Make a pause after downloading this amount of bytes
-Naredi pavzo po renosu te količine bitov
+Naredi pavzo po prenosu te količine bytov
 Maximum duration time for the mirroring operation
 Najdaljši čas trajanja zrcaljenja
 Maximum transfer rate
@@ -417,7 +417,7 @@ Največje število povezav, ki jih je možno preverjati (ne shranjenih!)
 Browser identity
 Istovetnost brskalnika
 Comment to be placed in each HTML file
-Opombe bodo vstavljene v HTML dattekah
+Opombe bodo vstavljene v HTML datotekah
 Languages accepted by the browser
 Jeziki, ki jih sprejema brskalnik
 Additional HTTP headers to be sent in each requests
@@ -433,7 +433,7 @@ Klikni za nadaljevanje
 Click to cancel changes
 Klikni za opustitev sprememb
 Follow local robots rules on sites
-Zasleduj lokalnim robotovim pravilom na straneh
+Sledi lokalnim robotovim pravilom na straneh
 Links to non-localised external pages will produce error pages
 Povezave z ne lokaliziranimi zunanjimi stranmi bodo povzročile napake strani
 Do not erase obsolete files after update
@@ -443,7 +443,7 @@ Uveljavim piškote?
 Check document type when unknown?
 Preveri tip dokumenta, če je neznan?
 Parse java applets to retrieve included files that must be downloaded?
-Razčlenjuj java applete za obnovo vklljučenih datotek kadar morajo biti le-te prenešene?
+Razčlenjuj java applete za obnovo vključenih datotek kadar morajo biti le-te prenešene?
 Store all files in cache instead of HTML only
 Shrani vse datoteke v predpomnilnik namesto le HTML dokumenta
 Log file type (if generated)
@@ -451,27 +451,27 @@ Tip log datoteke (če je bila narejena)
 Maximum mirroring depth from root address
 Največja globina zrcaljenja z korenskega naslova
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Največja globina zrcaljenja za zunanje/prepovedane naslove (0= da, ne = privzeto)
+Največja globina zrcaljenja za zunanje/prepovedane naslove (0, torej nič, je privzeto)
 Create a debugging file
 Naredi razhroščevalno datoteko
 Use non-standard requests to get round some server bugs
-Uporabi neobičajne zahteve posamičnih napak strežnika
+Uporabi neobičajne zahteve za obhod posamičnih napak strežnika
 Use old HTTP/1.0 requests (limits engine power!)
 Uporabi starejše HTTP/1.0 zahteve (omejuje moč naprav!)
 Attempt to limit retransfers through several tricks (file size test..)
-Opozori na omejitve ponovnega prenosa z naigi (preverjanje dolžine datotek..)
+Poskusi omejiti ponovne prenose s triki (preverjanje dolžine datotek..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Poskusi omejiti število povezav s preskakovanjem podobnih URL-jev (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
-apiši zunanje povezave brez prijave/gesla
+Zapiši zunanje povezave brez prijave/gesla
 Write internal links without query string
 Zapiši notranje povezave brez poizvedovalnih stringov
 Get non-HTML files related to a link, eg external .ZIP or pictures
-Vzemi ne-HTML datoteke pridružene s povezavo, npr. zunanje .ZIP ali sklike
+Vzemi ne-HTML datoteke pridružene s povezavo, npr. zunanje .ZIP ali slike
 Test all links (even forbidden ones)
 Preverjaj veljavnost vseh povezav (tudi zunanjih)
 Try to catch all URLs (even in unknown tags/code)
-Poskusi zgrabiti vse URL-je (z ne znanimi tagi/kodo)
+Poskusi zgrabiti vse URL-je (z neznanimi tagi/kodo)
 Get HTML files first!
 Najprej vzemi HTML datoteke!
 Structure type (how links are saved)
@@ -533,7 +533,7 @@ Nastavi
 Use proxy for ftp transfers
 Uporabi proxy za ftp prenose
 TimeOut(s)
-Premorov
+Pretek časa
 Persistent connections (Keep-Alive)
 Trajne povezave (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
@@ -559,11 +559,11 @@ Zasleduj robots.txt
 No external pages
 Ni zunanjih strani
 Do not purge old files
-Ne počisti stare datoteke
+Ne počisti starih datotek
 Accept cookies
 Sprejmi piškote
 Check document type
-Prevarjaj tip dokumenta
+Preverjaj tip dokumenta
 Parse java files
 Razčlenjuj java datoteke
 Store ALL files in cache
@@ -571,7 +571,7 @@ Shrani VSE datoteke v predpomnilnik
 Tolerant requests (for servers)
 Toleriraj zahteve (za strežnike)
 Update hack (limit re-transfers)
-Nadgradi pokašljevanje (omejitev ponovnih prenosov)
+Trik za nadgradnjo (omejitev ponovnih prenosov)
 URL hacks (join similar URLs)
 Triki za URL-je (združi podobne URL-je)
 Force old HTTP/1.0 requests (no 1.1)
@@ -611,9 +611,9 @@ MIME tipi
 Do you really want to quit WinHTTrack Website Copier?
 Zares želite končati delo z WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
-Ne poveži se oskrbovalcem (povezava je že vspostavljena)
+Ne poveži se z oskrbovalcem (povezava je že vzpostavljena)
 Do not use remote access connection
-Ne uporabi oddaljeni dostop povezave
+Ne uporabi povezave z oddaljenim dostopom
 Schedule the mirroring operation
 Razporedi opravila zrcaljenja
 Quit WinHTTrack Website Copier
@@ -635,7 +635,7 @@ Prosimo, da izravnate parametre povezovanja, če je potrebno \nter pritisnite na
 Save settings only, do not launch download now.
 Le shrani nastavitve, ne poženi takoj prenosa.
 On hold
-Ob pritisku
+Na čakanju
 Transfer scheduled for: (hh/mm/ss)
 Razpored prenosov za: (uu/mm/ss)
 Start
@@ -643,7 +643,7 @@ Začni
 Connect to provider (RAS)
 Poveži se z oskrbnikom (RAS)
 Connect to this provider
-Poveži se zs tem oskrbnikom
+Poveži se s tem oskrbnikom
 Disconnect when finished
 Prekini povezavo, ko bo končano
 Disconnect modem on completion
@@ -759,7 +759,7 @@ Shrani &Kot...
 User-defined structure
 Uporabniško določena struktura
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tIme datoteke brez končnice (npr.: slika)\r\n%N\tIme datoteko s končnico (npr: slika.gif)\r\n%t\tLe končnica datoteke (npr: gif)\r\n%p\tPot [brez zaključka /] (primer: /poljubnaslika)\r\n%h\tIme gostitelja (npr: www.poljubnastran.com)\r\n%M\tMD5 URL (128 bitov, 32 ascii bytov)\r\n%Q\tMD5 poizvedovalni string (128 bitov, 32 ascii bytov)\r\n%q\tMD5 majhen poizvedovalni string (16 bitov, 4 ascii bytov)\r\n\r\n%s?\tKratko ime (Npr.: %sN)
+%n\tIme datoteke brez končnice (npr.: slika)\r\n%N\tIme datoteke s končnico (npr: slika.gif)\r\n%t\tLe končnica datoteke (npr: gif)\r\n%p\tPot [brez zaključka /] (primer: /poljubnaslika)\r\n%h\tIme gostitelja (npr: www.poljubnastran.com)\r\n%M\tMD5 URL (128 bitov, 32 ascii bytov)\r\n%Q\tMD5 poizvedovalni string (128 bitov, 32 ascii bytov)\r\n%q\tMD5 majhen poizvedovalni string (16 bitov, 4 ascii bytov)\r\n\r\n%s?\tKratko ime (Npr.: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Primer:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -807,7 +807,7 @@ Kategorija projekta:
 C:\\My Web Sites
 C:\\Moje spletne strani
 Type a new project name, \r\nor select existing project to update/resume
-Vpišite novo ime projekta, \r\nali izberite obstoječe za nadgradnjo/prevzem
+Vpišite novo ime projekta, \r\nali izberite obstoječe za nadgradnjo/nadaljevanje
 New project
 Novi projekt
 Insert URL
@@ -827,17 +827,17 @@ Zagrabi URL...
 Enter URL address(es) here
 Tukaj vnesite URL naslov(e)
 Enter site login
-Vpis prijava na spletno stran
+Vpišite prijavo na spletno stran
 Enter site password
 Vpišite geslo
 Use this capture tool for links that can only be accessed through forms or javascript code
-Uporabite to orodje za grabež za povezave, ki lahko izbajajo obrazce ali javascript codo
+Uporabite to orodje za grabež za povezave, ki so dostopne le prek obrazcev ali javascript kode
 Choose language according to preference
 Izberite jezik za izbor lastnosti
 Catch URL!
 Zagrabi URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Prosimo, da nastavte začasne nastavitve proxy brskalnika z naslednjimi vrednostmi (Kopiraj/Prilepi vrata in naslove Proxy-ja).\nPotem kliknite na gumb Opusti obrazca znotraj vaše spletne strani ali pa kliknite na določeno povezavo, ki jo želite zagrabiti.
+Prosimo, da nastavite začasne nastavitve proxy brskalnika z naslednjimi vrednostmi (Kopiraj/Prilepi vrata in naslove Proxy-ja).\nPotem kliknite na gumb Pošlji obrazca znotraj vaše spletne strani ali pa kliknite na določeno povezavo, ki jo želite zagrabiti.
 This will send the desired link from your browser to WinHTTrack.
 To bo poslalo izbrano povezavo z vašega brskalnika k WinHTTrack.
 ABORT
@@ -847,9 +847,9 @@ Tukaj Kopiraj/Prilepi začasne proxy parametre
 Cancel
 Opusti
 Unable to find Help files!
-Omogoči iskanje datotek s pomočjo!
+Ne morem najti datotek pomoči!
 Unable to save parameters!
-Omogoči shranjevanje parametrov!
+Ne morem shraniti parametrov!
 Please drag only one folder at a time
 Prosimo, da zagrabite istočasno le eno mapo
 Please drag only folders, not files
@@ -859,7 +859,7 @@ Prosimo, da zagrabite le mape
 Select user-defined structure?
 Naj izberem uporabniško določeno strukturo?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Preverite pravilnost uporabniško določenega stringa,\nker bodo imena ponarejena!
+Preverite pravilnost uporabniško določenega stringa,\nsicer bodo imena ponarejena!
 Do you really want to use a user-defined structure?
 Resnično želite uporabljati uporabniško določeno strukturo?
 Too manu URLs, cannot handle so many links!!
@@ -881,7 +881,7 @@ MIME pristnost:
 Select or modify your file type(s) here
 Tukaj izberite ali urejajte vaš tip datotek
 Select or modify your MIME type(s) here
-Tukaj izberite Izbor ali uredite vaše MIME tipe
+Tukaj izberite ali uredite vaše MIME tipe
 Go up
 Pojdi gor
 Go down
@@ -895,7 +895,7 @@ Več podatkov:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
 Dobrodošli pri delu z WinHTTrack Website Copierom!\n\nKliknite na gumb NAPREJ za\n\n- začetek novega projekta\n- ali dokončanje posameznih prenosov
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Datoteke z podaljškom:\nImena datotek vsebujejo:\nTo ime datoteke:\nVsebina map z imenom:\nTo ime mape:\nPovezava z domeno:\nVsebina povezave z domeno:\nPovezava s tem gostiteljem:\nVebina povezave:\nTa povezava:\nVSE POVEZAVE
+Datoteke s podaljškom:\nImena datotek vsebujejo:\nTo ime datoteke:\nImena map vsebujejo:\nTo ime mape:\nPovezava z domeno:\nPovezave na domenah, ki vsebujejo:\nPovezava s tem gostiteljem:\nPovezave vsebujejo:\nTa povezava:\nVSE POVEZAVE
 Show all\nHide debug\nHide infos\nHide debug and infos
 Prikaži vse\nSkrij razhroščevanje\nSkrij informacije\nSkrij razhroščevanje in informacije
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -907,13 +907,13 @@ Ostani v isti mapi\nLahko gre navzdol (privzeto)\nLahko gre navzgor\nLahko gre n
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Ostani na istem naslovu (privzeto)\nOstani na isti domeni\nOstani na isti vrhnji domeni\nPojdi kamor koli po spletu
 Never\nIf unknown (except /)\nIf unknown
-Nikoli\nČe je neznan (uveljavi /)\nČe je neznan
+Nikoli\nČe je neznan (razen /)\nČe je neznan
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 ni robots.txt pravil\nrobots.txt izločen čarovnik\nzasleduj robots.txt pravila
 normal\nextended\ndebug
 običajno\nrazširjeno\nrazhroščevanje
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Prenos spletne (nih) strani\nPrenos spletne (nih) strani) + vprašanja\nPrevzem posameznih datotek\nPrenos vseh posamičnih strani (večkratno zrcaljenje)\nPreverjanje povezav znotraj strani (preverjanje zaznamkov)\n* Nadaljevanje prekinjenih prenosov\n* Nadgradnja obstoječih prenosov
+Prenos spletne (nih) strani\nPrenos spletne (nih) strani + vprašanja\nPrevzem posameznih datotek\nPrenos vseh posamičnih strani (večkratno zrcaljenje)\nPreverjanje povezav znotraj strani (preverjanje zaznamkov)\n* Nadaljevanje prekinjenih prenosov\n* Nadgradnja obstoječih prenosov
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relativni URL / Absolutni URL (privzeto)\nAbsolutni URL / Absolutni URL\nAbsolutni URI / Absolutni URL\nOriginalni URL / Originalni URL
 Open Source offline browser
@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Združi arhiv WARC, njegov indeks CDXJ in zrcaljene strani v eno datoteko WACZ. Zahteva arhiv WARC in vedno zapiše indeks CDXJ.
 WARC segment size limit:
 Največja velikost segmenta WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Začni nov segment WARC, ko trenutni preseže to število bajtov; pustite prazno ali 0 za eno datoteko.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Začni novo datoteko WARC, ko trenutna doseže to število bajtov, da vsaka datoteka ostane dovolj majhna za preprosto kopiranje ali nalaganje. Pustite prazno ali 0, da ohranite eno samo datoteko.
 Host aliases:
 Vzdevki gostitelja (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1113,7 +1113,7 @@ Brskalnik se ni odprl: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
 Brskalnik ni vrnil nobenega piškotka. Naslov in istovetnost brskalnika bosta shranjena s projektom, ko se čarovnik konča.
 Cookies collected: %d. They are used when you press OK.
-Zbrani piškotki: %d. Uporabljeni bodo, ko pritisnete „Vredu“.
+Zbrani piškotki: %d. Uporabljeni bodo, ko pritisnete „V redu“.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
 Zbrani piškotki: %d. Shranjeni bodo s projektom, ko se čarovnik konča.
 The login could not be written to %s.
@@ -1153,7 +1153,7 @@ Velikost
 Create Log files
 Naredi log datoteke
 Ok
-Vredu
+V redu
 Ready
 Pripravljeno
 waiting
@@ -1408,3 +1408,35 @@ This address list file still names the removed login, so the next mirror stops u
 Ta datoteka s seznamom naslovov še vedno navaja odstranjeno prijavo, zato se bo naslednje zrcaljenje ustavilo, dokler ne odstranite njene pripone "#httrack-bundle=":\n\n%1
 Spider:
 Pajek:
+Save pages as folders (clean URLs)
+Shrani strani kot mape (čisti URL-ji)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Shrani vsako stran kot mapo z datoteko index.html, da kopija ohrani naslove spletnega mesta, ko jo streže spletni strežnik.
+Keep the original file extensions
+Ohrani izvirne končnice datotek
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Ohrani končnico vsake datoteke, kot jo poimenuje spletno mesto, namesto da bi jo spremenil glede na tip, ki ga pošlje strežnik. Vklopite, kadar mora kopija uporabljati enaka imena datotek kot spletno mesto.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Zapiši seznam prenesenih datotek (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Zapiši eno vrstico za vsako preneseno datoteko z njenim naslovom, lokalno potjo, velikostjo in kontrolno vsoto, da lahko skript preveri kopijo.
+Write a list of the refused links (hts-events.jsonl)
+Zapiši seznam zavrnjenih povezav (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Zapiši eno vrstico za vsako povezavo, ki ji zrcaljenje ni sledilo, z razlogom. Tako lahko ugotovite, zakaj manjka stran.
+Wait for each file's type:
+Počakaj na tip vsake datoteke:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Ne, ugani ga iz naslova\nDa (privzeto)\nDa, tudi med nadgradnjami
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Počakaj, da strežnik sporoči, kaj je posamezna datoteka, preden se ji določi ime, da strani dobijo pravilno končnico. Čakanje tudi med nadgradnjami je počasnejše, vendar zazna datoteko, katere tip se je spremenil.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Na voljo samo s strukturo strani ali uporabniško določeno strukturo. Ni na voljo z imeni DOS (8+3) ali ISO9660, samostojnimi stranmi, arhivom MHT niti brez čakanja na tip vsake datoteke.
+Not available with self-contained pages.
+Ni na voljo s samostojnimi stranmi.
+HTTrack ignores these project settings:
+HTTrack prezre te nastavitve projekta:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Zrcaljenje se ni začelo, ker okence Išči pravila vsebuje besede, ki jih HTTraQt ne posreduje jedru programa:\n\n%1\n\nOdstranite jih in poskusite znova.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Vnesite največ 1023 bajtov vzdevkov gostitelja. Črka s strešico ali naglasom zasede dva bajta.
