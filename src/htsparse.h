@@ -202,7 +202,7 @@ HTS_CHECK_RESULT hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str,
    at, and '\0' when the operand was quoted. "is_module" marks a JavaScript
    module specifier, which resolves against the script rather than the page.
    "escape_parens" marks a CSS url(), whose rewrite keeps ( and ) encoded.
-   "entity_quote" is the quote a style attribute wrote as an entity, as in
+   "entity_quote" is the quote an attribute wrote as an entity, as in
    url(&quot;a.png&quot;), so the link ends at the matching entity. All fields
    are zero when the scanner found nothing. */
 typedef struct hts_js_link {

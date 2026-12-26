@@ -245,6 +245,10 @@ typedef struct {
   const char *body_end; /* '<' ending the last body, page end, or page start */
   int inscript_tag;     /* inside an event handler such as onLoad="..." */
   const char *handler_value_end; /* where that value ends */
+  /* the quote entity being read, as in &quot;, and the quote it stands for */
+  const char *entity_start;
+  const char *entity_last;
+  char entity_quote;
   int inscriptgen;           /* inside generated HTML, as in obj.write("...") */
   const char *scriptgen_end; /* the closing quote of that string */
   hts_boolean css_file;      /* the whole document is a stylesheet */
@@ -392,10 +396,26 @@ static hts_boolean js_template_text_only(const hts_span v) {
   return HTS_TRUE;
 }
 
+/* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
+   NULL, to the entity's length when it is one. */
+static char html_entity_quote(const char *s, int *len) {
+  size_t n;
+  const char c = *s == '&'
+                     ? html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)),
+                                     HTS_FALSE, &n)
+                     : '\0';
+
+  if (c != '"' && c != '\'')
+    return '\0';
+  if (len != NULL)
+    *len = (int) n;
+  return c;
+}
+
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (aut->s->inscript) {
-    const unsigned char c = (unsigned char) **aut->html;
+    unsigned char c = (unsigned char) **aut->html;
     INSCRIPT from = aut->s->inscript_state_pos;
     int next;
     script_brackets *const b = &aut->s->brackets;
@@ -409,6 +429,26 @@ static void hts_automate_lookup(const script_automate *aut) {
     hts_boolean comment_ends = HTS_FALSE;
     hts_boolean code;
 
+    /* An attribute decodes &quot; and &#39; before the script reads them, as
+       the link scanner does, so the entity's last byte is read as its quote. */
+    if (aut->s->entity_last != NULL && *aut->html > aut->s->entity_start &&
+        *aut->html <= aut->s->entity_last) {
+      if (*aut->html < aut->s->entity_last)
+        return;
+      c = (unsigned char) aut->s->entity_quote;
+      aut->s->entity_start = aut->s->entity_last = NULL;
+    } else if (c == '&' && b->entities) {
+      int len;
+      const char q = html_entity_quote(*aut->html, &len);
+
+      aut->s->entity_start = aut->s->entity_last = NULL;
+      if (q != '\0') {
+        aut->s->entity_start = *aut->html;
+        aut->s->entity_last = *aut->html + len - 1;
+        aut->s->entity_quote = q;
+        return;
+      }
+    }
     /* In JavaScript, <!-- comments out the rest of its line, and so does a
        --> at the start of a line. That line opens no regex, template or
        bracket, and it leaves "last" alone. A quote or comment it opens ends
@@ -1126,22 +1166,6 @@ static hts_boolean js_specifier_is_url(const char *s) {
   return hts_fetched_scheme_len(hts_span_at(s, strnlen(s, 6))) != 0;
 }
 
-/* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
-   NULL, to the entity's length when it is one. */
-static char html_entity_quote(const char *s, int *len) {
-  size_t n;
-  const char c = *s == '&'
-                     ? html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)),
-                                     HTS_FALSE, &n)
-                     : '\0';
-
-  if (c != '"' && c != '\'')
-    return '\0';
-  if (len != NULL)
-    *len = (int) n;
-  return c;
-}
-
 /* Contract in htsparse.h. */
 hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                              const char *buffer, hts_boolean in_tag,
@@ -1184,6 +1208,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
   char expected;
   unsigned flags = 0;
   hts_boolean can_avoid_quotes;
+  int entity_len = 0;
   size_t k;
 
   link->offset = 0;
@@ -1207,7 +1232,9 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     before = html_prevc(cursor, buffer);
     if ((flags & JS_KW_ATTR_START) && !(in_tag && before == tag_lastc))
       continue;
-    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before))
+    // or at the start of a handler, as in onclick="location='doc'"
+    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before) &&
+        !(in_tag && before == tag_lastc))
       continue;
     /* A name merely ending in the keyword is no match, or the default rule
        takes its assignment as a link. */
@@ -1243,7 +1270,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     a++;
   while (is_realspace(*a))
     a++;
-  if ((*a != 34) && (*a != '\'') && (!can_avoid_quotes))
+  // an attribute may quote with an entity: onclick="f(&quot;a.html&quot;)"
+  const char entity_quote = in_tag && (can_avoid_quotes || !in_css)
+                                ? html_entity_quote(a, &entity_len)
+                                : '\0';
+  if ((*a != 34) && (*a != '\'') && (!can_avoid_quotes) && entity_quote == '\0')
     return HTS_FALSE;
 
   {
@@ -1251,13 +1282,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     int ndelim = 1;    // length of the opening delimiter
     int close_len = 1; // length of the closing delimiter
     int valid_url = 0;
-    // a style attribute may quote url() with an entity: url(&quot;a.png&quot;)
-    const char entity_quote =
-        in_tag && can_avoid_quotes ? html_entity_quote(a, &ndelim) : '\0';
 
-    if (entity_quote != '\0')
+    if (entity_quote != '\0') {
+      ndelim = entity_len;
       a += ndelim;
-    else if ((*a == 34) || (*a == '\''))
+    } else if ((*a == 34) || (*a == '\''))
       a++;
     else
       ndelim = 0;
@@ -2554,6 +2583,7 @@ static void parse_state_release(parse_state *const ps, htsblk *const r) {
    begins at "body" or later. */
 static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
+  ps->script.entity_start = ps->script.entity_last = NULL;
   TypedArraySize(ps->script.substs) = 0;
   script_brackets_reset(&ps->script.brackets, HTS_FALSE);
   ps->script.body = body;
@@ -2671,16 +2701,6 @@ static void parse_jump(parse_state *const ps, const htsblk *const r,
   assertf(p >= ps->html);
   ps->html = p;
   HT_add_adr;
-}
-
-/* Can the automaton read the handler value [from, end) as JavaScript? Not when
-   an entity such as &quot; quotes a string it holds. */
-static hts_boolean handler_is_plain_js(const char *from, const char *end) {
-  for (; from < end; from++) {
-    if (*from == '&' && html_entity_quote(from, NULL) != '\0')
-      return HTS_FALSE;
-  }
-  return HTS_TRUE;
 }
 
 /* Is the read tag of this kind and name? */
@@ -3516,8 +3536,6 @@ static void handler_enter(parse_state *const ps, const httrackp *const opt,
   ps->script.incss = css;
   ps->script.inscript = ps->script.inscript_tag = 1;
   script_state_reset(ps, at->value.p);
-  ps->script.js_literals =
-      handler_is_plain_js(at->value.p, ps->script.handler_value_end);
   ps->script.brackets.entities = HTS_TRUE;
   if (opt->parsedebug) {
     sink_add(&ps->sink, "<@@ inscript @@>");
@@ -5325,8 +5343,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ps->script.inscript_tag = ps->script.inscript = 1;
               script_state_reset(ps, ps->html);
               ps->script.handler_value_end = hts_span_end(ps->tag.attr.value);
-              ps->script.js_literals =
-                  handler_is_plain_js(ps->html, ps->script.handler_value_end);
               ps->script.brackets.entities = HTS_TRUE;
               if (opt->parsedebug) {
                 sink_add(&ps->sink, "<@@ inscript @@>");
