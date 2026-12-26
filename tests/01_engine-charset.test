@@ -134,6 +134,18 @@ declared - text/html '<p>x</p>' '(none)'
 # a NUL inside a tag is a space, and --!> ends a comment
 declared - text/html 'hex:3c6d65746100636861727365743d6b6f69382d723e' 'koi8-r'
 declared - text/html '<!-- x --!><meta charset=koi8-r>' 'koi8-r'
+# a title, script or style body is text, so its bytes hide no meta and no quote
+declared - text/html 'hex:3c68746d6c3e3c686561643e3c7469746c653e1b24423c61302f413d22211b28423c2f7469746c653e3c6d65746120636861727365743d2269736f2d323032322d6a70223e3c2f686561643e3c626f64793e3c703e1b24423c424153452f583d2259222f485245463d22485454503a2f2f4556494c2e4558414d504c452f223e1b28423c2f703e3c736372697074207372633d22612e6a73223e3c2f7363726970743e3c2f626f64793e3c2f68746d6c3e' 'iso-2022-jp'
+declared - text/html 'hex:3c6d65746120636861727365743d2269736f2d323032322d6a70223e3c7469746c653e1b24423c61302f413d22211b28423c2f7469746c653e' 'iso-2022-jp'
+declared - text/html '<script>document.write("<!--")</script><meta charset=koi8-r>' 'koi8-r'
+declared - text/html '<style>a{content:"<!--"}</style><meta charset=koi8-r>' 'koi8-r'
+declared - text/html '<title><!--</title><meta charset=koi8-r>' 'koi8-r'
+declared - text/html '<plaintext><meta charset=koi8-r>' '(none)'
+# any HTTP charset beats a meta, a BOM beats HTTP for any type, and only a full one
+declared koi8-r text/html '<meta charset=gb2312>' 'koi8-r'
+declared iso-8859-1 text/css 'a{}' 'iso-8859-1'
+declared iso-8859-1 text/css 'hex:efbbbf617b7d' 'utf-8'
+declared iso-8859-1 text/html 'hex:efbb' 'iso-8859-1'
 
 # hostile truncations: no crash, no match
 meta '<meta charset="utf-8' '(none)'

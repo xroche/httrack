@@ -807,6 +807,31 @@ static char *meta_tag_charset(const hts_tag *tag) {
   return content.len != 0 ? charset_from_content(content) : NULL;
 }
 
+/* Move *p past the text body the start tag opens, as the parser reads it.
+   FALSE when that body runs to the page end. */
+static hts_boolean text_element_skip(const hts_tag *tag, hts_span page,
+                                     const char **p) {
+  static const char *const tags[] = {
+      "script", "style",   "title",    "textarea", "xmp",
+      "iframe", "noembed", "noframes", "noscript", "plaintext"};
+  size_t i;
+
+  if (tag->kind != HTS_TAG_START || tag->cut)
+    return HTS_TRUE;
+  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+    if (hts_tag_is(tag, tags[i])) {
+      const hts_span body = hts_span_between(*p, hts_span_end(page));
+      const size_t close = strcmp(tags[i], "plaintext") == 0
+                               ? body.len
+                               : hts_tag_body_end(body, tags[i]);
+
+      *p = body.p + close;
+      return close < body.len ? HTS_TRUE : HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
+
 char *hts_getCharsetFromMeta(hts_span page) {
   hts_tag_page walk = hts_tag_page_of(page);
   const char *const end = hts_span_end(page);
@@ -827,6 +852,8 @@ char *hts_getCharsetFromMeta(hts_span page) {
     if (hts_tag_is(&tag, "meta") && (charset = meta_tag_charset(&tag)) != NULL)
       return charset;
     p = hts_span_end(tag.all);
+    if (!text_element_skip(&tag, page, &p))
+      return NULL;
   }
   return NULL;
 }
