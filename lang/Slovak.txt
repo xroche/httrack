@@ -503,7 +503,7 @@ Globálny vyhľadávací mód
 These options should be modified only exceptionally
 Tieto pravidlá majú byť upravované iba výnimočne
 Activate Debugging Mode (winhttrack.log)
-Aktivovať mód vyhľadávania chýb (winhttrack.log)
+Zaznamenávať hlavičky HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Prepíš linky: vnútorné / vonkajšie
 Flow control
@@ -1145,7 +1145,7 @@ Identita operačného systému
 Operation
 Operácia
 Activate Debugging Mode (httraqt.log)
-Aktivovať mód vyhľadávania chýb (httraqt.log)
+Zaznamenávať hlavičky HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maximálna veľkosť jednotlivého HTML súboru
 Size
@@ -1400,3 +1400,5 @@ Reason
 Dôvod
 Project Options
 Nastavenia projektu
+Record every request and response header, including logins and cookies
+Zaznamenať hlavičky všetkých požiadaviek a odpovedí vrátane prihlasovacích údajov a cookies

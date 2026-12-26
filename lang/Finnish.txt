@@ -503,7 +503,7 @@ Yleinen kulkutapa
 These options should be modified only exceptionally
 Nämä asetukset pitäisi muuttaa poikkeustapauksissa
 Activate Debugging Mode (winhttrack.log)
-Aktivoi debuggaustapa (winhttrack.log)
+Kirjaa HTTP-otsakkeet (hts-ioinfo.txt)
 Rewrite links: internal / external
 Kirjoita linkit uudelleen: sisäiset / ulkoiset
 Flow control
@@ -1145,7 +1145,7 @@ Käyttöjärjestelmän tunniste
 Operation
 Operaatio
 Activate Debugging Mode (httraqt.log)
-Aktivoi debuggaustapa (httraqt.log)
+Kirjaa HTTP-otsakkeet (hts-ioinfo.txt)
 Max size of any HTML file
 HTML-tiedostojen enimmäiskoko
 Size
@@ -1400,3 +1400,5 @@ Reason
 Syy
 Project Options
 Projektin valinnat
+Record every request and response header, including logins and cookies
+Tallenna jokainen pyynnön ja vastauksen otsake, myös kirjautumistiedot ja evästeet

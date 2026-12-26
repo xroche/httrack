@@ -503,7 +503,7 @@ Splošni prenosni način
 These options should be modified only exceptionally
 Te nastavitve spreminjajte le izjemoma
 Activate Debugging Mode (winhttrack.log)
-Aktiviraj Razhroščevalni način (winhttrack.log)
+Beleži glave HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Ponovno zapiši povezave: notranje / zunanje
 Flow control
@@ -1145,7 +1145,7 @@ Istovetnost operacijskega sistema
 Operation
 Opravilo
 Activate Debugging Mode (httraqt.log)
-Aktiviraj Razhroščevalni način (httraqt.log)
+Beleži glave HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Največja velikost katere koli HTML datoteke
 Size
@@ -1400,3 +1400,5 @@ Reason
 Razlog
 Project Options
 Možnosti projekta
+Record every request and response header, including logins and cookies
+Beleži glave vseh zahtev in odgovorov, vključno s prijavami in piškoti

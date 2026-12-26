@@ -14,14 +14,22 @@ set -euo pipefail
 [ "${EXAMPLE_LIBS:-yes}" = yes ] || skip "--disable-example-libs builds no plugin"
 [ -n "${CHANGECONTENT_LIB:-}" ] || skip "CHANGECONTENT_LIB unset, no automake environment"
 
-lib=
-for suffix in so dylib; do
-    if [ -r "${CHANGECONTENT_LIB}.${suffix}" ]; then
-        lib="${CHANGECONTENT_LIB}.${suffix}"
-        break
-    fi
-done
+work=$(mktemp -d "${TMPDIR:-/tmp}/plugin449.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "${work}"
+plugin_copy "${CHANGECONTENT_LIB}" "${work}" || fail "cannot copy ${CHANGECONTENT_LIB}"
+lib=${PLUGIN_COPY}
 [ -n "${lib}" ] || skip "nothing built at ${CHANGECONTENT_LIB}.so"
+
+# A module that fails to load is reported with the loader's reason, which names
+# the file again, rather than with whatever errno held.
+printf 'not a library\n' >"${work}/notalib.so"
+out=$(httrack http://127.0.0.1:9/ -O "${work}/bad" --wrapper "${work}/notalib.so" 2>&1) || true
+# notalib.so.so is the retry's name, and its "No such file" is the wrong reason.
+grep -q "unable to load the module ${work}/notalib.so: .*notalib\.so[^.]" <<<"${out}" ||
+    fail "no loader reason for a bad module: ${out}"
+if grep -q "No such file" <<<"${out}"; then
+    fail "the reason is the retry's, not the first load's: ${out}"
+fi
 
 # basic.html's title is "Sample test", and the replacement is shorter because
 # that is the only direction a reply left in the engine's buffer may take. The

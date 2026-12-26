@@ -503,7 +503,7 @@ Globalni način traženja
 These options should be modified only exceptionally
 Ove mogućnosti bi trebale biti preinačavane samo iznimno
 Activate Debugging Mode (winhttrack.log)
-Aktivirati postupak traženja pogrešaka (winhttrack.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Rewrite links: internal / external
 Prilagoditi povezničke adrese: unutarnje / vanjske
 Flow control
@@ -1145,7 +1145,7 @@ Obilježje operacijskog sustava
 Operation
 Radnja
 Activate Debugging Mode (httraqt.log)
-Aktivirati postupak traženja pogrešaka (httraqt.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Max size of any HTML file
 Najveća veličina datoteka HTML-a
 Size
@@ -1400,3 +1400,5 @@ Reason
 Razlog
 Project Options
 Mogućnosti projekta
+Record every request and response header, including logins and cookies
+Bilježiti zaglavlja svih zahtjeva i odgovora, uključujući prijave i kolačiće
