@@ -118,32 +118,66 @@ checks+=(--found c6/inherit-f.html --found c5/own-f.html)
 expect base-inherit '<base href=""><iframe srcdoc="<img src=&quot;c6/inherit-f.html&quot;>"></iframe><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/own-f.html&quot;>"></iframe>'
 # a relative base inside resolves against the base around it, at every level
 page base-rel '<base href="/c6/"><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-rel-f.html&quot;>"></iframe><a href=base-rel-g.html>t</a>'
-mkdir -p "$tmp/c6/c5/sd"
+mkdir -p "$tmp/c6/c5"
 printf 'target\n' >"$tmp/c6/c5/base-rel-f.html"
 printf 'target\n' >"$tmp/c6/base-rel-g.html"
 checks+=(--found c6/c5/base-rel-f.html --found c6/base-rel-g.html)
 expect base-rel '<base href=""><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c6/c5/base-rel-f.html&quot;>"></iframe><a href=c6/base-rel-g.html>t</a>'
 nest_rel=$(nest 1 '<base href="sd/"><img src="nest-rel-f.html">')
 page nest-rel "<base href=\"/c6/\">$(nest 1 "<base href=\"c5/\">$nest_rel")"
+mkdir -p "$tmp/c6/c5/sd"
 printf 'target\n' >"$tmp/c6/c5/sd/nest-rel-f.html"
 checks+=(--found c6/c5/sd/nest-rel-f.html)
+expect nest-rel "<base href=\"\">$(nest 1 "<base href=\"\">$(nest 1 '<base href=""><img src="c6/c5/sd/nest-rel-f.html">')")"
+# and against its host
+page base-host '<base href="http://other.invalid/c6/"><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-host-f.html&quot;>"></iframe>'
+checks+=(--not-found c6/c5/base-host-f.html)
+files+=(--file-matches base-host.html 'src=&quot;http://other\.invalid/c6/c5/base-host-f\.html&quot;')
 # the page's first base is still the first one outside every srcdoc
 page base-page '<iframe srcdoc="<base href=c5/>"></iframe><base href="c6/"><a href=base-page-f.html>t</a>'
 printf 'target\n' >"$tmp/c6/base-page-f.html"
 checks+=(--found c6/base-page-f.html)
 expect base-page '<iframe srcdoc="<base href=&quot;&quot;>"></iframe><base href=""><a href=c6/base-page-f.html>t</a>'
+# a srcdoc between them does not make the second one win
+page base-twice '<base href="/c6/"><iframe srcdoc="<p>t</p>"></iframe><base href="/c5/"><a href=base-twice-f.html>t</a>'
+printf 'target\n' >"$tmp/c6/base-twice-f.html"
+checks+=(--found c6/base-twice-f.html)
 # a srcdoc's meta: its refresh is a link, its robots meta is not the page's
 kept refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
 kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+# served NAME EXT HTML: page() for a page whose charset the header declares
+served() {
+    page "$1" "$3"
+    mv "$tmp/$1.html" "$tmp/$1.$2"
+    links=${links//\"$1.html\"/\"$1.$2\"}
+}
 # a reference decodes to the page's charset, as the bytes around it
-printf '%b' '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>' >"$tmp/latin.l1"
+served latin l1 '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>'
 printf 'target\n' >"$tmp/latinéé-f.html"
-links="$links<a href=\"latin.l1\">latin</a>\n"
 checks+=(--found "latinéé-f.html")
+files+=(--file-matches latin.l1.html '^<iframe srcdoc="<img src=&quot;latin%c3%a9%c3%a9-f\.html&quot;>"></iframe>$')
+# a no-break space separates no attribute, as on the page
+kept nbsp '<img&nbsp;src=@N><iframe srcdoc="<img&nbsp;src=@N><img src=@F>"></iframe>'
+# a non-ASCII one stays a reference where its bytes hold ASCII, and resolves
+# to its UTF-8 path, as a srcdoc document is UTF-8. U+3C69, U+2220 and
+# U+3E3C are "<i", "\" " and "><" in UTF-16BE.
+served u16be-lt u16be '<iframe srcdoc="&#x3C69;mg src=@N><img src=@F>"></iframe>'
+served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x2220;b\"><img src=@F>'></iframe>"
+served u16be-gt u16be '<iframe srcdoc="<img src=@N&#x3E3C;img&#x20;src=@N><img src=@F>"></iframe>'
+served u16le-lt u16le '<iframe srcdoc="&#x693C;mg src=@N><img src=@F>"></iframe>'
+served u16le-quot u16le "<iframe srcdoc='<img src=\"@N&#x2022;b\"><img src=@F>'></iframe>"
+served u16le-gt u16le '<iframe srcdoc="<img src=@N&#x3C3E;img&#x20;src=@N><img src=@F>"></iframe>'
+# U+00E9 is E9 00 there, cut short at its NUL
+served u16le-cut u16le '<iframe srcdoc="<img src=&quot;u16le-cut-&eacute;.html&quot;>"></iframe>'
+for f in u16be-quot-n.html∠b u16be-gt-n.html㸼img u16le-quot-n.html•b u16le-gt-n.html㰾img u16le-cut-é.html; do
+    printf 'target\n' >"$tmp/$f"
+    checks+=(--found "$f")
+done
 # a srcdoc is a document of its own, outside the template around it
 page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
 printf 'target\n' >"$tmp/c5/template-f.html"
 checks+=(--found c5/template-f.html)
+expect template '<template><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/template-f.html&quot;>"></iframe></template>'
 # an applet is not read as one, as Chrome runs none
 kept applet '<iframe srcdoc="<applet code=@F codebase=c5>"></iframe>'
 # no footer goes inside a srcdoc
@@ -154,6 +188,8 @@ kept empty '<iframe srcdoc=""></iframe><a href=@F>t</a>'
 # a reference with no ';' ends at the value's end
 kept bare-end '<iframe srcdoc="<img src=@F&gt"></iframe>'
 kept script-open '<iframe srcdoc="<script>/*"></iframe><img src=@F>'
+kept comment-open '<iframe srcdoc="<!--"></iframe><img src=@F>'
+kept style-open '<iframe srcdoc="<style>"></iframe><img src=@F>'
 kept cut-in '<iframe srcdoc="<p title=&quot;y"></iframe><a href=@F>t</a>'
 kept cut-out '<a href=@F>t</a><iframe srcdoc="<img src=&quot;@N&quot;>"'
 # -%P reads the values of the decoded document
@@ -165,8 +201,11 @@ files+=(--file-not-matches ../index.html srcdoc-title)
 
 # the default crawl is the -%P one
 for mode in -%P0 -%P -r3; do
-    extra=("${dirty[@]}")
-    [[ $mode != -%P0 ]] || extra=("${dirty_not[@]}")
+    if [[ $mode == -%P0 ]]; then
+        extra=("${dirty_not[@]}")
+    else
+        extra=("${dirty[@]}")
+    fi
     bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
         --errors 0 "${checks[@]}" ${extra[@]+"${extra[@]}"} "${files[@]}" \
         httrack 'BASEURL/index.html' -r3 -s2 "$mode"

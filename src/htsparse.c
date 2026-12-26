@@ -2171,15 +2171,15 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
              lien[len - 2] == '/') /* double // (bug) */
         lien[--len] = '\0';
     }
-    // resolve a relative base against the page, or a srcdoc's against the
-    // base of the document around it
+    /* resolve a relative base against the page, or a srcdoc's against the
+       base of the document around it, which "base" holds until then */
     if (!link_has_authority(lien)) {
       lien_adrfil af2, around;
-      const hts_boolean nested = lk->base_in_srcdoc && strnotempty(base) &&
-                                 ident_url_absolute(base, &around) >= 0;
+      const hts_boolean use_around =
+          lk->base_in_srcdoc && ident_url_absolute(base, &around) >= 0;
 
-      if (ident_url_relatif(lien, nested ? around.adr : heap_adr(opt, ptr),
-                            nested ? around.fil : heap_fil(opt, ptr),
+      if (ident_url_relatif(lien, use_around ? around.adr : heap_adr(opt, ptr),
+                            use_around ? around.fil : heap_fil(opt, ptr),
                             &af2) < 0) {
         *stre->error_ = 1;
       } else if (strlen(af2.adr) + strlen(af2.fil) >=
@@ -3837,6 +3837,34 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
+/* Does the reference at REF, read as OUT in CHARSET (NULL for UTF-8) and as
+   U8 in UTF-8, stay one character? Each byte of a non-ASCII one must be above
+   0x7F, or it could read as markup or end a value, and the bytes must read
+   back as it, which a NUL cut short. */
+static hts_boolean ref_stays_text(const hts_span ref, const char *const out,
+                                  const char *const u8,
+                                  const char *const charset) {
+  const char *c;
+  char *back;
+  hts_boolean same;
+
+  // the decoder reads a named no-break space as a space
+  if (u8[0] == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
+    return HTS_FALSE;
+  if ((unsigned char) u8[0] < 0x80)
+    return strcmp(out, u8) == 0;
+  for (c = out; *c != '\0'; c++) {
+    if ((unsigned char) *c < 0x80)
+      return HTS_FALSE;
+  }
+  if (charset == NULL)
+    return HTS_TRUE;
+  back = hts_convertStringToUTF8(out, strlen(out), charset);
+  same = back != NULL && strcmp(back, u8) == 0;
+  freet(back);
+  return same;
+}
+
 /* Decode the value of f into f->doc as a browser decodes an attribute value,
    noting where each reference was. Returns HTS_FALSE when memory runs out. */
 static hts_boolean srcdoc_decode(srcdoc_frame *const f,
@@ -3847,7 +3875,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
   while (i < v.len) {
     const char *const amp = memchr(v.p + i, '&', v.len - i);
     const size_t plain = amp != NULL ? (size_t) (amp - v.p) - i : v.len - i;
-    char out[HTML_REF_MAX];
+    char out[HTML_REF_MAX], u8[HTML_REF_MAX];
     size_t n;
 
     // room for the plain bytes, a decoded reference and the NUL
@@ -3857,11 +3885,14 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
     i += plain;
     if (i == v.len)
       break;
-    n = html_ref_decode1(
-        hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX)),
-        v.len - i <= HTML_REF_MAX, charset, HTS_BUF(out));
-    // a stateful charset's escapes would read as markup: keep the reference
-    if (n != 0 && strchr(out, '\x1b') == NULL) {
+    const hts_span ref_at =
+        hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX));
+    const hts_boolean bare = v.len - i <= HTML_REF_MAX;
+
+    n = html_ref_decode1(ref_at, bare, charset, HTS_BUF(out));
+    // a reference that could read as markup is kept, as on a page
+    if (n != 0 && html_ref_decode1(ref_at, bare, NULL, HTS_BUF(u8)) == n &&
+        ref_stays_text(ref_at, out, u8, charset)) {
       const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
                               .dec_len = strlen(out),
                               .enc = i,
@@ -3871,7 +3902,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
         return HTS_FALSE;
       TypedArrayAppend(f->doc, out, ref.dec_len);
       i += n;
-    } else { // a bare '&'
+    } else { // a bare '&', or a reference kept
       TypedArrayAppend(f->doc, v.p + i, 1);
       i++;
     }
@@ -3881,8 +3912,8 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
 
 /* Copy f->doc to f->doc_served with the bytes of its value taken from SERVED,
    the value as served. Returns HTS_FALSE when memory runs out. */
-static hts_boolean srcdoc_show_text(srcdoc_frame *const f,
-                                    const char *const served) {
+static hts_boolean srcdoc_served_twin(srcdoc_frame *const f,
+                                      const char *const served) {
   const size_t size = TypedArraySize(f->doc);
   size_t dec = 0, enc = 0, k;
 
@@ -3915,7 +3946,7 @@ static hts_boolean srcdoc_enter(parse_state *const ps, htsblk *const r,
     return HTS_FALSE;
   if (!srcdoc_decode(&f, r->charset[0] != '\0' ? r->charset : NULL) ||
       (ps->served != NULL &&
-       !srcdoc_show_text(&f, served_at(ps->served, r, at->value.p)))) {
+       !srcdoc_served_twin(&f, served_at(ps->served, r, at->value.p)))) {
     srcdoc_frame_free(&f);
     return HTS_FALSE;
   }
