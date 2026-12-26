@@ -1677,7 +1677,7 @@ static int32_t HTS_BL_CALL fake_screenshot(hts_browser_login_id id,
       0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
   session *s;
   FILE *f;
-  size_t skip;
+  size_t skip, written;
 
   if (is_mutant("unsupported-shot"))
     return HTS_BL_RESULT_UNSUPPORTED;
@@ -1700,8 +1700,9 @@ static int32_t HTS_BL_CALL fake_screenshot(hts_browser_login_id id,
   if (f == NULL)
     return HTS_BL_RESULT_BAD_REQUEST;
   skip = is_mutant("screenshot-garbage") ? 1 : 0;
-  fwrite(one + skip, 1, sizeof(one) - skip, f);
-  fclose(f);
+  written = fwrite(one + skip, 1, sizeof(one) - skip, f);
+  if (fclose(f) != 0 || written != sizeof(one) - skip)
+    fprintf(stderr, "blfake: screenshot write: %s\n", strerror(errno));
   return HTS_BL_RESULT_OK;
 }
 

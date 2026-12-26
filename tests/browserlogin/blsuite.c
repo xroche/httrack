@@ -2411,7 +2411,7 @@ static void re_a_open(sess *s) {
 static void trace_busy(void) {
   static const char *const calls[] = {"run", "cookies", "forget",
                                       "test configure", "test screenshot"};
-  sess s;
+  static sess s;
   int32_t r;
   size_t i;
 
@@ -2729,7 +2729,8 @@ out:
    it as DISCARDED. Then a close() made before on_open still ends the session
    after its on_open. */
 static void case_queued_close(void) {
-  sess q, b;
+  sess q;
+  static sess b;
   int32_t r;
   hts_browser_login_id id;
 
@@ -3160,7 +3161,7 @@ static char mem_keep_sid[128];
    which a scan after the end cannot see. */
 static void memory_live(void) {
   leftovers l;
-  sess s;
+  static sess s;
   char url[600];
   int32_t r;
 
@@ -3273,7 +3274,7 @@ static int file_exists(const char *path) {
 
 /* Two live sessions may share one KEEP folder. */
 static void keep_shared(const char *keep) {
-  sess a, b;
+  static sess a, b; /* a broken backend may call them after this returns */
   int32_t r;
 
   configure(NULL, NULL, 0);
