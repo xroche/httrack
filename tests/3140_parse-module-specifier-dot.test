@@ -22,7 +22,7 @@ cat >"$root/index.html" <<'HTML'
 <script type="module" src="/assets/app.js"></script>
 <script type="module">import "/inl.js";</script>
 <script src="/assets/classic.js"></script>
-<button onclick="import('/assets/h.js')">go</button>
+<button onclick="x &lt;!-- import('/assets/h.js')">go</button>
 <script>var help = "Run import('/assets/s.js') first";</script>
 <script>
 <!-- import('/assets/c1.js')
@@ -81,7 +81,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --file-matches 'assets/app.js' '^const g = import\("\.\./toplazy\.js"\);$' \
     --file-matches 'assets/app.js' '^import \$ from "jquery";$' \
     --file-matches 'index.html' '<script type="module">import "\./inl\.js";' \
-    --file-matches 'index.html' "onclick=\"import\\('\\./assets/h\\.js'\\)\"" \
+    --file-matches 'index.html' "&lt;!-- import\\('assets/h\\.js'\\)\"" \
     --file-matches 'index.html' '@import "plain\.css";' \
     --file-matches 'index.html' '<p>Photo from "assets/f\.html"$' \
     --file-matches 'index.html' '<style>@import "plain2\.css";</style>' \
