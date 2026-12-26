@@ -1155,7 +1155,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
     SCRIPT_STYLE,
     SCRIPT_CSS_FILE,
     SCRIPT_TEMPLATE,
-    SCRIPT_HANDLER
+    SCRIPT_HANDLER,
+    SCRIPT_STYLE_ATTR
   };
 
   static const struct {
@@ -1260,6 +1261,10 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_HANDLER, "f(&quot;a&quot;)+x", "cccccccqqqqqqqcccc"},
       {SCRIPT_HANDLER, "f(&#39;a\"&#39;)", "ccccccqqqqqqqcc"},
       {SCRIPT_JS, "f(&quot;a&quot;)+x", "cccccccccccccccccc"},
+      {SCRIPT_HANDLER, "f(&#34;/a&#34;);x=\"y\"", "ccccccqqqqqqqcccccqqc"},
+      {SCRIPT_HANDLER, "f(&#x22;/a&#x22;);x=\"y\"", "cccccccqqqqqqqqcccccqqc"},
+      /* so does a style attribute */
+      {SCRIPT_STYLE_ATTR, "a:&quot;/*&quot;;x:\"y\"", "cccccccqqqqqqqqccccqqc"},
       /* the longest reference read is 62 bytes before its ';' */
       {SCRIPT_JS,
        "a&#000000000000000000000000000000000000000000000000000000000060; "
@@ -1425,11 +1430,12 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char buf[256];
     const int m = cases[i].mode;
-    const hts_script_states_mode mode = {.incss = m == SCRIPT_STYLE ||
-                                                  m == SCRIPT_CSS_FILE,
-                                         .css_file = m == SCRIPT_CSS_FILE,
-                                         .js_literals = m != SCRIPT_TEMPLATE,
-                                         .entities = m == SCRIPT_HANDLER};
+    const hts_script_states_mode mode = {
+        .incss =
+            m == SCRIPT_STYLE || m == SCRIPT_STYLE_ATTR || m == SCRIPT_CSS_FILE,
+        .css_file = m == SCRIPT_CSS_FILE,
+        .js_literals = m != SCRIPT_TEMPLATE,
+        .entities = m == SCRIPT_HANDLER || m == SCRIPT_STYLE_ATTR};
     const char *got =
         hts_script_states_selftest(cases[i].in, mode, HTS_BUF(buf));
 

@@ -12,7 +12,7 @@ work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 root="$work/root"
 mkdir -p "$root"
-printf '<a href="b.html">b</a><a href="c.html">c</a>\n' >"$root/index.html"
+printf '<a href="b.html">b</a><a href="c.html">c</a><a href="k.html">k</a>\n' >"$root/index.html"
 cat >"$root/b.html" <<'HTML'
 <a onclick="location=&quot;p.html&quot;">x</a>
 <a onclick="a.href=&quot;/sub/q.html&quot;">x</a>
@@ -32,8 +32,15 @@ cat >"$root/c.html" <<'HTML'
 <a onclick="alert(&quot;new location=&quot;+u+&quot;;&quot;)">x</a>
 <a onclick="f(&quot;from&quot;/n+&quot;;&quot;)">x</a>
 HTML
+# a quote entity inside a regex or a comment-like string opens nothing
+cat >"$root/k.html" <<'HTML'
+<a onclick="x=/a&#39;/; s(&#39;x.href=&#39;+a.b+&#39;;&#39;)">x</a>
+<a onclick="v=/[&quot;]/g;x('r.png')">x</a>
+<a href="javascript:s(&quot;/*&quot;);y('j.png')">x</a>
+<p style="content:&quot;/*&quot;;background:url(s.png)">x</p>
+HTML
 mkdir -p "$root/sub"
-for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html lx.html +a.b+ +u+ n; do
+for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html lx.html +a.b+ +u+ n r.png j.png s.png; do
     echo '<html>t</html>' >"$root/$f"
 done
 
@@ -42,11 +49,13 @@ done
 # e: closed past the value's end; lx: a longer name than location
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --found p.html --found sub/q.html --found l.html \
+    --found r.png --found j.png --found s.png \
     --not-found o.html --not-found m.html --not-found v.html \
     --not-found d.html --not-found u.html --not-found g.html --not-found e.html \
     --not-found lx.html --not-found +a.b+ --not-found +u+ --not-found n \
     --file-matches b.html '^<a onclick="a\.href=&quot;sub/q\.html&quot;">x</a>$' \
     --file-matches c.html '^<a onclick="s\(&quot;x\.href=&quot;\+a\.b\+&quot;;&quot;\)">x</a>$' \
     --file-matches c.html '^<a onclick="alert\(&quot;new location=&quot;\+u\+&quot;;&quot;\)">x</a>$' \
+    --file-matches k.html '^<a onclick="x=/a&#39;/; s\(&#39;x\.href=&#39;\+a\.b\+&#39;;&#39;\)">x</a>$' \
     --file-matches c.html '^<a onclick="f\(&quot;from&quot;/n\+&quot;;&quot;\)">x</a>$' \
     httrack BASEURL/index.html -q -%v0 -r3 '+*'

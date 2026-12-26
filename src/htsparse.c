@@ -2631,16 +2631,6 @@ static void parse_jump(parse_state *const ps, const htsblk *const r,
   HT_add_adr;
 }
 
-/* Can the automaton read the handler value [from, end) as JavaScript? Not when
-   an entity such as &quot; quotes a string it holds. */
-static hts_boolean handler_is_plain_js(const char *from, const char *end) {
-  for (; from < end; from++) {
-    if (*from == '&' && html_entity_quote(from, NULL) != '\0')
-      return HTS_FALSE;
-  }
-  return HTS_TRUE;
-}
-
 /* Is the read tag of this kind and name? */
 static hts_boolean tag_read_is(const parse_state *const ps,
                                const hts_tag_kind kind,
@@ -3474,8 +3464,6 @@ static void handler_enter(parse_state *const ps, const httrackp *const opt,
   ps->script.incss = css;
   ps->script.inscript = ps->script.inscript_tag = 1;
   script_state_reset(ps, at->value.p);
-  ps->script.js_literals =
-      handler_is_plain_js(at->value.p, ps->script.handler_value_end);
   ps->script.brackets.entities = HTS_TRUE;
   if (opt->parsedebug) {
     sink_add(&ps->sink, "<@@ inscript @@>");
@@ -5283,8 +5271,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ps->script.inscript_tag = ps->script.inscript = 1;
               script_state_reset(ps, ps->html);
               ps->script.handler_value_end = hts_span_end(ps->tag.attr.value);
-              ps->script.js_literals =
-                  handler_is_plain_js(ps->html, ps->script.handler_value_end);
               ps->script.brackets.entities = HTS_TRUE;
               if (opt->parsedebug) {
                 sink_add(&ps->sink, "<@@ inscript @@>");
