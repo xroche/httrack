@@ -40,7 +40,7 @@ Cookies, named by kind (all `Path=/`):
 
 ## The conformance suite
 
-`blsuite.c` checks a backend against this server. It is MIT, C99, and needs only libc, the OS's threads, sockets and folder calls, and the two browser-login headers (`htsbrowserlogin.h` and `htsbrowserlogin_test.h`), so a GUI can build it from its httrack clone. `blsuite.h` declares its one entry point.
+`blsuite.c` checks a backend against this server. It is MIT and C99. It needs only libc, the OS's threads, sockets and folder calls, and the two browser-login headers (`htsbrowserlogin.h` and `htsbrowserlogin_test.h`). So a GUI can build it from its httrack clone. `blsuite.h` declares its one entry point.
 
 **Running `blsuite`.** Start the server, make a scratch folder, and run the program from inside that folder:
 
@@ -48,13 +48,13 @@ Cookies, named by kind (all `Path=/`):
     mkdir -p "$S/home" "$S/tmp" ... && cd "$S"
     HOME="$S/home" TMPDIR="$S/tmp" XDG_CONFIG_HOME=... blsuite --ready /tmp/ready.json --scratch "$S" [--backend LIB --engine NAME] [--absent-leg]
 
-`HOME`, `TMPDIR`, every `XDG_*` variable (on Windows `LOCALAPPDATA`, `APPDATA`, `TMP`, `TEMP` and `USERPROFILE`) and the current folder must all point inside `--scratch`, because the suite scans that tree for login data a MEMORY profile must not write. Without `--backend`, `blsuite` runs the built-in fake. `--backend` loads a library that exports `hts_browser_login_get` and `hts_browser_login_get_test`, and `--engine` (`webview2`, `qt` or `wkwebview`) names the row of what that engine may skip. `--absent-leg` runs only the runtime-absent case. The program prints one line per FAIL, SKIP and NOTE, then a summary, and exits 0 when nothing failed, 1 otherwise and 2 on a setup error. `3125_browser-login-conformance.test` shows the full setup, and runs every mutant fake (`BLFAKE_MUTANT` in `blfake.c`).
+`HOME`, `TMPDIR`, every `XDG_*` variable and the current folder must all point inside `--scratch`. On Windows, so must `LOCALAPPDATA`, `APPDATA`, `TMP`, `TEMP` and `USERPROFILE`. The suite scans that tree for login data that a MEMORY profile must not write. Without `--backend`, `blsuite` runs the built-in fake (POSIX only). `--backend` loads a library that exports `hts_browser_login_get` and `hts_browser_login_get_test`. `--engine` (`webview2`, `qt` or `wkwebview`) names the row of what that engine may skip. `--absent-leg` runs only the runtime-absent case. `--report-callback` sends the lines through `blsuite_options.report`, as a GUI does, and checks that the summary comes once and last. The program prints one line per FAIL, SKIP and NOTE, then a summary. It exits 0 when nothing failed, 1 otherwise and 2 on a setup error. `3125_browser-login-conformance.test` shows the full setup, and runs every mutant fake (`BLFAKE_MUTANT` in `blfake.c`).
 
 **Calling it from a GUI.** A GUI whose backend lives in its own process compiles `blsuite.c` and calls, on its GUI thread:
 
     blsuite_options o = {.engine = "qt", .ready_file = ready, .scratch = scratch};
     int failures = blsuite_run(api, test_api, my_loop, my_ctx, &o);
 
-`my_loop(ctx, done, arg, timeout_ms)` pumps the GUI's events until `done(arg)` returns nonzero or the time runs out, and returns the last `done(arg)`. Set `o.report` to get each result line instead of stdout. The suite returns the failure count, or -1 when it cannot start.
+`my_loop(ctx, done, arg, timeout_ms)` pumps the GUI's events until `done(arg)` returns nonzero or the time runs out, and returns the last `done(arg)`. Set `o.report` to get each result line instead of stdout. Then nothing is printed. The report gets every FAIL, SKIP and NOTE line, then one last call with the case `summary` and the verdict PASS or FAIL. Its strings live only for that call. The suite never calls it while it holds its own lock, so the report may pump the GUI's events. `blsuite_run` returns the failure count, or -1 when it cannot start.
 
 `selftest.sh` (curl) and `selftest.py` (urllib, for Windows) check the server itself.

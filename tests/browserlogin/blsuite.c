@@ -1193,6 +1193,8 @@ static void host_of(char *out, size_t size, const char *base) {
   }
 }
 
+/* A redirect's NAV_DONE is not the page. check_session judges any other status.
+ */
 static int saw_nav_done(hts_browser_login_id id, const char *path) {
   size_t i;
   int found = 0;
@@ -1200,7 +1202,7 @@ static int saw_nav_done(hts_browser_login_id id, const char *path) {
   lock();
   for (i = 0; i < event_count && !found; i++)
     found = events[i].kind == K_TRACE && events[i].code == HTS_BL_EV_NAV_DONE &&
-            (events[i].status == 200 || events[i].status == -1) &&
+            (events[i].status < 300 || events[i].status > 399) &&
             events[i].id == id && url_path_is(events[i].text, path);
   unlock();
   return found;
@@ -3744,6 +3746,8 @@ static void case_absent_env(void) {
           "runtime absent: available() answered %d and open() %s, want 0 "
           "and NO_RUNTIME",
           avail, id != 0 ? "a session" : result_name(r));
+  note("runtime absent: available() answered %d and open() %s", avail,
+       id != 0 ? "a session" : result_name(r));
 }
 
 static void case_accept_language(void) {

@@ -1343,6 +1343,8 @@ static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
     if (p != NULL && !is_mutant("keep-not-on-disk"))
       load(p);
   }
+  if (p == NULL && is_mutant("cookies-empty-refused"))
+    return HTS_BL_RESULT_BAD_REQUEST;
   if (p == NULL || (is_mutant("cookies-keep-empty") && !p->memory))
     return HTS_BL_RESULT_OK;
   for (i = 0; i < p->count; i++) {
