@@ -14,6 +14,7 @@ cleanup_push rm -rf "$tmp"
 links=
 checks=()
 dirty=()
+dirty_not=()
 files=()
 # page NAME HTML: @F and @G (found) and @N (not found) become NAME-f.html,
 # NAME-g.html and NAME-n.html. A dirty-* page is checked by the -%P crawl.
@@ -31,6 +32,7 @@ page() {
     [[ $2 != *@N* ]] || found_not+=(--not-found "$1-n.html")
     if [[ $1 == dirty-* ]]; then
         dirty+=(${found[@]+"${found[@]}"})
+        dirty_not+=(--not-found "$1-f.html")
         return
     fi
     checks+=(${found[@]+"${found[@]}"} ${found_not[@]+"${found_not[@]}"})
@@ -72,10 +74,10 @@ files+=(--file-matches space.html '^<iframe srcdoc="<a href=&quot;space-f%20b\.h
 kept bare '<iframe srcdoc=&lt;img&#32;src=@F&gt;></iframe>'
 kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
 # a script and a handler of the decoded document, read as on a page
-page script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
-page onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'
+kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
+kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'
 # the iframe's next attributes and the page after it are read
-page after '<iframe srcdoc="<img src=@F>" src=@G></iframe><a href=after-h.html>t</a>'
+kept after '<iframe srcdoc="<img src=@F>" src=@G></iframe><a href=after-h.html>t</a>'
 printf 'target\n' >"$tmp/after-h.html"
 checks+=(--found after-h.html)
 # a browser reads the first of two srcdoc values
@@ -112,30 +114,50 @@ page base-inherit '<base href="/c6/"><iframe srcdoc="<img src=&quot;inherit-f.ht
 printf 'target\n' >"$tmp/c6/inherit-f.html"
 printf 'target\n' >"$tmp/c5/own-f.html"
 checks+=(--found c6/inherit-f.html --found c5/own-f.html)
+expect base-inherit '<base href=""><iframe srcdoc="<img src=&quot;c6/inherit-f.html&quot;>"></iframe><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/own-f.html&quot;>"></iframe>'
+# a relative base inside resolves against the base around it, at every level
+page base-rel '<base href="/c6/"><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-rel-f.html&quot;>"></iframe><a href=base-rel-g.html>t</a>'
+mkdir -p "$tmp/c6/c5/sd"
+printf 'target\n' >"$tmp/c6/c5/base-rel-f.html"
+printf 'target\n' >"$tmp/c6/base-rel-g.html"
+checks+=(--found c6/c5/base-rel-f.html --found c6/base-rel-g.html)
+expect base-rel '<base href=""><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c6/c5/base-rel-f.html&quot;>"></iframe><a href=c6/base-rel-g.html>t</a>'
+nest_rel=$(nest 1 '<base href="sd/"><img src="nest-rel-f.html">')
+page nest-rel "<base href=\"/c6/\">$(nest 1 "<base href=\"c5/\">$nest_rel")"
+printf 'target\n' >"$tmp/c6/c5/sd/nest-rel-f.html"
+checks+=(--found c6/c5/sd/nest-rel-f.html)
 # the page's first base is still the first one outside every srcdoc
 page base-page '<iframe srcdoc="<base href=c5/>"></iframe><base href="c6/"><a href=base-page-f.html>t</a>'
 printf 'target\n' >"$tmp/c6/base-page-f.html"
 checks+=(--found c6/base-page-f.html)
+expect base-page '<iframe srcdoc="<base href=&quot;&quot;>"></iframe><base href=""><a href=c6/base-page-f.html>t</a>'
 # a srcdoc's meta: its refresh is a link, its robots meta is not the page's
-page refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
-page robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+kept refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
+kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+# a srcdoc is a document of its own, outside the template around it
+page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
+printf 'target\n' >"$tmp/c5/template-f.html"
+checks+=(--found c5/template-f.html)
 # an applet is not read as one, as Chrome runs none
 kept applet '<iframe srcdoc="<applet code=@F codebase=c5>"></iframe>'
 # no footer goes inside a srcdoc
 kept footer '<iframe srcdoc="<head><body><meta charset=utf-8><img src=@F>"></iframe>'
-# an empty srcdoc, a tag cut at the value's end, and a cut iframe
-kept empty '<iframe srcdoc=""></iframe><iframe srcdoc></iframe><a href=@F>t</a>'
+# an empty srcdoc is entered and left; a tag cut at the value's end, and a
+# cut iframe
+kept empty '<iframe srcdoc=""></iframe><a href=@F>t</a>'
+# a reference with no ';' ends at the value's end
+kept bare-end '<iframe srcdoc="<img src=@F&gt"></iframe>'
 kept cut-in '<iframe srcdoc="<p title=&quot;y"></iframe><a href=@F>t</a>'
 kept cut-out '<a href=@F>t</a><iframe srcdoc="<img src=&quot;@N&quot;>"'
 # -%P reads the values of the decoded document
-page dirty-value '<iframe srcdoc="<p data-x=&quot;@F&quot;>t</p>"></iframe>'
+kept dirty-value '<iframe srcdoc="<p data-x=&quot;@F&quot;>t</p>"></iframe>'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
 # the default crawl is the -%P one
 for mode in -%P0 -%P -r3; do
-    extra=()
-    [[ $mode == -%P0 ]] || extra=("${dirty[@]}")
+    extra=("${dirty[@]}")
+    [[ $mode != -%P0 ]] || extra=("${dirty_not[@]}")
     bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
         --errors 0 "${checks[@]}" ${extra[@]+"${extra[@]}"} "${files[@]}" \
         httrack 'BASEURL/index.html' -r3 -s2 "$mode"

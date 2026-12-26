@@ -2010,6 +2010,7 @@ typedef struct parse_link {
   hts_link_role p_type;      /* what the link is for */
   hts_boolean p_xmlbase;     /* the base came from xml:base= */
   hts_boolean base_unused;   /* a <base> a browser does not use: emptied */
+  hts_boolean base_in_srcdoc; /* a <base> resolved against the base around */
   int p_nocatch;             /* write the link but do not fetch it */
   int p_searchMETAURL;       /* look for ..URL=<url> */
   char meta_quote;           /* the quote after URL=, which ends the URL */
@@ -2062,11 +2063,15 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
              lien[len - 2] == '/') /* double // (bug) */
         lien[--len] = '\0';
     }
-    // resolve a relative base against the page
+    // resolve a relative base against the page, or a srcdoc's against the
+    // base of the document around it
     if (!link_has_authority(lien)) {
-      lien_adrfil af2;
+      lien_adrfil af2, around;
+      const hts_boolean nested = lk->base_in_srcdoc && strnotempty(base) &&
+                                 ident_url_absolute(base, &around) >= 0;
 
-      if (ident_url_relatif(lien, heap_adr(opt, ptr), heap_fil(opt, ptr),
+      if (ident_url_relatif(lien, nested ? around.adr : heap_adr(opt, ptr),
+                            nested ? around.fil : heap_fil(opt, ptr),
                             &af2) < 0) {
         *stre->error_ = 1;
       } else if (strlen(af2.adr) + strlen(af2.fil) >=
@@ -2413,7 +2418,7 @@ static void makeindex_add_page(htsmoduleStruct *str,
   }
 }
 
-/* The tag being scanned. */
+/* parse_state keeps here the tag the loop scans. */
 typedef struct parse_tag {
   hts_boolean open;        /* the loop steps through cur's attributes */
   const char *intag_start; /* the '<' of the current tag */
@@ -2429,38 +2434,28 @@ typedef struct parse_tag {
   hts_boolean as_text;     /* a browser reads this tag as text */
 } parse_tag;
 
-/* Facts about the whole page. */
-typedef struct parse_page {
-  const char *in_media; /* media link list kind ("LNK", "AAM"), or NULL */
-  int nofollow;         /* stop scanning links */
-  int parent_relative;  /* links resolve against the parent (.js) */
-  int link_frame;       /* what a link with no target navigates, once known */
+/* parse_state keeps here what it knows of one document, the page or a srcdoc
+   in it. A srcdoc starts with all of it zero but link_frame. */
+typedef struct parse_doc {
+  int link_frame; /* what a link with no target navigates, once known */
   hts_fetch_tag fetch_tag;        /* the tag a fetched link came from */
-  int detect_title;               /* this page entered the index */
-  int emited_footer;              /* footer comment tags emitted */
-  hts_boolean bare_html_end;      /* </html> seen before any footer */
   const char *rcdata_close;       /* end of the <title> or <textarea> */
   hts_boolean rcdata_unclosed[2]; /* a <title>, <textarea> found no end */
   int parseall_lastc;             /* last byte seen by the parseall scan */
   hts_boolean sf_may_mark;        /* --single-file: mark this one? */
-  time_t user_interact_timestamp; /* last user-interaction poll */
-  int back_add_stats;          /* opt->state.back_add_stats at the last check */
-  unsigned int stats_calls;    /* engine_stats_tick() counter */
-  hts_boolean warned_too_long; /* "Link is too long" already warned */
-  hts_boolean warned_relative; /* "Error building relative" already warned */
-  hts_boolean base_seen;       /* a <base href> was read, and it wins */
-  unsigned int foreign_depth;  /* open svg and math */
-  unsigned int template_depth; /* open template, outside svg and math */
-  const char *text_end;        /* end of the last text element, or NULL */
-} parse_page;
+  hts_boolean base_seen;          /* a <base href> was read, and it wins */
+  unsigned int foreign_depth;     /* open svg and math */
+  unsigned int template_depth;    /* open template, outside svg and math */
+  const char *text_end;           /* end of the last text element, or NULL */
+} parse_doc;
 
 typedef TypedArray(char) srcdoc_bytes;
 
 /* A srcdoc read inside a srcdoc this deep is left as a value. */
 #define SRCDOC_MAX_DEPTH 8
 
-/* A character reference of a srcdoc value, decoded at dec and written at enc
-   from the value's start. */
+/* A reference of a srcdoc value decodes to the dec_len bytes at dec, from the
+   enc_len bytes at enc. Both offsets start at the value's first byte. */
 typedef struct srcdoc_ref {
   size_t dec;
   size_t dec_len;
@@ -2470,19 +2465,24 @@ typedef struct srcdoc_ref {
 
 typedef TypedArray(srcdoc_ref) srcdoc_refs;
 
-/* An iframe srcdoc the loop reads as a document, and the document around it. */
+/* The loop reads an iframe srcdoc as a document, and puts outer back at the
+   value's end. */
 typedef struct srcdoc_frame {
   hts_span value;      /* the value as written in the document around */
   hts_tag_quote quote; /* how that value is quoted */
   srcdoc_bytes doc;    /* the value decoded, then a NUL */
-  srcdoc_refs refs;
-  char *outer_adr; /* r->adr and r->size around it */
-  LLint outer_size;
-  char *served;
-  parse_tag tag;
-  parse_script script;
-  parse_page page;
-  char base[HTS_URLMAXSIZE * 2];
+  char *doc_served;    /* doc with its hidden text shown, or NULL */
+  srcdoc_refs refs;    /* the references of value, in order */
+
+  struct { /* the document around */
+    char *adr;
+    LLint size;
+    char *served;
+    parse_tag tag;
+    parse_script script;
+    parse_doc doc;
+    char base[HTS_URLMAXSIZE * 2];
+  } outer;
 } srcdoc_frame;
 
 typedef TypedArray(srcdoc_frame) srcdoc_frames;
@@ -2494,15 +2494,34 @@ typedef struct parse_state {
   char *served; /* the page as served while its text is hidden, else NULL */
   parse_tag tag;
   parse_script script;
-  parse_page page;
+  parse_doc doc;
+
+  struct {                /* facts about the whole page */
+    const char *in_media; /* media link list kind ("LNK", "AAM"), or NULL */
+    int nofollow;         /* stop scanning links */
+    int parent_relative;  /* links resolve against the parent (.js) */
+    int detect_title;     /* this page entered the index */
+    int emited_footer;    /* footer comment tags emitted */
+    hts_boolean bare_html_end;      /* </html> seen before any footer */
+    time_t user_interact_timestamp; /* last user-interaction poll */
+    int back_add_stats;       /* opt->state.back_add_stats at the last check */
+    unsigned int stats_calls; /* engine_stats_tick() counter */
+    hts_boolean warned_too_long; /* "Link is too long" already warned */
+    hts_boolean warned_relative; /* "Error building relative" already warned */
+  } page;
+
   parse_sink sink;      /* output HTML */
   srcdoc_frames frames; /* the srcdoc values being read, the inner one last */
   size_t plain_from;    /* sink bytes from here are written, not yet escaped */
 } parse_state;
 
+/* Is the loop reading a srcdoc? */
+static hts_boolean in_srcdoc(const parse_state *const ps) {
+  return TypedArraySize(ps->frames) != 0;
+}
+
 /* Where is the decoded byte d of f written in its value? A byte inside a
-   reference maps to the reference's end unless it is its first byte, so
-   ranges copied one after the other stay contiguous. */
+   reference but its first maps to the reference's end. */
 static size_t srcdoc_enc_offset(const srcdoc_frame *const f, const size_t d) {
   const srcdoc_ref *ref;
   size_t lo = 0, hi = TypedArraySize(f->refs);
@@ -2603,21 +2622,20 @@ static void srcdoc_escape_tail(parse_state *const ps) {
 }
 
 /* Append the page bytes [FROM, TO) as served, never the hidden text. In a
-   srcdoc, FROM and TO are in its decoded bytes, and the page's own bytes are
-   copied. */
+   srcdoc, FROM and TO are in its decoded bytes, and the page's are copied. */
 static void sink_add_page(parse_state *const ps, const htsblk *const r,
                           const char *from, const char *to) {
   const char *served = ps->served;
   const char *adr = r->adr;
 
-  if (TypedArraySize(ps->frames) != 0) {
-    const srcdoc_frame *const outer = &TypedArrayElts(ps->frames)[0];
+  if (in_srcdoc(ps)) {
+    const srcdoc_frame *const top = &TypedArrayElts(ps->frames)[0];
 
     srcdoc_escape_tail(ps);
     from = srcdoc_page_at(ps, from);
     to = srcdoc_page_at(ps, to);
-    served = outer->served;
-    adr = outer->outer_adr;
+    served = top->outer.served;
+    adr = top->outer.adr;
   }
   sink_add_n(&ps->sink,
              hts_span_at(served != NULL ? served + (from - adr) : from,
@@ -2625,21 +2643,26 @@ static void sink_add_page(parse_state *const ps, const htsblk *const r,
   ps->plain_from = TypedArraySize(ps->sink.buf);
 }
 
+/* Free what f holds. */
+static void srcdoc_frame_free(srcdoc_frame *const f) {
+  TypedArrayFree(f->doc);
+  TypedArrayFree(f->refs);
+  freet(f->doc_served);
+}
+
 /* Free what a parse holds and put back the hidden text. */
 static void parse_state_release(parse_state *const ps, htsblk *const r) {
   size_t k;
 
-  if (TypedArraySize(ps->frames) != 0) { // an early return inside a srcdoc
-    const srcdoc_frame *const outer = &TypedArrayElts(ps->frames)[0];
+  if (in_srcdoc(ps)) { // an early return inside a srcdoc
+    const srcdoc_frame *const top = &TypedArrayElts(ps->frames)[0];
 
-    r->adr = outer->outer_adr;
-    r->size = outer->outer_size;
-    ps->served = outer->served;
+    r->adr = top->outer.adr;
+    r->size = top->outer.size;
+    ps->served = top->outer.served;
   }
-  for (k = 0; k < TypedArraySize(ps->frames); k++) {
-    TypedArrayFree(TypedArrayElts(ps->frames)[k].doc);
-    TypedArrayFree(TypedArrayElts(ps->frames)[k].refs);
-  }
+  for (k = 0; k < TypedArraySize(ps->frames); k++)
+    srcdoc_frame_free(&TypedArrayElts(ps->frames)[k]);
   TypedArrayFree(ps->frames);
   iso2022jp_show_text(r, &ps->served);
   TypedArrayFree(ps->sink.buf);
@@ -2801,24 +2824,24 @@ static void base_context_update(parse_state *const ps) {
 
   if (hts_tag_is(tag, "svg") || hts_tag_is(tag, "math")) {
     if (start && !tag->self_closing)
-      ps->page.foreign_depth++;
-    else if (!start && ps->page.foreign_depth > 0)
-      ps->page.foreign_depth--;
+      ps->doc.foreign_depth++;
+    else if (!start && ps->doc.foreign_depth > 0)
+      ps->doc.foreign_depth--;
   } else if (hts_tag_is(tag, "template")) {
     // in svg, an svg element; so a counted template opens with no svg open
-    if (start && ps->page.foreign_depth == 0)
-      ps->page.template_depth++;
-    else if (!start && ps->page.template_depth > 0) {
-      ps->page.template_depth--;
-      ps->page.foreign_depth = 0; // it closes the svg and math opened inside
+    if (start && ps->doc.foreign_depth == 0)
+      ps->doc.template_depth++;
+    else if (!start && ps->doc.template_depth > 0) {
+      ps->doc.template_depth--;
+      ps->doc.foreign_depth = 0; // it closes the svg and math opened inside
     }
   }
 }
 
 /* Does a browser take no <base> at this point of the page? */
 static hts_boolean base_inert(const parse_state *const ps) {
-  return ps->tag.as_text || ps->page.foreign_depth > 0 ||
-         ps->page.template_depth > 0;
+  return ps->tag.as_text || ps->doc.foreign_depth > 0 ||
+         ps->doc.template_depth > 0;
 }
 
 /* Is the attribute last read called name, compared without case? */
@@ -2846,7 +2869,7 @@ static const char *text_body_end(const parse_state *const ps,
 }
 
 /* Is the tag at ps->html inside an element whose content a browser reads as
-   text, so that it opens and closes nothing? Updates ps->page.text_end.
+   text, so that it opens and closes nothing? Updates ps->doc.text_end.
    Unlike in_rcdata_element, which places the footer, an unclosed one runs to
    the page end and "<title/>" opens one, as in a browser. */
 static hts_boolean in_text_element(parse_state *const ps,
@@ -2857,11 +2880,11 @@ static hts_boolean in_text_element(parse_state *const ps,
                                      "noscript", "plaintext"};
   size_t i;
 
-  if (ps->page.text_end != NULL && ps->html < ps->page.text_end)
+  if (ps->doc.text_end != NULL && ps->html < ps->doc.text_end)
     return HTS_TRUE;
   // in svg or math, a title or an iframe is a foreign element, not text
   if (ps->tag.cur.kind != HTS_TAG_START || ps->tag.cur.cut ||
-      ps->page.foreign_depth > 0)
+      ps->doc.foreign_depth > 0)
     return HTS_FALSE;
   for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
     if (hts_tag_is(&ps->tag.cur, tags[i])) {
@@ -2869,35 +2892,35 @@ static hts_boolean in_text_element(parse_state *const ps,
                                     ? NULL // it never ends
                                     : text_body_end(ps, r, tags[i]);
 
-      ps->page.text_end = close != NULL ? close : r->adr + r->size;
+      ps->doc.text_end = close != NULL ? close : r->adr + r->size;
       break;
     }
   }
   return HTS_FALSE;
 }
 
-/* Is ps->html inside <title> or <textarea>? Updates ps->page.rcdata_close. */
+/* Is ps->html inside <title> or <textarea>? Updates ps->doc.rcdata_close. */
 static hts_boolean in_rcdata_element(parse_state *const ps,
                                      const htsblk *const r) {
   static const char *const tags[] = {"title", "textarea"};
   size_t i;
 
-  if (ps->page.rcdata_close != NULL) {
-    if (ps->html < ps->page.rcdata_close)
+  if (ps->doc.rcdata_close != NULL) {
+    if (ps->html < ps->doc.rcdata_close)
       return HTS_TRUE;
-    ps->page.rcdata_close = NULL;
+    ps->doc.rcdata_close = NULL;
   }
   for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
     if (tag_read_is(ps, HTS_TAG_START, tags[i]) &&
-        !ps->page.rcdata_unclosed[i]) {
+        !ps->doc.rcdata_unclosed[i]) {
       const char *const gt = ps->tag.cur.all.p + ps->tag.cur.all.len - 1;
 
       if (ps->tag.cur.cut || gt[-1] == '/') // <title /> holds no text
         return HTS_FALSE;
-      ps->page.rcdata_close = text_body_end(ps, r, tags[i]);
+      ps->doc.rcdata_close = text_body_end(ps, r, tags[i]);
       // no later one can find an end either
-      ps->page.rcdata_unclosed[i] = ps->page.rcdata_close == NULL;
-      return ps->page.rcdata_close != NULL;
+      ps->doc.rcdata_unclosed[i] = ps->doc.rcdata_close == NULL;
+      return ps->doc.rcdata_close != NULL;
     }
   }
   return HTS_FALSE;
@@ -2937,7 +2960,7 @@ static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt) {
    <textarea> it is in? A browser reads all that content as text. */
 static hts_boolean overruns_rcdata(const parse_state *const ps,
                                    const hts_tag *const tag) {
-  const char *const close = ps->page.rcdata_close;
+  const char *const close = ps->doc.rcdata_close;
 
   return close != NULL && tag->all.p < close &&
          tag->all.p + tag->all.len > close;
@@ -2963,7 +2986,7 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
     const hts_boolean nofollow = meta_read(ps, opt);
 
     // a srcdoc's robots meta is not the page's
-    if (nofollow && !ps->page.nofollow && TypedArraySize(ps->frames) == 0) {
+    if (nofollow && !ps->page.nofollow && !in_srcdoc(ps)) {
       hts_log_print(opt, LOG_WARNING,
                     "Link %s%s not scanned (follow robots meta tag)",
                     adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
@@ -2976,8 +2999,7 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
 
   // a footer inside <title> or <textarea> would show as text, and a srcdoc
   // gets none
-  if ((opt->getmode & HTS_GETMODE_HTML) && !rcdata &&
-      TypedArraySize(ps->frames) == 0) {
+  if ((opt->getmode & HTS_GETMODE_HTML) && !rcdata && !in_srcdoc(ps)) {
     int p = 0;
     switch (ps->page.emited_footer) {
     case 0:
@@ -3267,7 +3289,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
       if (ps->html != r->adr) {                           // past the first byte
         if ((*ps->html == '\"') || (*ps->html == '\'')) { // "xx.gif" 'xx.gif'
           // for example a="img.gif.. (handles comments)
-          if (strchr("=(,", ps->page.parseall_lastc)) {
+          if (strchr("=(,", ps->doc.parseall_lastc)) {
             const char *a = ps->html + 1;
             const char stop = *ps->html; // " or '
             int count = 0;
@@ -3347,7 +3369,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
   if (ps->script.inscript_state_pos == pos_prev &&
       (pos_prev == INSCRIPT_START || pos_prev == INSCRIPT_TEMPLATE)) {
     // last byte seen by the parseall scan
-    ps->page.parseall_lastc = *ps->html;
+    ps->doc.parseall_lastc = *ps->html;
   }
 }
 
@@ -3640,7 +3662,7 @@ static void dirty_value_enter(parse_state *const ps, const httrackp *const opt,
   // start one byte before the value, and tell the scan a '=' came last
   parse_jump(ps, r, at->value.p - 1);
   ps->tag.dirty_end = hts_span_end(at->value);
-  ps->page.parseall_lastc = '=';
+  ps->doc.parseall_lastc = '=';
 }
 
 /* An applet tag is swapped only when its '>' lies this close to the cursor. */
@@ -3707,7 +3729,7 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
       hts_tag_read(&ps->tag.page, ps->tag.cur.all.p, &ps->tag.cur);
 
   assertf(read); // the name before the cursor did not move
-  ps->page.fetch_tag.name = NULL;
+  ps->doc.fetch_tag.name = NULL;
   ps->tag.rest = hts_span_between(ps->html, hts_span_end(ps->tag.cur.attrs));
   return HTS_TRUE;
 }
@@ -3715,7 +3737,7 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
 /* Is the open tag an applet read as one? Not in a srcdoc, whose decoded bytes
    an applet swap would move away from the page's. */
 static hts_boolean is_applet(const parse_state *const ps) {
-  return tag_name_is(ps, "applet") && TypedArraySize(ps->frames) == 0;
+  return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
 /* Decode the value of f into f->doc as a browser decodes an attribute value,
@@ -3728,36 +3750,58 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
   while (i < v.len) {
     const char *const amp = memchr(v.p + i, '&', v.len - i);
     const size_t plain = amp != NULL ? (size_t) (amp - v.p) - i : v.len - i;
-    size_t want = TypedArraySize(f->doc) + plain;
     char out[HTML_REF_MAX];
+    size_t n;
 
+    // room for the plain bytes, a decoded reference and the NUL
+    if (!TypedArrayReserve(f->doc, plain + HTML_REF_MAX + 1))
+      return HTS_FALSE;
     TypedArrayAppend(f->doc, v.p + i, plain);
     i += plain;
-    if (i < v.len) {
-      const size_t rest = v.len - i;
-      const size_t n = html_ref_decode1(
-          hts_span_at(v.p + i, hts_min_size(rest, HTML_REF_MAX)),
-          rest <= HTML_REF_MAX, charset, HTS_BUF(out));
-      const srcdoc_ref ref = {want, n != 0 ? strlen(out) : 0, i, n};
+    if (i == v.len)
+      break;
+    n = html_ref_decode1(
+        hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX)),
+        v.len - i <= HTML_REF_MAX, charset, HTS_BUF(out));
+    // a stateful charset's escapes would read as markup: keep the reference
+    if (n != 0 && out[0] != '\0' && strchr(out, '\x1b') == NULL) {
+      const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
+                              .dec_len = strlen(out),
+                              .enc = i,
+                              .enc_len = n};
 
-      if (n != 0 && ref.dec_len != 0) {
-        if (!TypedArrayPush(f->refs, ref))
-          return HTS_FALSE;
-        TypedArrayAppend(f->doc, out, ref.dec_len);
-        want += ref.dec_len;
-        i += n;
-      } else { // a bare '&'
-        TypedArrayAppend(f->doc, v.p + i, 1);
-        want++;
-        i++;
-      }
+      if (!TypedArrayPush(f->refs, ref))
+        return HTS_FALSE;
+      TypedArrayAppend(f->doc, out, ref.dec_len);
+      i += n;
+    } else { // a bare '&'
+      TypedArrayAppend(f->doc, v.p + i, 1);
+      i++;
     }
-    if (TypedArraySize(f->doc) != want) // out of memory
-      return HTS_FALSE;
   }
-  TypedArrayAppend(f->doc, "", 1);
-  return TypedArraySize(f->doc) != 0 &&
-         TypedArrayElts(f->doc)[TypedArraySize(f->doc) - 1] == '\0';
+  return TypedArrayPush(f->doc, '\0');
+}
+
+/* Copy f->doc to f->doc_served with the bytes of its value taken from SERVED,
+   the value as served. Returns HTS_FALSE when memory runs out. */
+static hts_boolean srcdoc_show_text(srcdoc_frame *const f,
+                                    const char *const served) {
+  const size_t size = TypedArraySize(f->doc);
+  size_t dec = 0, enc = 0, k;
+
+  f->doc_served = malloct(size);
+  if (f->doc_served == NULL)
+    return HTS_FALSE;
+  memcpy(f->doc_served, TypedArrayElts(f->doc), size);
+  for (k = 0; k < TypedArraySize(f->refs); k++) {
+    const srcdoc_ref *const ref = &TypedArrayElts(f->refs)[k];
+
+    memcpy(f->doc_served + dec, served + enc, ref->dec - dec);
+    dec = ref->dec + ref->dec_len;
+    enc = ref->enc + ref->enc_len;
+  }
+  memcpy(f->doc_served + dec, served + enc, size - 1 - dec);
+  return HTS_TRUE;
 }
 
 /* Read the srcdoc value just read as a document of its own when a browser
@@ -3765,90 +3809,73 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
 static hts_boolean srcdoc_enter(parse_state *const ps, htsblk *const r,
                                 const char *const base) {
   const hts_tag_attr *const at = &ps->tag.attr;
-  srcdoc_frame *f;
+  srcdoc_frame f = {.value = at->value, .quote = at->quote};
 
   if (!tag_name_is(ps, "iframe") || ps->tag.cur.cut || ps->tag.as_text ||
-      ps->page.foreign_depth > 0 || at->value.len == 0 ||
+      ps->doc.foreign_depth > 0 ||
       TypedArraySize(ps->frames) >= SRCDOC_MAX_DEPTH ||
       !TypedArrayReserve(ps->frames, 1))
     return HTS_FALSE;
-  f = &TypedArrayTail(ps->frames);
-  f->doc = (srcdoc_bytes) EMPTY_TYPED_ARRAY;
-  f->refs = (srcdoc_refs) EMPTY_TYPED_ARRAY;
-  f->value = at->value;
-  f->quote = at->quote;
-  if (!srcdoc_decode(f, r->charset[0] != '\0' ? r->charset : NULL)) {
-    TypedArrayFree(f->doc);
-    TypedArrayFree(f->refs);
+  if (!srcdoc_decode(&f, r->charset[0] != '\0' ? r->charset : NULL) ||
+      (ps->served != NULL &&
+       !srcdoc_show_text(&f, served_at(ps->served, r, at->value.p)))) {
+    srcdoc_frame_free(&f);
     return HTS_FALSE;
   }
   parse_jump(ps, r, at->value.p);
-  srcdoc_escape_tail(ps);
-  f->outer_adr = r->adr;
-  f->outer_size = r->size;
-  f->served = ps->served;
-  f->tag = ps->tag;
-  f->script = ps->script;
-  f->page = ps->page;
-  strlcpybuff(f->base, base, sizeof(f->base));
+  f.outer.adr = r->adr;
+  f.outer.size = r->size;
+  f.outer.served = ps->served;
+  f.outer.tag = ps->tag;
+  f.outer.script = ps->script;
+  f.outer.doc = ps->doc;
+  strlcpybuff(f.outer.base, base, sizeof(f.outer.base));
+  TypedArrayTail(ps->frames) = f; // reserved above
   TypedArraySize(ps->frames)++;
 
-  r->adr = TypedArrayElts(f->doc);
-  r->size = (LLint) TypedArraySize(f->doc) - 1;
+  r->adr = TypedArrayElts(f.doc);
+  r->size = (LLint) TypedArraySize(f.doc) - 1;
   ps->html = ps->lastsaved = r->adr;
-  ps->served = NULL;
+  ps->served = f.doc_served;
   ps->tag = (parse_tag) {
       .intag_start = r->adr,
       .page = hts_tag_page_of(hts_span_at(r->adr, (size_t) r->size))};
-  ps->script.comment_close = NULL;
-  ps->script.comment_unclosed = HTS_FALSE;
-  ps->script.body = ps->script.body_end = r->adr;
-  // a new document, whose base starts as the page's
-  ps->page.link_frame = -1;
-  ps->page.rcdata_close = ps->page.text_end = NULL;
-  ps->page.rcdata_unclosed[0] = ps->page.rcdata_unclosed[1] = HTS_FALSE;
-  ps->page.parseall_lastc = 0;
-  ps->page.sf_may_mark = HTS_FALSE; // a mark counts bytes before escaping
-  ps->page.base_seen = HTS_FALSE;
-  ps->page.foreign_depth = ps->page.template_depth = 0;
+  // a new document; the script arrays are shared
+  ps->script = (parse_script) {.inscript_state_pos = INSCRIPT_START,
+                               .substs = ps->script.substs,
+                               .brackets.open = ps->script.brackets.open,
+                               .js_literals = HTS_TRUE,
+                               .body = r->adr,
+                               .body_end = r->adr};
+  ps->doc = (parse_doc) {.link_frame = -1};
   return HTS_TRUE;
 }
 
 /* At the end of a srcdoc read as a document, go back to the document around
-   it, at the value's end. Was one left? */
+   it, at the value's end, and to its base. Was one left? */
 static hts_boolean srcdoc_leave(parse_state *const ps, htsblk *const r,
-                                char *const base) {
-  const size_t depth = TypedArraySize(ps->frames);
-  const parse_page inner = ps->page;
+                                const hts_buf base) {
   srcdoc_frame *f;
 
-  if (depth == 0)
+  if (!in_srcdoc(ps))
     return HTS_FALSE;
   srcdoc_escape_tail(ps);
-  f = &TypedArrayAt(ps->frames, depth - 1);
-  r->adr = f->outer_adr;
-  r->size = f->outer_size;
-  ps->served = f->served;
-  ps->tag = f->tag;
+  f = &TypedArrayAt(ps->frames, TypedArraySize(ps->frames) - 1);
+  r->adr = f->outer.adr;
+  r->size = f->outer.size;
+  ps->served = f->outer.served;
+  ps->tag = f->outer.tag;
   // the script arrays are shared, and the tag holding the srcdoc has none open
-  f->script.substs = ps->script.substs;
-  f->script.brackets.open = ps->script.brackets.open;
-  ps->script = f->script;
+  f->outer.script.substs = ps->script.substs;
+  f->outer.script.brackets.open = ps->script.brackets.open;
+  ps->script = f->outer.script;
   TypedArraySize(ps->script.substs) = 0;
   TypedArraySize(ps->script.brackets.open) = 0;
-  ps->page = f->page;
-  ps->page.nofollow |= inner.nofollow;
-  ps->page.user_interact_timestamp = inner.user_interact_timestamp;
-  ps->page.back_add_stats = inner.back_add_stats;
-  ps->page.stats_calls = inner.stats_calls;
-  ps->page.warned_too_long = inner.warned_too_long;
-  ps->page.warned_relative = inner.warned_relative;
-  strlcpybuff(base, f->base, HTS_URLMAXSIZE * 2);
+  ps->doc = f->outer.doc;
+  hts_buf_cpy(base, f->outer.base);
   ps->html = ps->lastsaved = hts_span_end(f->value);
-  TypedArrayFree(f->doc);
-  TypedArrayFree(f->refs);
+  srcdoc_frame_free(f);
   TypedArraySize(ps->frames)--;
-  ps->plain_from = TypedArraySize(ps->sink.buf);
   return HTS_TRUE;
 }
 
@@ -3870,8 +3897,9 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     if (base_inert(ps)) {
       lk->base_unused = HTS_TRUE;
     } else {
-      lk->base_unused = ps->page.base_seen; // the first one wins, even empty
-      ps->page.base_seen = HTS_TRUE;
+      lk->base_unused = ps->doc.base_seen; // the first one wins, even empty
+      lk->base_in_srcdoc = in_srcdoc(ps);
+      ps->doc.base_seen = HTS_TRUE;
     }
   }
   if (at->quote == HTS_TAG_NO_VALUE) // no value, nothing to read
@@ -4324,7 +4352,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         /* A NULL tag reads as "a CSS or JS body", so a tag
            we cannot name must not reach the classifier. */
         const char sf_class =
-            (opt->single_file && ps->page.sf_may_mark && !ps->page.in_media &&
+            (opt->single_file && ps->doc.sf_may_mark && !ps->page.in_media &&
              lk->p_type == HTS_LINK_PLAIN && !lk->p_searchMETAURL &&
              (sf_tag != NULL || sf_tagless_body))
                 ? singlefile_ref_class(sf_tag, tag_attr_start, r->adr)
@@ -5059,8 +5087,8 @@ static capture_link_status capture_link(parse_state *const ps,
         }
         /* A <base target> sends every link with no target to a
            frame we cannot tell. */
-        if (ps->page.link_frame < 0)
-          ps->page.link_frame =
+        if (ps->doc.link_frame < 0)
+          ps->doc.link_frame =
               hts_fetch_has_base_target(r->adr)
                   ? HTS_FETCH_DEST_UNKNOWN
                   : hts_fetch_same_frame(heap_at(opt, ptr)->fetch.dest);
@@ -5074,9 +5102,9 @@ static capture_link_status capture_link(parse_state *const ps,
               .incss = ps->script.incss,
               .tagless_body = ln->sf_tagless_body};
 
-          parse_fetch_meta(opt, ptr, ln->link_fetch, &flags,
-                           ps->page.link_frame, &ps->page.fetch_tag, ln->sf_tag,
-                           ln->tag_attr_start, afs.af.fil);
+          parse_fetch_meta(opt, ptr, ln->link_fetch, &flags, ps->doc.link_frame,
+                           &ps->doc.fetch_tag, ln->sf_tag, ln->tag_attr_start,
+                           afs.af.fil);
         }
         /* Naming followed redirects whose hops it does not keep. */
         if (former.adr[0] != '\0')
@@ -5253,9 +5281,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                      .body = r->adr,
                      .body_end = r->adr,
                      .js_literals = HTS_TRUE},
-          .page = {.link_frame = -1,
-                   .sf_may_mark = sf_may_mark,
-                   .back_add_stats = opt->state.back_add_stats}};
+          .doc = {.link_frame = -1, .sf_may_mark = sf_may_mark},
+          .page = {.back_add_stats = opt->state.back_add_stats}};
       parse_state *const ps = &ps_store;
 
       ps->sink.enabled = (opt->getmode & HTS_GETMODE_HTML) && ptr > 0;
@@ -5359,7 +5386,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       base[0] = '\0'; // clear base href
       ps->tag.page = hts_tag_page_of(hts_span_at(r->adr, (size_t) r->size));
       // at a srcdoc's end, the loop goes on in the document around it
-      while (ps->html - r->adr < r->size || srcdoc_leave(ps, r, base)) {
+      while (ps->html - r->adr < r->size ||
+             srcdoc_leave(ps, r, hts_buf_at(base, HTS_URLMAXSIZE * 2))) {
         parse_link lk;
         hts_boolean step = HTS_TRUE; // parse_advance steps one byte
         lk.p = 0;
@@ -5378,6 +5406,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.p_type = HTS_LINK_PLAIN;
         lk.p_xmlbase = HTS_FALSE;
         lk.base_unused = HTS_FALSE;
+        lk.base_in_srcdoc = HTS_FALSE;
         lk.p_nocatch = 0;
         lk.p_searchMETAURL = 0;
         lk.add_class = 0;
@@ -5393,7 +5422,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
         // inline pre-test: the out-of-line helper would run on every byte
         if (!*stre->makeindex_done_ && !ps->page.detect_title &&
-            TypedArraySize(ps->frames) == 0 &&
+            !in_srcdoc(ps) &&
             (opt->makeindex || heap_at(opt, ptr)->depth < opt->depth))
           makeindex_add_page(str, stre, ps->html, ps->served,
                              &ps->page.detect_title, ps->page.in_media);
@@ -5441,7 +5470,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           // a '<' the reader calls text, as in "< a" or "<3", stays text
           if (hts_tag_read(&ps->tag.page, ps->html, &tag)) {
             if (overruns_rcdata(ps, &tag)) // text up to the element's end
-              ps->html = ps->page.rcdata_close - 1;
+              ps->html = ps->doc.rcdata_close - 1;
             else if (tag.kind == HTS_TAG_DECL) // "<!x", "<?x": nothing read
               ps->html = tag.all.p + tag.all.len - 1;
             else
