@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbase.h"
 #include "htsio.h"
 #include "htsnet.h"
+#include "htsshared.h"
 #include "htsbauth.h"
 #include "htsmd5.h"
 #include "htsindex.h"
@@ -2081,11 +2082,8 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                       url_nologin(opt, lien));
       } else {
         // an https page's address already names its scheme
-        hts_buf_cpy(link, link_has_authority(af2.adr) ? "" : "http://");
-        hts_buf_cat(link, af2.adr);
-        if (*af2.fil != '/')
-          hts_buf_cat(link, "/");
-        hts_buf_cat(link, af2.fil);
+        // fits: the guard above
+        (void) !hts_url_absolute(link, af2.adr, af2.fil);
         {
           char *a;
 
@@ -2211,8 +2209,8 @@ static hts_boolean page_is_iso2022jp(const htsblk *const r) {
                    ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
                    : NULL;
   const char *const charset = meta != NULL ? meta : r->charset;
-  static const char *const blank = " \t\n\f\r";
-  const hts_span label = hts_span_trim(hts_span_of(charset), blank, blank);
+  const hts_span label =
+      hts_span_trim(hts_span_of(charset), HTS_HTML_SPACES, HTS_HTML_SPACES);
   const hts_boolean declared =
       hts_span_index_ci(label, labels) >= 0 ? HTS_TRUE : HTS_FALSE;
 
@@ -5349,48 +5347,4 @@ hts_boolean hts_postprocess_reply_ok(const char *html, int len,
     return at <= size && (size_t) len <= size - at;
   }
   return HTS_TRUE;
-}
-
-/* Contract in htsparse.h. */
-hts_boolean hts_redirect_same_file(httrackp *opt, hash_struct *hash,
-                                   const char *cur_adr, const char *cur_fil,
-                                   const char *cur_sav, const char *moved_adr,
-                                   const char *moved_fil) {
-  lien_adrfilsave BIGSTK cur, moved;
-
-  if (!opt->clean_urls)
-    return hts_redirect_same_savefile(opt, cur_adr, cur_fil, moved_adr,
-                                      moved_fil);
-  memset(&cur, 0, sizeof(cur));
-  memset(&moved, 0, sizeof(moved));
-  strcpybuff(cur.af.adr, cur_adr);
-  strcpybuff(cur.af.fil, cur_fil);
-  strcpybuff(moved.af.adr, moved_adr);
-  strcpybuff(moved.af.fil, moved_fil);
-  /* a placeholder is no name yet */
-  if (strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
-    strcpybuff(cur.save, cur_sav);
-  else if (!url_savename_page(&cur, opt, hash))
-    return HTS_FALSE;
-  if (!url_savename_page(&moved, opt, hash))
-    return HTS_FALSE;
-  return strcmp(cur.save, moved.save) == 0;
-}
-
-/* Mirror the savename to tell whether a redirect saves to the same file (#159);
- * contract in htsparse.h. */
-hts_boolean hts_redirect_same_savefile(httrackp *opt, const char *cur_adr,
-                                       const char *cur_fil,
-                                       const char *moved_adr,
-                                       const char *moved_fil) {
-  const int norm_slash = opt->urlhack && !opt->no_slash_dedup;
-  const int norm_query = opt->urlhack && !opt->no_query_dedup;
-  char BIGSTK n_fil[HTS_URLMAXSIZE * 2], pn_fil[HTS_URLMAXSIZE * 2];
-
-  if (hts_strcasecmp(jump_identification_const(moved_adr),
-                     jump_identification_const(cur_adr)) != 0)
-    return HTS_FALSE;
-  fil_normalized_filtered_ex(moved_fil, n_fil, NULL, norm_slash, norm_query);
-  fil_normalized_filtered_ex(cur_fil, pn_fil, NULL, norm_slash, norm_query);
-  return hts_strcasecmp(n_fil, pn_fil) == 0;
 }
