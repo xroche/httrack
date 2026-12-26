@@ -1118,7 +1118,7 @@ static hts_boolean js_specifier_is_url(const char *s) {
   if (s[0] == '.' && (s[1] == '/' || (s[1] == '.' && s[2] == '/')))
     return HTS_TRUE;
   /* an absolute URL is one too, the way a bare import already takes it */
-  return hts_fetched_scheme_len(hts_span_of(s)) != 0;
+  return hts_fetched_scheme_len(hts_span_at(s, strnlen(s, 6))) != 0;
 }
 
 /* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
