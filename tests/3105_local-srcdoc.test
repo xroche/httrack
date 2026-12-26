@@ -1,0 +1,212 @@
+#!/bin/bash
+# An iframe srcdoc is a document of its own: its links are found once its
+# entities are decoded, and the page keeps its encoded bytes.
+set -euo pipefail
+# a '&' in a ${x//a/b} replacement is the text matched since bash 5.2
+shopt -u patsub_replacement 2>/dev/null || :
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3105.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+links=
+checks=()
+dirty=()
+dirty_not=()
+files=()
+# page NAME HTML: @F and @G (found) and @N (not found) become NAME-f.html,
+# NAME-g.html and NAME-n.html. A dirty-* page is checked by the -%P crawl.
+page() {
+    local html=${2//@F/$1-f.html}
+    html=${html//@G/$1-g.html}
+    printf '%b' "${html//@N/$1-n.html}" >"$tmp/$1.html"
+    printf 'target\n' >"$tmp/$1-f.html"
+    printf 'target\n' >"$tmp/$1-g.html"
+    printf 'target\n' >"$tmp/$1-n.html"
+    links="$links<a href=\"$1.html\">$1</a>\n"
+    local found=() found_not=()
+    [[ $2 != *@F* ]] || found+=(--found "$1-f.html")
+    [[ $2 != *@G* ]] || found+=(--found "$1-g.html")
+    [[ $2 != *@N* ]] || found_not+=(--not-found "$1-n.html")
+    if [[ $1 == dirty-* ]]; then
+        dirty+=(${found[@]+"${found[@]}"})
+        dirty_not+=(--not-found "$1-f.html")
+        return
+    fi
+    checks+=(${found[@]+"${found[@]}"} ${found_not[@]+"${found_not[@]}"})
+}
+# kept NAME HTML: a page whose links keep their names, so it is saved byte
+# for byte. Its copy as .bin is saved untouched.
+kept() {
+    page "$@"
+    cp "$tmp/$1.html" "$tmp/$1.bin"
+    links="$links<a href=\"$1.bin\">$1</a>\n"
+    files+=(--files-identical "$1.html" "$1.bin")
+}
+# expect NAME HTML: NAME.html is saved as HTML
+expect() {
+    printf '%b' "$2" >"$tmp/$1-exp.bin"
+    links="$links<a href=\"$1-exp.bin\">$1</a>\n"
+    files+=(--files-identical "$1.html" "$1-exp.bin")
+}
+# nest N HTML: HTML inside N iframe srcdoc values, each one encoded
+nest() {
+    local n=$1 html=$2
+    while ((n-- > 0)); do
+        html=${html//&/&amp;}
+        html="<iframe srcdoc=\"${html//\"/&quot;}\"></iframe>"
+    done
+    printf '%s' "$html"
+}
+
+# the five entity-quoted repros
+kept quot '<iframe srcdoc="<img src=&quot;@F&quot;>"></iframe>'
+kept num34 '<iframe srcdoc="<img src=&#34;@F&#34;>"></iframe>'
+kept num39 '<iframe srcdoc=\x27<img src=&#39;@F&#39;>\x27></iframe>'
+kept apos '<iframe srcdoc=\x27<a href=&apos;@F&apos;>t</a>\x27></iframe>'
+page space '<iframe srcdoc="<a href=&quot;space-f b.html&quot;>t</a>"></iframe>'
+printf 'target\n' >"$tmp/space-f b.html"
+checks+=(--found "space-f b.html")
+files+=(--file-matches space.html '^<iframe srcdoc="<a href=&quot;space-f%20b\.html&quot;>t</a>"></iframe>$')
+# a bare value, and references with no quote in them
+kept bare '<iframe srcdoc=&lt;img&#32;src=@F&gt;></iframe>'
+kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
+# a script and a handler of the decoded document, read as on a page
+kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
+kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'
+kept onclick-ent '<iframe srcdoc="<a onclick=&quot;location=&amp;quot;@F&amp;quot;&quot;>t</a>"></iframe>'
+# the iframe's next attributes and the page after it are read
+kept after '<iframe srcdoc="<img src=@F>" src=@G></iframe><a href=after-h.html>t</a>'
+printf 'target\n' >"$tmp/after-h.html"
+checks+=(--found after-h.html)
+# a browser reads the first of two srcdoc values
+kept dup '<iframe srcdoc="<img src=@F>" srcdoc="<img src=@N>"></iframe>'
+# a srcdoc in a srcdoc, to the eighth; a ninth one is a value
+kept nest2 "$(nest 2 '<img src="@F">')"
+kept nest8 "$(nest 8 '<img src="@F">')"
+kept nest9 "$(nest 9 '<img src="@N">')<a href=@F>t</a>"
+# only an iframe loads a srcdoc, and only one a browser builds
+kept div '<div srcdoc="<img src=&quot;@N&quot;>"></div><a href=@F>t</a>'
+kept svg '<svg><iframe srcdoc="<img src=&quot;@N&quot;>"></iframe></svg><a href=@F>t</a>'
+kept text '<textarea><iframe srcdoc="<img src=&quot;@N&quot;>"></iframe></textarea><a href=@F>t</a>'
+# a base inside is the srcdoc's own, emptied in its encoded quotes
+page base '<iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-f.html&quot;>"></iframe><img src=@G>'
+mkdir -p "$tmp/c5" "$tmp/c6"
+printf 'target\n' >"$tmp/c5/base-f.html"
+files+=(--file-matches base.html '^<iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/base-f\.html&quot;>"></iframe><img src=base-g\.html>$')
+checks+=(--found c5/base-f.html)
+page base-single "<iframe srcdoc='<base href=&#39;c5/&#39;>'></iframe>"
+files+=(--file-matches base-single.html "^<iframe srcdoc='<base href=\"\">'></iframe>\$")
+# what the parse writes is escaped as the value holds it
+page bare-base '<iframe srcdoc=&lt;base&#32;href=c5/&gt;&lt;img&#32;src=bare-base-f.html&gt;></iframe>'
+printf 'target\n' >"$tmp/c5/bare-base-f.html"
+checks+=(--found c5/bare-base-f.html)
+expect bare-base '<iframe srcdoc=&lt;base&#32;href&#61;&quot;&quot;&gt;&lt;img&#32;src=c5/bare-base-f.html&gt;></iframe>'
+page nest-base "$(nest 2 '<base href="c5/"><img src="nest-base-f.html">')"
+printf 'target\n' >"$tmp/c5/nest-base-f.html"
+checks+=(--found c5/nest-base-f.html)
+expect nest-base "$(nest 2 '<base href=""><img src="c5/nest-base-f.html">')"
+page query '<iframe srcdoc="<a href=&quot;query-f.html?a=1&amp;amp;b=2&quot;>t</a>"></iframe>'
+files+=(--file-matches query.html '^<iframe srcdoc="<a href=&quot;query-f[0-9a-f]+\.html\?a=1&amp;amp;b=2&quot;>t</a>"></iframe>$')
+# the page's base is the srcdoc's until the srcdoc has its own
+page base-inherit '<base href="/c6/"><iframe srcdoc="<img src=&quot;inherit-f.html&quot;>"></iframe><iframe srcdoc="<base href=&quot;/c5/&quot;><img src=&quot;own-f.html&quot;>"></iframe>'
+printf 'target\n' >"$tmp/c6/inherit-f.html"
+printf 'target\n' >"$tmp/c5/own-f.html"
+checks+=(--found c6/inherit-f.html --found c5/own-f.html)
+expect base-inherit '<base href=""><iframe srcdoc="<img src=&quot;c6/inherit-f.html&quot;>"></iframe><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/own-f.html&quot;>"></iframe>'
+# a relative base inside resolves against the base around it, at every level
+page base-rel '<base href="/c6/"><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-rel-f.html&quot;>"></iframe><a href=base-rel-g.html>t</a>'
+mkdir -p "$tmp/c6/c5"
+printf 'target\n' >"$tmp/c6/c5/base-rel-f.html"
+printf 'target\n' >"$tmp/c6/base-rel-g.html"
+checks+=(--found c6/c5/base-rel-f.html --found c6/base-rel-g.html)
+expect base-rel '<base href=""><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c6/c5/base-rel-f.html&quot;>"></iframe><a href=c6/base-rel-g.html>t</a>'
+nest_rel=$(nest 1 '<base href="sd/"><img src="nest-rel-f.html">')
+page nest-rel "<base href=\"/c6/\">$(nest 1 "<base href=\"c5/\">$nest_rel")"
+mkdir -p "$tmp/c6/c5/sd"
+printf 'target\n' >"$tmp/c6/c5/sd/nest-rel-f.html"
+checks+=(--found c6/c5/sd/nest-rel-f.html)
+expect nest-rel "<base href=\"\">$(nest 1 "<base href=\"\">$(nest 1 '<base href=""><img src="c6/c5/sd/nest-rel-f.html">')")"
+# and against its host
+page base-host '<base href="http://other.invalid/c6/"><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;base-host-f.html&quot;>"></iframe>'
+checks+=(--not-found c6/c5/base-host-f.html)
+files+=(--file-matches base-host.html 'src=&quot;http://other\.invalid/c6/c5/base-host-f\.html&quot;')
+# the page's first base is still the first one outside every srcdoc
+page base-page '<iframe srcdoc="<base href=c5/>"></iframe><base href="c6/"><a href=base-page-f.html>t</a>'
+printf 'target\n' >"$tmp/c6/base-page-f.html"
+checks+=(--found c6/base-page-f.html)
+expect base-page '<iframe srcdoc="<base href=&quot;&quot;>"></iframe><base href=""><a href=c6/base-page-f.html>t</a>'
+# a srcdoc between them does not make the second one win
+page base-twice '<base href="/c6/"><iframe srcdoc="<p>t</p>"></iframe><base href="/c5/"><a href=base-twice-f.html>t</a>'
+printf 'target\n' >"$tmp/c6/base-twice-f.html"
+checks+=(--found c6/base-twice-f.html)
+# a srcdoc's meta: its refresh is a link, its robots meta is not the page's
+kept refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
+kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+# served NAME EXT HTML: page() for a page whose charset the header declares
+served() {
+    page "$1" "$3"
+    mv "$tmp/$1.html" "$tmp/$1.$2"
+    links=${links//\"$1.html\"/\"$1.$2\"}
+}
+# a reference decodes to the page's charset, as the bytes around it
+served latin l1 '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>'
+printf 'target\n' >"$tmp/latinéé-f.html"
+checks+=(--found "latinéé-f.html")
+files+=(--file-matches latin.l1.html '^<iframe srcdoc="<img src=&quot;latin%c3%a9%c3%a9-f\.html&quot;>"></iframe>$')
+# a no-break space separates no attribute, as on the page
+kept nbsp '<img&nbsp;src=@N><iframe srcdoc="<img&nbsp;src=@N><img src=@F>"></iframe>'
+# a non-ASCII one stays a reference where its bytes hold ASCII, and resolves
+# to its UTF-8 path, as a srcdoc document is UTF-8. U+3C69, U+22E9 and
+# U+3E3C start with "<", "\"" and ">" in UTF-16BE.
+served u16be-lt u16be '<iframe srcdoc="&#x3C69;mg src=@N><img src=@F>"></iframe>'
+served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x22E9;b\"><img src=@F>'></iframe>"
+served u16be-gt u16be '<iframe srcdoc="<img src=@N&#x3E3C;img&#x20;src=@N><img src=@F>"></iframe>'
+served u16le-lt u16le '<iframe srcdoc="&#x693C;mg src=@N><img src=@F>"></iframe>'
+served u16le-quot u16le "<iframe srcdoc='<img src=\"@N&#xA522;b\"><img src=@F>'></iframe>"
+served u16le-gt u16le '<iframe srcdoc="<img src=@N&#x3C3E;img&#x20;src=@N><img src=@F>"></iframe>'
+# U+00E9 is E9 00 there, cut short at its NUL
+served u16le-cut u16le '<iframe srcdoc="<img src=&quot;u16le-cut-&eacute;.html&quot;>"></iframe>'
+for f in u16be-quot-n.html⋩b u16be-gt-n.html㸼img u16le-quot-n.htmlꔢb u16le-gt-n.html㰾img u16le-cut-é.html; do
+    printf 'target\n' >"$tmp/$f"
+    checks+=(--found "$f")
+done
+# a srcdoc is a document of its own, outside the template around it
+page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
+printf 'target\n' >"$tmp/c5/template-f.html"
+checks+=(--found c5/template-f.html)
+expect template '<template><iframe srcdoc="<base href=&quot;&quot;><img src=&quot;c5/template-f.html&quot;>"></iframe></template>'
+# an applet is not read as one, as Chrome runs none
+kept applet '<iframe srcdoc="<applet code=@F codebase=c5>"></iframe>'
+# no footer goes inside a srcdoc
+kept footer '<iframe srcdoc="<head><body><meta charset=utf-8><img src=@F>"></iframe>'
+# an empty srcdoc is entered and left; a tag cut at the value's end, and a
+# cut iframe
+kept empty '<iframe srcdoc=""></iframe><a href=@F>t</a>'
+# a reference with no ';' ends at the value's end
+kept bare-end '<iframe srcdoc="<img src=@F&gt"></iframe>'
+kept script-open '<iframe srcdoc="<script>/*"></iframe><img src=@F>'
+kept comment-open '<iframe srcdoc="<!--"></iframe><img src=@F>'
+kept style-open '<iframe srcdoc="<style>"></iframe><img src=@F>'
+kept cut-in '<iframe srcdoc="<p title=&quot;y"></iframe><a href=@F>t</a>'
+kept cut-out '<a href=@F>t</a><iframe srcdoc="<img src=&quot;@N&quot;>"'
+# -%P reads the values of the decoded document
+kept dirty-value '<iframe srcdoc="<p data-x=&quot;@F&quot;>t</p>"></iframe>'
+
+# the mirror's index takes no title from a srcdoc
+printf '<html><iframe srcdoc="<title>srcdoc-title</title>"></iframe><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+files+=(--file-not-matches ../index.html srcdoc-title)
+
+# the default crawl is the -%P one
+for mode in -%P0 -%P -r3; do
+    if [[ $mode == -%P0 ]]; then
+        extra=("${dirty_not[@]}")
+    else
+        extra=("${dirty[@]}")
+    fi
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+        --errors 0 "${checks[@]}" ${extra[@]+"${extra[@]}"} "${files[@]}" \
+        httrack 'BASEURL/index.html' -r3 -s2 "$mode"
+done
