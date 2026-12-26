@@ -51,10 +51,11 @@ JS
 # A classic script string is no specifier, so it stays bare, and so do the
 # template and style texts in index.html.
 cat >"$root/assets/classic.js" <<'JS'
+--> import("/assets/k.js")
 var u = "/assets/page.html";
 var m = "Call import('/assets/u.js'); done";
 JS
-for f in assets/c1.js assets/c2.js assets/h.js assets/s.js assets/u.js assets/same.js assets/sub/deep.js top.js \
+for f in assets/k.js assets/c1.js assets/c2.js assets/h.js assets/s.js assets/u.js assets/same.js assets/sub/deep.js top.js \
     assets/side.js assets/reexp.js assets/lazy.js assets/sub/lazy2.js toplazy.js inl.js; do
     printf 'export default 1;\n' >"$root/$f"
 done
@@ -85,6 +86,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --file-matches 'index.html' '<p>Photo from "assets/f\.html"$' \
     --file-matches 'index.html' '<style>@import "plain2\.css";</style>' \
     --file-matches 'index.html' 'background:import\("bg\.png"\)' \
+    --file-matches 'assets/classic.js' '^--> import\("k\.js"\)$' \
     --file-matches 'assets/classic.js' '^var u = "[^./][^"]*page\.html";$' \
     --file-matches 'assets/classic.js' "^var m = \"Call import\\('u\\.js'\\); done\";\$" \
     --file-not-matches 'index.html' '<!-- import.*"\./' \
