@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Kept as the reviewed spec text, which wraps at 92 columns. */
+/* clang-format must not rewrap this reviewed spec text. */
 /* clang-format off */
 #ifndef HTS_BROWSER_LOGIN_H
 #define HTS_BROWSER_LOGIN_H

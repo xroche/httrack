@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# htsbrowserlogin.h, as installed, builds a backend and a host in C and in
-# C++17 without exceptions or RTTI, with the same layout in both, and on its own;
-# the uninstalled test header builds beside it.
+# The installed htsbrowserlogin.h builds alone as C99 and as C++17 without
+# exceptions or RTTI, keeps the spec's values and layout, and is found through
+# pkg-config. The test header stays uninstalled, and libhttrack defines no API name.
 
 set -euo pipefail
 
@@ -46,6 +46,66 @@ if grep -Eq "$test_ids" "$header"; then
     fail "the installed header names test identifiers: $(grep -E "$test_ids" "$header" | head -3)"
 fi
 cp "$test_header" "$tmp/alone/"
+
+warn=(-Wall -Wextra -Werror -pedantic)
+"${cc_argv[@]}" -std=c99 "${warn[@]}" -I"$tmp/alone" -o "$tmp/c" "$consumer" 2>"$tmp/cc.log" || {
+    cat "$tmp/cc.log" >&2
+    fail "the consumer does not build as C99"
+}
+"$tmp/c" >"$tmp/c.out" || fail "the C consumer failed"
+expected=$'trace open\ntrace page\ntrace info\ntrace cookie\ntrace finished'
+[ "$(grep '^trace ' "$tmp/c.out")" = "$expected" ] || fail "the C consumer saw: $(cat "$tmp/c.out")"
+
+# The values are the ABI, so they come from the spec and never change.
+cat >"$tmp/const.expected" <<'CONSTANTS'
+const HTS_BROWSER_LOGIN_ABI 1
+const HTS_BL_RESULT_NONE 0
+const HTS_BL_RESULT_DONE_BUTTON 1
+const HTS_BL_RESULT_DONE_WINDOW 2
+const HTS_BL_RESULT_DONE_HOST 3
+const HTS_BL_RESULT_DISCARDED 4
+const HTS_BL_RESULT_OK 5
+const HTS_BL_RESULT_BAD_REQUEST 10
+const HTS_BL_RESULT_NO_RUNTIME 11
+const HTS_BL_RESULT_NO_APARTMENT 12
+const HTS_BL_RESULT_NO_WINDOW 13
+const HTS_BL_RESULT_NO_BROWSER 14
+const HTS_BL_RESULT_BROWSER_GONE 15
+const HTS_BL_RESULT_BUSY 16
+const HTS_BL_RESULT_NO_SESSION 17
+const HTS_BL_RESULT_TOO_SMALL 18
+const HTS_BL_RESULT_DEFERRED 20
+const HTS_BL_PROFILE_KEEP 0
+const HTS_BL_PROFILE_FRESH 1
+const HTS_BL_PROFILE_MEMORY 2
+const HTS_BL_CLOSE_HARVEST 0
+const HTS_BL_CLOSE_DISCARD 1
+const HTS_BL_TEXT_TITLE 0
+const HTS_BL_TEXT_GO 1
+const HTS_BL_TEXT_DONE 2
+const HTS_BL_TEXT_CLEAR 3
+const HTS_BL_TEXT_HELP 4
+const HTS_BL_TEXT_TLS_ERROR 5
+const HTS_BL_TEXT_CRASH 6
+const HTS_BL_TEXT_MESSAGE 7
+const HTS_BL_SAMESITE_UNKNOWN -1
+const HTS_BL_SAMESITE_NONE 0
+const HTS_BL_SAMESITE_LAX 1
+const HTS_BL_SAMESITE_STRICT 2
+const HTS_BL_HARVEST_MAX_MS 10000
+const HTS_BL_VERSION_MAX 64
+CONSTANTS
+grep '^const ' "$tmp/c.out" | diff "$tmp/const.expected" - >&2 || fail "an API constant differs from the spec"
+grep -qx 'entry hts_browser_login_get' "$tmp/c.out" || fail "HTS_BROWSER_LOGIN_ENTRY does not name hts_browser_login_get"
+
+# Every struct is unpadded, with its members in spec order and expires at 8.
+for t in cookie request api; do
+    grep -qx "sizeof.hts_browser_login_$t [0-9]* unpadded" "$tmp/c.out" || fail "hts_browser_login_$t is padded"
+    awk -v p="hts_browser_login_$t." 'index($1, p) == 1 { if (n++ && $2 <= last) bad = 1; last = $2 }
+        END { exit (n < 8 || bad) }' "$tmp/c.out" || fail "hts_browser_login_$t members are out of spec order"
+done
+grep -qx 'hts_browser_login_cookie.expires 8' "$tmp/c.out" || fail "the cookie's expires is not at offset 8"
+
 cat >"$tmp/both.c" <<'TU'
 #include "htsbrowserlogin_test.h"
 int main(void) {
@@ -55,23 +115,10 @@ int main(void) {
          0;
 }
 TU
-
-warn=(-Wall -Wextra -Werror -pedantic)
-"${cc_argv[@]}" -std=c99 "${warn[@]}" -I"$tmp/alone" -o "$tmp/c" "$consumer" 2>"$tmp/cc.log" || {
-    cat "$tmp/cc.log" >&2
-    fail "the consumer does not build as C99"
-}
-"$tmp/c" >"$tmp/c.out" || fail "the C consumer failed"
-# Both headers, with no padding in any struct.
 "${cc_argv[@]}" -std=c99 "${warn[@]}" -Wpadded -I"$tmp/alone" -fsyntax-only "$tmp/both.c" 2>"$tmp/both.log" || {
     cat "$tmp/both.log" >&2
     fail "the two headers do not build together as C99 without padding"
 }
-expected=$'trace open\ntrace page\ntrace info\ntrace cookie\ntrace finished'
-[ "$(grep '^trace ' "$tmp/c.out")" = "$expected" ] || fail "the C consumer saw: $(cat "$tmp/c.out")"
-# The header promises an unpadded cookie with expires at offset 8 on every target.
-grep -qx 'sizeof.hts_browser_login_cookie [0-9]* unpadded' "$tmp/c.out" || fail "the cookie struct is padded"
-grep -qx 'hts_browser_login_cookie.expires 8' "$tmp/c.out" || fail "the cookie's expires is not at offset 8"
 
 cxx=""
 for cand in "${CXX:-}" g++ clang++ c++; do
@@ -114,7 +161,7 @@ else
 fi
 
 # libhttrack reserves the prefix and defines none of it.
-lib=$(find "$abs_top_builddir/src/.libs" -maxdepth 1 \( -name 'libhttrack.so*' -o -name 'libhttrack*.dylib' \) -type f 2>/dev/null | head -1)
+lib=$(find "$abs_top_builddir/src/.libs" -maxdepth 1 \( -name 'libhttrack.so*' -o -name 'libhttrack*.dylib' -o -name 'libhttrack.a' \) -type f 2>/dev/null | head -1)
 if [ -n "$lib" ] && command -v nm >/dev/null 2>&1; then
     syms=$(nm -g "$lib" 2>/dev/null) || syms=""
     grep -q 'hts_main' <<<"$syms" || fail "nm -g $lib lists no hts_main, the check below proves nothing"
@@ -122,7 +169,7 @@ if [ -n "$lib" ] && command -v nm >/dev/null 2>&1; then
         fail "libhttrack defines a hts_browser_login symbol"
     fi
 else
-    echo "no shared libhttrack or no nm, skipping the symbol check" >&2
+    echo "no built libhttrack or no nm, skipping the symbol check" >&2
 fi
 
 exit 0

@@ -1,6 +1,5 @@
 /* A backend and a host of htsbrowserlogin.h, in the subset C and C++ share.
-   Compiled as both by 3121; each prints its struct layout for the test to
-   compare. */
+   Test 3121 builds it as both and compares what each prints. */
 
 #include <stdio.h>
 #include <string.h>
@@ -148,6 +147,7 @@ static void HTS_BL_CALL host_finished(void *ctx, hts_browser_login_id id,
 
 #define LAYOUT(type, field)                                                    \
   printf(#type "." #field " %lu\n", (unsigned long) offsetof(type, field))
+#define CONSTANT(name) printf("const " #name " %ld\n", (long) (name))
 #define SIZE(type, size1)                                                      \
   printf("sizeof." #type " %lu %s\n", (unsigned long) sizeof(type),            \
          sizeof(type) == (size1) ? "unpadded" : "padded")
@@ -191,15 +191,79 @@ int main(void) {
   SIZE(hts_browser_login_cookie, HTS_BL_COOKIE_SIZE_1);
   SIZE(hts_browser_login_request, HTS_BL_REQUEST_SIZE_1);
   SIZE(hts_browser_login_api, HTS_BL_API_SIZE_1);
+  /* Every member, in the order the spec lists them. */
+  LAYOUT(hts_browser_login_cookie, size);
   LAYOUT(hts_browser_login_cookie, secure);
   LAYOUT(hts_browser_login_cookie, expires);
   LAYOUT(hts_browser_login_cookie, name);
+  LAYOUT(hts_browser_login_cookie, value);
+  LAYOUT(hts_browser_login_cookie, domain);
+  LAYOUT(hts_browser_login_cookie, path);
+  LAYOUT(hts_browser_login_cookie, http_only);
+  LAYOUT(hts_browser_login_cookie, host_only);
+  LAYOUT(hts_browser_login_cookie, same_site);
   LAYOUT(hts_browser_login_cookie, reserved);
+  LAYOUT(hts_browser_login_request, size);
+  LAYOUT(hts_browser_login_request, profile_mode);
   LAYOUT(hts_browser_login_request, parent);
+  LAYOUT(hts_browser_login_request, url);
+  LAYOUT(hts_browser_login_request, profile);
+  LAYOUT(hts_browser_login_request, width);
+  LAYOUT(hts_browser_login_request, height);
+  LAYOUT(hts_browser_login_request, texts);
   LAYOUT(hts_browser_login_request, text_count);
   LAYOUT(hts_browser_login_request, ctx);
+  LAYOUT(hts_browser_login_request, on_open);
+  LAYOUT(hts_browser_login_request, on_help);
+  LAYOUT(hts_browser_login_request, on_clear);
+  LAYOUT(hts_browser_login_request, on_page);
+  LAYOUT(hts_browser_login_request, on_info);
+  LAYOUT(hts_browser_login_request, on_cookie);
   LAYOUT(hts_browser_login_request, on_finished);
+  LAYOUT(hts_browser_login_api, size);
+  LAYOUT(hts_browser_login_api, abi);
   LAYOUT(hts_browser_login_api, available);
+  LAYOUT(hts_browser_login_api, open);
+  LAYOUT(hts_browser_login_api, run);
+  LAYOUT(hts_browser_login_api, close);
+  LAYOUT(hts_browser_login_api, cookies);
   LAYOUT(hts_browser_login_api, forget);
+  CONSTANT(HTS_BROWSER_LOGIN_ABI);
+  CONSTANT(HTS_BL_RESULT_NONE);
+  CONSTANT(HTS_BL_RESULT_DONE_BUTTON);
+  CONSTANT(HTS_BL_RESULT_DONE_WINDOW);
+  CONSTANT(HTS_BL_RESULT_DONE_HOST);
+  CONSTANT(HTS_BL_RESULT_DISCARDED);
+  CONSTANT(HTS_BL_RESULT_OK);
+  CONSTANT(HTS_BL_RESULT_BAD_REQUEST);
+  CONSTANT(HTS_BL_RESULT_NO_RUNTIME);
+  CONSTANT(HTS_BL_RESULT_NO_APARTMENT);
+  CONSTANT(HTS_BL_RESULT_NO_WINDOW);
+  CONSTANT(HTS_BL_RESULT_NO_BROWSER);
+  CONSTANT(HTS_BL_RESULT_BROWSER_GONE);
+  CONSTANT(HTS_BL_RESULT_BUSY);
+  CONSTANT(HTS_BL_RESULT_NO_SESSION);
+  CONSTANT(HTS_BL_RESULT_TOO_SMALL);
+  CONSTANT(HTS_BL_RESULT_DEFERRED);
+  CONSTANT(HTS_BL_PROFILE_KEEP);
+  CONSTANT(HTS_BL_PROFILE_FRESH);
+  CONSTANT(HTS_BL_PROFILE_MEMORY);
+  CONSTANT(HTS_BL_CLOSE_HARVEST);
+  CONSTANT(HTS_BL_CLOSE_DISCARD);
+  CONSTANT(HTS_BL_TEXT_TITLE);
+  CONSTANT(HTS_BL_TEXT_GO);
+  CONSTANT(HTS_BL_TEXT_DONE);
+  CONSTANT(HTS_BL_TEXT_CLEAR);
+  CONSTANT(HTS_BL_TEXT_HELP);
+  CONSTANT(HTS_BL_TEXT_TLS_ERROR);
+  CONSTANT(HTS_BL_TEXT_CRASH);
+  CONSTANT(HTS_BL_TEXT_MESSAGE);
+  CONSTANT(HTS_BL_SAMESITE_UNKNOWN);
+  CONSTANT(HTS_BL_SAMESITE_NONE);
+  CONSTANT(HTS_BL_SAMESITE_LAX);
+  CONSTANT(HTS_BL_SAMESITE_STRICT);
+  CONSTANT(HTS_BL_HARVEST_MAX_MS);
+  CONSTANT(HTS_BL_VERSION_MAX);
+  printf("entry %s\n", HTS_BROWSER_LOGIN_ENTRY);
   return 0;
 }
