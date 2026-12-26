@@ -70,7 +70,7 @@ typedef struct {
   char *charset;
   hts_boolean *used;
   wp_words words;
-  wp_words dropped; /* refused scan-rule words, kept only when want_dropped */
+  wp_words dropped; /* refused scan words and alias rules, when wanted */
   hts_boolean want_dropped;
   hts_boolean failed;
 } wp_ctx;
@@ -297,7 +297,7 @@ static void wp_push(wp_ctx *c, wp_words *a, const char *w) {
 
 static void wp_word(wp_ctx *c, const char *w) { wp_push(c, &c->words, w); }
 
-/* Record W, a scan-rule word as typed, when the caller asked for the list. */
+/* Record W, a refused scan-rule word or host-alias rule, when asked to. */
 static void wp_drop(wp_ctx *c, const char *w) {
   if (c->want_dropped)
     wp_push(c, &c->dropped, w);
@@ -916,8 +916,10 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
     /* judge the word the engine will read, -&c1.0V being -%c1.0V */
     wp_clean_in_place(&rule);
     if (alias) {
-      if (hts_host_alias_rule_ok(StringBuff(rule)))
-        wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
+      /* a malformed or over-long rule is reported, as a refused scan rule is */
+      if (!hts_host_alias_rule_ok(StringBuff(rule)) ||
+          !wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE))
+        wp_drop(c, StringBuff(rule));
     } else {
       /* a dropped option takes its value, and any bare word after it */
       const hts_boolean value =

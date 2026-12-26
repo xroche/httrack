@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# A --host-alias rule under the argument cap reaches the engine whole, and one
+# at the cap is refused; the profile path is checked by -#test=winprofile-argv.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+h=$(httrack_path)
+tmpdir="$(mktemp -d)"
+cleanup_push rm -rf "$tmpdir"
+
+# The host that makes "x.com=HOST" a rule of LENGTH bytes.
+long_host() { # long_host LENGTH
+    printf '%s.com' "$(repeat_chars $(($1 - 10)) a)"
+}
+
+# The circle warning names the long host, so the engine read it whole.
+host=$(long_host 1023)
+rc=0
+"$h" -O "$tmpdir/ok" -q -c1 -T1 -R0 --host-alias "x.com=$host" \
+    --host-alias "$host=x.com" http://127.0.0.1:1/ >"$tmpdir/ok.out" 2>&1 || rc=$?
+assert_eq 0 "$rc" "a 1023-byte rule"
+assert_eq 1 "$(grep -cF "rules for '$host' point in a circle" "$tmpdir/ok/hts-log.txt" || true)" \
+    "the 1023-byte rule reached the engine whole"
+
+rc=0
+out=$("$h" -O "$tmpdir/long" -q --host-alias "x.com=$(long_host 1024)" \
+    http://127.0.0.1:1/ 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "a 1024-byte rule was taken: $out"
+assert_match 'argument too long' "$out" "a 1024-byte rule is refused"

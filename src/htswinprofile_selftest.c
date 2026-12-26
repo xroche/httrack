@@ -421,6 +421,59 @@ static int wp_dropped(void) {
   return fail;
 }
 
+/* A HostAlias rule under the cap is sent whole; one at the cap is reported. */
+static int wp_alias_cap(void) {
+  static const char *const bad[] = {"a.com=b.com/p", NULL};
+  static const char bad_prof[] = "HostAlias=a.com=b.com/p\n";
+  size_t len;
+  int fail = 0;
+  char **dropped = NULL, **words;
+
+  for (len = HTS_URLMAXSIZE - 1; len <= HTS_URLMAXSIZE; len++) {
+    const hts_boolean fits = len < HTS_URLMAXSIZE;
+    String rule = STRING_EMPTY, prof = STRING_EMPTY;
+    const char *pair[2];
+    const char *none[] = {NULL}, *one[2] = {NULL, NULL};
+
+    StringCat(rule, "x.com=");
+    while (StringLength(rule) < len - 4)
+      StringAddchar(rule, 'a');
+    StringCat(rule, ".com");
+    assertf(StringLength(rule) == len &&
+            hts_host_alias_rule_ok(StringBuff(rule)));
+    StringCat(prof, "HostAlias=y.com=z.com ");
+    StringCat(prof, StringBuff(rule));
+    StringCat(prof, "\n");
+    pair[0] = "--host-alias";
+    pair[1] = StringBuff(rule);
+    one[0] = StringBuff(rule);
+    words = hts_winprofile_argv_dropped(StringBuff(prof), StringLength(prof),
+                                        NULL, &dropped);
+    assertf(words != NULL);
+    if (wp_holds(words, pair, 2) != fits) {
+      fprintf(stderr, "alias cap: a %u-byte rule %s\n", (unsigned) len,
+              fits ? "was not sent whole" : "was sent");
+      fail = 1;
+    }
+    pair[1] = "y.com=z.com";
+    if (!wp_holds(words, pair, 2)) {
+      fprintf(stderr, "alias cap: the short rule was lost\n");
+      fail = 1;
+    }
+    fail |= wp_expect("alias cap dropped", dropped, fits ? none : one);
+    hts_winprofile_argv_free(words);
+    hts_winprofile_argv_free(dropped);
+    StringFree(rule);
+    StringFree(prof);
+  }
+  words = hts_winprofile_argv_dropped(bad_prof, sizeof(bad_prof) - 1, NULL,
+                                      &dropped);
+  fail |= wp_expect("alias malformed dropped", dropped, bad);
+  hts_winprofile_argv_free(words);
+  hts_winprofile_argv_free(dropped);
+  return fail;
+}
+
 /* Options a profile sets that hts_words_dangerous() refuses in a URL box. */
 static const char *const wp_box_refused[] = {"--warc-file", "--sandbox",
                                              "--sandbox-read", NULL};
@@ -518,6 +571,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_winprofile_argv_free(words);
   fail |= wp_qt_keys();
   fail |= wp_dropped();
+  fail |= wp_alias_cap();
   fail |= wp_cross();
   if (fail)
     return 1;
