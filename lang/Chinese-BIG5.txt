@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 否，從網址推測\n是 (預設)\n是，更新時也等待
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 先等伺服器說明每個檔案是什麼再為其命名，讓網頁取得正確的副檔名。更新時也等待會比較慢，但能發現類型已改變的檔案。
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-使用「站點原有結構」以外的結構、DOS 檔案名 (8+3) 或 ISO9660 檔案名、獨立網頁、MHT 封存檔，或「等待每個檔案的類型」設為「否」時無法使用。
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+僅適用於「站點原有結構」或「使用者自定結構」。使用 DOS 檔案名 (8+3) 或 ISO9660 檔案名、獨立網頁、MHT 封存檔，或不等待每個檔案的類型時無法使用。
 Not available with self-contained pages.
 啟用獨立網頁時無法使用。
 HTTrack ignores these project settings:

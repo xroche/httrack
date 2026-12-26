@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ні, вгадувати за адресою\nТак (за замовчуванням)\nТак, і під час оновлень
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Чекати, поки сервер повідомить, що являє собою кожен файл, перш ніж дати йому ім'я, щоб сторінки отримали правильне розширення. Очікування і під час оновлень повільніше, але дає змогу помітити файл, тип якого змінився.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Недоступно зі структурою, відмінною від структури сайту, іменами DOS (8+3) або ISO9660, самостійними сторінками чи архівом MHT, а також коли «Чекати на тип кожного файлу» має значення «Ні».
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Доступно лише зі структурою сайту або заданою користувачем структурою. Недоступно з іменами DOS (8+3) або ISO9660, самостійними сторінками, архівом MHT або без очікування типу кожного файлу.
 Not available with self-contained pages.
 Недоступно, якщо ввімкнено самостійні сторінки.
 HTTrack ignores these project settings:

@@ -538,7 +538,7 @@ string	LANG_CHANGES	Report what changed since the previous mirror
 string	LANG_CHANGESTIP	Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
 string	LANG_CLEANURLS	Save pages as folders (clean URLs)
 string	LANG_CLEANURLSTIP	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
-string	LANG_CLEANURLSBLOCKED	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
+string	LANG_CLEANURLSBLOCKED	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
 string	LANG_KEEPEXT	Keep the original file extensions
 string	LANG_KEEPEXTTIP	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
 string	LANG_MANIFEST	Write a list of the downloaded files (hts-manifest.jsonl)

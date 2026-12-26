@@ -1044,8 +1044,8 @@ Save pages as folders (clean URLs)
 Save pages as folders (clean URLs)
 Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
 Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
 Keep the original file extensions
 Keep the original file extensions
 Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.

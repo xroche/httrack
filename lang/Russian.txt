@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Нет, угадывать по адресу\nДа (по умолчанию)\nДа, и при обновлениях
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Дожидаться, пока сервер сообщит, что представляет собой каждый файл, прежде чем дать ему имя, чтобы страницы получили правильное расширение. Ожидание и при обновлениях медленнее, но позволяет заметить файл, тип которого изменился.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Недоступно при структуре, отличной от структуры сайта, именах DOS (8+3) или ISO9660, самостоятельных страницах или архиве MHT, а также если «Ожидать тип каждого файла» имеет значение «Нет».
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Доступно только при структуре сайта или заданной пользователем структуре. Недоступно при именах DOS (8+3) или ISO9660, самостоятельных страницах, архиве MHT или без ожидания типа каждого файла.
 Not available with self-contained pages.
 Недоступно, если включены самостоятельные страницы.
 HTTrack ignores these project settings:

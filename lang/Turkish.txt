@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Hayır, adresten tahmin et\nEvet (varsayılan)\nEvet, güncellemeler sırasında da
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Her dosyayı adlandırmadan önce sunucunun dosyanın ne olduğunu bildirmesini bekle, böylece sayfalar doğru uzantıyı alır. Güncellemeler sırasında da beklemek daha yavaştır, ancak türü değişmiş bir dosyayı yakalar.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Site yapısı dışında bir yapı, DOS (8+3) veya ISO9660 adları, kendi kendine yeten sayfalar ya da MHT arşivi kullanılırken veya “Her dosyanın türünü bekle” “Hayır” olarak ayarlıyken kullanılamaz.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Yalnızca site yapısı veya kullanıcı tanımlı yapı ile kullanılabilir. DOS (8+3) veya ISO9660 adları, kendi kendine yeten sayfalar ya da MHT arşivi kullanılırken veya her dosyanın türü beklenmediğinde kullanılamaz.
 Not available with self-contained pages.
 Kendi kendine yeten sayfalar kullanılırken kullanılamaz.
 HTTrack ignores these project settings:

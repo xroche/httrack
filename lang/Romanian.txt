@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Nu, se ghiceşte din adresă\nDa (implicit)\nDa, şi în timpul actualizărilor
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Aşteaptă ca serverul să spună ce este fiecare fişier înainte de a-i da un nume, astfel încât paginile să primească extensia corectă. Aşteptarea şi în timpul actualizărilor este mai lentă, dar detectează un fişier al cărui tip s-a schimbat.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Indisponibil cu o structură diferită de structura site-ului, nume DOS (8.3) sau ISO9660, pagini de sine stătătoare sau o arhivă MHT, sau când „Aşteaptă tipul fiecărui fişier” este setat pe „Nu”.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Disponibil doar cu structura site-ului sau o structură definită de utilizator. Indisponibil cu nume DOS (8.3) sau ISO9660, pagini de sine stătătoare, o arhivă MHT sau fără a aştepta tipul fiecărui fişier.
 Not available with self-contained pages.
 Indisponibil cu pagini de sine stătătoare.
 HTTrack ignores these project settings:

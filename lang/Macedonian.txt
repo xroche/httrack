@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Не, погоди го од адресата\nДа (default)\nДа, и при update
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Чекај серверот да каже што е секоја датотека пред да ѝ се даде име, за страниците да ја добијат точната екстензија. Чекањето и при update е побавно, но открива датотека чиј тип се променил.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Не е достапно со структура различна од структурата на сајтот, DOS имиња (8+3) или ISO 9660 имиња, самостојни страници или MHT архива, ниту кога „Чекај го типот на секоја датотека“ е поставено на „Не“.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Достапно само со структурата на сајтот или структура дефинирана од корисникот. Не е достапно со DOS имиња (8+3) или ISO 9660 имиња, самостојни страници, MHT архива ниту без чекање на типот на секоја датотека.
 Not available with self-contained pages.
 Не е достапно со самостојни страници.
 HTTrack ignores these project settings:

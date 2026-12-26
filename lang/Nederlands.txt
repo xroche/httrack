@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Nee, raden aan de hand van het adres\nJa (default)\nJa, ook bij updates
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Wachten tot de server zegt wat elk bestand is voordat het een naam krijgt, zodat pagina's de juiste extensie krijgen. Ook bij updates wachten is trager, maar merkt een bestand op waarvan het type is veranderd.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Niet beschikbaar met een andere structuur dan de site-structuur, DOS-namen (8+3) of ISO9660-namen, op zichzelf staande pagina's of een MHT-archief, of als "Wachten op het type van elk bestand" op "Nee" staat.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Alleen beschikbaar met de site-structuur of een door de gebruiker gedefinieerde structuur. Niet beschikbaar met DOS-namen (8+3) of ISO9660-namen, op zichzelf staande pagina's, een MHT-archief of zonder te wachten op het type van elk bestand.
 Not available with self-contained pages.
 Niet beschikbaar met op zichzelf staande pagina's.
 HTTrack ignores these project settings:

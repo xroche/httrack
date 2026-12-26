@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ei, oleta see aadressi järgi\nJah (vaikimisi)\nJah, ka uuendamisel
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Oota, kuni server teatab, mis iga fail on, enne kui sellele nimi antakse, et lehed saaksid õige laiendi. Ootamine ka uuendamisel on aeglasem, kuid avastab faili, mille tüüp on muutunud.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Pole saadaval saidi struktuurist erineva struktuuri, DOS-i nimede (8+3) või ISO9660 nimede, iseseisvate lehtede või MHT-arhiiviga ega siis, kui „Oota iga faili tüüpi” on „Ei”.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Saadaval ainult saidi struktuuri või kasutaja defineeritud struktuuriga. Pole saadaval DOS-i nimede (8+3) või ISO9660 nimede, iseseisvate lehtede ega MHT-arhiiviga ega ka siis, kui iga faili tüüpi ei oodata.
 Not available with self-contained pages.
 Pole saadaval iseseisvate lehtedega.
 HTTrack ignores these project settings:

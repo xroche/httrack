@@ -4412,7 +4412,7 @@ Belarussian	Write one line per link the mirror did not follow, with the reason. 
 Belarussian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Belarussian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Belarussian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Belarussian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4426,7 +4426,7 @@ Bulgarian	Write one line per link the mirror did not follow, with the reason. Us
 Bulgarian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Bulgarian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Bulgarian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Castellano	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Castellano	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4440,7 +4440,7 @@ Castellano	Write one line per link the mirror did not follow, with the reason. U
 Castellano	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Castellano	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Castellano	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Castellano	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Castellano	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Castellano	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Cesky	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Cesky	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4454,7 +4454,7 @@ Cesky	Write one line per link the mirror did not follow, with the reason. Use it
 Cesky	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Cesky	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Cesky	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Cesky	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Cesky	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Cesky	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4468,7 +4468,7 @@ Chinese-BIG5	Write one line per link the mirror did not follow, with the reason.
 Chinese-BIG5	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Chinese-BIG5	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4482,7 +4482,7 @@ Chinese-Simplified	Write one line per link the mirror did not follow, with the r
 Chinese-Simplified	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Chinese-Simplified	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Croatian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Croatian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4496,7 +4496,7 @@ Croatian	Write one line per link the mirror did not follow, with the reason. Use
 Croatian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Croatian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Croatian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Croatian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Croatian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Croatian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Dansk	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Dansk	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4510,7 +4510,7 @@ Dansk	Write one line per link the mirror did not follow, with the reason. Use it
 Dansk	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Dansk	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Dansk	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Dansk	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Dansk	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Dansk	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Deutsch	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Deutsch	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4524,7 +4524,7 @@ Deutsch	Write one line per link the mirror did not follow, with the reason. Use 
 Deutsch	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Deutsch	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Deutsch	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Deutsch	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Deutsch	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Eesti	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Eesti	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4538,7 +4538,7 @@ Eesti	Write one line per link the mirror did not follow, with the reason. Use it
 Eesti	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Eesti	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Eesti	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Eesti	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Eesti	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Eesti	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Finnish	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Finnish	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4552,7 +4552,7 @@ Finnish	Write one line per link the mirror did not follow, with the reason. Use 
 Finnish	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Finnish	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Finnish	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Finnish	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Finnish	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Finnish	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Francais	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Francais	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4566,7 +4566,7 @@ Francais	Write one line per link the mirror did not follow, with the reason. Use
 Francais	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Francais	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Francais	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Francais	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Francais	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Francais	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Greek	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Greek	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4580,7 +4580,7 @@ Greek	Write one line per link the mirror did not follow, with the reason. Use it
 Greek	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Greek	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Greek	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Greek	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Greek	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Greek	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Italiano	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Italiano	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4594,7 +4594,7 @@ Italiano	Write one line per link the mirror did not follow, with the reason. Use
 Italiano	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Italiano	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Italiano	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Italiano	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Italiano	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Italiano	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Japanese	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Japanese	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4608,7 +4608,7 @@ Japanese	Write one line per link the mirror did not follow, with the reason. Use
 Japanese	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Japanese	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Japanese	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Japanese	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Japanese	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Japanese	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Macedonian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Macedonian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4622,7 +4622,7 @@ Macedonian	Write one line per link the mirror did not follow, with the reason. U
 Macedonian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Macedonian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Macedonian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Macedonian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Macedonian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Magyar	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Magyar	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4636,7 +4636,7 @@ Magyar	Write one line per link the mirror did not follow, with the reason. Use i
 Magyar	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Magyar	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Magyar	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Magyar	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Magyar	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Magyar	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Nederlands	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Nederlands	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4650,7 +4650,7 @@ Nederlands	Write one line per link the mirror did not follow, with the reason. U
 Nederlands	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Nederlands	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Nederlands	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Nederlands	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Nederlands	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Norsk	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Norsk	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4664,7 +4664,7 @@ Norsk	Write one line per link the mirror did not follow, with the reason. Use it
 Norsk	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Norsk	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Norsk	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Norsk	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Norsk	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Norsk	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Polski	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Polski	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4678,7 +4678,7 @@ Polski	Write one line per link the mirror did not follow, with the reason. Use i
 Polski	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Polski	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Polski	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Polski	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Polski	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Polski	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4692,7 +4692,7 @@ Portugues-Brasil	Write one line per link the mirror did not follow, with the rea
 Portugues-Brasil	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Portugues-Brasil	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Portugues	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Portugues	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4706,7 +4706,7 @@ Portugues	Write one line per link the mirror did not follow, with the reason. Us
 Portugues	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Portugues	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Portugues	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Portugues	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Portugues	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Portugues	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Romanian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Romanian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4720,7 +4720,7 @@ Romanian	Write one line per link the mirror did not follow, with the reason. Use
 Romanian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Romanian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Romanian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Romanian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Romanian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Romanian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Russian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Russian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4734,7 +4734,7 @@ Russian	Write one line per link the mirror did not follow, with the reason. Use 
 Russian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Russian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Russian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Russian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Russian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Russian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Slovak	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Slovak	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4748,7 +4748,7 @@ Slovak	Write one line per link the mirror did not follow, with the reason. Use i
 Slovak	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Slovak	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Slovak	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Slovak	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Slovak	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Slovak	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Slovenian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Slovenian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4762,7 +4762,7 @@ Slovenian	Write one line per link the mirror did not follow, with the reason. Us
 Slovenian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Slovenian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Slovenian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Slovenian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Slovenian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Svenska	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Svenska	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4776,7 +4776,7 @@ Svenska	Write one line per link the mirror did not follow, with the reason. Use 
 Svenska	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Svenska	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Svenska	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Svenska	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Svenska	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Svenska	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Turkish	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Turkish	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4790,7 +4790,7 @@ Turkish	Write one line per link the mirror did not follow, with the reason. Use 
 Turkish	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Turkish	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Turkish	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Turkish	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Turkish	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Turkish	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4804,7 +4804,7 @@ Ukrainian	Write one line per link the mirror did not follow, with the reason. Us
 Ukrainian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Ukrainian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Ukrainian	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Uzbek	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
@@ -4818,7 +4818,7 @@ Uzbek	Write one line per link the mirror did not follow, with the reason. Use it
 Uzbek	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
 Uzbek	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
 Uzbek	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
-Uzbek	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
 Belarussian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
 Bulgarian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5

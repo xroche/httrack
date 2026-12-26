@@ -176,11 +176,11 @@ reads them:
   `Warc` is 1 and the value is a whole number above 0. A value with a suffix
   such as `10M` sends nothing, because the engine takes bytes alone.
 
-The engine refuses `--clean-urls` with a preset structure other than the
-site's own, short names, `--single-file`, `--mime-html` or `-%N0`, and
-`--manifest` with `--single-file`. A user-defined `-N "..."` structure is
-accepted. The engine call sends both flags of such a pair, so the GUI must grey
-one out.
+The engine refuses `--clean-urls` with short names, `--single-file`,
+`--mime-html`, `-%N0`, or a preset structure other than `-N0` and `-N100`. A
+user-defined `-N "..."` structure is accepted. It refuses `--manifest` with
+`--single-file`. The engine call sends both flags of such a pair, so the GUI
+must grey one out.
 
 `--filterlist` has no key. It reads every word of a local file named by the
 profile as a URL or a scan rule. That skips the checks on `WildCardFilters`.
@@ -217,6 +217,6 @@ is the one with a test.
 
 ## Changing the format
 
-httrack-windows asserts the lossy decode in its own self-test, so converging the two escape sets means moving that expectation in the same breath. A new key needs the same value on both sides or it is worse than no key. Adding one to WebHTTrack alone is fine and common (`WarcFile`, `WarcMaxSize`); adding one whose *meaning* differs between the GUIs is what #1314 was.
+httrack-windows asserts the lossy decode in its own self-test, so converging the two escape sets means moving that expectation in the same breath. A new key needs the same value on both sides or it is worse than no key. Adding one to WebHTTrack alone is fine and common (`WarcFile`); adding one whose *meaning* differs between the GUIs is what #1314 was.
 
 `tests/322_webhttrack-list-ids.test` and `tests/274_wizard-profile-load.test` hold the two tables in `src/htsserver.c` against the keys `step4.html` writes. Nothing checks either against `Shell.cpp`, so a change to WinHTTrack's side still has to be read across by hand.

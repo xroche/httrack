@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Não, deduzir pelo endereço\nSim (padrão)\nSim, também durante atualizações
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Aguardar que o servidor informe o que é cada arquivo antes de nomeá-lo, para que as páginas recebam a extensão correta. Aguardar também durante as atualizações é mais lento, mas detecta um arquivo cujo tipo mudou.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Indisponível com estrutura diferente da estrutura do site, nomes DOS (8+3) ou ISO9660, páginas autônomas ou arquivo MHT, ou com “Aguardar o tipo de cada arquivo” em “Não”.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Disponível apenas com a estrutura do site ou uma estrutura definida pelo usuário. Indisponível com nomes DOS (8+3) ou ISO9660, páginas autônomas, arquivo MHT ou sem aguardar o tipo de cada arquivo.
 Not available with self-contained pages.
 Indisponível com páginas autônomas.
 HTTrack ignores these project settings:

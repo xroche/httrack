@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 いいえ、アドレスから推測する\nはい (既定)\nはい、更新時も待つ
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 名前を付ける前に、各ファイルが何であるかをサーバが示すのを待ちます。これによりページに正しい拡張子が付きます。更新時にも待つと遅くなりますが、種類が変わったファイルを検出できます。
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-「サイトそのままの再現」以外の構成、DOS名 (8+3) または ISO9660 名、単独で開けるページ、MHT アーカイブを使う場合や、「各ファイルの種類が分かるまで待つ」が「いいえ」の場合は使用できません。
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+「サイトそのままの再現」または「ユーザ定義のフォルダ」の構成でのみ使用できます。DOS名 (8+3) または ISO9660 名、単独で開けるページ、MHT アーカイブを使う場合や、各ファイルの種類が分かるまで待たない場合は使用できません。
 Not available with self-contained pages.
 単独で開けるページを使う場合は使用できません。
 HTTrack ignores these project settings:

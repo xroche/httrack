@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Όχι, εικασία από τη διεύθυνση\nΝαι (προεπιλογή)\nΝαι, και κατά τις ενημερώσεις
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Αναμονή μέχρι ο διακομιστής να δηλώσει τι είναι κάθε αρχείο πριν του δοθεί όνομα, ώστε οι σελίδες να παίρνουν τη σωστή κατάληξη. Η αναμονή και κατά τις ενημερώσεις είναι πιο αργή, αλλά εντοπίζει ένα αρχείο του οποίου ο τύπος άλλαξε.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Δεν είναι διαθέσιμο με δομή διαφορετική από τη δομή τοποθεσίας, ονόματα DOS (8+3) ή ISO9660, αυτόνομες σελίδες ή αρχείο MHT, ούτε όταν η επιλογή «Αναμονή για τον τύπο κάθε αρχείου» είναι «Όχι».
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Διαθέσιμο μόνο με τη δομή τοποθεσίας ή με δομή καθορισμένη από τον χρήστη. Δεν είναι διαθέσιμο με ονόματα DOS (8+3) ή ISO9660, αυτόνομες σελίδες, αρχείο MHT ή χωρίς αναμονή για τον τύπο κάθε αρχείου.
 Not available with self-contained pages.
 Δεν είναι διαθέσιμο με αυτόνομες σελίδες.
 HTTrack ignores these project settings:

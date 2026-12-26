@@ -1069,7 +1069,7 @@ Save pages as folders (clean URLs)
 LANG_CLEANURLSTIP
 Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
 LANG_CLEANURLSBLOCKED
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
 LANG_KEEPEXT
 Keep the original file extensions
 LANG_KEEPEXTTIP

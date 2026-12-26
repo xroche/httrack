@@ -1430,8 +1430,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Ne, ugani ga iz naslova\nDa (privzeto)\nDa, tudi med nadgradnjami
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Počakaj, da strežnik sporoči, kaj je posamezna datoteka, preden se ji določi ime, da strani dobijo pravilno končnico. Čakanje tudi med nadgradnjami je počasnejše, vendar zazna datoteko, katere tip se je spremenil.
-Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Ni na voljo s strukturo, ki ni struktura strani, imeni DOS (8+3) ali ISO9660, samostojnimi stranmi ali arhivom MHT, niti ko je »Počakaj na tip vsake datoteke« nastavljeno na »Ne«.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Na voljo samo s strukturo strani ali uporabniško določeno strukturo. Ni na voljo z imeni DOS (8+3) ali ISO9660, samostojnimi stranmi, arhivom MHT niti brez čakanja na tip vsake datoteke.
 Not available with self-contained pages.
 Ni na voljo s samostojnimi stranmi.
 HTTrack ignores these project settings:
