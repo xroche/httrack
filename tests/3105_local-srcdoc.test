@@ -76,6 +76,7 @@ kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
 # a script and a handler of the decoded document, read as on a page
 kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
 kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'
+kept onclick-ent '<iframe srcdoc="<a onclick=&quot;location=&amp;quot;@F&amp;quot;&quot;>t</a>"></iframe>'
 # the iframe's next attributes and the page after it are read
 kept after '<iframe srcdoc="<img src=@F>" src=@G></iframe><a href=after-h.html>t</a>'
 printf 'target\n' >"$tmp/after-h.html"
