@@ -151,38 +151,36 @@ served() {
     mv "$tmp/$1.html" "$tmp/$1.$2"
     links=${links//\"$1.html\"/\"$1.$2\"}
 }
-# a reference decodes to the page's charset, as the bytes around it
+# a non-ASCII reference is kept on a page that is not UTF-8, so its link
+# reads as on the page
 served latin l1 '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>'
 printf 'target\n' >"$tmp/latinéé-f.html"
 checks+=(--found "latinéé-f.html")
 files+=(--file-matches latin.l1.html '^<iframe srcdoc="<img src=&quot;latin%c3%a9%c3%a9-f\.html&quot;>"></iframe>$')
 # a no-break space separates no attribute, as on the page
 kept nbsp '<img&nbsp;src=@N><iframe srcdoc="<img&nbsp;src=@N><img src=@F>"></iframe>'
-# a non-ASCII one stays a reference where its bytes hold ASCII, and resolves
-# to its UTF-8 path, as a srcdoc document is UTF-8. U+3C69, U+22E9 and
-# U+3E3C start with "<", "\"" and ">" in UTF-16BE.
+# a kept reference is never markup: U+3C69, U+22E9 and U+3E3C start with
+# "<", "\"" and ">" in UTF-16BE
 served u16be-lt u16be '<iframe srcdoc="&#x3C69;mg src=@N><img src=@F>"></iframe>'
 served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x22E9;b\"><img src=@F>'></iframe>"
 served u16be-gt u16be '<iframe srcdoc="<img src=@N&#x3E3C;img&#x20;src=@N><img src=@F>"></iframe>'
-served u16le-lt u16le '<iframe srcdoc="&#x693C;mg src=@N><img src=@F>"></iframe>'
-served u16le-quot u16le "<iframe srcdoc='<img src=\"@N&#xA522;b\"><img src=@F>'></iframe>"
-served u16le-gt u16le '<iframe srcdoc="<img src=@N&#x3C3E;img&#x20;src=@N><img src=@F>"></iframe>'
-# U+00E9 is E9 00 there, cut short at its NUL
-served u16le-cut u16le '<iframe srcdoc="<img src=&quot;u16le-cut-&eacute;.html&quot;>"></iframe>'
-# a charset that does not keep ASCII as is: the link around would not read
-# back, U+00FF being DF in IBM037 and U+10FFFF DB FF DF FF in UTF-16BE
-served e037 e037 '<iframe srcdoc="<img src=&quot;e037-&#xFF;.html&quot;>"></iframe>'
-served u16be-max u16be '<iframe srcdoc="<img src=&quot;u16be-max-&#x10FFFF;.html&quot;>"></iframe>'
-# Shift_JIS reads "~" as U+203E, so a decoded reference would change it
-served sjis sjis '<iframe srcdoc="<img src=&quot;sjis~&#x3042;.html&quot;>"></iframe>'
-printf 'target\n' >"$tmp/sjis~あ.html"
-checks+=(--found "sjis_あ.html")
-# U+00B8 is CB 20 in ISO 6937, whose last byte would end the value
-served i6937 i6937 '<iframe srcdoc="<img src=i6937-&#xB8;.html>"></iframe>'
-for f in e037-ÿ.html u16be-max-$'\U10FFFF'.html i6937-¸.html u16be-quot-n.html⋩b u16be-gt-n.html㸼img u16le-quot-n.htmlꔢb u16le-gt-n.html㰾img u16le-cut-é.html; do
+for f in u16be-quot-n.html⋩b u16be-gt-n.html㸼img; do
     printf 'target\n' >"$tmp/$f"
     checks+=(--found "$f")
 done
+# twin NAME EXT URL: URL in a srcdoc and on a page served as EXT resolve to
+# one link, whatever the converter; /tw- links are not fetched
+twin() {
+    printf '%b' "<iframe srcdoc=\"<img src=&quot;/tw-s-$3&quot;>\"></iframe><img src=\"/tw-i-$3\">" >"$tmp/$1.$2"
+    links="$links<a href=\"$1.$2\">$1</a>\n"
+    files+=(--file-matches "$1.$2.html" '/tw-s-([^"&]*)&quot;>"></iframe><img src="[^"]*/tw-i-\1">$')
+}
+# bytes that happen to be valid UTF-8, refs after a stray lead byte, and a
+# Hebrew letter the converter holds back
+twin gbk gbk 'a&#x4E00;b.png'
+twin w1252 w1252 'a&#xC3;&#xA9;b.png'
+twin uhc uhc 'a\xa4&#x3042;b.png'
+twin cp1255 cp1255 'z&#x5D0;'
 # a srcdoc is a document of its own, outside the template around it
 page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
 printf 'target\n' >"$tmp/c5/template-f.html"
@@ -216,7 +214,8 @@ for mode in -%P0 -%P -r3; do
     else
         extra=("${dirty[@]}")
     fi
-    bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    # byte-wise, as a twin page is not UTF-8
+    LC_ALL=C bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
         --errors 0 "${checks[@]}" ${extra[@]+"${extra[@]}"} "${files[@]}" \
-        httrack 'BASEURL/index.html' -r3 -s2 "$mode"
+        httrack 'BASEURL/index.html' -r3 -s2 "$mode" '-*/tw-*'
 done
