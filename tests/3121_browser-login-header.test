@@ -40,7 +40,7 @@ cp "$header" "$tmp/alone/"
 test_header=$testdir/browserlogin/htsbrowserlogin_test.h
 test -r "$test_header" || fail "no $test_header"
 [ ! -e "$tmp/include/httrack/htsbrowserlogin_test.h" ] || fail "the test header was installed"
-test_ids='hts_browser_login_get_test|HTS_BROWSER_LOGIN_TEST|HTS_BL_EV_|HTS_BL_RESULT_UNSUPPORTED|_test_(api|config)'
+test_ids='hts_browser_login_get_test|HTS_BROWSER_LOGIN_TEST|HTS_BL_EV_|_test_(api|config)'
 grep -Eq "$test_ids" "$test_header" || fail "the test-identifier pattern misses the test header"
 if grep -Eq "$test_ids" "$header"; then
     fail "the installed header names test identifiers: $(grep -E "$test_ids" "$header" | head -3)"
@@ -74,6 +74,7 @@ const HTS_BL_RESULT_BROWSER_GONE 15
 const HTS_BL_RESULT_BUSY 16
 const HTS_BL_RESULT_NO_SESSION 17
 const HTS_BL_RESULT_TOO_SMALL 18
+const HTS_BL_RESULT_UNSUPPORTED 19
 const HTS_BL_RESULT_DEFERRED 20
 const HTS_BL_PROFILE_KEEP 0
 const HTS_BL_PROFILE_FRESH 1
