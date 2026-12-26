@@ -353,7 +353,7 @@ Please visit our Website: http://www.httrack.com
 /* Language=%s takes the catalog basename (LANGUAGE_FILE), an ASCII identifier;
    LANGUAGE_NAME is a localized display string in a legacy codepage (#1353). */
 #define HTS_UPDATE_WEBSITE                                                     \
-  "http://www.httrack.com/"                                                    \
+  "https://www.httrack.com/"                                                    \
   "update.php3?Product=HTTrack&Version=" HTTRACK_VERSIONID                     \
   "&VersionStr=" HTTRACK_VERSION "&Platform=%d&Language=%s"
 
