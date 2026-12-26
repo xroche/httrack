@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Об'єднати WARC-архів, його CDXJ-індекс і сторінки дзеркала в один файл WACZ. Потребує WARC-архіву і завжди записує CDXJ-індекс.
 WARC segment size limit:
 Найбільший розмір сегмента WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Починати новий сегмент WARC, коли поточний перевищить цю кількість байтів; залиште порожнім або 0 для одного файлу.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Починати новий WARC-файл, коли поточний досягне цієї кількості байтів, щоб кожен файл залишався достатньо малим для зручного копіювання чи надсилання. Залиште порожнім або 0, щоб зберігати все в один файл.
 Host aliases:
 Псевдоніми хоста (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 У цьому файлі списку адрес досі вказано видалені дані входу, тому наступне створення дзеркала зупиниться, доки ви не видалите їхній суфікс "#httrack-bundle=":\n\n%1
 Spider:
 Качалка:
+Save pages as folders (clean URLs)
+Зберігати сторінки як папки (чисті URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Зберігати кожну сторінку як папку з файлом index.html, щоб копія зберігала адреси сайту, коли її віддає веб-сервер.
+Keep the original file extensions
+Зберігати початкові розширення файлів
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Зберігати розширення кожного файлу таким, як його називає сайт, а не змінювати його відповідно до типу, який надсилає сервер. Увімкніть, якщо копія має використовувати ті самі імена файлів, що й сайт.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Записувати список завантажених файлів (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Записувати по одному рядку для кожного завантаженого файлу з його адресою, локальним шляхом, розміром і контрольною сумою, щоб скрипт міг перевірити копію.
+Write a list of the refused links (hts-events.jsonl)
+Записувати список відхилених посилань (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Записувати по одному рядку для кожного посилання, за яким програма не перейшла під час створення дзеркала, із причиною. Допомагає з'ясувати, чому бракує сторінки.
+Wait for each file's type:
+Чекати на тип кожного файлу:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Ні, вгадувати за адресою\nТак (за замовчуванням)\nТак, і під час оновлень
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Чекати, поки сервер повідомить, що являє собою кожен файл, перш ніж дати йому ім'я, щоб сторінки отримали правильне розширення. Очікування і під час оновлень повільніше, але дає змогу помітити файл, тип якого змінився.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Доступно лише зі структурою сайту або заданою користувачем структурою. Недоступно з іменами DOS (8+3) або ISO9660, самостійними сторінками, архівом MHT або без очікування типу кожного файлу.
+Not available with self-contained pages.
+Недоступно, якщо ввімкнено самостійні сторінки.
+HTTrack ignores these project settings:
+HTTrack ігнорує ці настроювання проекту:

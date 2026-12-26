@@ -773,10 +773,12 @@ HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     *@p dropped to a NULL-terminated array of the words of the WildCardFilters
     scan-rule box that were refused, as typed, so a front end can warn: an
     option such as -r6, the word after it, a quoted rule such as "+*.gif", and
-    an address the engine would not crawl. The array is empty when nothing was
-    refused and is released with hts_winprofile_argv_free(). *@p dropped is
-    NULL whenever the call returns NULL. hts_has_feature("winprofile-dropped")
-    tells whether the engine has this call. */
+    an address the engine would not crawl. It also lists each HostAlias rule
+    refused as malformed or as 1024 bytes or longer. The array is empty when
+    nothing was refused and is released with hts_winprofile_argv_free().
+    *@p dropped is NULL whenever the call returns NULL.
+    hts_has_feature("winprofile-dropped") tells whether the engine has this
+    call. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv_dropped(const char *text, size_t len, int *argc,
                                        char ***dropped);

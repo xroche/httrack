@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 WARC アーカイブ、CDXJ インデックス、ミラーしたページを 1 つの WACZ ファイルにまとめます。WARC アーカイブが必要で、CDXJ インデックスは常に書き出されます。
 WARC segment size limit:
 WARC セグメントの最大サイズ:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-現在のセグメントがこのバイト数を超えたら新しい WARC セグメントを開始します。空欄または 0 で単一ファイルのままにします。
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+現在の WARC ファイルがこのバイト数に達したら新しい WARC ファイルを開始します。各ファイルがコピーやアップロードしやすい小さなサイズに保たれます。空欄または 0 にすると、ファイルは 1 つのままになります。
 Host aliases:
 ホストの別名(alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 このアドレスリストのファイルには削除したログイン情報の指定が残っているため、"#httrack-bundle=" の接尾辞を削除するまで次回のミラーは停止します:\n\n%1
 Spider:
 スパイダー:
+Save pages as folders (clean URLs)
+ページをフォルダとして保存する (クリーン URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+各ページを index.html を含むフォルダとして保存します。Web サーバで公開したときに、コピーがサイトのアドレスをそのまま保ちます。
+Keep the original file extensions
+元のファイル拡張子を保持する
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+サーバが送るファイルの種類に合わせて拡張子を変更せず、サイトでの名前どおりに各ファイルの拡張子を保持します。コピーでサイトと同じファイル名を使う必要がある場合に有効にします。
+Write a list of the downloaded files (hts-manifest.jsonl)
+ダウンロードしたファイルの一覧を書き出す (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+ダウンロードしたファイルごとに 1 行、アドレス、ローカルパス、サイズ、チェックサムを書き出します。スクリプトでコピーを検証できます。
+Write a list of the refused links (hts-events.jsonl)
+拒否されたリンクの一覧を書き出す (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+ミラーがたどらなかったリンクごとに 1 行、理由とともに書き出します。ページがない理由を調べるのに使えます。
+Wait for each file's type:
+各ファイルの種類が分かるまで待つ:
+No, guess it from the address\nYes (default)\nYes, also during updates
+いいえ、アドレスから推測する\nはい (既定)\nはい、更新時も待つ
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+名前を付ける前に、各ファイルが何であるかをサーバが示すのを待ちます。これによりページに正しい拡張子が付きます。更新時にも待つと遅くなりますが、種類が変わったファイルを検出できます。
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+「サイトそのままの再現」または「ユーザ定義のフォルダ」の構成でのみ使用できます。DOS名 (8+3) または ISO9660 名、単独で開けるページ、MHT アーカイブを使う場合や、各ファイルの種類が分かるまで待たない場合は使用できません。
+Not available with self-contained pages.
+単独で開けるページを使う場合は使用できません。
+HTTrack ignores these project settings:
+HTTrack はプロジェクトの次のオプションを無視します:

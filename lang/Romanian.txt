@@ -1038,8 +1038,8 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Reuneşte arhiva WARC, indexul său CDXJ şi paginile clonate într-un singur fişier WACZ. Necesită arhiva WARC şi scrie întotdeauna indexul CDXJ.
 WARC segment size limit:
 Dimensiunea maximă a unui segment WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Începe un nou segment WARC când cel curent depăşeşte acest număr de octeţi; lăsaţi gol sau 0 pentru un singur fişier.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
+Începe un fişier WARC nou când cel curent atinge acest număr de octeţi, astfel încât fiecare fişier să rămână suficient de mic pentru a fi copiat sau încărcat uşor. Lăsaţi gol sau 0 pentru a păstra un singur fişier.
 Host aliases:
 Alias-uri gazdă (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,31 @@ This address list file still names the removed login, so the next mirror stops u
 Acest fişier cu lista de adrese încă menţionează autentificarea eliminată, aşa că următoarea clonare se opreşte până când eliminaţi sufixul "#httrack-bundle=":\n\n%1
 Spider:
 Păianjen:
+Save pages as folders (clean URLs)
+Salvează paginile ca dosare (URL-uri curate)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Salvează fiecare pagină ca un dosar care conţine index.html, astfel încât copia să păstreze adresele site-ului atunci când este servită de un server web.
+Keep the original file extensions
+Păstrează extensiile originale ale fişierelor
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Păstrează extensia fiecărui fişier aşa cum o numeşte site-ul, în loc să o schimbe pentru a se potrivi cu tipul trimis de server. Activaţi opţiunea când copia trebuie să folosească aceleaşi nume de fişiere ca site-ul.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Scrie o listă a fişierelor descărcate (hts-manifest.jsonl)
+Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
+Scrie câte o linie pentru fiecare fişier descărcat, cu adresa, calea locală, dimensiunea şi suma de control, astfel încât un script să poată verifica copia.
+Write a list of the refused links (hts-events.jsonl)
+Scrie o listă a link-urilor refuzate (hts-events.jsonl)
+Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
+Scrie câte o linie pentru fiecare link pe care copierea nu l-a urmat, cu motivul. Folosiţi-o ca să aflaţi de ce lipseşte o pagină.
+Wait for each file's type:
+Aşteaptă tipul fiecărui fişier:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nu, se ghiceşte din adresă\nDa (implicit)\nDa, şi în timpul actualizărilor
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Aşteaptă ca serverul să spună ce este fiecare fişier înainte de a-i da un nume, astfel încât paginile să primească extensia corectă. Aşteptarea şi în timpul actualizărilor este mai lentă, dar detectează un fişier al cărui tip s-a schimbat.
+Only available with a site structure or a user-defined structure. Not available with 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or without waiting for each file's type.
+Disponibil doar cu structura site-ului sau o structură definită de utilizator. Indisponibil cu nume DOS (8.3) sau ISO9660, pagini de sine stătătoare, o arhivă MHT sau fără a aştepta tipul fiecărui fişier.
+Not available with self-contained pages.
+Indisponibil cu pagini de sine stătătoare.
+HTTrack ignores these project settings:
+HTTrack ignoră aceste opţiuni ale proiectului:

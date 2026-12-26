@@ -142,7 +142,8 @@ static const char wp_full[] =
     "AcceptLanguage=fr, en\r\nCategory=Stuff\r\nCharset=UTF-8\r\n"
     "ProfileFormat=1\r\nCurrentUrl=http://x/\r\nCurrentAction=2\r\n"
     "WarcFile=x.warc\r\nWarcMaxSize=100\r\nDebugging=1\r\nProjectName=p\r\n"
-    "KeepDoubleSlashes=1\r\n";
+    "KeepDoubleSlashes=1\r\nCleanUrls=1\r\nKeepExtension=1\r\nManifest=1\r\n"
+    "Events=1\r\nTypeCheck=2\r\n";
 
 /* What lance() builds from wp_full, one compacted flag per word, with the
    --warc-file WinHTTrack never sends. */
@@ -200,12 +201,19 @@ static const char *const wp_full_argv[] = {
     "x.warc",
     "--warc-cdx",
     "--wacz",
+    "--warc-max-size",
+    "100",
     "--sitemap-url",
     "http://e/sitemap.xml",
     "--single-file",
     "--single-file-max-size",
     "1000",
     "--changes",
+    "--clean-urls",
+    "-%t",
+    "--manifest",
+    "--events",
+    "-%D0",
     "-F",
     "TestAgent/1.0",
     "-%F",
@@ -300,7 +308,8 @@ static const char *const wp_empty_argv[] = {
     "-mime:application/foobar",
     NULL};
 
-/* Each HTTraQt key alone, and the words it adds to the empty profile's. */
+/* A profile, the words it adds to the empty profile's argv, and any word it
+   must not add. */
 static const struct {
   const char *profile;
   const char *words[3];
@@ -336,9 +345,45 @@ static const struct {
      {NULL},
      "--sandbox-read"},
     {"CheckCert=1", {"--check-cert"}, NULL},
+    {"CleanUrls=1", {"--clean-urls"}, NULL},
+    {"CleanUrls=0", {NULL}, "--clean-urls"},
+    {"KeepExtension=1", {"-%t"}, NULL},
+    {"KeepExtension=0", {NULL}, "-%t"},
+    {"Manifest=1", {"--manifest"}, NULL},
+    {"Manifest=0", {NULL}, "--manifest"},
+    {"Events=1", {"--events"}, NULL},
+    {"Events=0", {NULL}, "--events"},
+    {"TypeCheck=0", {"-%N0"}, NULL},
+    /* each TypeCheck=1 row rules out one of -%N0 and -%D0 */
+    {"TypeCheck=1", {NULL}, "-%N0"},
+    {"TypeCheck=1", {NULL}, "-%D0"},
+    {"TypeCheck=2", {"-%D0"}, NULL},
+    /* out of range reads as the default */
+    {"TypeCheck=3", {NULL}, "-%D0"},
+    {"TypeCheck=-1", {NULL}, "-%N0"},
+    {"TypeCheck=x", {NULL}, "-%N0"},
+    {"Warc=1\r\nWarcMaxSize= 5000 ",
+     {"--warc", "--warc-max-size", "5000"},
+     NULL},
+    {"Warc=0\r\nWarcMaxSize=5000", {NULL}, "--warc-max-size"},
+    {"WarcMaxSize=5000", {NULL}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=0", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=big", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=10M", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=-5", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=5000000000",
+     {"--warc", "--warc-max-size", "5000000000"},
+     NULL},
+    {"Warc=1\r\nWarcMaxSize=1", {"--warc", "--warc-max-size", "1"}, NULL},
+    {"Warc=1\r\nWarcMaxSize=9223372036854775808",
+     {"--warc"},
+     "--warc-max-size"},
+    {"WarcCdx=1\r\nWarcMaxSize=5000", {NULL}, "--warc-max-size"},
 };
 
-/* Do the HTTraQt keys each add their words, and nothing else? */
+/* Does each row's key add its words to the empty profile's argv, and nothing
+   else? */
 static int wp_qt_keys(void) {
   const size_t base = sizeof(wp_empty_argv) / sizeof(char *) - 1;
   size_t i;
@@ -418,6 +463,59 @@ static int wp_dropped(void) {
   dropped = &poison; /* must be reset on failure */
   assertf(hts_winprofile_argv_dropped(NULL, 0, NULL, &dropped) == NULL);
   assertf(dropped == NULL);
+  return fail;
+}
+
+/* A HostAlias rule under the cap is sent whole; one at the cap is reported. */
+static int wp_alias_cap(void) {
+  static const char *const bad[] = {"a.com=b.com/p", NULL};
+  static const char bad_prof[] = "HostAlias=a.com=b.com/p (none)\n";
+  size_t len;
+  int fail = 0;
+  char **dropped = NULL, **words;
+
+  for (len = HTS_URLMAXSIZE - 1; len <= HTS_URLMAXSIZE; len++) {
+    const hts_boolean fits = len < HTS_URLMAXSIZE;
+    String rule = STRING_EMPTY, prof = STRING_EMPTY;
+    const char *pair[2];
+    const char *none[] = {NULL}, *one[2] = {NULL, NULL};
+
+    StringCat(rule, "x.com=");
+    while (StringLength(rule) < len - 4)
+      StringAddchar(rule, 'a');
+    StringCat(rule, ".com");
+    assertf(StringLength(rule) == len &&
+            hts_host_alias_rule_ok(StringBuff(rule)));
+    StringCat(prof, "HostAlias=y.com=z.com ");
+    StringCat(prof, StringBuff(rule));
+    StringCat(prof, "\n");
+    pair[0] = "--host-alias";
+    pair[1] = StringBuff(rule);
+    one[0] = StringBuff(rule);
+    words = hts_winprofile_argv_dropped(StringBuff(prof), StringLength(prof),
+                                        NULL, &dropped);
+    assertf(words != NULL);
+    if (wp_holds(words, pair, 2) != fits) {
+      fprintf(stderr, "alias cap: a %u-byte rule %s\n", (unsigned) len,
+              fits ? "was not sent whole" : "was sent");
+      fail = 1;
+    }
+    pair[1] = "y.com=z.com";
+    if (!wp_holds(words, pair, 2)) {
+      fprintf(stderr, "alias cap: the short rule was lost\n");
+      fail = 1;
+    }
+    fail |= wp_expect("alias cap dropped", dropped, fits ? none : one);
+    hts_winprofile_argv_free(words);
+    hts_winprofile_argv_free(dropped);
+    StringFree(rule);
+    StringFree(prof);
+  }
+  words = hts_winprofile_argv_dropped(bad_prof, sizeof(bad_prof) - 1, NULL,
+                                      &dropped);
+  fail |= wp_expect("alias malformed dropped", dropped, bad);
+  hts_winprofile_argv_free(words);
+  hts_winprofile_argv_free(dropped);
   return fail;
 }
 
@@ -518,6 +616,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_winprofile_argv_free(words);
   fail |= wp_qt_keys();
   fail |= wp_dropped();
+  fail |= wp_alias_cap();
   fail |= wp_cross();
   if (fail)
     return 1;
