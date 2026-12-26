@@ -1287,7 +1287,7 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
   char BIGSTK line[8192];
   const size_t line_max = COOKIE_MAX_LINE;
   int lineno = 0;
-  // only a jar full on entry stops the load: cookie_set stays below max_len
+  // cookie_set stays below max_len, so only a jar full on entry ends the load
   const size_t used = strlen(cookie->data);
   // this load's records alone, so a line repeating one is caught
   t_cookie *seen = (t_cookie *) calloct(1, sizeof(t_cookie));
