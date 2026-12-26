@@ -675,6 +675,9 @@ class Handler(SimpleHTTPRequestHandler):
         ".l1": "text/html; charset=ISO-8859-1",
         ".u16be": "text/html; charset=UTF-16BE",
         ".u16le": "text/html; charset=UTF-16LE",
+        ".e037": "text/html; charset=IBM037",
+        ".i6937": "text/html; charset=ISO_6937",
+        ".sjis": "text/html; charset=Shift_JIS",
     }
 
     # Quieter logging; the launcher captures httrack's own log anyway.

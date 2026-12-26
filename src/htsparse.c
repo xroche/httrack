@@ -3837,30 +3837,38 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* Does the reference at REF, read as OUT in CHARSET (NULL for UTF-8) and as
-   U8 in UTF-8, stay one character? Each byte of a non-ASCII one must be above
-   0x7F, or it could read as markup or end a value, and the bytes must read
-   back as it, which a NUL cut short. */
-static hts_boolean ref_stays_text(const hts_span ref, const char *const out,
+/* May REF be decoded to OUT in CHARSET (NULL for UTF-8), U8 in UTF-8? Not a
+   named nbsp (a space), nor a non-ASCII one if OUT holds or garbles ASCII. */
+static hts_boolean ref_may_decode(const hts_span ref, const char *const out,
                                   const char *const u8,
                                   const char *const charset) {
+  char ascii['~' - ' ' + 2], in[2 * sizeof(ascii) + HTML_REF_MAX],
+      want[sizeof(in)];
   const char *c;
   char *back;
   hts_boolean same;
+  size_t k;
 
   // the decoder reads a named no-break space as a space
   if (u8[0] == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  if ((unsigned char) u8[0] < 0x80) // written as itself in any charset
+  if ((unsigned char) u8[0] < 0x80) // an ASCII one decodes to its own byte
     return HTS_TRUE;
   for (c = out; *c != '\0'; c++) {
     if ((unsigned char) *c < 0x80)
       return HTS_FALSE;
   }
-  if (charset == NULL)
+  if (charset == NULL) // the converter needs a name, and UTF-8 is kept as is
     return HTS_TRUE;
-  back = hts_convertStringToUTF8(out, strlen(out), charset);
-  same = back != NULL && strcmp(back, u8) == 0;
+  // a link converts OUT with the ASCII around it, which must read back as is
+  for (k = 0; k < sizeof(ascii) - 1; k++)
+    ascii[k] = (char) (' ' + k);
+  ascii[k] = '\0';
+  // both fit, as sized
+  (void) !hts_buf_printf(HTS_BUF(in), "%s%s%s", ascii, out, ascii);
+  (void) !hts_buf_printf(HTS_BUF(want), "%s%s%s", ascii, u8, ascii);
+  back = hts_convertStringToUTF8(in, strlen(in), charset);
+  same = back != NULL && strcmp(back, want) == 0;
   freet(back);
   return same;
 }
@@ -3876,7 +3884,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
     const char *const amp = memchr(v.p + i, '&', v.len - i);
     const size_t plain = amp != NULL ? (size_t) (amp - v.p) - i : v.len - i;
     char out[HTML_REF_MAX], u8[HTML_REF_MAX];
-    size_t n;
+    size_t n, u8_n;
 
     // room for the plain bytes, a decoded reference and the NUL
     if (!TypedArrayReserve(f->doc, plain + HTML_REF_MAX + 1))
@@ -3890,9 +3898,10 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
     const hts_boolean bare = v.len - i <= HTML_REF_MAX;
 
     n = html_ref_decode1(ref_at, bare, charset, HTS_BUF(out));
+    // n again, unless its UTF-8 read failed
+    u8_n = html_ref_decode1(ref_at, bare, NULL, HTS_BUF(u8));
     // a reference that could read as markup is kept, as on a page
-    if (n != 0 && html_ref_decode1(ref_at, bare, NULL, HTS_BUF(u8)) == n &&
-        ref_stays_text(ref_at, out, u8, charset)) {
+    if (n != 0 && u8_n == n && ref_may_decode(ref_at, out, u8, charset)) {
       const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
                               .dec_len = strlen(out),
                               .enc = i,
