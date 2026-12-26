@@ -39,7 +39,7 @@ RULE = "\r\n".join(RULES)
 # The tag, because a single-line input renders the name too; the label text,
 # because an unknown ${LANG_*} renders empty.
 page = s.get("option8.html?sid=" + s.sid)
-for want in ('<textarea name="stripquery"', "Strip query keys:"):
+for want in ('<textarea name="stripquery"', "Strip query keys (e.g. sid,ref):"):
     if want not in page:
         sys.exit("option8.html does not render %r" % want)
 
