@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A base with a scheme but no host is an invalid base, so links resolve against
-# the page as a browser does. A valid base of each shape still applies.
+# A base is read as browsers read it: one with no host, or with a scheme httrack
+# does not fetch, is ignored, and links resolve against the page.
 
 set -euo pipefail
 
@@ -11,32 +11,47 @@ set -euo pipefail
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_basenohost.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
-pages="n1 n2 n3 n4 n5 c1 c2 c3 c4"
-for d in $pages b c1 c2 c3; do
-    mkdir -p "$root/$d"
-    echo "$d" >"$root/$d/x.html"
-done
 
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" --log "$tmp/server.log"
 hostport=${BASEURL#http://}
 
-# page directory, base href, then the path the link must fetch
-cases="n1 http: /n1/x.html
-n2 http:/b/ /b/x.html
-n3 https: /n3/x.html
-n4 http:// /n4/x.html
-n5 HTTP: /n5/x.html
-c1 $BASEURL/c1/ /c1/x.html
-c2 //$hostport/c2/ /c2/x.html
-c3 /c3/ /c3/x.html
-c4 ?q=1 /c4/x.html"
+# page directory, base href, then the path its x.html link must fetch
+fetched="n1 http: /n1/x.html
+n2 https: /n2/x.html
+n3 http:// /n3/x.html
+n4 HTTP: /n4/x.html
+n5 http://:80/ /n5/x.html
+n6 http://@/ /n6/x.html
+n7 http://u@:8/ /n7/x.html
+n8 mailto:a@b.c /n8/x.html
+n9 data:,x /n9/x.html
+n10 javascript:void(0) /n10/x.html
+c1 $BASEURL/t1/ /t1/x.html
+c2 //$hostport/t2/ /t2/x.html
+c3 /t3/ /t3/x.html
+c4 ?q=1 /c4/x.html
+c5 http:/t5/ /t5/x.html
+c6 http:///$hostport/t6/ /t6/x.html
+c7 ///$hostport/t7/ /t7/x.html"
+# page directory, base href, then the link its saved copy must hold
+external="e1 ftp:/h.example/ ftp://h.example/x.html
+e2 ftp:h2.example/ ftp://h2.example/x.html"
 
+mkdir -p "$root"
 : >"$root/index.html"
-while read -r d base _; do
+while read -r d base want; do
+    mkdir -p "$root/$d" "$root${want%/x.html}"
+    echo "$d" >"$root$want"
     printf '<html><head><base href="%s"></head><body><a href="x.html">x</a></body></html>\n' \
         "$base" >"$root/$d/index.html"
     echo "<a href=\"$d/index.html\">$d</a>" >>"$root/index.html"
-done <<<"$cases"
+done <<<"$fetched"
+while read -r d base _; do
+    mkdir -p "$root/$d"
+    printf '<html><head><base href="%s"></head><body><a href="x.html">x</a></body></html>\n' \
+        "$base" >"$root/$d/index.html"
+    echo "<a href=\"$d/index.html\">$d</a>" >>"$root/index.html"
+done <<<"$external"
 
 local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$tmp/out" \
     -r3 --robots=0 --quiet -%F '' || true
@@ -44,7 +59,13 @@ site=$tmp/out/127.0.0.1_$SRV_PORT
 while read -r d base want; do
     grep -q "GET $want " "$tmp/server.log" ||
         fail_dump "base \"$base\" on /$d/: $want not fetched" "$tmp/server.log"
-done <<<"$cases"
-if grep -n 'http://http\|http://https' "$site"/n*/index.html >&2; then
-    fail "a scheme became the host"
-fi
+done <<<"$fetched"
+while read -r d base want; do
+    grep -qF "href=\"$want\"" "$site/$d/index.html" ||
+        fail_dump "base \"$base\" on /$d/: no link to $want" "$tmp/crawl.log"
+done <<<"$external"
+rc=0
+grep -n 'http://http\|http://mailto\|http://data' "$site"/[nc]*/index.html >&2 || rc=$?
+[ "$rc" -eq 1 ] || fail "a scheme became the host, or a page is missing"
+grep -qF '<base href="javascript:void(0)">' "$site/n10/index.html" ||
+    fail "the javascript: base was rewritten"

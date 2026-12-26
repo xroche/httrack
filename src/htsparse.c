@@ -2016,38 +2016,68 @@ typedef struct parse_link {
   int add_class;             /* add .class if missing */
 } parse_link;
 
-/* Check that a base names a host, as browsers do. A base with the page's
-   scheme and no "//" becomes the relative rest, and *DROPPED is set. Returns
-   HTS_FALSE for a base browsers ignore: an empty host, or another scheme. */
+static int base_is_slash(char c) { return c == '/' || c == '\\'; }
+
+/* Read a base as browsers do. A base with the page's scheme
+   and no "//" becomes the relative rest, and *DROPPED is set. Returns
+   HTS_FALSE for a base browsers ignore, such as an empty host. */
 static hts_boolean base_check_host(hts_buf link, const char *page_adr,
                                    hts_boolean *dropped) {
-  static const char *const schemes[] = {"http", "https", "ftp", NULL};
   char *const lien = link.p;
-  const char *rest = lien;
-  size_t i;
+  const size_t scheme_len = hts_fetched_scheme_len(hts_span_of(lien));
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
+  char scheme[8];
+  const char *rest = lien + scheme_len;
+  const char *end, *host;
 
   *dropped = HTS_FALSE;
-  for (i = 0; schemes[i] != NULL; i++) {
-    rest = lien;
-    if (hts_skip_prefix_ci(&rest, schemes[i]) && *rest == ':') {
-      rest++;
-      break;
+  if (scheme_len == 0) {
+    const char *a = lien;
+
+    if (base_is_slash(lien[0]) && base_is_slash(lien[1])) {
+      // protocol-relative: the authority follows
+    } else {
+      if (hts_isalpha((unsigned char) *a)) {
+        while (hts_isalnum((unsigned char) *a) || *a == '+' || *a == '-' ||
+               *a == '.')
+          a++;
+        // a scheme httrack does not fetch, but not the legacy host:port
+        if (*a == ':' && strncmp(a + 1, "//", 2) != 0 &&
+            !hts_isdigit((unsigned char) a[1]))
+          return HTS_FALSE;
+      }
+      return HTS_TRUE;
+    }
+  } else {
+    hts_boolean same;
+
+    if (scheme_len > sizeof(scheme))
+      return HTS_FALSE; // cannot happen: the longest is "https:"
+    memcpy(scheme, lien, scheme_len - 1);
+    scheme[scheme_len - 1] = '\0';
+    same = link_has_authority(page_adr) ? adr_scheme_is(page_adr, scheme)
+                                        : hts_streq_ci(scheme, "http");
+    if (same && strncmp(rest, "//", 2) != 0) {
+      if (*rest == '\0')
+        return HTS_FALSE; // the page itself, as no base
+      memmove(lien, rest, strlen(rest) + 1);
+      *dropped = HTS_TRUE;
+      return HTS_TRUE;
     }
   }
-  if (schemes[i] == NULL)
-    rest = lien;
-  // strchr also finds the NUL, so "http://" has no host
-  if (strncmp(rest, "//", 2) == 0)
-    return strchr("/?#", rest[2]) == NULL;
-  if (rest == lien)
-    return HTS_TRUE;
-  if (link_has_authority(page_adr) ? !adr_scheme_is(page_adr, schemes[i])
-                                   : strcmp(schemes[i], "http") != 0)
+
+  // every slash before the authority is skipped
+  while (base_is_slash(*rest))
+    rest++;
+  end = rest + strcspn(rest, "/\\?#");
+  for (host = end; host > rest && host[-1] != '@'; host--)
+    ;
+  if (host == end || *host == ':')
+    return HTS_FALSE; // empty host
+  if (!hts_buf_try_cpy(HTS_BUF(tmp), scheme_len != 0 ? scheme : "") ||
+      !hts_buf_try_cat(HTS_BUF(tmp), scheme_len != 0 ? "://" : "//") ||
+      !hts_buf_try_cat(HTS_BUF(tmp), rest) || !hts_buf_try_cpy(link, tmp))
     return HTS_FALSE;
-  if (*rest == '\0')
-    return HTS_FALSE; // the page itself, as no base
-  memmove(lien, rest, strlen(rest) + 1);
-  *dropped = HTS_TRUE;
   return HTS_TRUE;
 }
 
@@ -2082,7 +2112,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
     if (p_type == HTS_LINK_BASE &&
         !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
       *stre->error_ = 1;
-      hts_log_print(opt, LOG_DEBUG, "base without a host ignored: %s",
+      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
                     url_nologin(opt, lien));
       return HTS_FALSE;
     }
