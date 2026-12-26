@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Odstranit toto přihlášení také ze souboru se seznamem adres?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Tento soubor se seznamem adres stále uvádí odstraněné přihlášení, takže příští stahování se zastaví, dokud neodstraníte jeho příponu "#httrack-bundle=":\n\n%1
+Spider:
+Pavouk:

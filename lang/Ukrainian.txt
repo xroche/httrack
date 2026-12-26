@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Видалити ці дані входу також із файлу списку адрес?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 У цьому файлі списку адрес досі вказано видалені дані входу, тому наступне створення дзеркала зупиниться, доки ви не видалите їхній суфікс "#httrack-bundle=":\n\n%1
+Spider:
+Качалка:

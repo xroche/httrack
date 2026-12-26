@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Diese Anmeldung auch aus der Textdatei mit Adressenliste entfernen?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Diese Textdatei mit Adressenliste verweist noch auf die entfernte Anmeldung, daher hält die nächste Kopie an, bis Sie das Suffix "#httrack-bundle=" daraus entfernen:\n\n%1
+Spider:
+Crawler:

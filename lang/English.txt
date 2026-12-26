@@ -515,7 +515,7 @@ Identity
 HTML footer
 HTML footer
 Languages
-Languages
+Language
 Additional HTTP Headers
 Additional HTTP Headers
 Default referer URL
@@ -1001,7 +1001,7 @@ Strip query keys (e.g. sid,ref):
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Write a WARC archive of the crawl
-Write a WARC archive of the crawl
+Write WARC archive
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
 WARC archive name:
@@ -1029,11 +1029,11 @@ Sitemap address:
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
 Write a CDXJ index of the WARC archive
-Write a CDXJ index of the WARC archive
+Also write a CDXJ index
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 Package the crawl as a WACZ file
-Package the crawl as a WACZ file
+Package the archive as WACZ
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
 WARC segment size limit:
@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Also remove this login from the address list file?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Spider:
+Spider:

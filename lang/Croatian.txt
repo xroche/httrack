@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Ukloniti ovu prijavu i iz datoteke sa spiskom adresa?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Ova datoteka sa spiskom adresa još uvijek navodi uklonjenu prijavu, pa će se sljedeće zrcaljenje zaustaviti dok iz nje ne uklonite sufiks "#httrack-bundle=":\n\n%1
+Spider:
+Pauk:
