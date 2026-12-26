@@ -330,11 +330,10 @@ static INSCRIPT inscript_next(const INSCRIPT pos, const unsigned char c) {
   return (INSCRIPT) next;
 }
 
-/* Is "v" plain text up to its end or its fragment? A ${...} or a closing
-   backtick there makes it a value that a template literal, or a client-side
-   template in a plain string, fills in at run time. The script reads the raw
-   bytes, and the browser decodes the references in them before it finds the
-   fragment. */
+/* Is "v", read from template text, still template text up to its end or its
+   fragment? A ${...} or a closing backtick there makes it a value the script
+   computes at run time. The script reads the raw bytes, and the browser
+   decodes the references in them before it finds the fragment. */
 static hts_boolean js_template_text_only(const hts_span v) {
   INSCRIPT pos = INSCRIPT_TEMPLATE;
   size_t ref_end = 0;
@@ -1297,10 +1296,6 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     // "jquery" names a module the loader resolves, never a file
     if (a != NULL && (flags & JS_KW_SPECIFIER) && !js_specifier_is_url(a))
       a = NULL;
-    // only the browser knows a link a template fills in
-    if (a != NULL &&
-        !js_template_text_only(hts_span_at(a, (size_t) (c - a + 1))))
-      a = NULL;
     // Check for bogus links (Vasiliy)
     if (a != NULL) {
       const size_t size = c - a + 1;
@@ -1308,6 +1303,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       int first = 1;
 
       for (i = 0; i < size; i++) {
+        // A template literal interpolates code here, so this is not a path.
+        if (a[i] == '$' && i + 1 < size && a[i + 1] == '{') {
+          a = NULL;
+          break;
+        }
         // Suspicious (in code ?), abort.
         if (a[i] == ',' || a[i] == ';') {
           if (first) {
@@ -3065,16 +3065,18 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
             const char *a = ps->html + 1;
             const char stop = *ps->html; // " or '
             int count = 0;
-            // a string code opens ends where the automaton says, past escapes
-            INSCRIPT pos = pos_prev == INSCRIPT_START && ps->script.inscript
-                               ? ps->script.inscript_state_pos
-                               : INSCRIPT_DEFAULT;
+            // in a string code opens, an escaped quote ends no link
+            const hts_boolean code_string =
+                pos_prev == INSCRIPT_START && ps->script.inscript;
 
-            while (*a != '\0' && count < HTS_URLMAXSIZE &&
-                   (pos == INSCRIPT_DEFAULT
-                        ? *a != '\'' && *a != '"'
-                        : (pos = inscript_next(pos, (unsigned char) *a)) !=
-                              INSCRIPT_START)) {
+            while ((*a) && (*a != '\'') && (*a != '\"') &&
+                   (count < HTS_URLMAXSIZE)) {
+              if (code_string && *a == '\\' && a[1] == stop)
+                break;
+              if (code_string && *a == '\\' && a[1] == '\\') {
+                count++;
+                a++;
+              }
               count++;
               a++;
             }
@@ -4149,7 +4151,7 @@ capture_record(parse_state *const ps, httrackp *const opt,
   return HTS_TRUE;
 }
 
-/* Could `link` name a page to fetch: no scheme, or one the engine fetches? */
+/* Could `link` name a page to fetch: no scheme, or http, https or ftp? */
 static hts_boolean link_may_be_fetched(hts_span link) {
   size_t i = 0;
 
@@ -4159,7 +4161,9 @@ static hts_boolean link_may_be_fetched(hts_span link) {
     i++;
   if (i == 0 || i == link.len || link.p[i] != ':')
     return HTS_TRUE;
-  return hts_fetched_scheme_len(link) != 0;
+  return hts_span_starts_with_ci(link, hts_span_of("http:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("https:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("ftp:"));
 }
 
 /* Report a link dropped for its length, unless it is a base or script data. */

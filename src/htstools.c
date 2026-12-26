@@ -144,7 +144,9 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
     if (ident_url_absolute(lien, adrfil) == -1) {
       ok = -1;                // erreur URL
     }
-  } else if (scheme && hts_fetched_scheme_len(hts_span_of(lien)) == 0) {
+  } else if ((scheme) && ((!hts_starts_with_ci(lien, "http:")) &&
+                          (!hts_starts_with_ci(lien, "https:")) &&
+                          (!hts_starts_with_ci(lien, "ftp:")))) {
     ok = -1;                    // unknown scheme
   } else {                      // c'est un lien relatif
     // On forme l'URL complète à partie de l'url actuelle
