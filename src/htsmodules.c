@@ -138,23 +138,30 @@ int hts_parse_externals(htsmoduleStruct * str) {
   return -1;
 }
 
-void *openFunctionLib(const char *file_) {
+void *openFunctionLib(const char *file_, hts_buf err) {
   void *handle;
   const size_t size = strlen(file_) + 32;
   char *file = malloct(size);
   const hts_buf fb = hts_buf_at(file, size);
 
-  if (file == NULL)
-    return NULL; /* no module, which the caller already reports */
+  if (file == NULL) {
+    (void) hts_buf_cpy_clip(err, "out of memory");
+    return NULL;
+  }
 #ifdef _WIN32
   handle = LoadLibraryA(file_);
   if (handle == NULL) {
+    hts_buf_printf_clip(err, "Windows error %lu",
+                        (unsigned long) GetLastError());
     hts_buf_printf_clip(fb, "%s.dll", file_);
     handle = LoadLibraryA(file);
   }
 #else
   handle = dlopen(file_, RTLD_LAZY);
   if (handle == NULL) {
+    const char *const why = dlerror();
+
+    (void) hts_buf_cpy_clip(err, why != NULL ? why : "unknown error");
     hts_buf_printf_clip(fb, "lib%s.so", file_);
     handle = dlopen(file, RTLD_LAZY);
   }

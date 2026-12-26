@@ -10,24 +10,19 @@ set -e
 [ "${EXAMPLE_LIBS:-yes}" = yes ] || skip "--disable-example-libs builds no plugin"
 [ -n "${FILENAME2_LIB:-}" ] || skip "FILENAME2_LIB unset, no automake environment"
 
-lib=
-for suffix in so dylib; do
-    if [ -r "${FILENAME2_LIB}.${suffix}" ]; then
-        lib="${FILENAME2_LIB}.${suffix}"
-        break
-    fi
-done
-[ -n "$lib" ] || skip "nothing built at ${FILENAME2_LIB}.so"
-
-require_httrack
-# Resolved now: the no-O case below runs from inside its own mirror directory.
-httrack_bin=$(httrack_path)
-
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_savesc.XXXXXX") || exit 1
 cleanup() {
     rm -rf "$tmpdir"
 }
 cleanup_push cleanup
+
+plugin_copy "${FILENAME2_LIB}" "$tmpdir" || fail "cannot copy ${FILENAME2_LIB}"
+lib=$PLUGIN_COPY
+[ -n "$lib" ] || skip "nothing built at ${FILENAME2_LIB}.so"
+
+require_httrack
+# Resolved now: the no-O case below runs from inside its own mirror directory.
+httrack_bin=$(httrack_path)
 
 site="$tmpdir/site"
 mkdir -p "$site/sub"
