@@ -1402,3 +1402,7 @@ Project Options
 Opcje projektu
 Record every request and response header, including logins and cookies
 Zapisuj każdy nagłówek żądania i odpowiedzi, w tym dane logowania i ciasteczka (cookies)
+Also remove this login from the address list file?\n\n%1
+Czy usunąć te dane logowania również z pliku z adresami?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Ten plik z adresami nadal zawiera usunięte dane logowania, więc następne tworzenie lustra zatrzyma się, dopóki nie usuniesz przyrostka "#httrack-bundle=":\n\n%1

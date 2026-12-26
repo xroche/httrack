@@ -1402,3 +1402,7 @@ Project Options
 Opţiunile proiectului
 Record every request and response header, including logins and cookies
 Înregistrează fiecare antet de cerere şi de răspuns, inclusiv autentificările şi cookies-urile
+Also remove this login from the address list file?\n\n%1
+Eliminaţi această autentificare şi din fişierul cu lista de adrese?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Acest fişier cu lista de adrese încă menţionează autentificarea eliminată, aşa că următoarea clonare se opreşte până când eliminaţi sufixul "#httrack-bundle=":\n\n%1

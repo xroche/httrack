@@ -1402,3 +1402,7 @@ Project Options
 Projectinstellingen
 Record every request and response header, including logins and cookies
 Leg elke verzoek- en responsheader vast, inclusief inloggegevens en cookies
+Also remove this login from the address list file?\n\n%1
+Deze aanmelding ook uit het bestand met de lijst van adressen verwijderen?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Dit bestand met de lijst van adressen verwijst nog naar de verwijderde aanmelding, dus de volgende spiegeling stopt totdat u het achtervoegsel "#httrack-bundle=" eruit verwijdert:\n\n%1

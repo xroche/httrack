@@ -1402,3 +1402,7 @@ Project Options
 Options du projet
 Record every request and response header, including logins and cookies
 Enregistrer chaque en-tête de requête et de réponse, y compris les identifiants de connexion et les cookies
+Also remove this login from the address list file?\n\n%1
+Retirer aussi ces informations de connexion du fichier de liste d'adresses ?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Ce fichier de liste d'adresses désigne encore les informations de connexion supprimées, la prochaine copie du site s'arrêtera donc tant que vous n'aurez pas retiré le suffixe "#httrack-bundle=" :\n\n%1

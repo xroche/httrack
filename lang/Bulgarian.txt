@@ -1402,3 +1402,7 @@ Project Options
 Опции на проекта
 Record every request and response header, including logins and cookies
 Записвай заглавките на всички заявки и отговори, включително данните за вход и 'бисквитките'
+Also remove this login from the address list file?\n\n%1
+Да се премахне ли този вход и от файла с адреси?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Този файл с адреси все още съдържа премахнатия вход, затова следващото създаване на огледало ще спре, докато не премахнете неговия суфикс "#httrack-bundle=":\n\n%1

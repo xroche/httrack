@@ -1402,3 +1402,7 @@ Project Options
 Налады праекта
 Record every request and response header, including logins and cookies
 Запісваць загалоўкі ўсіх запытаў і адказаў, уключаючы лагіны і cookies
+Also remove this login from the address list file?\n\n%1
+Таксама выдаліць гэты ўваход з файла спісу адрасоў?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+У гэтым файле спісу адрасоў усё яшчэ ёсць выдалены ўваход, таму наступнае стварэнне люстэрка спыніцца, пакуль вы не выдаліце яго суфікс "#httrack-bundle=":\n\n%1

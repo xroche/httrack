@@ -1402,3 +1402,7 @@ Project Options
 Možnosti projekta
 Record every request and response header, including logins and cookies
 Beleži glave vseh zahtev in odgovorov, vključno s prijavami in piškoti
+Also remove this login from the address list file?\n\n%1
+Odstranim to prijavo tudi iz datoteke s seznamom naslovov?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Ta datoteka s seznamom naslovov še vedno navaja odstranjeno prijavo, zato se bo naslednje zrcaljenje ustavilo, dokler ne odstranite njene pripone "#httrack-bundle=":\n\n%1

@@ -1402,3 +1402,7 @@ Project Options
 Opções do projecto
 Record every request and response header, including logins and cookies
 Registar todos os cabeçalhos de pedido e de resposta, incluindo inícios de sessão e cookies
+Also remove this login from the address list file?\n\n%1
+Remover também este início de sessão do ficheiro com lista de endereços?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Este ficheiro com lista de endereços ainda refere o início de sessão removido, por isso a próxima cópia pára até remover dele o sufixo "#httrack-bundle=":\n\n%1
