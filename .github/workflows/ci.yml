@@ -260,7 +260,7 @@ jobs:
           sudo dpkg --add-architecture i386
           sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
           sudo apt-get install -y --no-install-recommends \
-            build-essential gcc-multilib autoconf automake libtool \
+            build-essential gcc-multilib g++-multilib autoconf automake libtool \
             autoconf-archive zlib1g-dev:i386 libssl-dev:i386 \
             libbrotli-dev:i386 libzstd-dev:i386
 

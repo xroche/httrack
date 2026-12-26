@@ -114,6 +114,8 @@ typedef struct hts_browser_login_cookie {
    run inside open(), cookies() and forget(), and an open() made from such an on_trace answers
    BUSY. The pointers a callback receives live only for that call.
    - One session's callbacks never overlap: each runs only after the previous one returned.
+   - A callback never runs a nested event loop or shows a modal dialog. To show UI, the host
+     posts it to its own loop and returns.
    - on_open is the first callback of a session. run() calls it after its open() returns and
      before it starts pumping, so its caller always has the id. After a plain open(), it
      comes at the first pump.
@@ -135,7 +137,8 @@ typedef struct hts_browser_login_cookie {
    - After on_finished returns, the backend touches neither the parent nor anything parented
      to it.
    - on_info reports "tls-error" and "renderer-crash" when they happen, and "user-agent",
-     "final-url" and "window-size" at the end. */
+     "final-url" and "window-size" at the end. After BROWSER_GONE it reports only the keys
+     the backend still knows, so "user-agent" and "window-size" may be absent. */
 
 /* Returning zero takes no more cookies. */
 typedef int32_t(HTS_BL_CALL *hts_browser_login_cookie_fn)(void *ctx,
@@ -165,8 +168,9 @@ typedef struct hts_browser_login_request {
   int32_t profile_mode; /* HTS_BL_PROFILE_* */
   void *parent;         /* native parent window, or NULL */
   const char *url;      /* first page, or NULL for a blank one */
-  const char *profile;  /* KEEP and FRESH: a folder. MEMORY: a name. NULL: the backend's own */
-  int32_t width;        /* initial window size in pixels, 0 for the default */
+  const char *profile;  /* KEEP and FRESH: a folder. MEMORY: a name. NULL: the backend's own,
+                           ONE shared default per backend, so two NULL sessions share cookies */
+  int32_t width;        /* initial size of the web view, in logical pixels, 0 for default */
   int32_t height;
   const char *const *texts; /* HTS_BL_TEXT_* table, translated by the host, or NULL */
   size_t text_count;
@@ -195,7 +199,8 @@ typedef struct hts_browser_login_api {
   /* open(), then a local message loop until on_finished has returned. Returns the result. */
   int32_t(HTS_BL_CALL *run)(const hts_browser_login_request *request);
   /* Asks a session to end, from any thread. It posts and never blocks, and the session ends
-     later through on_finished. MODE: HTS_BL_CLOSE_*. An ended id is a no-op. */
+     later through on_finished. MODE: HTS_BL_CLOSE_*. An ended id is a no-op. The host closes
+     every session and waits for its on_finished before it destroys request.parent. */
   void(HTS_BL_CALL *close)(hts_browser_login_id id, int32_t mode);
   /* Hands every cookie of PROFILE to ON_COOKIE with no window. A MEMORY profile has cookies
      only until forget(). Returns OK (also for a profile with no cookies), BUSY, NO_RUNTIME,

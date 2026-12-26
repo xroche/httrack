@@ -127,18 +127,23 @@ for cand in "${CXX:-}" g++ clang++ c++; do
         break
     fi
 done
+# The C++ build must target what $CC targets (CC="gcc -m32" on the i386 leg).
+cxx_argv=("$cxx" "${cc_argv[@]:1}")
+printf 'int main() { return 0; }\n' >"$tmp/probe.cpp"
 if [ -z "$cxx" ]; then
     echo "no C++ compiler found, skipping the C++ leg" >&2
+elif ! "${cxx_argv[@]}" -o "$tmp/probe" "$tmp/probe.cpp" 2>/dev/null; then
+    echo "$cxx cannot build for ${cc_argv[*]}, skipping the C++ leg" >&2
 else
     cp "$consumer" "$tmp/consumer.cpp"
-    "$cxx" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -I"$tmp/alone" \
+    "${cxx_argv[@]}" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -I"$tmp/alone" \
         -o "$tmp/cxx" "$tmp/consumer.cpp" 2>"$tmp/cxx.log" || {
         cat "$tmp/cxx.log" >&2
         fail "the consumer does not build as C++17 without exceptions or RTTI"
     }
     "$tmp/cxx" >"$tmp/cxx.out" || fail "the C++ consumer failed"
     cp "$tmp/both.c" "$tmp/both.cpp"
-    "$cxx" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -Wpadded -I"$tmp/alone" \
+    "${cxx_argv[@]}" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -Wpadded -I"$tmp/alone" \
         -fsyntax-only "$tmp/both.cpp" 2>"$tmp/both.log" || {
         cat "$tmp/both.log" >&2
         fail "the two headers do not build together as C++17 without padding"
