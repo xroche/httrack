@@ -182,14 +182,23 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
    that closes it is told from a '}' of its code. */
 typedef TypedArray(size_t) script_substs;
 
-/* "open" holds the ( { and ternary ? still open: 'k' is the ( of
-   if/while/for/with, 'p' another (, 'b' a block, 'o' an object, '?' a ?.
-   "closed" is the last ) or } closed, and "colon" the kind of a { after the
-   last ':' (a label or case gives 'b'). */
+/* The kind of an open ( { or ternary ?. */
+typedef enum js_bracket {
+  JS_BR_NONE,    /* no bracket */
+  JS_BR_TERNARY, /* the ? of a ternary */
+  JS_BR_PAREN,   /* a ( other than JS_BR_STMT */
+  JS_BR_STMT,    /* the ( of if, while, for or with */
+  JS_BR_BLOCK,   /* a block { */
+  JS_BR_OBJECT   /* an object { or the code of a ${ */
+} js_bracket;
+
+/* "open" holds the brackets still open, "closed" the last ) or } closed, and
+   "colon" the kind of a { after the last ':', which is a block after a label
+   or a case. */
 typedef struct {
-  TypedArray(char) open;
-  char closed;
-  char colon;
+  TypedArray(js_bracket) open;
+  js_bracket closed;
+  js_bracket colon;
   /* "last" is the last byte not in a blank, comment or division */
   const char *last;
   const char *before_word; /* this byte comes before the word ending at last */
@@ -206,8 +215,8 @@ typedef struct {
 static void script_brackets_reset(script_brackets *const b,
                                   const hts_boolean entities) {
   TypedArraySize(b->open) = 0;
-  b->closed = '\0';
-  b->colon = 'o';
+  b->closed = JS_BR_NONE;
+  b->colon = JS_BR_OBJECT;
   b->last = NULL;
   b->before_word = NULL;
   b->scanned = NULL;
@@ -257,7 +266,7 @@ typedef struct {
    A regex compared with < or > right after markup-like text, as in a</re/,
    n-->/re/ or y<b>/re/, reads as a division. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
-                                        script_brackets *b, char closed);
+                                        script_brackets *b, js_bracket closed);
 
 /* Record in "b" the code byte at "at": push ( { and ?, pop ) } and the ? of
    ?. ?? and of a ternary's ':'. Reads the bytes from "body" up to "at", and the
@@ -887,7 +896,7 @@ static hts_boolean js_markup_end_is_operator(const char *body, size_t i) {
 /* The contract is at the declaration, and indexing keeps reads in the body. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
                                         script_brackets *const b,
-                                        const char closed) {
+                                        const js_bracket closed) {
   const char *const last = b->last;
   /* an expression may follow these keywords */
   static const char *const keywords[] = {
@@ -902,9 +911,9 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
   i = (size_t) (last + 1 - body);
   c = body[i - 1];
   if (c == ')')
-    return closed == 'k';
+    return closed == JS_BR_STMT;
   if (c == '}')
-    return closed == 'b';
+    return closed == JS_BR_BLOCK;
   /* a doubled one is the x++ before a division, or the {{/if}} of a template */
   if (c == '+' || c == '-' || c == '{')
     return i < 2 || body[i - 2] != c;
@@ -947,6 +956,21 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
   return HTS_FALSE;
 }
 
+/* What does a { open after a ':' whose innermost bracket is "top"? */
+static js_bracket js_colon_opens(const js_bracket top) {
+  switch (top) {
+  case JS_BR_TERNARY:
+  case JS_BR_OBJECT:
+  case JS_BR_PAREN:
+  case JS_BR_STMT:
+    return JS_BR_OBJECT;
+  case JS_BR_NONE:
+  case JS_BR_BLOCK:
+    return JS_BR_BLOCK;
+  }
+  return JS_BR_BLOCK;
+}
+
 static void js_track_bracket(script_brackets *const b, const char *const at,
                              const char *const body) {
   static const char *const statement_parens[] = {"if", "while", "for", "with"};
@@ -954,13 +978,13 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
   static const char *const block_keywords[] = {"else", "do"};
   const char c = *at;
   const size_t n = TypedArraySize(b->open);
-  const char top = n != 0 ? TypedArrayAt(b->open, n - 1) : '\0';
+  const js_bracket top = n != 0 ? TypedArrayAt(b->open, n - 1) : JS_BR_NONE;
   size_t i = (size_t) (at - body);
   size_t k;
-  char kind;
+  js_bracket kind;
 
   if (c == ')' || c == '}') {
-    /* a mismatched one is harmless: ) reads only 'k' and } only 'b' */
+    /* a mismatched ) or } is harmless: each reads only its own kind */
     b->closed = top;
     if (n != 0)
       TypedArraySize(b->open)--;
@@ -970,14 +994,14 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
      is a ternary */
   if (((c == '.' && !hts_isdigit((unsigned char) at[1])) || c == '?') &&
       i != 0 && body[i - 1] == '?') {
-    if (top == '?')
+    if (top == JS_BR_TERNARY)
       TypedArraySize(b->open)--;
     return;
   }
   if (c == ':') {
-    if (top == '?')
+    if (top == JS_BR_TERNARY)
       TypedArraySize(b->open)--;
-    b->colon = top == '?' || top == 'o' || top == 'p' || top == 'k' ? 'o' : 'b';
+    b->colon = js_colon_opens(top);
     return;
   }
   if (c != '(' && c != '{' && c != '?')
@@ -986,40 +1010,41 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
           ? (size_t) (b->last + 1 - body)
           : 0;
   if (c == '?') {
-    kind = '?';
+    kind = JS_BR_TERNARY;
   } else if (c == '(') {
-    kind = 'p';
+    kind = JS_BR_PAREN;
     /* every keyword checked here ends in a letter */
     for (k = 0; i != 0 && hts_isalpha((unsigned char) body[i - 1]) &&
                 k < sizeof(statement_parens) / sizeof(statement_parens[0]);
          k++) {
       if (js_ends_word(body, i, statement_parens[k]))
-        kind = 'k';
+        kind = JS_BR_STMT;
     }
     /* for await (...) */
     if (i != 0 && body[i - 1] == 't' && js_ends_word(body, i, "await") &&
         b->before_word != NULL && b->before_word >= body &&
         b->before_word < b->last &&
         js_ends_word(body, (size_t) (b->before_word + 1 - body), "for"))
-      kind = 'k';
+      kind = JS_BR_STMT;
   } else if (i != 0 && body[i - 1] == ':') {
     kind = b->colon;
   } else if (i >= 2 && body[i - 1] == '{' && body[i - 2] == '$') {
-    kind = 'o'; /* the code of a ${...} is an expression */
+    kind = JS_BR_OBJECT; /* the code of a ${...} is an expression */
   } else if (i == 0 ||
              (body[i - 1] != '\0' && strchr(";{", body[i - 1]) != NULL) ||
              (i >= 2 && body[i - 1] == '>' && body[i - 2] == '=')) {
-    kind = 'b';
+    kind = JS_BR_BLOCK;
   } else {
     /* where an expression may start, a { opens an object literal */
-    kind = js_slash_opens_regex(at, body, b, '\0') ? 'o' : 'b';
+    kind = js_slash_opens_regex(at, body, b, JS_BR_NONE) ? JS_BR_OBJECT
+                                                         : JS_BR_BLOCK;
     /* else and do end in 'e' and 'o' */
-    for (k = 0;
-         kind == 'o' && i != 0 && (body[i - 1] == 'e' || body[i - 1] == 'o') &&
-         k < sizeof(block_keywords) / sizeof(block_keywords[0]);
+    for (k = 0; kind == JS_BR_OBJECT && i != 0 &&
+                (body[i - 1] == 'e' || body[i - 1] == 'o') &&
+                k < sizeof(block_keywords) / sizeof(block_keywords[0]);
          k++) {
       if (js_ends_word(body, i, block_keywords[k]))
-        kind = 'b';
+        kind = JS_BR_BLOCK;
     }
   }
   /* when memory runs out, the bracket is forgotten and a '/' after its
