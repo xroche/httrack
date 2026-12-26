@@ -4110,7 +4110,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         const size_t sf_start = TypedArraySize(ps->sink.buf);
 
         // a bare name would be a module id, which the browser refuses
-        if (lk->module_base && tempo[0] != '\0' && !js_specifier_is_url(tempo))
+        if (lk->module_base && ps->script.js_literals && !ps->script.incss &&
+            !js_specifier_is_url(tempo))
           sink_add(&ps->sink, "./");
 
         // write the rewritten relative link
