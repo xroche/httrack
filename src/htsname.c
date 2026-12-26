@@ -177,8 +177,15 @@ size_t hts_engine_name_len(const char *c) {
                                       ""};
   int i;
 
-  if (hts_starts_with_ci(c, "hts-") && strchr(c, '/') == NULL)
-    return 3; /* hts_-, so a second pass leaves it alone */
+  if (strchr(c, '/') == NULL) {
+    const hts_span name = hts_span_trim(hts_span_of(c), "", " .");
+
+    if (hts_starts_with_ci(c, "hts-"))
+      return 3; /* hts_-, so a second pass leaves it alone */
+    /* a login bundle */
+    if (hts_span_ends_with_ci(name, hts_span_of(".hts")))
+      return name.len;
+  }
   for (i = 0; names[i][0] != '\0'; i++) {
     const size_t len = strlen(names[i]);
 

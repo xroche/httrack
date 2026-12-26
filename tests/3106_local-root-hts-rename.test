@@ -1,0 +1,53 @@
+#!/bin/bash
+# A crawled page that a custom structure saves as a root *.hts file must not
+# overwrite the login bundle of that name.
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_roothts.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "${doc}/d"
+cat >"${doc}/start.html" <<'HTML'
+<html><body>
+<a href="site.hts">a</a> <a href="Other.HTS">b</a>
+<a href="d/sub.hts">c</a> <a href="page.html">d</a>
+</body></html>
+HTML
+printf 'PAGE-SITE\n' >"${doc}/site.hts"
+printf 'PAGE-OTHER\n' >"${doc}/Other.HTS"
+printf 'PAGE-SUB\n' >"${doc}/d/sub.hts"
+printf '<html><body>PAGE-HTML</body></html>\n' >"${doc}/page.html"
+local_server_start --root "$doc"
+require_httrack
+
+out="${tmpdir}/out"
+mkdir -p "$out"
+printf 'USER-BUNDLE\n' >"${out}/site.hts"
+local_crawl --log "${tmpdir}/log" -O "$out" --quiet --robots=0 --timeout=5 \
+    --retries=0 -N '%p/%n.%t' "${BASEURL}/start.html"
+test -f "${out}/start.html" || fail "no mirrored start.html in $(ls "$out")"
+
+printf '[the login bundle keeps its bytes] ..\t'
+test "$(cat "${out}/site.hts")" = USER-BUNDLE ||
+    fail "site.hts now holds [$(cat "${out}/site.hts")]"
+echo OK
+
+printf '[root .hts pages are renamed, in any case] ..\t'
+test "$(cat "${out}/site.hts_")" = PAGE-SITE || fail "no site.hts_"
+test "$(cat "${out}/Other.HTS_")" = PAGE-OTHER || fail "no Other.HTS_"
+grep -q 'href="site.hts_"' "${out}/start.html" ||
+    fail "$(grep -o 'href="[^"]*"' "${out}/start.html")"
+echo OK
+
+printf '[a .hts page in a folder and a root .html page keep their names] ..\t'
+test "$(cat "${out}/d/sub.hts")" = PAGE-SUB || fail "no d/sub.hts"
+grep -q PAGE-HTML "${out}/page.html" || fail "no page.html"
+test ! -e "${out}/page.html_" || fail "page.html was renamed"
+echo OK

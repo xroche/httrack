@@ -9,7 +9,7 @@ set -euo pipefail
 . "${0%"${0##*/}"}./testlib.sh"
 
 # The count is exact, so a shrinking table shows.
-selftest_queue_lines "reserved: 108 cases, 0 failures
+selftest_queue_lines "reserved: 115 cases, 0 failures
 reserved: OK" reserved
 
 # A device name in a full save name loses its last byte.
