@@ -37,7 +37,7 @@ Delete this project?
 Delete empty project %s?
 删除空的工程 %s?
 Action not yet implemented
-操作仍未执行
+操作仍未实现
 Error deleting this project
 删除该工程时出错
 Select a rule for the filter
@@ -177,7 +177,7 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 解析HTML文件 (测试链接)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-镜像暂停 - 切换[镜像]/[暂停下载]以继续操作
+镜像暂停 - 切换[镜像]/[暂停传输]以继续操作
 Finishing pending transfers - Select [Cancel] to stop now!
 结束进行中的传输 - 选择[取消]以停止
 scanning
@@ -201,7 +201,7 @@ A problem occurred during the mirroring operation\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \n如有需要请看日志文件.\n\n点击'结束'以退出WinHTTrack Website Copier.\n\n谢谢使用WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-镜像完成.\n点击'确定'以退出WinHTTrack.\n如有需要请看日志文件, 以确保万无一失.\n\n谢谢使用WinHTTrack!
+镜像完成.\n点击'退出'以退出WinHTTrack.\n如有需要请看日志文件, 以确保万无一失.\n\n谢谢使用WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * 镜像出错!* *\r\nHTTrack检测到当前镜像未储存任何数据. 若使用的更新模式, 则前一次镜像已被恢复.\r\n=> 原因: 首页未能找到, 或发生连接错误.\r\n请确定欲镜像的网站存在, 并/或检查代理设置! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
@@ -219,9 +219,9 @@ Do you really want to quit WinHTTrack Website Copier?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - 链接测试模式 -\n\n请在URL框内输入含有链接的Web页地址
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- 更新模式 -\n\n请核对URL框里的地址, 如有需要请检查选项, 然后点击'Next'
+- 更新模式 -\n\n请核对URL框里的地址, 如有需要请检查选项, 然后点击'下一步'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- 继续模式 (被中断的操作) -\n\n请核对URL框里的地址, 如有需要请检查选项, 然后点击'Next'
+- 继续模式 (被中断的操作) -\n\n请核对URL框里的地址, 如有需要请检查选项, 然后点击'下一步'
 Log files Path
 日志文件路径
 Path
@@ -349,7 +349,7 @@ Errors:
 In progress:
 进程中:
 Get non-HTML files linked from a page, even on other sites
-追随外部链接
+获取页面链接的非HTML文件, 即使位于其他站点
 Test all links in pages
 测试页面中的所有链接
 Try to ferret out all links
@@ -445,7 +445,7 @@ Check document type when unknown?
 Parse java applets to retrieve included files that must be downloaded?
 是否解析java应用程序以取回其中包含的文件?
 Store all files in cache instead of HTML only
-将所有文件仅保存在预存区里 (非HTML)
+将所有文件保存在预存区里 (而非仅HTML)
 Log file type (if generated)
 日志文件类型 (若有)
 Maximum mirroring depth from root address
@@ -463,9 +463,9 @@ Attempt to limit retransfers through several tricks (file size test..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 尝试跳过相似的URL以限制链接数量 (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
-保存链接时不泻露登陆名/口令
+保存链接时不泄露登录名/口令
 Write internal links without query string
-改写内部链接时不显示输入的账号信息
+改写内部链接时不显示查询字符串
 Get non-HTML files related to a link, eg external .ZIP or pictures
 保存所有指向非HTML文件的链接, 例如外部的ZIP文件或图片文件
 Test all links (even forbidden ones)
@@ -585,7 +585,7 @@ Pause after downloading..
 Hide passwords
 隐藏口令
 Hide query strings
-隐藏账号信息
+隐藏查询字符串
 Links
 链接
 Build
@@ -709,11 +709,11 @@ About WinHTTrack Website Copier
 Check program updates...
 检查版本更新...
 &Toolbar
-工具栏
+工具栏(&T)
 &Status Bar
-状态栏
+状态栏(&S)
 S&plit
-分割
+分割(&P)
 File
 文件
 Preferences
@@ -751,7 +751,7 @@ New project\tCtrl+N
 &Save\tCtrl+S
 &保存\tCtrl+S
 Save &As...
-保存选项...
+保存选项(&A)...
 &Delete...
 &删除...
 &Browse sites...
@@ -829,9 +829,9 @@ Enter URL address(es) here
 Enter site login
 请输入站点登录名
 Enter site password
-请输入站点登陆口令
+请输入站点登录口令
 Use this capture tool for links that can only be accessed through forms or javascript code
-使用此工具捕获只能通过表格或java代码访问到的链接
+使用此工具捕获只能通过表格或javascript代码访问到的链接
 Choose language according to preference
 请根据个人喜好选择界面语言
 Catch URL!
@@ -869,7 +869,7 @@ Not enough memory, fatal internal error..
 Unknown operation!
 未知操作!
 Add this URL?\r\n
-添加此URL?
+添加此URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 警告: 主进程未有响应, 不能添加URL(s)..
 Type/MIME associations
@@ -877,7 +877,7 @@ Type/MIME associations
 File types:
 文件类型:
 MIME identity:
-MIME identity
+MIME 类型:
 Select or modify your file type(s) here
 在此选择或修改文件类型
 Select or modify your MIME type(s) here
@@ -893,11 +893,11 @@ Freeze Window
 More information:
 更多信息:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-欢迎使用WinHTTrack Website Copier!\n\n请点击'Next' 以\n\n- 开始一个新的工程\n- 或继续执行一个以前的镜像
+欢迎使用WinHTTrack Website Copier!\n\n请点击'下一步' 以\n\n- 开始一个新的工程\n- 或继续执行一个以前的镜像
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 文件名中包含扩展名:\n文件名中包含:\n此文件名:\n文件夹名中包含:\n此文件夹名:\n此域名:\n域名中包含:\n此主机:\n链接中包含:\n此链接:\n所有链接
 Show all\nHide debug\nHide infos\nHide debug and infos
-显示全部内容\n隐藏错误\n隐藏消息\n隐藏错误和消息
+显示全部内容\n隐藏调试\n隐藏消息\n隐藏调试和消息
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 站点原有结构(缺省)\nhtml文件在web/, 图片和其他文件在web/images/\nhtml文件在web/html, 图片和其他文件在web/images\nhtml文件在web/, 图片和其他文件也在web/\nhtml文件在web/, 图片和其他文件在web/xxx, xxx为文件扩展名\nhtml文件在web/html, 图片和其他文件在web/xxx\n站点原有结构(去掉www.domain.xxx/)\nhtml文件在site_name/, 图片和其他文件在site_name/images/\nhtml文件在site_name/html, 图片和其他文件在site_name/images\nhtml文件在site_name/, 图片和其他文件也在site_name/\nhtml文件在site_name/, 图片和其他文件在site_name/xxx\nhtml文件在site_name/html, 图片和其他文件在site_name/xxx\n所有文件在web/, 文件名任意产生\n所有文件在site_name/, 文件名任意产生\n用户自定义结构..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
@@ -915,7 +915,7 @@ normal\nextended\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 下载网站\n下载网站 + 提问\n下载个别文件\n下载页面中的所有站点 (多个镜像)\n测试页面中的链接 (书签测试)\n* 继续被中断的镜像\n* 更新已有镜像
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-相对地址 / 绝对地址 (缺省)\n绝对地址 / 绝对地址\n绝对地址 / 绝对地址\n原始 地址 / 原始地址
+相对地址 / 绝对地址 (缺省)\n绝对地址 / 绝对地址\n绝对URI / 绝对地址\n原始地址 / 原始地址
 Open Source offline browser
 开源离线浏览器
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.

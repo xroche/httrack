@@ -25,7 +25,7 @@ Kliknuti za pomoć!
 Click to return to previous screen
 Kliknuti za povratak na prethodni prikaz
 Click to go to next screen
-Kliknuti za povratak na slijedeći prikaz
+Kliknuti za prijelaz na sljedeći prikaz
 Hide password
 Sakriti lozinku
 Save project
@@ -67,7 +67,7 @@ Izuzete poveznice
 Include link(s)
 Obuhvaćene poveznice
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Preporuka: Za obuhvaćanje SVIH datoteka GIF, upotrijebite nešto poput +www.neka-mreža.com/*.gif. \n(+*.gif / -*.gif će uključivat/isključivati SVE GIF-ove sa SVIH stranica)
+Preporuka: Za obuhvaćanje SVIH datoteka GIF, upotrijebite nešto poput +www.neka-mreža.com/*.gif. \n(+*.gif / -*.gif će uključivati/isključivati SVE GIF-ove sa SVIH stranica)
 Save prefs
 Pohraniti postavke
 Matching links will be excluded:
@@ -87,15 +87,15 @@ cgi\r\nPronalazi sve poveznice s mapama koje u nazivu sadrže 'cgi' kao primjeri
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
 cgi-bin\r\nPronalazi poveznice prema mapama koje u nazivu sadrže cijeli niz 'cgi-bin' (ali ne i primjerice cgi-bin-2)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
-someweb.com\r\nPronalazi poveznice s pod-nizovima poput www.neka-mreža.com, privatno.neka-mreža.com itd.
+someweb.com\r\nPronalazi poveznice s pod-nizovima poput www.someweb.com, private.someweb.com itd.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nPronalazi poveznice sa shodnim pod-nizom poput www.neka-mreža.com, www.neka-mreža.edu, private.neka-mreža.druga-mreža.com itd.
+someweb\r\nPronalazi poveznice sa shodnim pod-nizom poput www.someweb.com, www.someweb.edu, private.someweb.otherweb.com itd.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
-www.someweb.com\r\nPronalazi poveznice koje u nazivu sadrže cijeli pod-niz 'www.neka-mreža.com' (ali ne i poveznice poput privatno.neka-mreža.com/..)
+www.someweb.com\r\nPronalazi poveznice koje u nazivu sadrže cijeli pod-niz 'www.someweb.com' (ali ne i poveznice poput private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nPronalazi bilo koju poveznicu sa shodnim pod-nizom poput www.neka-mreža.com/.., www.primjer.abc/s-neke-mreže/kazalo.html, www.primjer.abc/primjer/neka-mreža.html itd.
+someweb\r\nPronalazi bilo koju poveznicu sa shodnim pod-nizom poput www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html itd.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nPronalazi samo datoteku 'www.primjer.com/primjer/neka-mreža.html'. Imajte na umu da morate unijeti potpunu putanju (URL + putanja do mrežnog mjesta)
+www.test.com/test/someweb.html\r\nPronalazi samo datoteku 'www.test.com/test/someweb.html'. Imajte na umu da morate unijeti potpunu putanju (URL + putanja do mrežnog mjesta)
 All links will match
 Obuhvaćene su sve poveznice
 Add exclusion filter
@@ -177,7 +177,7 @@ U tijeku je učitavanje međuspremnika..
 Parsing HTML file (testing links)..
 Raščlanjivanje datoteke HTML-a (provjeravanje poveznica)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Stanka - Nastavak putem izborničkih naredbi [Zrcaljenje]/[Stanka preuzimanja]
+Stanka - Nastavak putem izborničkih naredbi [Zrcalo]/[Napraviti stanku prijenosa]
 Finishing pending transfers - Select [Cancel] to stop now!
 Završavaju se tekući prijenosi - Trenutna obustava pomoću [Odustati]
 scanning
@@ -197,17 +197,17 @@ Zrcaljenje sadržaja je završeno!
 A problem occurred during the mirroring operation\n
 Tijekom zrcaljenja je nastao jedan problem\n
 \nDuring:\n
-\nTrajanje:\n
+\nTijekom:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nPojedinosti po potrebi pogledajte u zapisničkoj datoteci.\n\nKliknite na ZAVRŠITI za okončavanje rada WinHTTrack Website Copiera.\n\nHvala Vam na uporabi WinHTTracka!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Zrcaljenje je dovršeno.\nKliknite na Svršetak za okončavanje rada s WinHTTrackom.\nPogledajte po potrebi u zapisnik(e) kako bi se uvjerili da je sve u redu.\n\nHvala Vam na uporabi WinHTTracka!!
+Zrcaljenje je dovršeno.\nKliknite na Svršetak za okončavanje rada s WinHTTrackom.\nPogledajte po potrebi u zapisnik(e) kako biste se uvjerili da je sve u redu.\n\nHvala Vam na uporabi WinHTTracka!!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * POGREŠKA PRI ZRCALJENJU! * *\r\nHTTrack je zapazio da je tekuće zrcalo prazno. Ukoliko je to bila neka dogradnja, onda je prethodno zrcalo ponovno uspostavljeno.\r\nRazlog: ili prva stranica nije mogla biti pronađena, ili se pak pojavio neki problem.\r\n=> Uvjerite se da dotično mrežno mjesto još uvijek postoji, i/ili provjerite postavke Vašeg usmjerivača! <=
+* * POGREŠKA PRI ZRCALJENJU! * *\r\nHTTrack je zapazio da je tekuće zrcalo prazno. Ukoliko je to bila neka dogradnja, onda je prethodno zrcalo ponovno uspostavljeno.\r\nRazlog: ili prva stranica nije mogla biti pronađena, ili se pak pojavio neki problem.\r\n=> Uvjerite se da dotično mrežno mjesto još uvijek postoji, i/ili provjerite postavke Vašeg posrednika! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Zrcaljenje je zaustavljeno prije kraja.\nVeć preuzete datoteke su sačuvane.\nPo potrebi pogledajte u zapisnik(e).\n\nHvala Vam na uporabi WinHTTracka!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nPreporuka: Kliknite na [Prikazati zapisničke datoteke], kako bi vidjeli upozorenja ili dojave pogreški
+\n\nPreporuka: Kliknite na [Prikazati zapisničke datoteke], kako biste vidjeli upozorenja ili dojave pogreški
 Do you really want to quit WinHTTrack Website Copier?
 Doista želite okončati rad s WinHTTrack Website Copierom?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -219,9 +219,9 @@ Doista želite okončati rad s WinHTTrack Website Copierom?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Stanje provjere poveznica -\n\nUnesite spletnu adresu(-e) s poveznicama za provjeravanje u polje URL-a
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Stanje nadograđivanja -\n\nOvjerite adresu(-e) u polje URL-a, provjerite po potrebi parametre a zatim kliknite na gumb 'SLIJEDEĆE'
+- Stanje nadograđivanja -\n\nOvjerite adresu(-e) u polju URL-a, provjerite po potrebi parametre a zatim kliknite na gumb 'SLJEDEĆE'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Stanje nadovezivanja (prekinute radnje) -\n\nOvjerite adresu(-e) u polje URL-a, provjerite po potrebi parametre a zatim kliknite na gumb 'SLIJEDEĆE'
+- Stanje nadovezivanja (prekinute radnje) -\n\nOvjerite adresu(-e) u polju URL-a, provjerite po potrebi parametre a zatim kliknite na gumb 'SLJEDEĆE'
 Log files Path
 Putanja zapisničkih datoteka
 Path
@@ -229,7 +229,7 @@ Putanja
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
 - Stanje nabrajanja poveznica -\n\nKoristite okvir URL-a za unos adrese(-a) stranice(-a) koje sadrže dotične poveznice
 New project / Import?
-Novi projekat / Uvoz?
+Novi projekt / Uvoz?
 Choose criterion
 Odaberite kriterij
 Maximum link scanning depth
@@ -239,7 +239,7 @@ Ovdje unijeti adresu(-e)
 Define additional filtering rules
 Odrediti dodatna pravila filtriranja
 Proxy Name (if needed)
-Naziv posredničkog računalo (po potrebi)
+Naziv posredničkog računala (po potrebi)
 Proxy Port
 Posrednički port
 Define proxy settings
@@ -349,7 +349,7 @@ Pogreške:
 In progress:
 U tijeku:
 Get non-HTML files linked from a page, even on other sites
-Slijediti vanjske poveznice
+Dobavljati datoteke ne-HTML-a na koje upućuje stranica, čak i na drugim mrežnim mjestima
 Test all links in pages
 Na stranicama provjeriti sve poveznice
 Try to ferret out all links
@@ -523,7 +523,7 @@ Zadani referer URL
 N# connections
 Broj veza
 Abandon host if error
-Ukloniti poslužitelja pri prekoračenju vremena čekanja
+Ukloniti poslužitelja pri isteku vremena
 Minimum transfer rate (B/s)
 Minimum stope prijenosa (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Odaberite dobavitelja veze
 Start
 Započeti
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Po potrebi prilagodite molim parametre veze,\na zatim stisnite ZAVRŠITI kako bi pokrenuli zrcaljenje.
+Po potrebi prilagodite molim parametre veze,\na zatim stisnite ZAVRŠITI kako biste pokrenuli zrcaljenje.
 Save settings only, do not launch download now.
 Samo pohraniti postavke, preuzimanje ne pokretati sada.
 On hold
@@ -745,7 +745,7 @@ Sadržaji...
 About WinHTTrack...
 O programu WinHTTrack...
 New project\tCtrl+N
-Novi projekat\tCtrl+N
+Novi projekt\tCtrl+N
 &Open...\tCtrl+O
 &Otvoriti...\tCtrl+O
 &Save\tCtrl+S
@@ -759,7 +759,7 @@ Pohraniti &kao...
 User-defined structure
 Korisnikom određena struktura
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tNaziv datoteke bez nastavka (npr. slika)\r\n%N\tNaziv datoteke s nastavkom (npr. slika.gif)\r\n%t\tSamo nastavak naziva datoteke (npr. gif)\r\n%p\tPutanja [bez svršetka /] (npr. /nekeslike)\r\n%h\tNaziv ugostitelja (npr. www.nekisplet.com)\r\n%M\tMD5 URL (128 bita, 32 ascii bajta)\r\n%Q\tTekst upita MD5 (128 bita, 32 ascii bajta)\r\n%q\tKratki tekst upita MD5 (16 bita, 4 ascii bajta)\r\n\r\n%s?\tKratki naziv (npr. %sN)
+%n\tNaziv datoteke bez nastavka (npr. slika)\r\n%N\tNaziv datoteke s nastavkom (npr. slika.gif)\r\n%t\tSamo nastavak naziva datoteke (npr. gif)\r\n%p\tPutanja [bez svršetka /] (npr. /nekeslike)\r\n%h\tNaziv poslužitelja (npr. www.nekisplet.com)\r\n%M\tMD5 URL (128 bita, 32 ascii bajta)\r\n%Q\tTekst upita MD5 (128 bita, 32 ascii bajta)\r\n%q\tKratki tekst upita MD5 (16 bita, 4 ascii bajta)\r\n\r\n%s?\tKratki naziv (npr. %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Primjerice:\t%h%p/%n%q.%t\n->\t\tc:\\zrcaljenje\\www.nekisplet.com\\nekeslike\\slika.gif
 Proxy settings
@@ -791,9 +791,9 @@ Birajte postojeći projekt za dogradnju
 Click here to select path
 Ovdje kliknite za izbor putanje
 Select or create a new category name, to sort your mirrors in categories
-Odaberite ili nadjenite neki naziv novoj kategoriji, kako bi Vaša zrcaljenja svrstali u kategorije
+Odaberite ili nadjenite neki naziv novoj kategoriji, kako biste Vaša zrcaljenja svrstali u kategorije
 HTTrack Project Wizard...
-Pomočnik za projekte HTTracka...
+Pomoćnik za projekte HTTracka...
 New project name:
 Naziv novog projekta:
 Existing project name:
@@ -807,9 +807,9 @@ Kategorija projekta:
 C:\\My Web Sites
 C:\\Moji spletni sadržaji
 Type a new project name, \r\nor select existing project to update/resume
-Utipkajte naziv novog projekta, \r\nili odaberite postojeći projekat za dograditi/nadovezati
+Utipkajte naziv novog projekta, \r\nili odaberite postojeći projekt za dograditi/nadovezati
 New project
-Novi projekat
+Novi projekt
 Insert URL
 Umetnite URL
 URL:
@@ -837,7 +837,7 @@ Izaberite jezik
 Catch URL!
 Dobaviti URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Molimo da privremeno izmijenite preglednikove postavke posredničkog poslužitelja na slijedeće vrijednosti (Adresu i port posrednika odavdje preslikati).\nKliknite zatim na stranici obrasca u Vašem pregledniku na gumb SUBMIT/POSLATI ili pak na određenu poveznicu, koju želite dobaviti.
+Molimo da privremeno izmijenite preglednikove postavke posredničkog poslužitelja na sljedeće vrijednosti (Adresu i port posrednika odavdje preslikati).\nKliknite zatim na stranici obrasca u Vašem pregledniku na gumb SUBMIT/POSLATI ili pak na određenu poveznicu, koju želite dobaviti.
 This will send the desired link from your browser to WinHTTrack.
 Time će željena poveznica iz Vašeg preglednika biti poslana u WinHTTrack.
 ABORT
@@ -893,23 +893,23 @@ Uglaviti okno
 More information:
 Više informacija:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Dobrodošli u program WinHTTrack Website Copier!\n\nKliknite molim na gumb SLIJEDEĆE kako bi\n\n- započeli novi projekat\n- ili nastavili nedovršeno preuzimanje
+Dobrodošli u program WinHTTrack Website Copier!\n\nKliknite molim na gumb SLJEDEĆE kako biste\n\n- započeli novi projekt\n- ili nastavili nedovršeno preuzimanje
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Nazivi datoteka s proširenjem:\nNazivi datoteka sadržavaju:\nTaj naziv datoteke:\nNazivi mapa sadržavaju:\nTaj naziv mape:\nPoveznice u toj domeni:\nPoveznice u domenama sadržavaju:\nPoveznice s tog ugostitelja:\nPoveznice sadržavaju:\nTa poveznica:\nSVE POVEZNICE
+Nazivi datoteka s proširenjem:\nNazivi datoteka sadržavaju:\nTaj naziv datoteke:\nNazivi mapa sadržavaju:\nTaj naziv mape:\nPoveznice u toj domeni:\nPoveznice u domenama sadržavaju:\nPoveznice s tog poslužitelja:\nPoveznice sadržavaju:\nTa poveznica:\nSVE POVEZNICE
 Show all\nHide debug\nHide infos\nHide debug and infos
 Prikazati sve\nSakriti debug\nSakriti informacije\nSakriti debug i informacije
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Struktura sadržaja (polazno)\nHTML u web/,       slike/ostale datoteke u web/images/\nHTML u web/html,   slike/ostalo u web/images\nHTML u web/,       slike/ostalo u web/\nHTML u web/,       slike/ostalo u web/xxx, pri čemu je xxx proširenje naziva datoteke\nHTML u web/html,   slike/ostalo u web/xxx\nStruktura sadržaja, bez www.domain.xxx/\nHTML u site_name/, slike/ostale datoteke u site_name/images/\nHTML u site_name/html, slike/ostalo u site_name/images\nHTML u site_name/, slike/ostalo u site_name/\nHTML u site_name/, slike/ostalo u site_name/xxx\nHTML u site_name/html, slike/ostalo u site_name/xxx\nSve datoteke u web/, s nasumičnim nazivima (gadget !)\nSve datoteke u site_name/, s nasumičnim nazivima (gadget !)\nKorisnikom određena struktura..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
-Samo pregledati poveznice\nStpremiti datoteke HTML-a\nStpremiti datoteke ne-HTML-a\nSpremiti sve datoteke (polazno)\nSpremiti najprije datoteke HTML-a
+Samo pregledati poveznice\nSpremiti datoteke HTML-a\nSpremiti datoteke ne-HTML-a\nSpremiti sve datoteke (polazno)\nSpremiti najprije datoteke HTML-a
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Ostati u istoj mapi\nMože ići dolje (polazno)\nMože ići gore\nMože ići i gore i dolje
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Ostati na istoj adresi (polazno)\nOstati u istoj domeni\nOstati u istoj demeni vršne razine\nIći posvuda po spletu
+Ostati na istoj adresi (polazno)\nOstati u istoj domeni\nOstati u istoj domeni vršne razine\nIći posvuda po spletu
 Never\nIf unknown (except /)\nIf unknown
 Nikada\nUkoliko je nepoznato (izuzev /)\nUkoliko je nepoznato
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
-bez pravila iz robots.txt\nslijediti pravila iz robots.txt s izuzetkom pomočnika\nslijediti pravila iz robots.txt
+bez pravila iz robots.txt\nslijediti pravila iz robots.txt s izuzetkom pomoćnika\nslijediti pravila iz robots.txt
 normal\nextended\ndebug
 uobičajeno\nprošireno\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
@@ -927,19 +927,19 @@ Spisak URL-a (.txt)
 Previous
 Prethodno
 Next
-Slijedeće
+Sljedeće
 URLs
 URL-i
 Warning
 Upozorenje
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Vaš preglednik trenutno ne podržava JavaScript. Za bolje rezultate koristite molim preglednik koji ovladava JavaScript.
+Vaš preglednik trenutno ne podržava JavaScript. Za bolje rezultate koristite molim preglednik koji ovladava JavaScriptom.
 Thank you
 Hvala Vam
 You can now close this window
 Sada možete zatvoriti ovo okno
 Server terminated
-Poslužitelj je razriješen
+Poslužitelj je zaustavljen
 A fatal error has occurred during this mirror
 Tijekom ovog zrcaljenja je nastala fatalna pogreška
 View Documentation

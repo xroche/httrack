@@ -67,7 +67,7 @@ Belarussian	Read-only media (SDCARD)	claude-fable-5-2+claude-opus-5-5
 Belarussian	No storage media (SDCARD)	claude-fable-5-2+claude-opus-5-5
 Belarussian	HTTrack may not be able to download websites until this problem is fixed	claude-fable-5-2+claude-opus-5-5
 Belarussian	HTTrack: mirror '%s' stopped!	claude-fable-5-2+claude-opus-5-5
-Belarussian	Click on this notification to restart the interrupted mirror	claude-fable-5-2+claude-opus-5-5
+Belarussian	Click on this notification to restart the interrupted mirror	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Belarussian	HTTrack: could not save profile for '%s'!	claude-fable-5-2+claude-opus-5-5
 Belarussian	Proxy type:	claude-fable-5-2+claude-opus-5-5
 Belarussian	Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.	claude-fable-5-2+claude-opus-5-5
@@ -1064,7 +1064,7 @@ Croatian	The user-defined build structure was not used: it is empty, too long, o
 Croatian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
 Croatian	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-5
 Croatian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
-Croatian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Croatian	Abandon host if error	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Croatian	Abandon host if too slow	claude-fable-5-2+claude-opus-5-5
 Croatian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
 Croatian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
@@ -1841,7 +1841,7 @@ Greek	Abandon host if error	claude-fable-5-2+claude-opus-5-5
 Greek	URLs	claude-fable-5-2+claude-opus-5-5
 Greek	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
 Greek	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
-Greek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Greek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Greek	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
 Greek	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
 Greek	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
@@ -3646,7 +3646,7 @@ Svenska	Create Log files	claude-fable-5-2+claude-opus-5-5
 Svenska	Ok	claude-fable-5-2+claude-opus-5-5
 Svenska	Ready	claude-fable-5-2+claude-opus-5-5
 Svenska	waiting	claude-fable-5-2+claude-opus-5-5
-Svenska	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Svenska	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Svenska	Stop	claude-fable-5-2+claude-opus-5-5
 Svenska	Progress	claude-fable-5-2+claude-opus-5-5
 Svenska	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
@@ -4048,7 +4048,7 @@ Uzbek	Create Log files	claude-fable-5-2+claude-opus-5-5
 Uzbek	Ok	claude-fable-5-2+claude-opus-5-5
 Uzbek	Ready	claude-fable-5-2+claude-opus-5-5
 Uzbek	waiting	claude-fable-5-2+claude-opus-5-5
-Uzbek	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Uzbek	Site mirroring in progress [%s, %s]	claude-fable-5-2+claude-opus-5-5
 Uzbek	Error deleting a hts-cache/new.* file, please do it manually	claude-fable-5-2+claude-opus-5-5
 Uzbek	Stop	claude-fable-5-2+claude-opus-5-5
@@ -4291,7 +4291,7 @@ Norsk	Host aliases:	claude-fable-5-2+claude-opus-5-5
 Polski	Pause between files:	claude-fable-5-2+claude-opus-5-5
 Polski	Host aliases:	claude-fable-5-2+claude-opus-5-5
 Portugues	Pause between files:	claude-fable-5-2+claude-opus-5-5
-Portugues	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Portugues	Host aliases:	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Portugues-Brasil	Pause between files:	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Host aliases:	claude-fable-5-2+claude-opus-5-5
 Romanian	Pause between files:	claude-fable-5-2+claude-opus-5-5
@@ -4399,7 +4399,7 @@ Slovenian	Spider:	claude-fable-5-2+claude-opus-5-5
 Svenska	Spider:	claude-fable-5-2+claude-opus-5-5
 Turkish	Spider:	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Spider:	claude-fable-5-2+claude-opus-5-5
-Uzbek	Spider:	claude-fable-5-2+claude-opus-5-5
+Uzbek	Spider:	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6
 Belarussian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
 Belarussian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
@@ -4658,7 +4658,7 @@ Norsk	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
 Norsk	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
 Norsk	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
 Norsk	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
-Norsk	Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.	claude-fable-5-2+claude-opus-5-5
+Norsk	Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.	claude-fable-5-2+claude-opus-5-5+claude-opus-5-6+claude-sonnet-5-6
 Norsk	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
 Norsk	Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.	claude-fable-5-2+claude-opus-5-5
 Norsk	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
@@ -4850,3 +4850,1178 @@ Svenska	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
 Turkish	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
 Ukrainian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
 Uzbek	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Belarussian	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	- Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Load user-default options?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Reset all default options?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Select global parsing direction	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	File timeout	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Browser identity	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Back to starting page	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Get non-HTML files related to a link, eg external .ZIP or pictures	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Hide query strings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Save settings only, do not launch download now.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Wizard query	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Not enough memory, fatal internal error..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	normal\nextended\ndebug	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Belarussian	How You can thank a developer:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Close current project?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Site mirroring finished!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Click to skip a link or stop parsing	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Links to non-localised external pages will produce error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	TimeOut(s)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Forms or complex links:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Enter URL address(es) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Bulgarian	Server terminated	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	New project / Import?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Address List text file (*.txt)|*.txt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Welcome to WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Make a pause after downloading this amount of bytes	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	No saved password for this connection!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Contents...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	&Browse sites...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Too manu URLs, cannot handle so many links!!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	normal\nextended\ndebug	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Castellano	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Links to non-localised external pages will produce error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Use old HTTP/1.0 requests (limits engine power!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	These options should be modified only exceptionally	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Max transfer rate	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Hide query strings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	About WinHTTrack...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	&Open...\tCtrl+O	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Select existing project to update	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Forms or complex links:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	Type/MIME associations	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Cesky	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Site mirroring in progress [%s, %s bytes]	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Bytes saved	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Maximum amount of bytes to retrieve from the Web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Minimum transfer rate (B/s)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Save &As...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Forms or complex links:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Add this URL?\r\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-BIG5	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Write external links without login/password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Hide query strings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Save &As...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Enter site password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Add this URL?\r\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Chinese-Simplified	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Click to go to next screen	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	New project / Import?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Proxy Name (if needed)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	New project\tCtrl+N	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	HTTrack Project Wizard...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	New project	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Next	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Croatian	Server terminated	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Parsing HTML file..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Parsing HTML file (testing links)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Do you really want to change the project name/path?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Click to skip a link or stop parsing	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Try to ferret out all links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Maximum number of retries on non-fatal errors	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Maximum amount of bytes to retrieve from the Web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Maximum connections/seconds (avoid server overload)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Maximum number of links that can be tested (not saved!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Maximum number of links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Click here to select path	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Too manu URLs, cannot handle so many links!!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	File types:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Select or modify your file type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Never\nIf unknown (except /)\nIf unknown	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	A fatal error has occurred during this mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Recreated HTTrack internal cached resources	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Could not create internal cached resources	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Dansk	Error deleting a hts-cache/new.* file, please do it manually	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	All links will match	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Unable to initialize the OLE system	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Parsing HTML file..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Parsing HTML file (testing links)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Maximum mirroring depth from root address	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	These options should be modified only exceptionally	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	URL list (.txt)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Deutsch	URL list (*.txt)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Address List text file (*.txt)|*.txt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Eesti	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	gif\r\nWill match all GIF files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	All links will match	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Links to non-localised external pages will produce error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Persistent connections (Keep-Alive)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Check document type	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Do not connect to a provider (already connected)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	This will send the desired link from your browser to WinHTTrack.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Too manu URLs, cannot handle so many links!!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Finnish	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Loading cache in progress..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Maximum external depth:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Do not create HTML error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Languages accepted by the browser	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	HTTP referer to be sent for initial URLs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Additional HTTP Headers	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Force old HTTP/1.0 requests (no 1.1)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Do not connect to a provider (already connected)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Copy/Paste the temporary proxy parameters here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	View License	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Francais	Could not get the system external storage directory	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	- Mirroring Mode -\n\nEnter address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	- Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	- File Download Mode -\n\nEnter file address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	- Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Structure type (how links are saved)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Hide passwords	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Please visit our Web page	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Wizard query	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter proxy address here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter proxy port here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter proxy login	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter proxy password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter project name here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter saving path here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Existing project name:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter URL address(es) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter site login	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Enter site password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Select or modify your file type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Greek	Server terminated	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	String	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	No log files in %s!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	No 'index.html' file in %s!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Connecting to provider	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	[%d seconds] to go before start of operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Proxy Port	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	WinHTTrack preferences (*.opt)|*.opt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Maximum size for any single non-HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Abandon host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Store ALL files in cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Proxy port:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Enter proxy port here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Forms or complex links:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	This will send the desired link from your browser to WinHTTrack.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Italiano	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Close current project?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Purging files..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	- File Download Mode -\n\nEnter file address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Select Path	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Create a debugging file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Follow robots.txt	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	New project\tCtrl+N	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	&Open...\tCtrl+O	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	&Save\tCtrl+S	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Save &As...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Capture URL...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Never\nIf unknown (except /)\nIf unknown	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Japanese	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Exclude links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Matching links will be excluded:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	All links will match	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	[%d seconds] to go before start of operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- File Download Mode -\n\nEnter file address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Address List text file (*.txt)|*.txt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Maximum external depth:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Maximum size for any single non-HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Use old HTTP/1.0 requests (limits engine power!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	DOS names (8+3)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Enter project name here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Catch URL!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Macedonian	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Hide password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Create error logging and report files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Maximum size for any single HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Maximum size for any single non-HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Authentication (only if needed)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	You can now close this window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Magyar	Error deleting a hts-cache/new.* file, please do it manually	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Could not connect to provider	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	- Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	- Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Define additional filtering rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Define proxy settings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Click to define options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Click to add a URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Do you really want to change the project name/path?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Test all links in pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Set user-defined structure on disk	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Create a word database of all html pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Do not create HTML error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Links to non-localised external pages will produce error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	No error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Size limit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Max size of any HTML file (B)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Force old HTTP/1.0 requests (no 1.1)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Schedule the mirroring operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Can not get remote connection settings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Check program updates...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	&Browse sites...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	User-defined structure	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	New project name:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Existing project name:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Select user-defined structure?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Do you really want to use a user-defined structure?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Add this URL?\r\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	You can now close this window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Nederlands	Server terminated	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	request	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Parsing HTML file..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Parsing HTML file (testing links)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Maximum link scanning depth	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Preferences and mirror options:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Try to ferret out all links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Mirror site	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	&Browse sites...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Norsk	Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Add this rule	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	All links will match	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Add inclusion filter	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Close the log file window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Warning/Errors log file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Unable to initialize the OLE system	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Connecting to provider	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	A problem occurred during the mirroring operation\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Click to continue	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	WinHTTrack preferences (*.opt)|*.opt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Do you really want to change the project name/path?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Filters (refuse/accept links) :	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Minimize to System Tray	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	In progress:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Download HTML files first (faster)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Select parsing direction	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Select global parsing direction	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Minimum admissible transfer rate	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Make a pause after downloading this amount of bytes	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Maximum connections/seconds (avoid server overload)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Back to starting page	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Use old HTTP/1.0 requests (limits engine power!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Write external links without login/password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Travel mode	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Hide query strings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	No saved password for this connection!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Freeze Window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Open Source offline browser	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Website Copier/Offline Browser. Copy remote websites to your computer. Free.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Next	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Warning	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Thank you	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	You can now close this window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	Server terminated	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Polski	A fatal error has occurred during this mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Use a cache for updates and retries	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Max simultaneous connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Use a cache for updates	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Log, Index, Cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues	normal\nextended\ndebug	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	String	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Matching links will be included:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Click to quit WinHTTrack Website Copier	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Parsing HTML file (testing links)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Do you really want to quit WinHTTrack Website Copier?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	- Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Stop WinHTTrack?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Create a word database of all html pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Maximum number of links that can be tested (not saved!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Browser identity	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Follow local robots rules on sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Use a cache for updates	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Minimum transfer rate (B/s)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Hide query strings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Schedule the mirroring operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	No saved password for this connection!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	About WinHTTrack...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Copy/Paste the temporary proxy parameters here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Too manu URLs, cannot handle so many links!!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	normal\nextended\ndebug	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Open Source offline browser	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Portugues-Brasil	Click on this notification to restart the interrupted mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Please enter one or several keyword(s) for the rule	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	scanning	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	[%d seconds] to go before start of operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	A problem occurred during the mirroring operation\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Click to add a URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Do you really want to change the project name/path?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Reset all default options?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Create a Start Page	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Maximum size for any single HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Follow local robots rules on sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Pause after downloading..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Browser ID	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Can not get remote connection settings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Disconnect when finished	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Save default options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Please drag only one folder at a time	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Romanian	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	File timeout	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Maximum number of retries on non-fatal errors	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Flow control	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Log, Index, Cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Do not use remote access connection	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Type/MIME associations	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Russian	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Add Scan Rule	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	No 'index.html' file in %s!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Browse Mirrored Website	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Unable to initialize the OLE system	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Loading cache in progress..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Do you really want to quit WinHTTrack Website Copier?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Click to add a URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Click to skip a link or stop parsing	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Try to ferret out all links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Set user-defined structure on disk	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Create a word database of all html pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Select parsing direction	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Make a pause after downloading this amount of bytes	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Maximum duration time for the mirroring operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Maximum mirroring depth from root address	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Use old HTTP/1.0 requests (limits engine power!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Use a cache for updates	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Do not purge old files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Store ALL files in cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Max connections / seconds	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Do not use remote access connection	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Save settings only, do not launch download now.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	On hold	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Ignore this link	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Mirror site	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Mirror domain	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	View file transfers	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Load default options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Save default options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Reset to default options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	About WinHTTrack...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Save &As...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Project name:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Please drag only one folder at a time	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Please drag only folders, not files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Please drag folders only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovak	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	OK	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Please enter one or several keyword(s) for the rule	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Add inclusion filter	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	View error and warning reports	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Warning/Errors log file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Unable to initialize the OLE system	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Receiving files..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Do you really want to quit WinHTTrack Website Copier?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Filters (refuse/accept links) :	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Pause Download?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Click to skip a link or stop parsing	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Try to ferret out all links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Minimum admissible transfer rate	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Maximum number of retries on non-fatal errors	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Maximum amount of bytes to retrieve from the Web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Make a pause after downloading this amount of bytes	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Comment to be placed in each HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Follow local robots rules on sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Write external links without login/password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Get non-HTML files related to a link, eg external .ZIP or pictures	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	TimeOut(s)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Do not purge old files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Check document type	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Do not connect to a provider (already connected)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Do not use remote access connection	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	On hold	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Connect to this provider	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Enter site login	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Unable to find Help files!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Never\nIf unknown (except /)\nIf unknown	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Cookies collected: %d. They are used when you press OK.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Slovenian	Ok	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Cancel	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Please enter one or several keyword(s) for the rule	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	No 'index.html' file in %s!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Close the log file window	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	WinHTTrack could not find any interrupted download file cache in the specified folder!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	receive	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Parsing HTML file..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Parsing HTML file (testing links)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	A problem occurred during the mirroring operation\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Do you really want to quit WinHTTrack Website Copier?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	- Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	- Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Define additional filtering rules	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Define proxy settings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Select Path	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Click to define options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	WinHTTrack preferences (*.opt)|*.opt||	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Define..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Minimize to System Tray	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Click to skip a link or stop parsing	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Try to ferret out all links	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Set user-defined structure on disk	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Minimum admissible transfer rate	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Maximum size for any single non-HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Comment to be placed in each HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Follow local robots rules on sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Write internal links without query string	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	DOS names (8+3)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Parse java files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Wizard query	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Pause transfer	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Save default options	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Load options...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Save options as...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	User-defined structure	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Enter site password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	This will send the desired link from your browser to WinHTTrack.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Never\nIf unknown (except /)\nIf unknown	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Svenska	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Use standard HTTP proxy as FTP proxy	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Get non-HTML files linked from a page, even on other sites	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Write external links without login/password	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Max size of any HTML file (B)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Max size of any non-HTML file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Transfer scheduled for: (hh/mm/ss)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Turkish	Proxy port:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	No 'index.html' file in %s!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Could not connect to provider	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	- Mirroring Mode -\n\nEnter address(es) in URL box	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Paths	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Preferences and mirror options:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Create a word database of all html pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Do not create HTML error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	File timeout	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Maximum number of retries on non-fatal errors	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Maximum number of links that can be tested (not saved!)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Rewrite links: internal / external	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Abandon host if too slow	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Store ALL files in cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Log, Index, Cache	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Do not use remote access connection	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Can not get remote connection settings	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Authentication (only if needed)	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Login	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Enter proxy login	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Enter URL address(es) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Unable to save parameters!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Select or modify your MIME type(s) here	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	normal\nextended\ndebug	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Ukrainian	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Action not yet implemented	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Matching links will be excluded:	claude-fable-5-2+claude-opus-5-6
+Uzbek	Matching links will be included:	claude-fable-5-2+claude-opus-5-6
+Uzbek	someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.	claude-fable-5-2+claude-opus-5-6
+Uzbek	www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)	claude-fable-5-2+claude-opus-5-6
+Uzbek	someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.	claude-fable-5-2+claude-opus-5-6
+Uzbek	www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)	claude-fable-5-2+claude-opus-5-6
+Uzbek	All links will match	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Info log file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Warning/Errors log file	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Pause - Toggle [Mirror]/[Pause download] to resume operation	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Finishing pending transfers - Select [Cancel] to stop now!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Waiting for scheduled time..	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	\nDuring:\n	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	\n\nTip: Click [View log file] to see warning or error messages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	- Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Click to continue	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Action:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Add a URL...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	In progress:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Test all links in pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Use a cache for updates and retries	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not update zero size or user-erased files	claude-fable-5-2+claude-opus-5-6
+Uzbek	Create a word database of all html pages	claude-fable-5-2+claude-opus-5-6
+Uzbek	Create error logging and report files	claude-fable-5-2+claude-opus-5-6
+Uzbek	Generate DOS 8-3 filenames ONLY	claude-fable-5-2+claude-opus-5-6
+Uzbek	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-6
+Uzbek	Select parsing direction	claude-fable-5-2+claude-opus-5-6
+Uzbek	Select global parsing direction	claude-fable-5-2+claude-opus-5-6
+Uzbek	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max simultaneous connections	claude-fable-5-2+claude-opus-5-6
+Uzbek	File timeout	claude-fable-5-2+claude-opus-5-6
+Uzbek	Cancel all links from host if timeout occurs	claude-fable-5-2+claude-opus-5-6
+Uzbek	Minimum admissible transfer rate	claude-fable-5-2+claude-opus-5-6
+Uzbek	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum number of retries on non-fatal errors	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum size for any single HTML file	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum size for any single non-HTML file	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum amount of bytes to retrieve from the Web	claude-fable-5-2+claude-opus-5-6
+Uzbek	Make a pause after downloading this amount of bytes	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum duration time for the mirroring operation	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum transfer rate	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum connections/seconds (avoid server overload)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum number of links that can be tested (not saved!)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Browser identity	claude-fable-5-2+claude-opus-5-6
+Uzbek	Comment to be placed in each HTML file	claude-fable-5-2+claude-opus-5-6
+Uzbek	Follow local robots rules on sites	claude-fable-5-2+claude-opus-5-6
+Uzbek	Links to non-localised external pages will produce error pages	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not erase obsolete files after update	claude-fable-5-2+claude-opus-5-6
+Uzbek	Accept cookies?	claude-fable-5-2+claude-opus-5-6
+Uzbek	Check document type when unknown?	claude-fable-5-2+claude-opus-5-6
+Uzbek	Parse java applets to retrieve included files that must be downloaded?	claude-fable-5-2+claude-opus-5-6
+Uzbek	Store all files in cache instead of HTML only	claude-fable-5-2+claude-opus-5-6
+Uzbek	Log file type (if generated)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum mirroring depth from root address	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Create a debugging file	claude-fable-5-2+claude-opus-5-6
+Uzbek	Use non-standard requests to get round some server bugs	claude-fable-5-2+claude-opus-5-6
+Uzbek	Use old HTTP/1.0 requests (limits engine power!)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Attempt to limit retransfers through several tricks (file size test..)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Write external links without login/password	claude-fable-5-2+claude-opus-5-6
+Uzbek	Write internal links without query string	claude-fable-5-2+claude-opus-5-6
+Uzbek	Get non-HTML files related to a link, eg external .ZIP or pictures	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Try to catch all URLs (even in unknown tags/code)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Get HTML files first!	claude-fable-5-2+claude-opus-5-6
+Uzbek	Structure type (how links are saved)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Use a cache for updates	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not re-download locally erased files	claude-fable-5-2+claude-opus-5-6
+Uzbek	No error pages	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	These options should be modified only exceptionally	claude-fable-5-2+claude-opus-5-6
+Uzbek	Flow control	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Minimum transfer rate (B/s)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Abandon host if too slow	claude-fable-5-2+claude-opus-5-6
+Uzbek	Use proxy for ftp transfers	claude-fable-5-2+claude-opus-5-6
+Uzbek	Persistent connections (Keep-Alive)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-6
+Uzbek	Retries	claude-fable-5-2+claude-opus-5-6
+Uzbek	Size limit	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max size of any HTML file (B)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max size of any non-HTML file	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max site size	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max time	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max transfer rate	claude-fable-5-2+claude-opus-5-6
+Uzbek	Follow robots.txt	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not purge old files	claude-fable-5-2+claude-opus-5-6
+Uzbek	Accept cookies	claude-fable-5-2+claude-opus-5-6
+Uzbek	Check document type	claude-fable-5-2+claude-opus-5-6
+Uzbek	Parse java files	claude-fable-5-2+claude-opus-5-6
+Uzbek	Store ALL files in cache	claude-fable-5-2+claude-opus-5-6
+Uzbek	Tolerant requests (for servers)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Update hack (limit re-transfers)	claude-fable-5-2+claude-opus-5-6
+Uzbek	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Force old HTTP/1.0 requests (no 1.1)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Max connections / seconds	claude-fable-5-2+claude-opus-5-6
+Uzbek	Maximum number of links	claude-fable-5-2+claude-opus-5-6
+Uzbek	Pause after downloading..	claude-fable-5-2+claude-opus-5-6
+Uzbek	Hide query strings	claude-fable-5-2+claude-opus-5-6
+Uzbek	Build	claude-fable-5-2+claude-opus-5-6
+Uzbek	Experts Only	claude-fable-5-2+claude-opus-5-6
+Uzbek	Flow Control	claude-fable-5-2+claude-opus-5-6
+Uzbek	Browser ID	claude-fable-5-2+claude-opus-5-6
+Uzbek	Spider	claude-fable-5-2+claude-opus-5-6
+Uzbek	Log, Index, Cache	claude-fable-5-2+claude-opus-5-6
+Uzbek	Proxy	claude-fable-5-2+claude-opus-5-6
+Uzbek	MIME Types	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not connect to a provider (already connected)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do not use remote access connection	claude-fable-5-2+claude-opus-5-6
+Uzbek	Schedule the mirroring operation	claude-fable-5-2+claude-opus-5-6
+Uzbek	No saved password for this connection!	claude-fable-5-2+claude-opus-5-6
+Uzbek	Can not get remote connection settings	claude-fable-5-2+claude-opus-5-6
+Uzbek	Select a connection provider	claude-fable-5-2+claude-opus-5-6
+Uzbek	Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.	claude-fable-5-2+claude-opus-5-6
+Uzbek	Save settings only, do not launch download now.	claude-fable-5-2+claude-opus-5-6
+Uzbek	On hold	claude-fable-5-2+claude-opus-5-6
+Uzbek	Transfer scheduled for: (hh/mm/ss)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Connect to provider (RAS)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Connect to this provider	claude-fable-5-2+claude-opus-5-6
+Uzbek	Disconnect when finished	claude-fable-5-2+claude-opus-5-6
+Uzbek	Disconnect modem on completion	claude-fable-5-2+claude-opus-5-6
+Uzbek	\r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec	claude-fable-5-2+claude-opus-5-6
+Uzbek	About WinHTTrack Website Copier	claude-fable-5-2+claude-opus-5-6
+Uzbek	Please visit our Web page	claude-fable-5-2+claude-opus-5-6
+Uzbek	Wizard query	claude-fable-5-2+claude-opus-5-6
+Uzbek	Link detected..	claude-fable-5-2+claude-opus-5-6
+Uzbek	Ignore this link	claude-fable-5-2+claude-opus-5-6
+Uzbek	Ignore directory	claude-fable-5-2+claude-opus-5-6
+Uzbek	Ignore domain	claude-fable-5-2+claude-opus-5-6
+Uzbek	Catch this page only	claude-fable-5-2+claude-opus-5-6
+Uzbek	Mirror site	claude-fable-5-2+claude-opus-5-6
+Uzbek	Mirror domain	claude-fable-5-2+claude-opus-5-6
+Uzbek	Ignore all	claude-fable-5-2+claude-opus-5-6
+Uzbek	Pause transfer	claude-fable-5-2+claude-opus-5-6
+Uzbek	Modify options	claude-fable-5-2+claude-opus-5-6
+Uzbek	View file transfers	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Check program updates...	claude-fable-5-2+claude-opus-5-6
+Uzbek	&Toolbar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	&Status Bar	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	S&plit	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Load default options	claude-fable-5-2+claude-opus-5-6
+Uzbek	Save default options	claude-fable-5-2+claude-opus-5-6
+Uzbek	Reset to default options	claude-fable-5-2+claude-opus-5-6
+Uzbek	Load options...	claude-fable-5-2+claude-opus-5-6
+Uzbek	Save options as...	claude-fable-5-2+claude-opus-5-6
+Uzbek	User-defined structure	claude-fable-5-2+claude-opus-5-6
+Uzbek	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Authentication (only if needed)	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter proxy address here	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter proxy port here	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter proxy login	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter proxy password	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter project name here	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter saving path here	claude-fable-5-2+claude-opus-5-6
+Uzbek	Select existing project to update	claude-fable-5-2+claude-opus-5-6
+Uzbek	Click here to select path	claude-fable-5-2+claude-opus-5-6
+Uzbek	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-6
+Uzbek	Type a new project name, \r\nor select existing project to update/resume	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Capture URL...	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter site login	claude-fable-5-2+claude-opus-5-6
+Uzbek	Enter site password	claude-fable-5-2+claude-opus-5-6
+Uzbek	Use this capture tool for links that can only be accessed through forms or javascript code	claude-fable-5-2+claude-opus-5-6
+Uzbek	Choose language according to preference	claude-fable-5-2+claude-opus-5-6
+Uzbek	Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.	claude-fable-5-2+claude-opus-5-6
+Uzbek	This will send the desired link from your browser to WinHTTrack.	claude-fable-5-2+claude-opus-5-6
+Uzbek	Unable to find Help files!	claude-fable-5-2+claude-opus-5-6
+Uzbek	Please drag only folders, not files	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Select user-defined structure?	claude-fable-5-2+claude-opus-5-6
+Uzbek	Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!	claude-fable-5-2+claude-opus-5-6
+Uzbek	Do you really want to use a user-defined structure?	claude-fable-5-2+claude-opus-5-6
+Uzbek	Too manu URLs, cannot handle so many links!!	claude-fable-5-2+claude-opus-5-6
+Uzbek	Type/MIME associations	claude-fable-5-2+claude-opus-5-6
+Uzbek	MIME identity:	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Select or modify your file type(s) here	claude-fable-5-2+claude-opus-5-6
+Uzbek	Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download	claude-fable-5-2+claude-opus-5-6
+Uzbek	File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS	claude-fable-5-2+claude-opus-5-6
+Uzbek	Show all\nHide debug\nHide infos\nHide debug and infos	claude-fable-5-2+claude-opus-5-6
+Uzbek	Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..	claude-fable-5-2+claude-opus-5-6
+Uzbek	Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first	claude-fable-5-2+claude-opus-5-6
+Uzbek	Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down	claude-fable-5-2+claude-opus-5-6
+Uzbek	Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web	claude-fable-5-2+claude-opus-5-6
+Uzbek	no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules	claude-fable-5-2+claude-opus-5-6
+Uzbek	Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6
+Uzbek	Warning	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
+Uzbek	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6

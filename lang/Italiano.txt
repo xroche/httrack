@@ -55,7 +55,7 @@ Aggiungi un filtro
 Criterion
 Scegli una regola
 String
-Inderisci una parola chiave
+Inserisci una parola chiave
 Add
 Aggiungi
 Scan Rules
@@ -67,7 +67,7 @@ Escludi i collegamenti
 Include link(s)
 Accetta i collegamenti
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Suggerimento: Se vuoi accettare tutti i file gif sulle pagine web, usa qualcosa come +www.pagina.com/*.gif \n((+*.gif accetterà/rifiuterà TUTTI i file gif su TUTTE le pagine)
+Suggerimento: Se vuoi accettare tutti i file gif sulle pagine web, usa qualcosa come +www.pagina.com/*.gif \n(+*.gif / -*.gif accetterà/rifiuterà TUTTI i file gif su TUTTE le pagine)
 Save prefs
 Salva impostazioni
 Matching links will be excluded:
@@ -95,7 +95,7 @@ www.someweb.com\r\nTroverà tutti i collegamenti come www.someweb.com/... (ma no
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 someweb\r\nTroverà tutti i collegamenti come www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nTroverà soltanto il collegamenti www.test.com/test/someweb.html. Nota che bisogna inserire sia l'indirizo (www.xxx.yyy), che il percorso (/test/someweb.html)
+www.test.com/test/someweb.html\r\nTroverà soltanto il collegamento www.test.com/test/someweb.html. Nota che bisogna inserire sia l'indirizzo (www.xxx.yyy), che il percorso (/test/someweb.html)
 All links will match
 Tutti i collegamenti verranno rifiutati/accettati
 Add exclusion filter
@@ -111,9 +111,9 @@ Salva impostazioni come valori di default
 Click to confirm
 Clicca per confermare
 No log files in %s!
-Non creare file di log in %s!
+Non ci sono file di log in %s!
 No 'index.html' file in %s!
-Non creare il file index.html in%s!
+Non c'è il file index.html in %s!
 Click to quit WinHTTrack Website Copier
 Clicca per uscire da WinHTTrack Website Copier
 View log files
@@ -151,7 +151,7 @@ File di log degli errori
 Unable to initialize the OLE system
 Impossibile inizializzare il sistema OLE
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-Non c'è cache nella cartella indicata\nWinHTTracknon ha trovato nessun mirror interrotto!
+Non c'è cache nella cartella indicata\nWinHTTrack non ha trovato nessun mirror interrotto!
 Could not connect to provider
 Impossibile stabilire la connessione con il provider
 receive
@@ -177,7 +177,7 @@ Caricamento della cache in corso...
 Parsing HTML file (testing links)..
 Analisi file HTML (test dei collegamenti)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pausa (seleziona [Mirror]/[Pausa] per continuare)
+Pausa (seleziona [Mirror]/[Pausa del trasferimento] per continuare)
 Finishing pending transfers - Select [Cancel] to stop now!
 Sto finendo i trasferimenti rimasti - Premi [Annulla] per terminare adesso!
 scanning
@@ -187,9 +187,9 @@ Attesa dell'orario specificato per iniziare
 Transferring data..
 Trasferimento dati..
 Connecting to provider
-Connesione al provider in corso
+Connessione al provider in corso
 [%d seconds] to go before start of operation
-Mirror in pausa [%d seconds]
+Mirror in pausa [%d secondi]
 Site mirroring in progress [%s, %s bytes]
 Mirror in corso [%s, %s bytes]
 Site mirroring finished!
@@ -197,17 +197,17 @@ Mirror del sito completato!
 A problem occurred during the mirroring operation\n
 C'è stato un problema durante il mirror\n
 \nDuring:\n
-Durante:\n
+\nDurante:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Verifica il log se necessario.\n\nClicca OK per uscire da WinHTTrack.\n\nGrazie per aver usato WinHTTrack!
+\nVerifica il log se necessario.\n\nClicca Esci per uscire da WinHTTrack.\n\nGrazie per aver usato WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Il mirror è finito.\nClicca OK per uscire da WinHTTrack.\nGuarda i file log per assicurarti che tutto è andato a buon fine.\n\nGrazie per aver usato WinHTTrack!
+Il mirror è finito.\nClicca Esci per uscire da WinHTTrack.\nGuarda i file log per assicurarti che tutto è andato a buon fine.\n\nGrazie per aver usato WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ERRORE NEL MIRROR! * *\r\nHTTrack ha stabilito che il mirror attuale è vuoto. Se questo è un aggiornamento, il mirror precedente è stato ripristinato.\r\nMotivo: la prima pagina(e) non è stata trovata oppure c'è stato un problema durante la connessione\r\n=> Assicurati che il sito esista ancora, e/o verificate le vostre impostazioni del proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Il mirror è stato interrotto prima della fine.\nI file già scaricati vengono conservati.\nSe necessario, guarda i file log.\n\nGrazie per aver usato WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\nSuggerimento: Clicca [Visualizza filr di log] per vedere i messaggi di avvertimento o di errore
+\n\nSuggerimento: Clicca [Visualizza i file di log] per vedere i messaggi di avvertimento o di errore
 Do you really want to quit WinHTTrack Website Copier?
 Vuoi veramente uscire da WinHTTrack?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -219,7 +219,7 @@ Vuoi veramente uscire da WinHTTrack?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Modo di test dei collegamenti -\n\nInserisci l'indirizzo(i) URL delle pagine contenenti i collegamenti nell'apposito spazio
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Modo di aggiornameto/continuazione del mirror -\n\nVerifica l'indirizzo(i) nell'apposito spazio, quindi clicca sul pulsante AVANTI e verifica i parametri.
+- Modo di aggiornamento/continuazione del mirror -\n\nVerifica l'indirizzo(i) nell'apposito spazio, quindi clicca sul pulsante AVANTI e verifica i parametri.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Continuazione di un mirror interrotto -\n\nVerifica l'indirizzo(i) nell'apposito spazio, quindi clicca sul pulsante AVANTI e verifica i parametri.
 Log files Path
@@ -227,7 +227,7 @@ Percorso dei file di log
 Path
 Percorso
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Modo di lista di mirror, inserisci l'indirizzo(i) delle pagine contenenti i collegamenti
+- Modo di lista di mirror -\n\nInserisci l'indirizzo(i) delle pagine contenenti i collegamenti
 New project / Import?
 Nuovo progetto / importare?
 Choose criterion
@@ -241,7 +241,7 @@ Definisci filtri aggiuntivi
 Proxy Name (if needed)
 Proxy se necessario
 Proxy Port
-Port del proxy
+Porta del proxy
 Define proxy settings
 Inserisci le impostazioni del proxy
 Use standard HTTP proxy as FTP proxy
@@ -269,7 +269,7 @@ Clicca per aggiungere un indirizzo URL
 Load URL(s) from text file
 Carica gli URL da un file di testo
 WinHTTrack preferences (*.opt)|*.opt||
-Impostazioni di Win HTTrack (*.opt)|*.opt||
+Impostazioni di WinHTTrack (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
 File di testo con gli indirizzi (*.txt)|*.txt||
 File not found!
@@ -363,7 +363,7 @@ Definisci la struttura del sito sul disco
 Use a cache for updates and retries
 Usa la cache per aggiornamenti e per riprovare
 Do not update zero size or user-erased files
-Non scaricare nuovamente i file presenti localmente con dimensione nulla oppure cancellati dal utente
+Non scaricare nuovamente i file presenti localmente con dimensione nulla oppure cancellati dall'utente
 Create a Start Page
 Crea la pagina iniziale
 Create a word database of all html pages
@@ -391,17 +391,17 @@ Numero massimo di connessioni
 File timeout
 Massimo tempo d'attesa per un file
 Cancel all links from host if timeout occurs
-Annulla tutti i collegamenti dal host se c'è timeout
+Annulla tutti i collegamenti dall'host se c'è timeout
 Minimum admissible transfer rate
 Minimo transfer rate ammesso
 Cancel all links from host if too slow
-Annulla tutti i collegamenti dal host se è troppo lento
+Annulla tutti i collegamenti dall'host se è troppo lento
 Maximum number of retries on non-fatal errors
 Massimo numero di tentativi nel caso di un errore non fatale
 Maximum size for any single HTML file
 Massima dimensione per una pagina HTML
 Maximum size for any single non-HTML file
-La dimensione massima per un file
+La dimensione massima per un file non HTML
 Maximum amount of bytes to retrieve from the Web
 Massima dimensione del mirror
 Make a pause after downloading this amount of bytes
@@ -447,7 +447,7 @@ Analizzare gli applet java per ritrovare i file contenuti in essi?
 Store all files in cache instead of HTML only
 Tieni tutti i file nella cache, invece dei soli file HTML
 Log file type (if generated)
-Tieni il tipo di file nel log se generato
+Tipo di file di log (se generato)
 Maximum mirroring depth from root address
 Massima profondità del mirror dai primi indirizzi
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
@@ -459,7 +459,7 @@ Cerca di evitare alcuni bug dei server usando richieste non standard
 Use old HTTP/1.0 requests (limits engine power!)
 Usa richieste HTTP/1.0, limita le capacità del motore!
 Attempt to limit retransfers through several tricks (file size test..)
-Tentativo di limitare il numero di ripetizioni dei trasferimenti, usando alcuni truchi (test della dimensione del file..)
+Tentativo di limitare il numero di ripetizioni dei trasferimenti, usando alcuni trucchi (test della dimensione del file..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Tentativo di limitare il numero di link, saltando URL simili (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
@@ -527,7 +527,7 @@ Rimuovi l'host in caso di timeout
 Minimum transfer rate (B/s)
 Transfer rate minimo (B/s)
 Abandon host if too slow
-Abbandona il host se è troppo lento
+Abbandona l'host se è troppo lento
 Configure
 Configurazione
 Use proxy for ftp transfers
@@ -567,9 +567,9 @@ Verifica il tipo di file
 Parse java files
 Analizza i file java
 Store ALL files in cache
-Memoriza tutti i file nella cache
+Memorizza tutti i file nella cache
 Tolerant requests (for servers)
-Richieste toleranti (per i server)
+Richieste tolleranti (per i server)
 Update hack (limit re-transfers)
 Aggiorna hack (limita i ritrasferimenti)
 URL hacks (join similar URLs)
@@ -631,7 +631,7 @@ Seleziona il provider a cui connettersi
 Start
 Inizio
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Puoi iniziare il mirror premendo il pulsante FINISH o definire altre opzioni per la connessione
+Puoi iniziare il mirror premendo il pulsante FINE o definire altre opzioni per la connessione
 Save settings only, do not launch download now.
 Salva solo le impostazioni, non iniziare il download adesso.
 On hold
@@ -711,9 +711,9 @@ Verifica gli aggiornamenti del programma...
 &Toolbar
 Toolbar
 &Status Bar
-Barra di stato
+Barra di &stato
 S&plit
-Dividi
+&Dividi
 File
 File
 Preferences
@@ -759,7 +759,7 @@ Salva &come...
 User-defined structure
 Struttura definita dall'utente
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tNome del file senza il tipo (es.: immagine)\n%N\tNome del file, incluso il tipo (es.: immagine)\n%t\tTipo del file (es.: gif)\n%p\tPercorso [senza fine /] (es.: /immagini)\n%h\tIl nome del host (es.: www.someweb.com)\n%M\tMD5 dell'URL (128 bit, 32 byte ascii)\n%Q\tMD5 della query string (128 bit, 32 byte ascii)\n%q\tMD5 breve della query string (16 bit, 4 byte ascii)\n\n%s?\tVersione corta per il DOS (es.: %sN)
+%n\tNome del file senza il tipo (es.: immagine)\r\n%N\tNome del file, incluso il tipo (es.: immagine.gif)\r\n%t\tTipo del file (es.: gif)\r\n%p\tPercorso [senza fine /] (es.: /immagini)\r\n%h\tIl nome dell'host (es.: www.someweb.com)\r\n%M\tMD5 dell'URL (128 bit, 32 byte ascii)\r\n%Q\tMD5 della query string (128 bit, 32 byte ascii)\r\n%q\tMD5 breve della query string (16 bit, 4 byte ascii)\r\n\r\n%s?\tVersione corta per il DOS (es.: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Esempio:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -767,7 +767,7 @@ Preferenze del proxy
 Proxy address:
 Indirizzo del proxy
 Proxy port:
-Port del proxy
+Porta del proxy
 Authentication (only if needed)
 Autenticazione (solo se necessaria)
 Login
@@ -777,7 +777,7 @@ Password
 Enter proxy address here
 Inserisci qui il nuovo indirizzo del proxy
 Enter proxy port here
-Inserisci qui il port del proxy
+Inserisci qui la porta del proxy
 Enter proxy login
 Inserisci il login del proxy
 Enter proxy password
@@ -821,7 +821,7 @@ Login
 Password
 Password
 Forms or complex links:
-Formule o collegamenti complessi
+Form o collegamenti complessi
 Capture URL...
 Preleva l'URL
 Enter URL address(es) here
@@ -831,15 +831,15 @@ Inserisci il login del sito
 Enter site password
 Inserisci la password del sito
 Use this capture tool for links that can only be accessed through forms or javascript code
-Usa questo tool per prelevare i collegamenti ai quali si può accedere solo tramite formule o collegamenti javascript
+Usa questo tool per prelevare i collegamenti ai quali si può accedere solo tramite form o collegamenti javascript
 Choose language according to preference
 Seleziona la lingua
 Catch URL!
 Preleva l'URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Temporaneamente inserisci le seguenti impostazioni per il proxy (copia/incolla l'indirizzo e il port del proxy).\nQuindi, nella tua pagina del browser clicca sul pulsante ok della form, oppure clicca sul collegamento specifico che vuoi prelevare.
+Temporaneamente inserisci le seguenti impostazioni per il proxy (copia/incolla l'indirizzo e la porta del proxy).\nQuindi, nella tua pagina del browser clicca sul pulsante ok della form, oppure clicca sul collegamento specifico che vuoi prelevare.
 This will send the desired link from your browser to WinHTTrack.
-Questo preleverà il coolegamento desiderato dal tuo browser a HTTrack.
+Questo preleverà il collegamento desiderato dal tuo browser a HTTrack.
 ABORT
 ANNULLA
 Copy/Paste the temporary proxy parameters here
@@ -893,7 +893,7 @@ Congela la finestra
 More information:
 Più informazioni:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Benvenuti nel WinHTTrack Website Copier!\n\nClicca sul pulsante NEXT per iniziare o continuare un progetto
+Benvenuti nel WinHTTrack Website Copier!\n\nClicca sul pulsante SUCCESSIVO per iniziare o continuare un progetto
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Tipi di file con l'estensione:\nNomi di file contenenti:\nQuesto nome di file:\nNomi di cartella contenenti:\nQuesto nome cartella:\nCollegamenti in questo dominio:\nCollegamenti nei domini contenenti:\nCollegamenti da questo host:\nCollegamenti contenenti:\nQuesto collegamento:\nTUTTI I COLLEGAMENTI
 Show all\nHide debug\nHide infos\nHide debug and infos
@@ -915,7 +915,7 @@ normale\navanzato\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Scarica il sito(i) web\nScarica il sito(i) (con richieste)\nScarica file separati\nScarica tutti i siti nelle pagine (mirror multiplo)\nVerifica i collegamenti nelle pagine (test dei bookmark)\n* Continua un download interrotto\n* Aggiorna un download esistente
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-URL Relativo / URL Assoluto (default)\nURL Assoluto / URL Assoluto\nURL Assoluto / URL Assoluto\nURL Originale / URL Originale
+URL Relativo / URL Assoluto (default)\nURL Assoluto / URL Assoluto\nURI Assoluto / URL Assoluto\nURL Originale / URL Originale
 Open Source offline browser
 Browser offline open source
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -933,7 +933,7 @@ URL
 Warning
 Attenzione
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Il tuo browser non supporta javascript. Per un risultato migliiore usa un browser con supporto javascript
+Il tuo browser non supporta javascript. Per un risultato migliore usa un browser con supporto javascript
 Thank you
 Grazie
 You can now close this window

@@ -61,7 +61,7 @@ Toevoegen
 Scan Rules
 Filter
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Je kunt verschillende URLs of links door gebruik van jokers uitsluiten of aanvaarden\nJe kunt ofwel een spatie tussen de filters gebruiken\n\nVoorbeeld: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Je kunt verschillende URLs of links door gebruik van jokers uitsluiten of aanvaarden\nJe kunt een spatie tussen de filters gebruiken\n\nVoorbeeld: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Links uitsluiten:
 Include link(s)
@@ -85,7 +85,7 @@ bigfile.mov\r\nZal het bestand 'bigfile.mov' vinden, maar niet 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi\r\nZal links vinden met directories die 'cgi' bevatten, zoals /cgi-bin/somecgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
-cgi-bin\r\nZal links vinden met directory naam 'cgi-bin' (maar niet bevoorbeeld: cgi-bin-2)
+cgi-bin\r\nZal links vinden met directory naam 'cgi-bin' (maar niet bijvoorbeeld: cgi-bin-2)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nZal alle links vinden zoals www.someweb.com, private.someweb.com etc.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
@@ -95,7 +95,7 @@ www.someweb.com\r\nZal alle links vinden zoals www.someweb.com/... (maar geen li
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 someweb\r\nZal alle links vinden zoals www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nZal enkel de link www.test.com/test/someweb.html vinden. Merk op dat je zowel het adres (www.xxx.yyy) alsook de pad (/test/someweb.html)
+www.test.com/test/someweb.html\r\nZal enkel de link www.test.com/test/someweb.html vinden. Merk op dat je zowel het adres (www.xxx.yyy) alsook het pad (/test/someweb.html) moet ingeven
 All links will match
 Alle links zullen uitgesloten/aanvaard worden
 Add exclusion filter
@@ -151,9 +151,9 @@ Waarschuwingen/Fouten-protocolbestand
 Unable to initialize the OLE system
 Onmogelijk het OLE systeem te initialiseren
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-Er geen cache in de aangegeven directory\nWinHTTrack kan geen afgebroken spiegelingen vinden!
+Er is geen cache in de aangegeven directory\nWinHTTrack kan geen afgebroken spiegelingen vinden!
 Could not connect to provider
-Geen verbindung met de provider
+Geen verbinding met de provider
 receive
 ontvangen
 request
@@ -179,7 +179,7 @@ Doorlopen van het HTML bestand (test links)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Gepauzeerd (Kies [Spiegeling]/[Pauzeer transfer] om verder te gaan)
 Finishing pending transfers - Select [Cancel] to stop now!
-Beëindig lopende transfers - Kies [Cancel] om direkt te stoppen!
+Beëindig lopende transfers - Kies [Annuleren] om direkt te stoppen!
 scanning
 scannen
 Waiting for scheduled time..
@@ -197,37 +197,37 @@ Spiegeling beëindigd!
 A problem occurred during the mirroring operation\n
 Een probleem is opgetreden tijdens de spiegeling\n
 \nDuring:\n
-\r\n\nTijdens:\n\r\n
+\nTijdens:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Indien noodzakelijk, zie in het protocolbestand.\n\nKlik OK om WinHTTrack Website Copier te beëindigen.\n\nAlvast bedankt voor het gebruik van WinHTTrack!
+\nIndien noodzakelijk, zie in het protocolbestand.\n\nKlik Beëindigen om WinHTTrack Website Copier te beëindigen.\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-De spiegeling is uitgevoerd.\nKlik OK om WinHTTrack te beëindigen.\nIndien nodig, zie protocolbestand(en) om zeker te gaan dat alles OK is\n\nAlvast bedankt voor het gebruik van WinHTTrack!
+De spiegeling is uitgevoerd.\nKlik Beëindigen om WinHTTrack te beëindigen.\nIndien nodig, zie protocolbestand(en) om zeker te gaan dat alles OK is\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * FOUT MET DE SPIEGELING * *\r\nHTTrack heeft vastgesteld dat de aktuele spiegeling leeg is. Indien het een update was, is de vorige copie terug actueel.\r\nReden: de eerste pagina(s) konden ofwel niet gevonden worden, of er was een probleem met de connectie.\r\n=> Verzeker je ervan, dat de website nog steeds bestaat en/of je proxy settings correct zijn! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 De spiegeling is voor het einde gestopt.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig protocolbestand(en).\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-:\r\n\n\nTip: Klik [Toon protocolbestand] voor de fouten en mededelingen\r\n
+\n\nTip: Klik [Toon protocolbestanden] voor de fouten en mededelingen
 Do you really want to quit WinHTTrack Website Copier?
 Wil je werkelijk WinHTTrack Website Copier beëindigen?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Spiegelmodus -\n\nVul de adressen in het URL venster in
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
-- Spielgelmodus met navraag -\n\nVul de adressen in het URL venster in
+- Spiegelmodus met navraag -\n\nVul de adressen in het URL venster in
 - File Download Mode -\n\nEnter file address(es) in URL box
 - Haal-bestand-modus -\n\nVul de adressen in het URL venster in
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
-- Test-links-modus -\n\nVul de adressen van de paginas met links in het URL venster in
+- Test-links-modus -\n\nVul de adressen van de pagina's met links in het URL venster in
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Herzien/voortzetten van de spiegelmodus -\n\nKontroleer de adressen in het URL venster. Daarna klik 'VERDER' en konrtrolleer de parameters.
+- Herzien/voortzetten van de spiegelmodus -\n\nKontroleer de adressen in het URL venster. Daarna klik 'VERDER' en kontroleer de parameters.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Voortzetten van de spiegelmodus -\n\nKontroleer de adressen in het URL venster. Daarna klik 'VERDER' en konrtrolleer de parameters.
+- Voortzetten van de spiegelmodus -\n\nKontroleer de adressen in het URL venster. Daarna klik 'VERDER' en kontroleer de parameters.
 Log files Path
 Protocoldirectory
 Path
 Pad
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Spiegellijst-modus, vul de adressen van de paginas met links om te spiegelen in het URL venster in
+- Spiegellijst-modus -\n\nVul de adressen van de pagina's met links om te spiegelen in het URL venster in
 New project / Import?
 Nieuw project / import?
 Choose criterion
@@ -237,13 +237,13 @@ Maximale linkdiepte om te scannen
 Enter address(es) here
 Vul hier de adressen in
 Define additional filtering rules
-Definiëer bijkomende filters
+Definieer bijkomende filters
 Proxy Name (if needed)
 Proxy indien nodig
 Proxy Port
 Proxy poort
 Define proxy settings
-Definiëer proxy instellingen
+Definieer proxy instellingen
 Use standard HTTP proxy as FTP proxy
 Gebruik de standaard HTTP proxy voor FTP proxy
 Path
@@ -263,9 +263,9 @@ Schrijf voorkeur weg als standaard waarden.
 Click to continue
 Klik om verder te gaan
 Click to define options
-Klik om instellingen te definiëeren.
+Klik om instellingen te definiëren.
 Click to add a URL
-Klik om een URL toetevoegen
+Klik om een URL toe te voegen
 Load URL(s) from text file
 Lees URL(s) vanaf een tekstbestand
 WinHTTrack preferences (*.opt)|*.opt||
@@ -275,7 +275,7 @@ Tekstbestand met de lijst van adressen (*.txt)|*.txt||
 File not found!
 Bestand niet gevonden!
 Do you really want to change the project name/path?
-Will je werkelijk de projectnaam/pad veranderen?
+Wil je werkelijk de projectnaam/pad veranderen?
 Load user-default options?
 Standaard instellingen van de gebruiker laden?
 Save user-default options?
@@ -351,7 +351,7 @@ Bezig:
 Get non-HTML files linked from a page, even on other sites
 Haal bestanden ook uit externe links
 Test all links in pages
-Test alle links in de paginas
+Test alle links in de pagina's
 Try to ferret out all links
 Probeer alle links te vinden
 Download HTML files first (faster)
@@ -359,7 +359,7 @@ Eerst HTML-bestanden downloaden (sneller)
 Choose local site structure
 Kies een struktuur voor de lokale bestanden
 Set user-defined structure on disk
-Definiëer de struktuur van een site op disk
+Definieer de struktuur van een site op disk
 Use a cache for updates and retries
 Gebruik een cache voor updates en herhalingen
 Do not update zero size or user-erased files
@@ -367,7 +367,7 @@ Geen bestanden herladen indien deze nul bytes groot of door de gebruiker gewist 
 Create a Start Page
 Startpagina aanmaken
 Create a word database of all html pages
-Kreëer een woorden-gegevensbank van alle HTML paginas
+Kreëer een woorden-gegevensbank van alle HTML pagina's
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Maak een volledig RFC822 mailarchief (MHT/EML) van de spiegeling
 Create error logging and report files
@@ -377,7 +377,7 @@ Genereer enkel 8+3 bestandsnamen
 Generate ISO9660 filenames ONLY for CDROM medias
 Genereer ISO9660 bestandsnamen ENKEL voor CDROMs
 Do not create HTML error pages
-Schrijf geen html foutenpaginas
+Schrijf geen html foutenpagina's
 Select file types to be saved to disk
 Kies de bestandtypes om weg te schrijven
 Select parsing direction
@@ -385,7 +385,7 @@ Kies de doorlooprichting van de spiegeling
 Select global parsing direction
 Kies de globale doorlooprichting in de site
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Instellingen voor het herschrijven van URLs voor interne (gedownloaded) en externe (niet gedownloaded) links
+Instellingen voor het herschrijven van URLs voor interne (gedownload) en externe (niet gedownload) links
 Max simultaneous connections
 Maximum aantal connecties
 File timeout
@@ -395,7 +395,7 @@ Annuleer alle links van een host bij een timeout
 Minimum admissible transfer rate
 Minimale transfer snelheid
 Cancel all links from host if too slow
-Annuleer alle links van een te langsame host
+Annuleer alle links van een te langzame host
 Maximum number of retries on non-fatal errors
 Maximum aantal herhalingen indien een niet fatale fout gebeurt
 Maximum size for any single HTML file
@@ -435,7 +435,7 @@ Klik om veranderingen te annuleren
 Follow local robots rules on sites
 Volg de lokale robotregels van de site
 Links to non-localised external pages will produce error pages
-Externe paginas (niet opgenomen) linken naar foutenpaginas
+Externe pagina's (niet opgenomen) linken naar foutenpagina's
 Do not erase obsolete files after update
 Geen oude bestanden wissen na update
 Accept cookies?
@@ -455,7 +455,7 @@ Maximum spiegelingdiepte voor externe/verboden adressen (0 is geen [default])
 Create a debugging file
 Debug bestand aanmaken
 Use non-standard requests to get round some server bugs
-Probeer somige server bugs te vermijden door gebruik van niet gestandaardiseerde aanvragen
+Probeer sommige server bugs te vermijden door gebruik van niet gestandaardiseerde aanvragen
 Use old HTTP/1.0 requests (limits engine power!)
 Gebruik de oude HTTP/1.0 aanvragen (beperkt de zoekfunctie)
 Attempt to limit retransfers through several tricks (file size test..)
@@ -493,7 +493,7 @@ DOS namen (8+3)
 ISO9660 names (CDROM)
 ISO9660 namen (CDROM)
 No error pages
-Geen fouten paginas
+Geen fouten pagina's
 Primary Scan Rule
 Hoofdfilter
 Travel mode
@@ -537,13 +537,13 @@ Timeout(s)
 Persistent connections (Keep-Alive)
 Aanhoudende verbindingen (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-Verbindingstijd en nakijktijd verminderen door konstante verbindung met de server
+Verbindingstijd en nakijktijd verminderen door konstante verbinding met de server
 Retries
 Herhalingen
 Size limit
-Berperking in grootte
+Beperking in grootte
 Max size of any HTML file (B)
-Maimale HTML grootte
+Maximale HTML grootte
 Max size of any non-HTML file
 Andere maximale grootte
 Max site size
@@ -565,7 +565,7 @@ Cookies aanvaarden
 Check document type
 Kontroleer document type
 Parse java files
-Analiseren van JAVA bestanden
+Analyseren van JAVA bestanden
 Store ALL files in cache
 Alle bestanden in cache wegschrijven
 Tolerant requests (for servers)
@@ -575,7 +575,7 @@ Update hack (limiteert de re-transfers)
 URL hacks (join similar URLs)
 URL-hacks (vergelijkbare URLs samenvoegen)
 Force old HTTP/1.0 requests (no 1.1)
-Gebruik oude HTTP/1.0 verzoeken (geen 1.0)
+Gebruik oude HTTP/1.0 verzoeken (geen 1.1)
 Max connections / seconds
 Max verbindingen / seconden
 Maximum number of links
@@ -615,7 +615,7 @@ Geen verbinding met een provider (reeds verbonden)
 Do not use remote access connection
 Geen gebruik van een remote verbinding
 Schedule the mirroring operation
-Programeer de spiegeling
+Programmeer de spiegeling
 Quit WinHTTrack Website Copier
 Beeindige WinHTTrack Website Copier
 Back to starting page
@@ -625,13 +625,13 @@ Klik om te starten!
 No saved password for this connection!
 Geen weggeschreven wachtwoord voor deze verbinding
 Can not get remote connection settings
-Krijg geen instelling van der remote verbinding
+Krijg geen instelling van de remote verbinding
 Select a connection provider
 Kies hier een provider voor de verbinding
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Je kan de spiegeling starten, als je de FINISH knop klikt of definiëer meer instellingen voor de verbinding
+Je kan de spiegeling starten, als je de VOLTOOIEN knop klikt\nof definieer meer instellingen voor de verbinding
 Save settings only, do not launch download now.
 Enkel de instellingen wegschrijven, download nu niet lanceren
 On hold
@@ -707,13 +707,13 @@ Verstoppen
 About WinHTTrack Website Copier
 Over WinHTTrack Website Copier
 Check program updates...
-Verifiëer programma updates...
+Verifieer programma updates...
 &Toolbar
-Toolmenu
+&Toolmenu
 &Status Bar
-Statusmenu
+&Statusmenu
 S&plit
-Verdeel
+&Verdeel
 File
 Bestand
 Preferences
@@ -755,9 +755,9 @@ Wegschrijven &als...
 &Delete...
 &Wissen
 &Browse sites...
-We&bpaginas aantonen...
+We&bpagina's aantonen...
 User-defined structure
-Struktuur door de gebruiker gedefiniëerd
+Struktuur door de gebruiker gedefinieerd
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
 %n\tNaam van het bestand zonder extensie (bv: image)\r\n%N\tNaam van het bestand met extensie (bv: image.gif)\r\n%t\tBestandstype (bv: gif)\r\n%p\tPath [zonder / op het einde] (bv: /someimages)\r\n%h\tHost naam (ex: www.someweb.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tkorte naam versie (ex: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
@@ -795,9 +795,9 @@ Kies of maak een categorienaam om je spiegelingen in categorieën te ordenen
 HTTrack Project Wizard...
 HTTrack project wizard
 New project name:
-Nieuw projectnaam:
+Nieuwe projectnaam:
 Existing project name:
-Bestaand projectnaam:
+Bestaande projectnaam:
 Project name:
 Projectnaam:
 Base path:
@@ -807,7 +807,7 @@ Projectcategorie:
 C:\\My Web Sites
 C:\\Mijn Web paginas
 Type a new project name, \r\nor select existing project to update/resume
-Geef een nieuw projectnaam, \r\nof kies een bestaand project voor update/voortzetting\r\n
+Geef een nieuwe projectnaam, \r\nof kies een bestaand project voor update/voortzetting\r\n
 New project
 Nieuw project
 Insert URL
@@ -849,7 +849,7 @@ Annuleren
 Unable to find Help files!
 Hulpbestanden kunnen niet gevonden worden!
 Unable to save parameters!
-Onmogelijk de parameterers weg te schrijven!
+Onmogelijk de parameters weg te schrijven!
 Please drag only one folder at a time
 Enkel 1 directory toevoegen
 Please drag only folders, not files
@@ -857,11 +857,11 @@ Enkel een directory toe te voegen, geen bestanden
 Please drag folders only
 Enkel een directory toe te voegen
 Select user-defined structure?
-Gebruikersdefiniëeerde struktuur kiezen?
+Gebruikersgedefinieerde struktuur kiezen?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Verzeker je ervan, dat de gebruikersdefiniëeerde struktuur correct is.\nIndien niet, zullen de bestandsnamen verkeerd zijn.\r\n
+Verzeker je ervan, dat de gebruikersgedefinieerde struktuur correct is.\nIndien niet, zullen de bestandsnamen verkeerd zijn.\r\n
 Do you really want to use a user-defined structure?
-Wil je werkelijk de gebruikersdefiniëerde struktuur kiezen?
+Wil je werkelijk de gebruikersgedefinieerde struktuur kiezen?
 Too manu URLs, cannot handle so many links!!
 Veel te veel URLs, onmogelijk zoveel links te behandelen!!
 Not enough memory, fatal internal error..
@@ -869,9 +869,9 @@ Niet genoeg geheugen, fatale interne fout...
 Unknown operation!
 Onbekende operatie!
 Add this URL?\r\n
-Deze URL toevoegen?\r
+Deze URL toevoegen?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
-Waarschuwing: hoofd proces antwoord niet, kann geen URLs toevoegen
+Waarschuwing: hoofd proces antwoordt niet, kan geen URLs toevoegen
 Type/MIME associations
 Associaties type/MIME
 File types:
@@ -893,19 +893,19 @@ Venster invriezen
 More information:
 Bijkomende informaties
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Welkom bij WinHTTrack Website Copier!\n\nGelieve NEXT te klikken om\n\n- een nieuw project te starten\n\n- of vervoledig een gedeeltelijke download
+Welkom bij WinHTTrack Website Copier!\n\nGelieve VOLGENDE te klikken om\n\n- een nieuw project te starten\n- of vervolledig een gedeeltelijke download
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Bestandsnamen met extentie:\nBestandsnamen bevattend:\nDit bestandsnaam:\nDirectory-namen bevattend:\nDeze directory:\nLinks op dit domein:\nLinks op domein:\nLinks van deze host:\nLinks bevattend:\nDeze link:\nALLE LINKS
+Bestandsnamen met extensie:\nBestandsnamen bevattend:\nDeze bestandsnaam:\nDirectory-namen bevattend:\nDeze directory:\nLinks op dit domein:\nLinks op domeinen bevattend:\nLinks van deze host:\nLinks bevattend:\nDeze link:\nALLE LINKS
 Show all\nHide debug\nHide infos\nHide debug and infos
 Toon alles\nVerstop debug\nverstop informaties\nVerstop debug en informaties
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Site-struktuur (default)\nHtml in web/,     images/andere bestanden in web/images/\nHtml in web/html,   images/andere in web/images\nHtml in web/,    images/other in web/\nHtml in web/,    images/other in web/xxx, waarbij xxx de extentie is\nHtml in web/html,    images/andere in web/xxx\nSite-struktuur, zonder www.domain.xxx/\nHtml in site_name/, images/andere files in site_name/images/\nHtml in site_name/html, images/andere in site_name/images\nHtml in site_name/, images/andere in site_name/\nHtml in site_name/, images/andere in site_name/xxx\nHtml in site_name/html, images/andere in site_name/xxx\nAlle bestenden in web/, met toevallige namen\nAlle bestanden in site_name/, met toevallige namen\nGebruikers-gedefiniëerde struktuur...
+Site-struktuur (default)\nHtml in web/,     images/andere bestanden in web/images/\nHtml in web/html,   images/andere in web/images\nHtml in web/,    images/andere in web/\nHtml in web/,    images/andere in web/xxx, waarbij xxx de extensie is\nHtml in web/html,    images/andere in web/xxx\nSite-struktuur, zonder www.domain.xxx/\nHtml in site_name/, images/andere files in site_name/images/\nHtml in site_name/html, images/andere in site_name/images\nHtml in site_name/, images/andere in site_name/\nHtml in site_name/, images/andere in site_name/xxx\nHtml in site_name/html, images/andere in site_name/xxx\nAlle bestanden in web/, met toevallige namen\nAlle bestanden in site_name/, met toevallige namen\nGebruikers-gedefinieerde struktuur...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Enkel scannen\nHtml-bestanden wegschrijven\nNiet-Html-bestanden wegschrijven\nAlle bestanden wegschrijven (default)\nEerst Html-bestanden wegschrijven
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-In dezelfde directory blijven\nKan dieper gaan (default)\nCan omhoog gaan\nKan zowel dieper als omhoog gaan
+In dezelfde directory blijven\nKan dieper gaan (default)\nKan omhoog gaan\nKan zowel dieper als omhoog gaan
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Op hetzelfde adres blijven (default)\nOp dezelfde domain blijven\nOp dezelfde top level domain blijven\nNaar overal in de web gaan
+Op hetzelfde adres blijven (default)\nOp dezelfde domain blijven\nOp dezelfde top level domain blijven\nNaar overal in het web gaan
 Never\nIf unknown (except /)\nIf unknown
 Nooit\nIndien onbekend (uitgezonderd /)\nIndien onbekend
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
@@ -913,7 +913,7 @@ Geen robots.txt regels\nrobots.txt uitgezonderd wizard\nvolg robots.txt regels
 normal\nextended\ndebug
 normaal\nuitgebreid\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Download web site(s)\nDownload web site(s) + vragen\nHaal losse bestanden\nDownload alle sites in paginas (veelvuldige spiegeling)\nTest links in paginas (bookmark test)\n* onderbroken download verder doen\n* update bestaande download
+Download web site(s)\nDownload web site(s) + vragen\nHaal losse bestanden\nDownload alle sites in pagina's (veelvuldige spiegeling)\nTest links in pagina's (bookmark test)\n* onderbroken download verder doen\n* update bestaande download
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relative URI / Absolute URL (default)\n Absolute URL / Absolute URL\nAbsolute URI / Absolute URL\nURL van oorsprong / URL van oorsprong
 Open Source offline browser
@@ -933,13 +933,13 @@ URL's
 Warning
 Opgelet
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Je browser support momenteel geen javascript. Voor betere resultaten, gelieve een browser met javascript mogelijkheid gebruiken.
+Je browser support momenteel geen javascript. Voor betere resultaten, gelieve een browser met javascript mogelijkheid te gebruiken.
 Thank you
 Dankjewel
 You can now close this window
-Je kunt dit verster nu sluiten
+Je kunt dit venster nu sluiten
 Server terminated
-Server beeindigd
+Server beëindigd
 A fatal error has occurred during this mirror
 Een fatale fout is opgetreden tijdens deze spiegeling
 View Documentation

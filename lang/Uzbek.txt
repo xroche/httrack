@@ -37,7 +37,7 @@ Ushbu loyiha o’chirilsinmi?
 Delete empty project %s?
 Bo’sh %s loyihasi o’chirilsinmi?
 Action not yet implemented
-Hozircha tadbiq etilmagan
+Hozircha tatbiq etilmagan
 Error deleting this project
 Loyihani o’chirishda xatolik
 Select a rule for the filter
@@ -61,7 +61,7 @@ Qo’shmoq
 Scan Rules
 Filtrlar
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Niqobdan foydalanib siz bir necha manzillarni bira yo’la mustasno/yoqishingiz mumkin\nFiltrlarni ajratish uchun vergul yoki probeldan foydalaning.\nMasalan: +*.zip -www.*.com,-www.*.edu/cgi-bin/*.cgi
+Niqobdan foydalanib siz bir necha manzillarni bira yo’la mustasno/yoqishingiz mumkin\nFiltrlarni ajratish uchun probeldan foydalaning.\nMasalan: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Mustasno qilmoq...
 Include link(s)
@@ -71,9 +71,9 @@ Maslahat: Agar hamma gif-fayllarni ko’chirib olmoqchi bo’lsangiz, unda +www.
 Save prefs
 Moslashtirishni saqlamoq
 Matching links will be excluded:
-Линки, удовлетворяющие этому условию будут исключены:
+Mos keladigan havolalar mustasno qilinadi:
 Matching links will be included:
-Линки, удовлетворяющие этому условию будут включены:
+Mos keladigan havolalar kiritiladi:
 Example:
 Masalan:
 gif\r\nWill match all GIF files
@@ -89,15 +89,15 @@ cgi-bin\r\n'cgi-bin' jildi tarkibidagi manzillarni tutib olmoq (lekin cgi-bin-2 
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nwww.someweb.com, private.someweb.com v. b. shunga o’xshash havolalarni tutib olmoq
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nОтловит адреса типа www.someweb.com, www.someweb.edu, private.someweb.otherweb.com и т.д.\r\n
+someweb\r\nNomida shu qism bor havolalarni topadi, masalan www.someweb.com, www.someweb.edu, private.someweb.otherweb.com va h.k.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
-www.someweb.com\r\nОтловит адреса, такие как www.someweb.com/... (но не такие, как private.someweb.com/..)
+www.someweb.com\r\n'www.someweb.com' ga to’liq mos keladigan havolalarni topadi (lekin private.someweb.com/.. kabi havolalarni emas)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nОтловит все линки такие, как www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html и т.п.
+someweb\r\nTarkibida shu qism bor har qanday havolani topadi, masalan www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html va h.k.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nОтловит только www.test.com/test/someweb.html. Заметим, что необходимо указать полный адрес ресурса - хост (www.xxx.yyy) и путь (/test/someweb.html)
+www.test.com/test/someweb.html\r\nFaqat 'www.test.com/test/someweb.html' faylini topadi. E’tibor bering, to’liq yo’lakni kiritish kerak (URL + saytdagi yo’lak)
 All links will match
-Barcha havolarga ruxsat etilgan
+Barcha havolalarga ruxsat etilgan
 Add exclusion filter
 Mustasno filtrni qo’shmoq
 Add inclusion filter
@@ -145,9 +145,9 @@ Izlash
 Find a word
 So’zni izlash
 Info log file
-Log-fayl haqida
+Ma’lumot log fayli
 Warning/Errors log file
-Xatolar/Ogohlatirishlar log fayli
+Xatolar/Ogohlantirishlar log fayli
 Unable to initialize the OLE system
 OLE tizimiga kirib bo’lmadi
 WinHTTrack could not find any interrupted download file cache in the specified folder!
@@ -177,13 +177,13 @@ Keshni yuklash ketmoqda..
 Parsing HTML file (testing links)..
 HTML fayli analizlanmoqda (havolalar tekshirilmoqda)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-To’xtatildi (davomo etish uchun [Ko’zgu]ni/[Ko’chirishni to’xtatib turish]ni tanlang)
+To’xtatildi (davom etish uchun [Ko’zgu]ni/[Ko’chirishni to’xtatib turish]ni tanlang)
 Finishing pending transfers - Select [Cancel] to stop now!
-Ko’chirishni kechiktirish tugatilmoqda - bekor qilish uchun, Cancelni bosing!
+Kechiktirilgan ko’chirishlar tugatilmoqda - bekor qilish uchun, Cancelni bosing!
 scanning
 tekshirilmoqda
 Waiting for scheduled time..
-Tayinlangan vaqt boshlanishu kutilmoqda..
+Tayinlangan vaqt boshlanishi kutilmoqda..
 Transferring data..
 Ma’lumotlar uzatilmoqda..
 Connecting to provider
@@ -197,17 +197,17 @@ Ko’zgu yaratish bajarildi!
 A problem occurred during the mirroring operation\n
 Ko’chirib olish jarayonida xatolik yuz berdi\n
 \nDuring:\n
-Davomida:\n
+\nDavomida:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Agar, zarurat bo’lsa, log faylni ko’ring.\n\nWinHTTrack chiqish uchun OKni bosing.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
+\nAgar, zarurat bo’lsa, log faylni ko’ring.\n\nWinHTTrackdan chiqish uchun Chiqishni bosing.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Ko’zgu yaratish bajarildi.\nDasturdan chiqish uchun OKni bosing.\nKo’chirib olish muvaffaqiyatli bajarilganligini ko’rish uchun log fayl(lar)ni ko’ring.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
+Ko’zgu yaratish bajarildi.\nDasturdan chiqish uchun Chiqishni bosing.\nKo’chirib olish muvaffaqiyatli bajarilganligini ko’rish uchun log fayl(lar)ni ko’ring.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * XATOLIK! * *\r\nJoriy ko’zgu - bo’sh. Agar yangilanadigan bo’lsa, oldingi ko’zgu tiklanadi.\r\nSababi: birinchi sahifa(lar) topilmadi yoki bog’lanib bo’lmadi.\r\n=> Veb-saytning mavjudligiga ishonch hosil qiling, и/yoki proksi-serverning o’rnatilganligini tekshiring! <=
+* * XATOLIK! * *\r\nJoriy ko’zgu - bo’sh. Agar yangilanadigan bo’lsa, oldingi ko’zgu tiklanadi.\r\nSababi: birinchi sahifa(lar) topilmadi yoki bog’lanib bo’lmadi.\r\n=> Veb-saytning mavjudligiga ishonch hosil qiling, va/yoki proksi-serverning o’rnatilganligini tekshiring! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Ko’zgu yaratish oxirigacha yetmasdan to’xtatildi.\nAllaqachon ko’chirib olingan fayllar saqlab qolindi.\nZarur bo’lsa, log fayl(lar)ni ko’ring.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
 \n\nTip: Click [View log file] to see warning or error messages
-\nMaslahat: Xatolik va ogohlantirishlar haqidagi xabarni ko’rish uchun [log faylni ko’rish]ni bosing.
+\n\nMaslahat: Xatolik va ogohlantirishlar haqidagi xabarni ko’rish uchun [log faylni ko’rish]ni bosing.
 Do you really want to quit WinHTTrack Website Copier?
 Siz haqiqatan ham WinHTTrackdan chiqishni xohlaysizmi?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -221,7 +221,7 @@ Siz haqiqatan ham WinHTTrackdan chiqishni xohlaysizmi?
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Yangilash rejimi -\n\nURL maydonidagi manzil(lar)ni tekshiring, so’ngra 'Keyingi' tugmasini bosing.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Olding hosil qilingan ko’zguni davom etirish rejimi -\n\nURL maydonidagi manzil(lar)ni tekshiring, so’ngra 'Keyingi' tugmasini bosing.
+- Oldin hosil qilingan ko’zguni davom ettirish rejimi -\n\nURL maydonidagi manzil(lar)ni tekshiring, so’ngra 'Keyingi' tugmasini bosing.
 Log files Path
 Log fayl yo’lagi
 Path
@@ -261,7 +261,7 @@ WinHTTrack dasturi haqida
 Save current preferences as default values
 Joriy o’rnatishni odatiy qilib saqlamoq
 Click to continue
-Davom etirmoq
+Davom ettirmoq
 Click to define options
 Ko’chirish parametrini belgilamoq
 Click to add a URL
@@ -285,7 +285,7 @@ Sukut bo’yicha barcha parametrlar qayta o’rnatilsinmi?
 Welcome to WinHTTrack!
 WinHTTrackga xush kelibsiz!
 Action:
-Faoliyatlar turi:
+Faoliyat:
 Max Depth
 Maks. teranlik:
 Maximum external depth:
@@ -305,7 +305,7 @@ Ko’chirib olish parametrlarini moslash:
 Project name
 Loyiha nomi
 Add a URL...
-URLga qo’shmoq...
+URL qo’shmoq...
 Web Addresses: (URL)
 Veb manzil: (URL)
 Stop WinHTTrack?
@@ -347,11 +347,11 @@ Yangilangan fayllar:
 Errors:
 Xatoliklar:
 In progress:
-Prossesda:
+Protsessda:
 Get non-HTML files linked from a page, even on other sites
 Tashqi havoladan fayllarni olmoq
 Test all links in pages
-Sahifadangi barcha fayllarni tekshirmoq
+Sahifadagi barcha havolalarni tekshirmoq
 Try to ferret out all links
 Barcha havolalarni aniqlashga harakat qilmoq
 Download HTML files first (faster)
@@ -361,63 +361,63 @@ Saytning mahalliy strukturasini tanlamoq
 Set user-defined structure on disk
 Tayinlangan saytning mahalliy strukturasini o’rnatmoq
 Use a cache for updates and retries
-Использовать кэш для обновления и докачки
+Yangilash va qayta urinishlar uchun keshdan foydalanish
 Do not update zero size or user-erased files
-Не качать файлы, которые были однажды скачаны, даже если они нулевой длины или удалены
+Nol hajmli yoki foydalanuvchi o’chirgan fayllarni yangilamaslik
 Create a Start Page
 Boshlang’ich sahifani yaratmoq
 Create a word database of all html pages
-Создать базу данных слов, содержащихся в html-страницах
+Barcha html sahifalarning so’z bazasini yaratish
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Ko’zguning to’liq RFC822 pochta arxivini (MHT/EML) yaratmoq
 Create error logging and report files
-Создать лог файлы с информацией о работе и ошибках
+Xatolar logi va hisobot fayllarini yaratish
 Generate DOS 8-3 filenames ONLY
-Создавать файлы в DOS-формате 8.3
+FAQAT DOS 8-3 formatidagi fayl nomlarini yaratish
 Generate ISO9660 filenames ONLY for CDROM medias
-Создавать имена файлов в стандарте ISO9660 только для CDROM
+CDROM tashuvchilari uchun FAQAT ISO9660 fayl nomlarini yaratish
 Do not create HTML error pages
 html-xatoliklari fayllarini yozmaslik
 Select file types to be saved to disk
 Diskka saqlash uchun fayl turini tanlang
 Select parsing direction
-Выберите направление продвижения по сайту
+Tekshirish yo’nalishini tanlang
 Select global parsing direction
-Выберите глобальное направление продвижения по сайту
+Global tekshirish yo’nalishini tanlang
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Установить правила переименования линков как для внутренних (закачиваемых) так и для внешних (не загружаемых) адресов
+Ichki (ko’chirib olinadigan) va tashqi (ko’chirib olinmaydigan) havolalar uchun URLni qayta yozish qoidalarini belgilash
 Max simultaneous connections
-Максимальное число соединений
+Bir vaqtdagi bog’lanishlarning maksimal soni
 File timeout
-Максимальное время не активности закачки
+Fayl uchun kutish vaqti
 Cancel all links from host if timeout occurs
-В случае превышения времени ожидания отменить все линки с данного хоста
+Kutish vaqti tugasa, xostdagi barcha havolalarni bekor qilish
 Minimum admissible transfer rate
-Минимально допустимая скорость закачки
+Ruxsat etilgan minimal ko’chirib olish tezligi
 Cancel all links from host if too slow
-В случае, если хост слишком медленный, отменить все линки с данного хоста
+Xost juda sekin bo’lsa, undagi barcha havolalarni bekor qilish
 Maximum number of retries on non-fatal errors
-Максимальное число повторных попыток, в случае не фатальных ошибок.
+Jiddiy bo’lmagan xatolarda qayta urinishlarning maksimal soni
 Maximum size for any single HTML file
-Максимальный размер любого html-файла
+Har bir HTML faylning maksimal hajmi
 Maximum size for any single non-HTML file
-Максимальный размер любого не HTML-файла
+HTML bo’lmagan har bir faylning maksimal hajmi
 Maximum amount of bytes to retrieve from the Web
-Максимальное количество байт, допустимых для закачки
+Internetdan ko’chirib olinadigan baytlarning maksimal miqdori
 Make a pause after downloading this amount of bytes
-После загрузки указанного числа байтов, сделать паузу
+Shuncha bayt ko’chirib olingach, pauza qilish
 Maximum duration time for the mirroring operation
-Макс. продолжительность зеркализации
+Ko’zgu yaratishning maksimal davomiyligi
 Maximum transfer rate
-Макс. скорость закачки
+Maksimal ko’chirib olish tezligi
 Maximum connections/seconds (avoid server overload)
-Макс. количество соединений в секунду (не перегружать сервер)
+Soniyasiga maksimal bog’lanishlar soni (serverni ortiqcha yuklamaslik uchun)
 Maximum number of links that can be tested (not saved!)
-Максимальное число тестируемых линков (тестируемых, а не сохраняемых!)
+Tekshiriladigan (saqlanadigan emas!) havolalarning maksimal soni
 Browser identity
-Идентификация броузера (строка User-Agent)
+Brauzer identifikatori
 Comment to be placed in each HTML file
-Комментарий, размещаемый в каждом HTML файле
+Har bir HTML faylga qo’yiladigan izoh
 Languages accepted by the browser
 Brauzer qabul qiladigan tillar
 Additional HTTP headers to be sent in each requests
@@ -427,59 +427,59 @@ Boshlang’ich URL uchun yuboriladigan HTTP referer
 Back to starting page
 Boshlang’ich sahifaga o’tish
 Save current preferences as default values
-Сохранить настройки как значения по умолчанию
+Joriy sozlanmani odatiy tarzda saqlamoq
 Click to continue
 Davom etmoq
 Click to cancel changes
 O’zgarishlarni bekor qilish
 Follow local robots rules on sites
-Подчиняться правилам для роботов, устанавливаемым сайтами
+Saytlarning robotlar uchun qoidalariga amal qilish
 Links to non-localised external pages will produce error pages
-По ссылкам на внешние страницы (не скачанные) будет переход к страницам ошибок
+Ko’chirib olinmagan tashqi sahifalarga havolalar xato sahifalariga olib boradi
 Do not erase obsolete files after update
-Не удалять старые файлы после процедуры обновления зеркала
+Yangilashdan keyin eskirgan fayllarni o’chirmaslik
 Accept cookies?
-Разрешить cookies?
+Cookies qabul qilinsinmi?
 Check document type when unknown?
-Проверять тип документа, в случае когда он не известен?
+Hujjat turi noma’lum bo’lsa, tekshirilsinmi?
 Parse java applets to retrieve included files that must be downloaded?
-Анализировать ява-апплеты с целью определения включаемые файлов?
+Ko’chirib olinishi kerak bo’lgan fayllarni topish uchun java appletlar tahlil qilinsinmi?
 Store all files in cache instead of HTML only
-Принудительно сохранять все файлы в кэше, а не только файлы HTML
+Faqat HTML emas, barcha fayllarni keshda saqlash
 Log file type (if generated)
-Тип log фала
+Log fayl turi (agar yaratilsa)
 Maximum mirroring depth from root address
-Макс. глубина создания зеркала от начального адреса
+Boshlang’ich manzildan ko’zgu yaratishning maksimal teranligi
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Максимальная глубина закачки для внешних/запрещенных адресов (0, т.е., нет ограничений, это значение поумолчанию)
+Tashqi/taqiqlangan manzillar uchun ko’zgu yaratishning maksimal teranligi (standart: 0, ya’ni yo’q)
 Create a debugging file
-Создать файл с отладочной информацией
+Tuzatish (debug) faylini yaratish
 Use non-standard requests to get round some server bugs
-Попытаться обойти ошибки некоторых серверов, используя не стандартные запросы
+Ba’zi server xatolarini chetlab o’tish uchun nostandart so’rovlardan foydalanish
 Use old HTTP/1.0 requests (limits engine power!)
-Использовать старый протокол HTTP/1.0 (ограничит возможности программы!)
+Eski HTTP/1.0 so’rovlaridan foydalanish (dastur imkoniyatlarini cheklaydi!)
 Attempt to limit retransfers through several tricks (file size test..)
-Попытка ограничить перекачку испольуя некоторые приемы (тест на размер файла..)
+Bir necha usul bilan (fayl hajmini tekshirish..) qayta ko’chirib olishni cheklashga urinish
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-Ограничить число линков, удаляя аналогичные линки (www.foo.com==foo.com, http=https ..)
+O’xshash URLlarni o’tkazib yuborib (www.foo.com==foo.com, http=https ..) havolalar sonini cheklashga urinish
 Write external links without login/password
-Сохранять внешние линки без логина/пароля
+Tashqi havolalarni login/parolsiz yozish
 Write internal links without query string
-Сохранять внутренние линки усеченно (до занака ?)
+Ichki havolalarni so’rov satrisiz yozish
 Get non-HTML files related to a link, eg external .ZIP or pictures
-html fayllarga yaqin bo’lmagan havolalarni ko’chirib olmaslik (msln.: tashqi .ZIP yoki graf. fayllar)
+Havolalarga yaqin html bo’lmagan fayllarni ko’chirib olmoq (msln.: tashqi .ZIP yoki graf. fayllar)
 Test all links (even forbidden ones)
 Barcha havolalarning to’g’riligini sinab ko’rmoq (hatto tashqi havolalarni ham)
 Try to catch all URLs (even in unknown tags/code)
-Стараться определять все URL'ы (даже в неопознанных тэгах/скриптах)
+Barcha URLlarni aniqlashga urinish (hatto noma’lum teglar/kod ichida ham)
 Get HTML files first!
-Получить вначале HTML файлы!
+Avval HTML fayllarni olish!
 Structure type (how links are saved)
-Тип локальной структуры зеркала (способ сохранения файлов)
+Struktura turi (havolalarni saqlash usuli)
 Use a cache for updates
-Использовать кэш для обновления
+Yangilash uchun keshdan foydalanish
 Do not re-download locally erased files
-Не качать заново локально удаленные файлы
+Mahalliy o’chirilgan fayllarni qayta ko’chirib olmaslik
 Make an index
 Indeks yaratmoq
 Make a word database
@@ -493,7 +493,7 @@ DOS-fayllar formati (8+3)
 ISO9660 names (CDROM)
 ISO9660 standartidagi nomlar (CDROM)
 No error pages
-Xatosiz sahifalar
+Xatolik sahifalarisiz
 Primary Scan Rule
 Asosiy filtr
 Travel mode
@@ -501,13 +501,13 @@ Tekshirish rejimi
 Global travel mode
 Global tekshiruv rejimi
 These options should be modified only exceptionally
-Как правило, эти настройки изменять не следует
+Bu parametrlarni faqat istisno hollarda o’zgartirish kerak
 Activate Debugging Mode (winhttrack.log)
 HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Rewrite links: internal / external
 Havolalarni qayta nomlamoq: ichki/tashqi
 Flow control
-Tekshrish yo’nalishi nazorati
+Tekshirish yo’nalishi nazorati
 Limits
 Cheklovlar
 Identity
@@ -525,159 +525,159 @@ N# bog’lanish
 Abandon host if error
 Kutish vaqti tugasa, xostni olib tashlamoq
 Minimum transfer rate (B/s)
-Минимальная скорость закачки (B/s)
+Minimal tezlik (B/s)
 Abandon host if too slow
-Прекратить закачку с хоста, если она слишком медленная
+Juda sekin bo’lsa, xostni olib tashlash
 Configure
 Moslamoq
 Use proxy for ftp transfers
-Использовать прокси для ftp-закачки
+FTP uchun proksidan foydalanish
 TimeOut(s)
 Taym-out
 Persistent connections (Keep-Alive)
-Постоянные соединения (Keep-Alive)
+Doimiy bog’lanishlar (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-Уменьшить времена соединения и обращения используя постоянные соединения
+Doimiy bog’lanishlar yordamida bog’lanish va turni aniqlash vaqtini qisqartirish
 Retries
-Повторные попытки
+Qayta urinishlar
 Size limit
-Ограничение по размеру
+Hajm chegarasi
 Max size of any HTML file (B)
-Макс. размер html-файла:
+HTML faylning maks. hajmi (B)
 Max size of any non-HTML file
-Макс. размер не-html:
+HTML bo’lmagan fayl maks. hajmi
 Max site size
-Макс. размер сайта
+Saytning maksimal hajmi
 Max time
-Макс. время закачки
+Maks. vaqt
 Save prefs
 Sozlanmani saqlash
 Max transfer rate
-Макс. скорость закачки
+Maks. ko’chirib olish tezligi
 Follow robots.txt
-Следовать правилам из robots.txt
+robots.txt ga amal qilish
 No external pages
 Tashqi havolalarsiz
 Do not purge old files
-Не удалять старые файлы
+Eski fayllarni o’chirmaslik
 Accept cookies
-Разрешить cookies
+Cookies qabul qilish
 Check document type
-Проверять тип документа
+Hujjat turini tekshirish
 Parse java files
-Анализ ява файлов
+Java fayllarni tahlil qilish
 Store ALL files in cache
-Сохранять ВСЕ файлы в кэше
+BARCHA fayllarni keshda saqlash
 Tolerant requests (for servers)
-Толерантные запросы (к серверам)
+Moslashuvchan so’rovlar (serverlar uchun)
 Update hack (limit re-transfers)
-Update hack (ограничение повторных закачек)
+Yangilash hiylasi (qayta ko’chirishni cheklash)
 URL hacks (join similar URLs)
-Хак URL (объеденить аналогичные URLs)
+URL hiylalari (o’xshash URLlarni birlashtirish)
 Force old HTTP/1.0 requests (no 1.1)
-Использовать старый протокол HTTP/1.0 (не 1.1)
+Faqat eski HTTP/1.0 so’rovlari (1.1 emas)
 Max connections / seconds
-Макс. число соединений/сек.
+Maks. bog’lanish / soniya
 Maximum number of links
-Максимальное число линков
+Havolalarning maksimal soni
 Pause after downloading..
-Пауза после загрузки...
+Ko’chirib olgach pauza..
 Hide passwords
 Parollarni berkitmoq
 Hide query strings
-Спрятать запросную часть строки (все, что после знака ?)
+So’rov satrlarini berkitish
 Links
 Havolalar
 Build
-Структура
+Struktura
 Experts Only
-Эксперт
+Ekspertlar uchun
 Flow Control
-Управление закачкой
+Oqim nazorati
 Limits
-Ограничения
+Cheklovlar
 Browser ID
-Идентификация
+Brauzer ID
 Scan Rules
-Фильтры
+Filtrlar
 Spider
-Качалка
+O’rgimchak
 Log, Index, Cache
-Лог, Индекс. Кэш
+Log, indeks, kesh
 Proxy
-Прокси
+Proksi
 MIME Types
-MIME Types (Типы файлов)
+MIME turlari
 Do you really want to quit WinHTTrack Website Copier?
-Вы действительно хотите завершить работу с программой?
+Siz haqiqatan ham WinHTTrackdan chiqishni xohlaysizmi?
 Do not connect to a provider (already connected)
-Не соединяться с провайдером (соединение уже установлено)
+Provayder bilan bog’lanmaslik (allaqachon bog’langan)
 Do not use remote access connection
-Не испоьзовать удаленной соединения
+Masofaviy kirish bog’lanishidan foydalanmaslik
 Schedule the mirroring operation
-Закачка по расписанию
+Ko’zgu yaratishni rejalashtirish
 Quit WinHTTrack Website Copier
-Выйти из WinHTTrack Website Copier
+WinHTTrack Website Copierdan chiqish
 Back to starting page
-Назад к начальной странице
+Boshlang’ich sahifaga o’tish
 Click to start!
 Start!
 No saved password for this connection!
-Нет сохраненного пароля для этого соединения
+Bu bog’lanish uchun saqlangan parol yo’q!
 Can not get remote connection settings
-Не могу получить установки удаленного соединения
+Masofaviy bog’lanish sozlamalarini olib bo’lmadi
 Select a connection provider
-Выберите провайдера, к которому установить соединение
+Bog’lanish provayderini tanlang
 Start
 Boshlamoq
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Вы можете или начать закачку, нажав кнопку СТАРТ, или можете задать дополнительные параметры соединения
+Zarur bo’lsa, bog’lanish parametrlarini sozlang,\nso’ngra ko’zgu yaratishni boshlash uchun 'Tugatmoq' tugmasini bosing.
 Save settings only, do not launch download now.
-Только сохранить установки, не начинать закачку.
+Faqat sozlamalarni saqlash, ko’chirib olishni hozir boshlamaslik.
 On hold
-Задержка
+Kutish
 Transfer scheduled for: (hh/mm/ss)
-Ждем до: (hh/mm/ss)
+Ko’chirib olish rejalashtirilgan vaqt: (hh/mm/ss)
 Start
-Начать!
+Boshlamoq
 Connect to provider (RAS)
-Соединиться с провайдером (RAS)
+Provayder bilan bog’lanish (RAS)
 Connect to this provider
-Соединиться с этим провайдером
+Shu provayder bilan bog’lanish
 Disconnect when finished
-Отсоединиться при завершении
+Tugagach, bog’lanishni uzish
 Disconnect modem on completion
-Отсоеденить при завершении
+Tugagach, modemni uzish
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
-\r\n(Сообщите нам пожалуйста о замеченных проблемах и ошибках)\r\n\r\nРазработка:\r\nИнтерфейс (Windows): Xavier Roche\r\nКачалка (spider): Xavier Roche\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for Uzbek translations to:\r\nShamsiddinov Zafar
+\r\n(Iltimos, har qanday xato yoki muammo haqida bizga xabar bering)\r\n\r\nIshlab chiqish:\r\nDastur yadrosi va interfeyslar: Xavier Roche\r\nKod, hujjatlar va paketlash: ko’plab hissa qo’shuvchilar\r\n\r\n(C) Xavier Roche va boshqa hissa qo’shuvchilar\r\nO’zbekcha tarjima uchun KATTA RAHMAT:\r\nShamsiddinov Zafar
 About WinHTTrack Website Copier
-О программе WinHTTrack Website Copier
+WinHTTrack Website Copier haqida
 Please visit our Web page
-Пожалуйста, посетите нашу веб-страницу
+Iltimos, veb-sahifamizga tashrif buyuring
 Wizard query
-Вопрос мастера
+Yaratuvchi savoli
 Your answer:
 Javobingiz:
 Link detected..
-Найден линк..
+Havola topildi..
 Choose a rule
 Qoidani tanlang
 Ignore this link
-Игнорировать этот линк
+Havolani e’tiborsiz qoldirish
 Ignore directory
-Игнорировать директорию
+Jildni e’tiborsiz qoldirish
 Ignore domain
-Игнорировать домен
+Domenni e’tiborsiz qoldirish
 Catch this page only
-Скачать только эту страничку
+Faqat shu sahifani olish
 Mirror site
-Зеркализовать сайт
+Sayt ko’zgusini yaratish
 Mirror domain
-Зеркализовать домен
+Domen ko’zgusini yaratish
 Ignore all
-Игнорировать все
+Hech biri
 Wizard query
-Вопрос мастера
+Yaratuvchi savoli
 NO
 YO’Q
 File
@@ -691,29 +691,29 @@ Oyna
 Help
 Yordam
 Pause transfer
-Приостановить закачку
+Ko’chirishni to’xtatib turish
 Exit
 Chiqish
 Modify options
-Изменить настройки
+Parametrlarni o’zgartirish
 View log
 Logni ko’rmoq
 View error log
 Log xatolarni ko’rmoq
 View file transfers
-Fayllarni uzatish prossesini ko’rmoq
+Fayllarni uzatish protsessini ko’rmoq
 Hide
 Berkitmoq
 About WinHTTrack Website Copier
 Dastur haqida...
 Check program updates...
-Проверить наличие обновленний программы...
+Dastur yangilanishlarini tekshirish...
 &Toolbar
-Uskunalar paneli
+&Uskunalar paneli
 &Status Bar
-Holat paneli
+&Holat paneli
 S&plit
-Ajratmoq
+&Ajratmoq
 File
 Fayl
 Preferences
@@ -723,21 +723,21 @@ Ko’zgu
 Log
 Log
 Window
-Окно
+Oyna
 Help
-Помощь
+Yordam
 Exit
-Выход
+Chiqish
 Load default options
-Загрузить значения параметров по умолчанию
+Standart parametrlarni yuklash
 Save default options
-Сохранить значения по умолчанию
+Parametrlarni standart sifatida saqlash
 Reset to default options
-Очистить значения по умолчанию
+Standart parametrlarni tiklash
 Load options...
-Загрузить настройки...
+Parametrlarni yuklash...
 Save options as...
-Сохранить настройки как...
+Parametrlarni quyidagidek saqlash...
 Language preference...
 Tilni tanlash
 Contents...
@@ -757,9 +757,9 @@ Quyidagidek &saqlamoq...
 &Browse sites...
 &Saytlarni ko’rish...
 User-defined structure
-Задание структуры
+Foydalanuvchi belgilagan struktura
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tИмя файла без расширения (напр.: image)\r\n%N\tИмя файла с расширением (напр.: image.gif)\r\n%t\tРасширение файла (напр.: gif)\r\n%p\tПуть к файлу [без оканчивающего /] (напр.: /someimages)\r\n%h\tИмя хоста (напр.: www.someweb.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tDOS'кое имя (напр: %sN)
+%n\tFayl nomi, turisiz (masalan: image)\r\n%N\tFayl nomi, turi bilan (masalan: image.gif)\r\n%t\tFaqat fayl turi (masalan: gif)\r\n%p\tYo’lak [oxiridagi / belgisisiz] (masalan: /someimages)\r\n%h\tXost nomi (masalan: www.someweb.com)\r\n%M\tURL MD5 (128 bit, 32 ascii bayt)\r\n%Q\tSo’rov satri MD5 (128 bit, 32 ascii bayt)\r\n%q\tQisqa so’rov satri MD5 (16 bit, 4 ascii bayt)\r\n\r\n%s?\tQisqa nom (masalan: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Masalan:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -769,29 +769,29 @@ Proksi manzili:
 Proxy port:
 Port raqami:
 Authentication (only if needed)
-Аутентификация (если требуется)
+Autentifikatsiya (faqat kerak bo’lsa)
 Login
 Login
 Password
 Parol
 Enter proxy address here
-Введите адрес прокси сервера
+Proksi manzilini shu yerga kiriting
 Enter proxy port here
-Введите номер порта прокси сервера
+Proksi portini shu yerga kiriting
 Enter proxy login
-Введите логин прокси
+Proksi loginini kiriting
 Enter proxy password
-Введите пароль для прокси сервера
+Proksi parolini kiriting
 Enter project name here
-Введите имя проекта
+Loyiha nomini shu yerga kiriting
 Enter saving path here
-Укажите каталог для сохранения проекта
+Saqlash yo’lagini shu yerga kiriting
 Select existing project to update
-Для обновления проекта, выберите его из списка
+Yangilash uchun mavjud loyihani tanlang
 Click here to select path
-Выбрать каталог проекта
+Yo’lakni tanlash uchun shu yerni bosing
 Select or create a new category name, to sort your mirrors in categories
-Выбрать или создать новую категорию для сортировки зеркал по категориям
+Ko’zgularingizni kategoriyalarga ajratish uchun kategoriya nomini tanlang yoki yangisini yarating
 HTTrack Project Wizard...
 HTTrack loyiha yaratuvchisi...
 New project name:
@@ -807,7 +807,7 @@ Loyiha kategoriyasi:
 C:\\My Web Sites
 C:\\Veb saytlarim
 Type a new project name, \r\nor select existing project to update/resume
-Yangi loyiha nomini kiriting, \r\nyoki mavjud loyihani yangilash/davom etirish uchun tanlang
+Yangi loyiha nomini kiriting, \r\nyoki mavjud loyihani yangilash/davom ettirish uchun tanlang
 New project
 Yangi loyiha
 Insert URL
@@ -823,23 +823,23 @@ Parol
 Forms or complex links:
 Murakkab havolalar:
 Capture URL...
-Засечь URL...
+URLni tutish...
 Enter URL address(es) here
 URL manzilni kiriting
 Enter site login
-Введите логин для доступа к сайту
+Sayt loginini kiriting
 Enter site password
-Введите пароль для доступа к сайту
+Sayt parolini kiriting
 Use this capture tool for links that can only be accessed through forms or javascript code
-Используйте это средство для отлова динамических URL (javascript, формы и т.п.)
+Faqat formalar yoki javascript kodi orqali ochiladigan havolalar uchun ushbu tutish vositasidan foydalaning
 Choose language according to preference
-Выбор языка
+O’zingizga ma’qul tilni tanlang
 Catch URL!
 URLni tuting!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Временно установите в настройках прокси вашего броузера указанные ниже значения адреса и номера порта.\nЗатем, в броузере выполните необходимые действия (послать форму, активизировать скрипт и т.п.) .
+Brauzeringizning proksi sozlamalariga vaqtincha quyidagi qiymatlarni kiriting (proksi manzili va portini nusxalab qo’ying).\nSo’ngra brauzer sahifasidagi formaning yuborish (SUBMIT) tugmasini yoki tutmoqchi bo’lgan havolani bosing.
 This will send the desired link from your browser to WinHTTrack.
-Таким образом вы сможете передать желаемый линк из браузера в HTTrack.
+Shunda kerakli havola brauzeringizdan WinHTTrackga yuboriladi.
 ABORT
 Bekor qilmoq
 Copy/Paste the temporary proxy parameters here
@@ -847,23 +847,23 @@ Vaqtinchalik proksi sozlamasini nusxalamoq/qo’ymoq
 Cancel
 Bekor qilmoq
 Unable to find Help files!
-Не найдены файлы помощи!
+Yordam fayllari topilmadi!
 Unable to save parameters!
 Parametrlarni saqlashning imkoni yo’q!
 Please drag only one folder at a time
 Iltimos, faqat bitta jildni surib olib keling
 Please drag only folders, not files
-Iltimos, faqat fayllarni jildni surib olib keling, fayllarni emas
+Iltimos, faqat jildni surib olib keling, fayllarni emas
 Please drag folders only
 Iltimos, faqat jildlarni surib olib keling
 Select user-defined structure?
-Выбрать заданную вами структуру?
+Foydalanuvchi belgilagan struktura tanlansinmi?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Проверьте, что определенная вами структура правильна, в противном случае, имена файлов будут непредсказуемы
+Foydalanuvchi belgilagan satr to’g’riligiga ishonch hosil qiling,\naks holda fayl nomlari noto’g’ri bo’ladi!
 Do you really want to use a user-defined structure?
-Вы действительно хотите выбрать заданную структуру?
+Haqiqatan ham foydalanuvchi belgilagan strukturadan foydalanmoqchimisiz?
 Too manu URLs, cannot handle so many links!!
-Слишком много URL'ов, не могу обработать такое количество линков!
+URLlar juda ko’p, buncha havolani qayta ishlab bo’lmaydi!!
 Not enough memory, fatal internal error..
 Xotira yetarli emas, jiddiy ichki xatolik...
 Unknown operation!
@@ -873,13 +873,13 @@ Ushbu URL qo’shilsinmi?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Diqqat: so’rovlarga javob bermayapti, URLlarni qo’shishning imkoni yo’q...
 Type/MIME associations
-Соответсвие типу файлов (Type/MIME)
+Tur/MIME mosliklari
 File types:
 Fayl turlari:
 MIME identity:
-MIME identity
+MIME turi:
 Select or modify your file type(s) here
-Выбрать или изменить типы файлов
+Fayl tur(lar)ini shu yerda tanlang yoki o’zgartiring
 Select or modify your MIME type(s) here
 Fayllar turini tanlamoq yoki o’zgartirmoq
 Go up
@@ -893,29 +893,29 @@ Oynani qotirib qo’ymoq
 More information:
 Qo’shimcha ma’lumot:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Добро пожаловать в программу WinHTTrack Website Copier!\n\nПожалуйста нажмите кнопку ДАЛЕЕ для того, чтобы\n\n- начать новый проект\n- или возобновить частичную закачку
+WinHTTrack Website Copier dasturiga xush kelibsiz!\n\nQuyidagilar uchun 'Keyingi' tugmasini bosing:\n\n- yangi loyihani boshlash\n- yoki to’liq bo’lmagan ko’chirib olishni davom ettirish
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Имена файлов с раширением:\nИмена файлов, содержащие:\nЭтот файл:\nИмена фолдеров содержат:\nЭтот фолдер:\nЛинки из этого домена:\nЛинки из доменов, содержащие:\nЛинки из этого хоста:\nЛинки содержащие:\nЭтот линк:\nВСЕ ЛИНКИ
+Fayl kengaytmasi:\nFayl nomida uchraydi:\nAynan shu fayl nomi:\nJild nomida uchraydi:\nAynan shu jild nomi:\nShu domendagi havolalar:\nDomen nomida uchraydi:\nShu xostdagi havolalar:\nHavolada uchraydi:\nAynan shu havola:\nBARCHA HAVOLALAR
 Show all\nHide debug\nHide infos\nHide debug and infos
-Показать все\nСпрятать отладку\nСпрятать инфо\nСпрятать отладку и инфо
+Barchasini ko’rsatish\nTuzatish xabarlarini berkitish\nMa’lumotni berkitish\nTuzatish xabarlari va ma’lumotni berkitish
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Структура сайта (по умолчанию)\nHtml в web/, файлы изображений/другие файлы в web/images/\nHtml в web/html, файлы изображений/другие файлы в web/images\nHtml в web/, файлы изображений/другие файлы в web/\nHtml в web/, файлы изображений/другие файлы в web/xxx, где xxx - расширение файла\nHtml в web/html, файлы изображений/другие файлы в web/xxx\nСтруктура сайта без www.domain.xxx/\nHtml в site_name/ файлы изображений/другие файлы в site_name/images/\nHtml в site_name/html, файлы изображений/другие файлы в site_name/images\nHtml в site_name/, файлы изображений/другие файлы в site_name/\nHtml в site_name/, файлы изображений/другие файлы в site_name/xxx\nHtml в site_name/html, файлы изображений/другие файлы в site_name/xxx\nВсе файлы из web/, с произвольными именами (новинка !)\nВсе файлы из site_name/, с произвольными именами (новинка !)\nЗаданная пользователем структура...
+Sayt strukturasi (standart)\nHtml: web/,       rasmlar/boshqa fayllar: web/images/\nHtml: web/html,   rasmlar/boshqalar: web/images\nHtml: web/,       rasmlar/boshqalar: web/\nHtml: web/,       rasmlar/boshqalar: web/xxx, bu yerda xxx - fayl kengaytmasi\nHtml: web/html,   rasmlar/boshqalar: web/xxx\nSayt strukturasi, www.domain.xxx/ qismisiz\nHtml: site_name/, rasmlar/boshqa fayllar: site_name/images/\nHtml: site_name/html, rasmlar/boshqalar: site_name/images\nHtml: site_name/, rasmlar/boshqalar: site_name/\nHtml: site_name/, rasmlar/boshqalar: site_name/xxx\nHtml: site_name/html, rasmlar/boshqalar: site_name/xxx\nBarcha fayllar: web/, tasodifiy nomlar bilan (o’yinchoq !)\nBarcha fayllar: site_name/, tasodifiy nomlar bilan (o’yinchoq !)\nFoydalanuvchi belgilagan struktura..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
-Только сканировать\nСохранять html файлы\nСохранять не html файлы\nСохранять все файлы (по умолчанию)\nСохранять вначале html файлы
+Faqat tekshirish\nHtml fayllarni saqlash\nHtml bo’lmagan fayllarni saqlash\nBarcha fayllarni saqlash (standart)\nAvval html fayllarni saqlash
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-Оставаться в тойже директории\nМожно двигаться вниз (по умолчанию)\nМожно двигаться вверх\nМожно двигаться вверх и вниз
+Shu jildda qolish\nPastga tushish mumkin (standart)\nYuqoriga chiqish mumkin\nYuqoriga ham, pastga ham o’tish mumkin
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Оставаться на том же адресе (по умолчанию)\nОставаться на том же домене\nОставаться на том же домене верхнего уровня\nИдти куда угодно
+Shu manzilda qolish (standart)\nShu domenda qolish\nShu yuqori darajali domenda qolish\nInternetning istalgan joyiga o’tish
 Never\nIf unknown (except /)\nIf unknown
 Hech qachon\nAgar noma'lum bo’lsa (/ dan boshqasi)\nAgar noma'lum bo’lsa
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
-Не подчиняться правилам robots.txt\nrobots.txt кроме Мастера\nподчиняться правилам robots.txt
+robots.txt qoidalarisiz\nrobots.txt, yaratuvchidan tashqari\nrobots.txt qoidalariga amal qilish
 normal\nextended\ndebug
 Odatiy\nkengaytirilgan\ntuzatish
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Sayt(lar)ni ko’chirib olish\nSayt(lar)ni ko’chirib olmoq +savollar\nAlohida fayllarni yuklab olmoq\nBarcha saytlarni sahifalari bilan ko’chirib olish (bir necha ko’zgu)\nHavolalarni sahifasi bilan sinamoq (xatcho’p testi)\n* To’xtatilganni davom etirmoq\n* Mavjud yuklamani yangilamoq
+Sayt(lar)ni ko’chirib olish\nSayt(lar)ni ko’chirib olmoq +savollar\nAlohida fayllarni yuklab olmoq\nSahifalardagi barcha saytlarni ko’chirib olish (bir necha ko’zgu)\nSahifalardagi havolalarni sinamoq (xatcho’p testi)\n* To’xtatilganni davom ettirmoq\n* Mavjud yuklamani yangilamoq
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Относительный URI / Абсолютный URL (по умолчанию)\nАбсолютный URL / Абсолютный URL\nАбсолютный URI / Абсолютный URL\nПервоначальный URL / Первоначальный URL
+Nisbiy URI / Mutlaq URL (standart)\nMutlaq URL / Mutlaq URL\nMutlaq URI / Mutlaq URL\nAsl URL / Asl URL
 Open Source offline browser
 Open Source offlayn brauzer
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -931,9 +931,9 @@ Keyingi
 URLs
 URLlar
 Warning
-Ogohlatirish
+Ogohlantirish
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Ваш браузер или не поддерживает javascript или его поддержка выключена. Для получения наилучшего результата активизируйте поддержку javascript.
+Brauzeringiz hozirda javascriptni qo’llab-quvvatlamaydi. Yaxshiroq natija uchun javascriptni qo’llab-quvvatlaydigan brauzerdan foydalaning.
 Thank you
 Rahmat
 You can now close this window
@@ -1159,7 +1159,7 @@ Tayyor
 waiting
 kutilmoqda
 Paused (select [File]/[Pause transfer] to continue)
-To’xtatib turildi (davom etish uchun [Ko’zgu]/[Приостановить закачку]ni tanlang)
+To’xtatib turildi (davom etish uchun [Ko’zgu]/[Ko’chirishni to’xtatib turish]ni tanlang)
 Site mirroring in progress [%s, %s]
 Ko’zgu yaratilmoqda [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1407,7 +1407,7 @@ Bu kirish ma’lumotlari manzillar ro’yxati faylidan ham olib tashlansinmi?\n\
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Bu manzillar ro’yxati faylida olib tashlangan kirish ma’lumotlari hali ham bor, shuning uchun siz "#httrack-bundle=" qo’shimchasini olib tashlamaguningizcha keyingi ko’zgu yaratish to’xtaydi:\n\n%1
 Spider:
-Качалка:
+O’rgimchak:
 Save pages as folders (clean URLs)
 Sahifalarni jild sifatida saqlash (toza URL manzillar)
 Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
