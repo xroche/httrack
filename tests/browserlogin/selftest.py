@@ -295,6 +295,9 @@ def extended(ready, ctx, tls, sid):
     check("form carries the scenario", 'name="scenario" value="fail"' in page)
     _, _, set_cookies, page = anon.get(http + "/login", {**login, "scenario": "fail"})
     check("fail: LOGIN-FAILED", "LOGIN-FAILED" in page and not set_cookies)
+    set_cookies = anon.get(http + "/login", {**login, "scenario": "shortlived"})[2]
+    short = [c for c in set_cookies if c.startswith("shortlived=")]
+    check("shortlived: one-second cookie", len(short) == 1 and short[0].endswith("; Path=/; Max-Age=1"))
     status, _, set_cookies, _ = anon.get(http + "/login?scenario=nocookie", login)
     check("nocookie: 302, no cookie", status == 302 and not set_cookies)
     start = time.monotonic()

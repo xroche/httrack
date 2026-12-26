@@ -208,6 +208,9 @@ check "form carries the scenario" "$tmp/sc1.b" 'name="scenario" value="fail"'
 "${c[@]}" -D "$tmp/f.h" -o "$tmp/f.b" -d user=alice -d pass=secret -d scenario=fail "$http/login"
 check "fail: LOGIN-FAILED" "$tmp/f.b" 'LOGIN-FAILED'
 lacks "fail: no cookie" "$tmp/f.h" '^Set-Cookie'
+"${c[@]}" -D "$tmp/sl.h" -o /dev/null -d user=alice -d pass=secret -d scenario=shortlived "$http/login"
+check "shortlived: one-second cookie" "$tmp/sl.h" '^Set-Cookie: shortlived=[0-9a-f]*; Path=/; Max-Age=1'
+check "shortlived: login cookies too" "$tmp/sl.h" '^Set-Cookie: sid='
 "${c[@]}" -D "$tmp/n.h" -o /dev/null -d user=alice -d pass=secret "$http/login?scenario=nocookie"
 check "nocookie: 302" "$tmp/n.h" '^HTTP/1.1 302'
 lacks "nocookie: no cookie" "$tmp/n.h" '^Set-Cookie'

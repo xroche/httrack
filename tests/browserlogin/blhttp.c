@@ -27,6 +27,7 @@ typedef int bl_sock;
 #endif
 
 #include "htssafe.h"
+#include "htsctype.h"
 #include "blhttp.h"
 
 #if HTS_USEOPENSSL
@@ -35,14 +36,6 @@ typedef int bl_sock;
 
 /* The largest reply bl_http() reads. */
 #define BL_MAX_REPLY ((size_t) 16 << 20)
-
-/* Does TEXT start with PREFIX, ignoring ASCII case? */
-static int ci_prefix(const char *text, const char *prefix) {
-  for (; *prefix != '\0'; text++, prefix++)
-    if (tolower((unsigned char) *text) != tolower((unsigned char) *prefix))
-      return 0;
-  return 1;
-}
 
 int bl_url_parse(const char *text, bl_url *url) {
   const char *p, *host, *end;
@@ -230,7 +223,13 @@ static int conn_open(conn *c, const bl_url *url) {
     if (c->ssl == NULL)
       return 0;
     SSL_set_fd(c->ssl, (int) c->fd);
-    SSL_set_tlsext_host_name(c->ssl, url->host);
+    {
+      /* The macro casts its argument to a writable pointer. */
+      char sni[sizeof(url->host)];
+
+      memcpy(sni, url->host, sizeof(sni));
+      SSL_set_tlsext_host_name(c->ssl, sni);
+    }
     if (SSL_connect(c->ssl) != 1)
       return 0;
 #else
@@ -304,7 +303,7 @@ int bl_http(const char *method, const bl_url *url, const char *extra,
   resp->body_len = len - (size_t) (sep + 4 - data);
   for (line = resp->headers; line != NULL && *line != '\0';
        line = strchr(line, '\n') != NULL ? strchr(line, '\n') + 1 : NULL)
-    if (ci_prefix(line, "Content-Length:") &&
+    if (hts_starts_with_ci(line, "Content-Length:") &&
         (size_t) atol(line + 15) < resp->body_len)
       resp->body_len = (size_t) atol(line + 15);
   resp->body = malloct(resp->body_len + 1);
@@ -338,7 +337,7 @@ int bl_header(const char *headers, const char *name, int nth, char *out,
     const char *eol = strchr(line, '\n');
     size_t llen = eol != NULL ? (size_t) (eol - line) : strlen(line);
 
-    if (llen > nlen && ci_prefix(line, name) && line[nlen] == ':' &&
+    if (llen > nlen && hts_starts_with_ci(line, name) && line[nlen] == ':' &&
         nth-- == 0) {
       const char *v = line + nlen + 1;
       size_t vlen;

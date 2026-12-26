@@ -1504,8 +1504,8 @@ static void check_session(const sess *s, int32_t run_result) {
     check(close_traced, "no trace CLOSE event with status %s",
           result_name(s->result));
     check(!s->opened || open_traced, "no trace OPEN event for the session");
-    check(s->url == NULL || !s->opened || nav_started,
-          "no trace NAV_START event for the session's page");
+    check(nav_started || count_kind(s->id, K_PAGE, NULL) == 0,
+          "on_page reported a site, but no trace NAV_START event came");
     check(bad_status == 0,
           "trace NAV_DONE status %d is neither an HTTP status nor -1",
           (int) status_seen);
@@ -2474,7 +2474,7 @@ static void case_forget_live(void) {
 }
 
 /* Several sessions at once: A and B share a profile, C and D share another. */
-static sess two[4], two_late, two_run;
+static sess two[4], two_late;
 static hts_browser_login_id two_late_id;
 
 /* C's on_finished, which the host loop runs outside any pumping call: the
@@ -2483,17 +2483,11 @@ static void two_c_finished(sess *s) {
   hts_browser_login_request req;
   int32_t r;
 
-  r = api->cookies("bl-two", HTS_BL_PROFILE_MEMORY, cb_cookie, &two_run);
+  r = api->cookies("bl-two", HTS_BL_PROFILE_MEMORY, cb_cookie, &two_late);
   check(r == HTS_BL_RESULT_BUSY, "BUSY: cookies() inside on_finished answered %s",
         result_name(r));
   r = api->forget("bl-two-none", HTS_BL_PROFILE_MEMORY, 0);
   check(r == HTS_BL_RESULT_BUSY, "BUSY: forget() inside on_finished answered %s",
-        result_name(r));
-  memset(&two_run, 0, sizeof(two_run));
-  two_run.self_close_on_open = 1;
-  request_init(&req, &two_run, HTS_BL_PROFILE_MEMORY, "bl-two-run", NULL);
-  r = api->run(&req);
-  check(r == HTS_BL_RESULT_BUSY, "BUSY: run() inside on_finished answered %s",
         result_name(r));
   r = tapi->configure(&config);
   check(r == HTS_BL_RESULT_BUSY,

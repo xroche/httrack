@@ -50,6 +50,8 @@ typedef struct session {
   char *url, *profile_name;
   profile *prof;
   int opened, ending, finished;
+  int harvest_dropped; /* mutant close-while-ending-drops */
+  const char *host_url; /* mutant request-not-copied: the host's own copy */
   int32_t result;
   pid_t child;
   int nav_pending, redirects, crash_pending;
@@ -80,8 +82,16 @@ static struct {
 } ended[64];
 
 static size_t ended_next;
-static int cb_depth, pumping, in_api, in_trace, in_available;
-static pthread_t gui_thread;
+static int cb_depth, pumping, in_api, in_trace, in_available, in_on_open,
+    in_end, in_forget;
+static pthread_t gui_thread, main_thread;
+/* Profile keys forget() saw, for the mutant open-after-forget-busy. */
+static char forgotten[16][1024];
+static size_t forgotten_count;
+/* A cookie cookies() hands over late, for the mutant cookies-after-return. */
+static hts_browser_login_cookie_fn late_fn;
+static void *late_ctx;
+static ck late_ck;
 static profile *profiles;
 static char mutant[64];
 
@@ -90,6 +100,7 @@ static struct {
   hts_browser_login_trace_fn on_trace;
   void *trace_ctx;
   char *accept_language, *user_agent, *automation, *done_prefix;
+  const char *borrowed_ua; /* mutant configure-not-copied */
 } cfg;
 
 static int is_mutant(const char *name) { return strcmp(mutant, name) == 0; }
@@ -99,8 +110,15 @@ static char *dupe(const char *s) { return s != NULL ? strdupt(s) : NULL; }
 /* Every callback goes through cb_depth, so BUSY sees "inside a callback". */
 static void trace(hts_browser_login_id id, int32_t ev, const char *url,
                   int32_t status, const char *detail) {
-  if (cfg.on_trace == NULL)
+  if (cfg.on_trace == NULL ||
+      (ev == HTS_BL_EV_COOKIE && is_mutant("no-cookie-trace")) ||
+      (ev == HTS_BL_EV_PROFILE_CREATED && is_mutant("no-created-trace")) ||
+      (ev == HTS_BL_EV_PROFILE_DESTROYED && is_mutant("no-destroyed-trace")) ||
+      (ev == HTS_BL_EV_OPEN && is_mutant("no-open-trace")) ||
+      (ev == HTS_BL_EV_NAV_START && is_mutant("no-nav-start-trace")))
     return;
+  if (ev == HTS_BL_EV_NAV_DONE && status > 0 && is_mutant("nav-status-0"))
+    status = 0;
   cb_depth++;
   in_trace++;
   cfg.on_trace(cfg.trace_ctx, id, ev, url, status, detail);
@@ -470,6 +488,8 @@ static void to_api(const ck *c, hts_browser_login_cookie *out, char *dom,
     out->value = "tampered";
   if (is_mutant("cookie-size"))
     out->size = (uint32_t) HTS_BL_COOKIE_SIZE_1 - 4;
+  if (is_mutant("cookie-reserved"))
+    out->reserved = 7;
   if (is_mutant("cookie-path") && strcmp(c->name, "jsvisible") == 0)
     out->path = "/elsewhere";
 }
@@ -522,6 +542,18 @@ static void session_free(session *s) {
 static void deliver_cookies(session *s, const ck *copy, size_t n) {
   size_t i;
 
+  if (s->harvest_dropped)
+    return;
+  if (is_mutant("extra-cookie") && n > 0 && s->req.on_cookie != NULL) {
+    hts_browser_login_cookie c;
+    char dom[300];
+
+    to_api(&copy[0], &c, dom, sizeof(dom));
+    c.name = "bogus";
+    cb_depth++;
+    s->req.on_cookie(s->req.ctx, &c);
+    cb_depth--;
+  }
   for (i = 0; i < n && s->req.on_cookie != NULL; i++) {
     hts_browser_login_cookie c;
     char dom[300];
@@ -545,10 +577,15 @@ static void end_session(session *s, int32_t result) {
                 result == HTS_BL_RESULT_DONE_WINDOW ||
                 result == HTS_BL_RESULT_DONE_HOST;
   char size[32];
-  const char *ua = cfg.user_agent != NULL ? cfg.user_agent : "blfake/1";
+  const char *ua = cfg.borrowed_ua != NULL  ? cfg.borrowed_ua
+                   : cfg.user_agent != NULL ? cfg.user_agent
+                                            : "blfake/1";
+  int pages = !is_mutant("pages-only-done-button") ||
+              result == HTS_BL_RESULT_DONE_BUTTON;
 
   if (s->ending)
     return;
+  in_end++;
   if (is_mutant("result-none") && result == HTS_BL_RESULT_DISCARDED)
     result = HTS_BL_RESULT_NONE;
   if (is_mutant("host-close-no-harvest") && result == HTS_BL_RESULT_DONE_HOST)
@@ -571,7 +608,7 @@ static void end_session(session *s, int32_t result) {
   if (harvest) {
     copy = calloct(s->prof->count + 1, sizeof(*copy));
     for (i = 0; copy != NULL && i < s->prof->count; i++)
-      if (alive(&s->prof->jar[i]) &&
+      if ((alive(&s->prof->jar[i]) || is_mutant("harvest-expired")) &&
           !(is_mutant("partial-harvest") &&
             result != HTS_BL_RESULT_DONE_BUTTON &&
             strcmp(s->prof->jar[i].name, "sid") != 0)) {
@@ -588,7 +625,7 @@ static void end_session(session *s, int32_t result) {
     trace(s->id, HTS_BL_EV_CLOSE, s->final_url, result, NULL);
   if (is_mutant("end-order"))
     deliver_cookies(s, copy, n);
-  for (i = 0; i < s->site_count && s->req.on_page != NULL; i++) {
+  for (i = 0; pages && i < s->site_count && s->req.on_page != NULL; i++) {
     size_t k = is_mutant("page-reversed") ? s->site_count - 1 - i : i;
     int32_t more;
 
@@ -602,12 +639,9 @@ static void end_session(session *s, int32_t result) {
   }
   if (s->req.on_info != NULL &&
       !(is_mutant("info-only-done") && result != HTS_BL_RESULT_DONE_BUTTON)) {
-    int32_t w = cfg.width > 0      ? cfg.width
-                : s->req.width > 0 ? s->req.width
-                                   : 1024;
-    int32_t h = cfg.height > 0      ? cfg.height
-                : s->req.height > 0 ? s->req.height
-                                    : 768;
+    int req_size = s->req.width > 0 && !is_mutant("req-size-ignored");
+    int32_t w = cfg.width > 0 ? cfg.width : req_size ? s->req.width : 1024;
+    int32_t h = cfg.height > 0 ? cfg.height : req_size ? s->req.height : 768;
 
     if (is_mutant("winsize-ignored")) {
       w = 1024;
@@ -618,9 +652,14 @@ static void end_session(session *s, int32_t result) {
     s->req.on_info(s->req.ctx, "user-agent",
                    is_mutant("info-ua") ? "blfake/1" : ua);
     s->req.on_info(s->req.ctx, "final-url",
-                   is_mutant("final-url-first")   ? s->req.url
-                   : is_mutant("final-url-empty") ? ""
-                                                    : s->final_url);
+                   is_mutant("final-url-first") ? s->req.url
+                   : is_mutant("final-url-empty") ||
+                           (is_mutant("final-url-only-done-button") &&
+                            result != HTS_BL_RESULT_DONE_BUTTON)
+                       ? ""
+                       : s->final_url);
+    if (is_mutant("spurious-tls-error"))
+      s->req.on_info(s->req.ctx, "tls-error", "localhost");
     s->req.on_info(s->req.ctx, "window-size", size);
     cb_depth--;
   }
@@ -639,6 +678,7 @@ static void end_session(session *s, int32_t result) {
   if (is_mutant("info-after-finish") && s->req.on_info != NULL)
     s->req.on_info(s->req.ctx, "user-agent", ua);
   cb_depth--;
+  in_end--;
 }
 
 static void *gone_thread(void *arg) {
@@ -831,7 +871,9 @@ static void deliver_open(session *s) {
   }
   if (s->req.on_open != NULL) {
     cb_depth++;
+    in_on_open++;
     s->req.on_open(s->req.ctx, s->id);
+    in_on_open--;
     cb_depth--;
   }
 }
@@ -863,6 +905,23 @@ static void pump_once(void) {
   int busy = 0;
 
   pthread_mutex_lock(&big_lock);
+  if (late_fn != NULL) {
+    hts_browser_login_cookie c;
+    char dom[300];
+
+    to_api(&late_ck, &c, dom, sizeof(dom));
+    cb_depth++;
+    late_fn(late_ctx, &c);
+    cb_depth--;
+    late_fn = NULL;
+    ck_free(&late_ck);
+  }
+  for (i = 0; i < live_count; i++)
+    if (live[i]->host_url != NULL) {
+      if (bl_url_parse(live[i]->host_url, &live[i]->nav))
+        live[i]->nav_pending = 1;
+      live[i]->host_url = NULL;
+    }
   pthread_mutex_lock(&q_lock);
   pending = queue_len;
   pthread_mutex_unlock(&q_lock);
@@ -882,7 +941,8 @@ static void pump_once(void) {
     if (!s->opened) {
       /* A close waits for on_open, the session's first callback. */
       deliver_open(s);
-      enqueue(id, mode);
+      if (!is_mutant("early-close-lost"))
+        enqueue(id, mode);
     } else {
       int harvest = mode == HTS_BL_CLOSE_HARVEST;
 
@@ -953,13 +1013,26 @@ static int32_t HTS_BL_CALL fake_available(char *version, size_t size) {
   in_available--;
   if (version != NULL && size < 11 && is_mutant("available-cut-refused"))
     return 0;
-  if (absent || (cb_depth > 0 && is_mutant("available-in-callback-0")))
+  if (absent || (cb_depth > 0 && is_mutant("available-in-callback-0")) ||
+      (is_mutant("available-off-thread-0") &&
+       !pthread_equal(main_thread, pthread_self())))
     return 0;
-  if (version != NULL && is_mutant("version-overflow"))
+  if (version != NULL && size > 0 && is_mutant("version-empty"))
+    version[0] = '\0';
+  else if (version != NULL && is_mutant("version-overflow"))
     memcpy(version, "blfake 1.0", 11);
   else if (version != NULL && size > 0)
     snprintf(version, size, "blfake 1.0");
   return 1;
+}
+
+/* Mutants forget-all-memory and fresh-wipes-memory: every MEMORY jar goes. */
+static void wipe_all_memory(void) {
+  profile *q;
+
+  for (q = profiles; q != NULL; q = q->next)
+    if (q->memory)
+      jar_clear(q);
 }
 
 static void fresh_wipe(profile *p) {
@@ -985,6 +1058,8 @@ static void fresh_wipe(profile *p) {
     freet(p->marker);
     rmtree(p->key);
   }
+  if (is_mutant("fresh-wipes-memory"))
+    wipe_all_memory();
   p->marker = keep_marker;
   save(p);
 }
@@ -996,11 +1071,12 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   profile *p;
 
   int lax = result == NULL && is_mutant("null-result-ok");
-  int32_t mode = req != NULL && req->profile_mode > HTS_BL_PROFILE_MEMORY &&
-                         is_mutant("mode7-ok")
-                     ? HTS_BL_PROFILE_MEMORY
-                 : req != NULL ? req->profile_mode
-                               : 0;
+  int32_t mode = req == NULL ? 0 : req->profile_mode;
+  size_t i;
+
+  if ((mode > HTS_BL_PROFILE_MEMORY && is_mutant("mode7-ok")) ||
+      (mode < HTS_BL_PROFILE_KEEP && is_mutant("mode-neg-ok")))
+    mode = HTS_BL_PROFILE_MEMORY;
 
   if (result == NULL)
     result = &dummy;
@@ -1010,6 +1086,10 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
        !is_mutant("bad-request-accepts-small") && !lax) ||
       (req->size != sizeof(*req) && is_mutant("request-size-exact")) ||
       (req->on_finished == NULL && !is_mutant("null-finished-ok")) ||
+      (req->profile == NULL && is_mutant("null-profile-refused")) ||
+      ((req->on_open == NULL || req->on_cookie == NULL) &&
+       is_mutant("optional-callbacks-required")) ||
+      (req->texts != NULL && is_mutant("texts-refused")) ||
       mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY) {
     *result = HTS_BL_RESULT_BAD_REQUEST;
     if (req != NULL && req->on_finished != NULL &&
@@ -1018,7 +1098,9 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     return 0;
   }
   if ((in_trace > 0 && in_api > 0 && !is_mutant("trace-open-ok")) ||
-      (cb_depth > 0 && is_mutant("open-in-callback-refused"))) {
+      (cb_depth > 0 && is_mutant("open-in-callback-refused")) ||
+      (in_end > 0 && is_mutant("open-busy-in-end-callback")) ||
+      (in_forget > 0 && is_mutant("open-busy-any-forget"))) {
     *result = HTS_BL_RESULT_BUSY;
     return 0;
   }
@@ -1038,6 +1120,16 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     *result = HTS_BL_RESULT_BUSY;
     return 0;
   }
+  for (i = 0; i < live_count && is_mutant("open-shared-profile-refused"); i++)
+    if (p != NULL && live[i]->prof == p && !live[i]->finished) {
+      *result = HTS_BL_RESULT_BUSY;
+      return 0;
+    }
+  for (i = 0; i < forgotten_count && is_mutant("open-after-forget-busy"); i++)
+    if (req->profile != NULL && strcmp(forgotten[i], req->profile) == 0) {
+      *result = HTS_BL_RESULT_BUSY;
+      return 0;
+    }
   if (live_count >= sizeof(live) / sizeof(live[0]) ||
       (s = calloct(1, sizeof(*s))) == NULL) {
     *result = HTS_BL_RESULT_NO_WINDOW;
@@ -1077,7 +1169,9 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   if (is_mutant("ids-reused"))
     for (s->id = 1; find_session(s->id) != NULL; s->id++)
       continue;
-  if (req->url != NULL && bl_url_parse(req->url, &s->nav))
+  if (req->url != NULL && is_mutant("request-not-copied"))
+    s->host_url = req->url;
+  else if (req->url != NULL && bl_url_parse(req->url, &s->nav))
     s->nav_pending = 1;
   snprintf(s->final_url, sizeof(s->final_url), "%s",
            req->url != NULL ? req->url : "about:blank");
@@ -1102,7 +1196,11 @@ fake_open(const hts_browser_login_request *req, int32_t *result) {
   return open_session(req, result);
 }
 
-static int pumping_busy(void) { return cb_depth > 0 || pumping > 0; }
+static int pumping_busy(void) {
+  if (is_mutant("busy-only-on-open"))
+    return in_on_open > 0 || pumping > 0;
+  return cb_depth > 0 || pumping > 0;
+}
 
 static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
   int32_t result;
@@ -1141,6 +1239,17 @@ static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
 }
 
 static void HTS_BL_CALL fake_close(hts_browser_login_id id, int32_t mode) {
+  size_t i;
+
+  if (id == 0 && is_mutant("close-zero-kills-all"))
+    for (i = 0; i < live_count; i++)
+      enqueue(live[i]->id, mode);
+  if (id != 0 && live_count > 0 && is_mutant("close-wrong-id"))
+    id = live[0]->id;
+  if (is_mutant("close-while-ending-drops"))
+    for (i = 0; i < live_count; i++)
+      if (live[i]->id == id && live[i]->ending)
+        live[i]->harvest_dropped = 1;
   if (is_mutant("close-sync") && !pthread_equal(gui_thread, pthread_self())) {
     session *s;
 
@@ -1176,6 +1285,32 @@ static void HTS_BL_CALL fake_close(hts_browser_login_id id, int32_t mode) {
     }
 }
 
+/* Mutant cookies-off-thread: the callback runs on a thread of its own. */
+typedef struct off_call {
+  hts_browser_login_cookie_fn fn;
+  void *ctx;
+  const hts_browser_login_cookie *c;
+  int32_t more;
+} off_call;
+
+static void *off_thread(void *arg) {
+  off_call *o = arg;
+
+  o->more = o->fn(o->ctx, o->c);
+  return NULL;
+}
+
+static int32_t cookie_on_thread(hts_browser_login_cookie_fn fn, void *ctx,
+                                const hts_browser_login_cookie *c) {
+  off_call o = {fn, ctx, c, 0};
+  pthread_t t;
+
+  if (pthread_create(&t, NULL, off_thread, &o) != 0)
+    return fn(ctx, c);
+  pthread_join(t, NULL);
+  return o.more;
+}
+
 static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
                                         hts_browser_login_cookie_fn on_cookie,
                                         void *ctx) {
@@ -1207,12 +1342,32 @@ static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
     hts_browser_login_cookie c;
     char dom[300];
 
-    if (!alive(&p->jar[i]) ||
+    if ((!alive(&p->jar[i]) && !is_mutant("cookies-expired")) ||
         (is_mutant("cookies-only-sid") && strcmp(p->jar[i].name, "sid") != 0))
       continue;
     to_api(&p->jar[i], &c, dom, sizeof(dom));
-    if (!on_cookie(ctx, &c) && !is_mutant("cookies-budget-ignored"))
+    if (is_mutant("cookies-stripped")) {
+      c.http_only = 0;
+      c.same_site = HTS_BL_SAMESITE_UNKNOWN;
+    }
+    if (is_mutant("cookies-after-return") && i + 1 == p->count &&
+        late_fn == NULL) {
+      late_ck = p->jar[i];
+      late_ck.name = dupe(late_ck.name);
+      late_ck.value = dupe(late_ck.value);
+      late_ck.domain = dupe(late_ck.domain);
+      late_ck.path = dupe(late_ck.path);
+      late_fn = on_cookie;
+      late_ctx = ctx;
       break;
+    }
+    if (is_mutant("cookies-off-thread")) {
+      if (!cookie_on_thread(on_cookie, ctx, &c) &&
+          !is_mutant("cookies-budget-ignored"))
+        break;
+    } else if (!on_cookie(ctx, &c) && !is_mutant("cookies-budget-ignored")) {
+      break;
+    }
   }
   return HTS_BL_RESULT_OK;
 }
@@ -1249,23 +1404,60 @@ static int32_t HTS_BL_CALL fake_forget(const char *prof, int32_t mode,
              cache != NULL ? cache : "/tmp");
     save_file(dir, p);
   }
+  if (prof != NULL && forgotten_count < 16)
+    snprintf(forgotten[forgotten_count++], sizeof(forgotten[0]), "%s", prof);
   pumping++;
   in_api++;
+  in_forget++;
   p->forgetting = 1;
   pthread_mutex_lock(&big_lock);
-  for (i = 0; i < live_count && !is_mutant("forget-ignores-live"); i++)
+  for (i = 0; i < live_count && !is_mutant("forget-ignores-live") &&
+              !(is_mutant("forget-ignores-live-keep") && !p->memory);
+       i++)
     if (live[i]->prof == p && !live[i]->finished && !live[i]->ending) {
+      int32_t r = is_mutant("forget-harvests") ? HTS_BL_RESULT_DONE_HOST
+                                               : HTS_BL_RESULT_DISCARDED;
+      size_t k;
+
+      pthread_mutex_lock(&q_lock);
+      for (k = 0; k < queue_len && is_mutant("forget-honours-queued-close");
+           k++)
+        if (queue[k].id == live[i]->id &&
+            queue[k].mode == HTS_BL_CLOSE_HARVEST)
+          r = HTS_BL_RESULT_DONE_HOST;
+      pthread_mutex_unlock(&q_lock);
       if (!live[i]->opened)
         deliver_open(live[i]);
-      end_session(live[i], HTS_BL_RESULT_DISCARDED);
+      end_session(live[i], r);
+      if (is_mutant("forget-first-session-only"))
+        break;
     }
   sweep();
   pthread_mutex_unlock(&big_lock);
-  if (!p->memory && !is_mutant("forget-keeps-folder"))
+  if (!p->memory && is_mutant("deferred-liar"))
+    ok = HTS_BL_RESULT_DEFERRED;
+  else if (!p->memory && !is_mutant("forget-keeps-folder"))
     rmtree(p->key);
   trace(0, HTS_BL_EV_PROFILE_DESTROYED, NULL, 0, p->key);
-  /* A session may still hold P under these two mutants. */
-  if (is_mutant("open-during-forget") || is_mutant("forget-ignores-live")) {
+  if (p->memory && is_mutant("forget-all-memory"))
+    wipe_all_memory();
+  in_forget--;
+  /* A session may still hold P under these mutants. */
+  if (p->memory && is_mutant("forget-memory-only-sid")) {
+    for (i = 0; i < p->count; i++)
+      if (strcmp(p->jar[i].name, "sid") == 0) {
+        ck_free(&p->jar[i]);
+        p->jar[i] = p->jar[--p->count];
+        break;
+      }
+    p->forgetting = 0;
+  } else if (p->memory && is_mutant("forget-memory-keeps-storage")) {
+    jar_clear(p);
+    p->forgetting = 0;
+  } else if (is_mutant("open-during-forget") ||
+             is_mutant("forget-ignores-live") ||
+             is_mutant("forget-ignores-live-keep") ||
+             is_mutant("forget-first-session-only")) {
     jar_clear(p);
     freet(p->marker);
     p->forgetting = 0;
@@ -1292,8 +1484,13 @@ fake_configure(const hts_browser_login_test_config *c) {
 
   if (pumping_busy() && !is_mutant("configure-not-busy"))
     return HTS_BL_RESULT_BUSY;
-  if (c != NULL && c->size < HTS_BL_TEST_CONFIG_SIZE_1)
+  if (c != NULL && c->size < HTS_BL_TEST_CONFIG_SIZE_1 &&
+      !is_mutant("configure-small-accepted"))
     return HTS_BL_RESULT_BAD_REQUEST;
+  if (c != NULL && c->size != sizeof(*c) && is_mutant("configure-size-exact"))
+    return HTS_BL_RESULT_BAD_REQUEST;
+  if (c == NULL && is_mutant("configure-null-keeps"))
+    return HTS_BL_RESULT_OK;
   if (c != NULL && c->accept_language != NULL) {
     if (is_mutant("configure-lang-bad"))
       return HTS_BL_RESULT_BAD_REQUEST;
@@ -1304,9 +1501,19 @@ fake_configure(const hts_browser_login_test_config *c) {
   freet(cfg.user_agent);
   freet(cfg.automation);
   freet(cfg.done_prefix);
-  memset(&cfg, 0, sizeof(cfg));
-  if (c == NULL)
-    return HTS_BL_RESULT_OK;
+  {
+    hts_browser_login_trace_fn keep_fn = cfg.on_trace;
+    void *keep_ctx = cfg.trace_ctx;
+
+    memset(&cfg, 0, sizeof(cfg));
+    if (c == NULL) {
+      if (is_mutant("configure-keeps-trace")) {
+        cfg.on_trace = keep_fn;
+        cfg.trace_ctx = keep_ctx;
+      }
+      return HTS_BL_RESULT_OK;
+    }
+  }
   cfg.force_absent = c->force_absent || sticky;
   cfg.on_trace = c->on_trace;
   cfg.trace_ctx = c->trace_ctx;
@@ -1314,6 +1521,8 @@ fake_configure(const hts_browser_login_test_config *c) {
   cfg.height = c->height;
   cfg.accept_language = dupe(c->accept_language);
   cfg.user_agent = dupe(c->user_agent);
+  if (is_mutant("configure-not-copied"))
+    cfg.borrowed_ua = c->user_agent;
   cfg.automation = dupe(c->automation_script);
   cfg.done_prefix = dupe(c->done_url_prefix);
   return HTS_BL_RESULT_OK;
@@ -1324,6 +1533,8 @@ static int32_t HTS_BL_CALL fake_crash(hts_browser_login_id id) {
 
   if (is_mutant("unsupported-crash"))
     return HTS_BL_RESULT_UNSUPPORTED;
+  if (s == NULL && is_mutant("crash-ended-ok"))
+    return HTS_BL_RESULT_OK;
   if (s == NULL || s->ending || is_mutant("crash-refused"))
     return HTS_BL_RESULT_NO_SESSION;
   s->crash_pending = 1;
@@ -1356,6 +1567,8 @@ static int32_t HTS_BL_CALL fake_storage(const char *prof, int32_t mode,
     return HTS_BL_RESULT_OK;
   }
   memcpy(folder, path, strlen(path) + 1);
+  if (is_mutant("storage-overflow") && strlen(path) + 1 == size)
+    folder[size] = '\0';
   return HTS_BL_RESULT_OK;
 }
 
@@ -1419,11 +1632,17 @@ static hts_browser_login_test_api bad_test_api;
 
 const hts_browser_login_api *HTS_BL_CALL blfake_get(uint32_t abi) {
   read_mutant();
+  main_thread = pthread_self();
   if (abi != HTS_BROWSER_LOGIN_ABI && !is_mutant("any-abi"))
     return NULL;
-  if (!is_mutant("api-bad") && !is_mutant("api-null"))
+  if (!is_mutant("api-bad") && !is_mutant("api-null") &&
+      !is_mutant("api-size-small"))
     return &fake_api;
   bad_api = fake_api;
+  if (is_mutant("api-size-small")) {
+    bad_api.size = (uint32_t) HTS_BL_API_SIZE_1 - 1;
+    return &bad_api;
+  }
   if (is_mutant("api-null")) {
     bad_api.forget = NULL;
     return &bad_api;
@@ -1435,11 +1654,17 @@ const hts_browser_login_api *HTS_BL_CALL blfake_get(uint32_t abi) {
 
 const hts_browser_login_test_api *HTS_BL_CALL blfake_get_test(uint32_t abi) {
   read_mutant();
-  if (abi != HTS_BROWSER_LOGIN_ABI && !is_mutant("any-abi"))
+  if (abi != HTS_BROWSER_LOGIN_ABI && !is_mutant("any-abi") &&
+      !is_mutant("test-entry-any-abi"))
     return NULL;
-  if (!is_mutant("test-bad") && !is_mutant("test-null"))
+  if (!is_mutant("test-bad") && !is_mutant("test-null") &&
+      !is_mutant("test-api-size-small"))
     return &fake_test_api;
   bad_test_api = fake_test_api;
+  if (is_mutant("test-api-size-small")) {
+    bad_test_api.size = (uint32_t) HTS_BL_TEST_API_SIZE_1 - 1;
+    return &bad_test_api;
+  }
   if (is_mutant("test-null")) {
     bad_test_api.storage = NULL;
     return &bad_test_api;
