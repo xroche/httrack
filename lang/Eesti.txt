@@ -1419,11 +1419,11 @@ Säilita iga faili laiend nii, nagu sait selle nimetab, selle asemel et muuta se
 Write a list of the downloaded files (hts-manifest.jsonl)
 Kirjuta allalaaditud failide nimekiri (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Kirjuta iga allalaaditud faili kohta üks rida selle aadressi, salvestuskoha, suuruse ja kontrollsummaga, et skript saaks koopiat kontrollida või töödelda.
+Kirjuta iga allalaaditud faili kohta üks rida selle aadressi, kohaliku tee, suuruse ja kontrollsummaga, et skript saaks koopiat kontrollida.
 Write a list of the refused links (hts-events.jsonl)
 Kirjuta tagasilükatud linkide nimekiri (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Kirjuta iga lingi kohta, mida kopeerimisel ei järgitud, üks rida koos põhjusega, et saaksid välja selgitada, miks mõni leht koopiast puudub.
+Kirjuta iga lingi kohta, mida kopeerimisel ei järgitud, üks rida koos põhjusega. Nii saad teada, miks mõni leht puudub.
 Wait for each file's type:
 Oota iga faili tüüpi:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ Ei, oleta see aadressi järgi\nJah (vaikimisi)\nJah, ka uuendamisel
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Oota, kuni server teatab, mis iga fail on, enne kui sellele nimi antakse, et lehed saaksid õige laiendi. Ootamine ka uuendamisel on aeglasem, kuid avastab faili, mille tüüp on muutunud.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Pole saadaval kasutaja-defineeritud struktuuri, DOS-i nimede (8+3) või ISO9660 nimede, iseseisvate lehtede või MHT-arhiiviga ega siis, kui „Oota iga faili tüüpi” on „Ei”.
+Pole saadaval saidi struktuurist erineva struktuuri, DOS-i nimede (8+3) või ISO9660 nimede, iseseisvate lehtede või MHT-arhiiviga ega siis, kui „Oota iga faili tüüpi” on „Ei”.
 Not available with self-contained pages.
 Pole saadaval iseseisvate lehtedega.
+HTTrack ignores these project settings:
+HTTrack eirab neid projekti seadeid:

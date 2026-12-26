@@ -1419,11 +1419,11 @@ Säilytä jokaisen tiedoston pääte sellaisena kuin sivusto sen nimeää sen si
 Write a list of the downloaded files (hts-manifest.jsonl)
 Kirjoita luettelo ladatuista tiedostoista (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Kirjoita jokaisesta ladatusta tiedostosta yksi rivi, jossa on sen osoite, tallennuspaikka, koko ja tarkistussumma, jotta skripti voi tarkistaa tai käsitellä kopion.
+Kirjoita jokaisesta ladatusta tiedostosta yksi rivi, jossa on sen osoite, paikallinen polku, koko ja tarkistussumma, jotta skripti voi tarkistaa kopion.
 Write a list of the refused links (hts-events.jsonl)
 Kirjoita luettelo hylätyistä linkeistä (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Kirjoita jokaisesta linkistä, jota peilaus ei seurannut, yksi rivi syineen, jotta voit selvittää, miksi sivu puuttuu kopiosta.
+Kirjoita jokaisesta linkistä, jota peilaus ei seurannut, yksi rivi syineen. Sen avulla voit selvittää, miksi sivu puuttuu.
 Wait for each file's type:
 Odota kunkin tiedoston tyyppiä:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ Ei, päättele se osoitteesta\nKyllä (vakio)\nKyllä, myös päivitettäessä
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Odota, että palvelin kertoo, mikä kukin tiedosto on, ennen kuin se nimetään, jotta sivut saavat oikean päätteen. Odottaminen myös päivitettäessä on hitaampaa, mutta se havaitsee tiedoston, jonka tyyppi on muuttunut.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Ei käytettävissä käyttäjän määrittelemän rakenteen, DOS-nimien (8+3) tai ISO9660-nimien, itsenäisten sivujen tai MHT-arkiston kanssa eikä silloin, kun ”Odota kunkin tiedoston tyyppiä” on ”Ei”.
+Ei käytettävissä muun kuin sivuston rakenteen, DOS-nimien (8+3) tai ISO9660-nimien, itsenäisten sivujen tai MHT-arkiston kanssa eikä silloin, kun ”Odota kunkin tiedoston tyyppiä” on ”Ei”.
 Not available with self-contained pages.
 Ei käytettävissä itsenäisten sivujen kanssa.
+HTTrack ignores these project settings:
+HTTrack ohittaa nämä projektin asetukset:

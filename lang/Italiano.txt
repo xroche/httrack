@@ -1419,11 +1419,11 @@ Mantiene l'estensione di ogni file così come la usa il sito, invece di cambiarl
 Write a list of the downloaded files (hts-manifest.jsonl)
 Scrivi un elenco dei file scaricati (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Scrive una riga per ogni file scaricato, con il suo indirizzo, il punto in cui è stato salvato, la sua dimensione e il suo checksum, così uno script può verificare o elaborare la copia.
+Scrive una riga per ogni file scaricato, con il suo indirizzo, il percorso locale, la dimensione e il checksum, così uno script può verificare la copia.
 Write a list of the refused links (hts-events.jsonl)
 Scrivi un elenco dei collegamenti rifiutati (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Scrive una riga per ogni collegamento che il mirror non ha seguito, con il motivo, così si può scoprire perché una pagina manca dalla copia.
+Scrive una riga per ogni collegamento che il mirror non ha seguito, con il motivo. Serve a scoprire perché manca una pagina.
 Wait for each file's type:
 Attendi il tipo di ogni file:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ No, deducilo dall'indirizzo\nSì (default)\nSì, anche durante gli aggiornamenti
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Attende che il server indichi che cos'è ogni file prima di dargli un nome, così le pagine ricevono l'estensione corretta. Attendere anche durante gli aggiornamenti è più lento, ma rileva un file il cui tipo è cambiato.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Non disponibile con una struttura definita dall'utente, nomi DOS (8+3) o ISO 9660, pagine autonome o un archivio MHT, né con «Attendi il tipo di ogni file» impostato su «No».
+Non disponibile con una struttura diversa dalla struttura del sito, nomi DOS (8+3) o ISO 9660, pagine autonome o un archivio MHT, né con «Attendi il tipo di ogni file» impostato su «No».
 Not available with self-contained pages.
 Non disponibile con le pagine autonome.
+HTTrack ignores these project settings:
+HTTrack ignora queste opzioni del progetto:

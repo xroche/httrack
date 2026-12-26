@@ -1419,11 +1419,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Write a list of the downloaded files (hts-manifest.jsonl)
 寫入已下載檔案的清單 (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-為每個已下載的檔案寫入一行，包含其網址、儲存位置、大小與總和檢查碼，方便指令碼檢查或處理這份副本。
+為每個已下載的檔案寫入一行，包含其網址、本機路徑、大小與總和檢查碼，方便指令碼檢查這份副本。
 Write a list of the refused links (hts-events.jsonl)
 寫入被拒絕鏈結的清單 (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-為鏡像未跟隨的每個鏈結寫入一行並附上原因，方便您查出副本中為何缺少某個網頁。
+為鏡像未跟隨的每個鏈結寫入一行並附上原因，可用來查出某個網頁為何缺少。
 Wait for each file's type:
 等待每個檔案的類型:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 先等伺服器說明每個檔案是什麼再為其命名，讓網頁取得正確的副檔名。更新時也等待會比較慢，但能發現類型已改變的檔案。
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-使用使用者自定結構、DOS 檔案名 (8+3) 或 ISO9660 檔案名、獨立網頁或 MHT 封存檔，或「等待每個檔案的類型」設為「否」時無法使用。
+使用「站點原有結構」以外的結構、DOS 檔案名 (8+3) 或 ISO9660 檔案名、獨立網頁、MHT 封存檔，或「等待每個檔案的類型」設為「否」時無法使用。
 Not available with self-contained pages.
 啟用獨立網頁時無法使用。
+HTTrack ignores these project settings:
+HTTrack 會忽略專案的以下選項:

@@ -1419,11 +1419,11 @@ Ponechat příponu každého souboru tak, jak ji pojmenoval web, místo její zm
 Write a list of the downloaded files (hts-manifest.jsonl)
 Zapsat seznam stažených souborů (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Zapsat jeden řádek pro každý stažený soubor s jeho adresou, místem uložení, velikostí a kontrolním součtem, aby skript mohl kopii zkontrolovat nebo zpracovat.
+Zapsat jeden řádek pro každý stažený soubor s jeho adresou, místní cestou, velikostí a kontrolním součtem, aby skript mohl kopii zkontrolovat.
 Write a list of the refused links (hts-events.jsonl)
 Zapsat seznam odmítnutých odkazů (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Zapsat jeden řádek pro každý odkaz, který stahování nenásledovalo, s důvodem, aby šlo zjistit, proč v kopii chybí nějaká stránka.
+Zapsat jeden řádek pro každý odkaz, který stahování nenásledovalo, s důvodem. Pomůže zjistit, proč nějaká stránka chybí.
 Wait for each file's type:
 Čekat na typ každého souboru:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ Ne, odhadnout ho z adresy\nAno (výchozí)\nAno, i při aktualizacích
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Počkat, až server sdělí, co je každý soubor zač, před jeho pojmenováním, aby stránky dostaly správnou příponu. Čekání i při aktualizacích je pomalejší, ale zachytí soubor, jehož typ se změnil.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Není k dispozici s uživatelsky definovanou strukturou, jmény souborů v DOS (8+3) nebo názvy ISO9660, samostatnými stránkami nebo archivem MHT, ani když je „Čekat na typ každého souboru“ nastaveno na „Ne“.
+Není k dispozici se strukturou jinou než struktura stránky, jmény souborů v DOS (8+3) nebo názvy ISO9660, samostatnými stránkami nebo archivem MHT, ani když je „Čekat na typ každého souboru“ nastaveno na „Ne“.
 Not available with self-contained pages.
 Není k dispozici se samostatnými stránkami.
+HTTrack ignores these project settings:
+HTTrack ignoruje tato nastavení projektu:

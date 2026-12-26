@@ -1419,11 +1419,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Write a list of the downloaded files (hts-manifest.jsonl)
 ダウンロードしたファイルの一覧を書き出す (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-ダウンロードしたファイルごとに 1 行、アドレス、保存先、サイズ、チェックサムを書き出します。スクリプトでコピーを検証または処理できます。
+ダウンロードしたファイルごとに 1 行、アドレス、ローカルパス、サイズ、チェックサムを書き出します。スクリプトでコピーを検証できます。
 Write a list of the refused links (hts-events.jsonl)
 拒否されたリンクの一覧を書き出す (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-ミラーがたどらなかったリンクごとに 1 行、理由とともに書き出します。コピーにページがない理由を調べられます。
+ミラーがたどらなかったリンクごとに 1 行、理由とともに書き出します。ページがない理由を調べるのに使えます。
 Wait for each file's type:
 各ファイルの種類が分かるまで待つ:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 名前を付ける前に、各ファイルが何であるかをサーバが示すのを待ちます。これによりページに正しい拡張子が付きます。更新時にも待つと遅くなりますが、種類が変わったファイルを検出できます。
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-ユーザ定義のフォルダ構成、DOS名 (8+3) または ISO9660 名、単独で開けるページ、MHT アーカイブを使う場合や、「各ファイルの種類が分かるまで待つ」が「いいえ」の場合は使用できません。
+「サイトそのままの再現」以外の構成、DOS名 (8+3) または ISO9660 名、単独で開けるページ、MHT アーカイブを使う場合や、「各ファイルの種類が分かるまで待つ」が「いいえ」の場合は使用できません。
 Not available with self-contained pages.
 単独で開けるページを使う場合は使用できません。
+HTTrack ignores these project settings:
+HTTrack はプロジェクトの次のオプションを無視します:

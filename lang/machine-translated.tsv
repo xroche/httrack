@@ -4820,3 +4820,33 @@ Uzbek	No, guess it from the address\nYes (default)\nYes, also during updates	cla
 Uzbek	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Belarussian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Castellano	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Cesky	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Croatian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Dansk	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Deutsch	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Eesti	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Finnish	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Francais	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Greek	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Italiano	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Japanese	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Macedonian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Magyar	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Nederlands	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Norsk	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Polski	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Portugues	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Romanian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Russian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Slovak	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Slovenian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Svenska	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Turkish	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5
+Uzbek	HTTrack ignores these project settings:	claude-fable-5-2+claude-opus-5-5

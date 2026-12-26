@@ -1419,11 +1419,11 @@ Keep each file's extension as the site names it, rather than changing it to matc
 Write a list of the downloaded files (hts-manifest.jsonl)
 Записване на списък на изтеглените файлове (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Записва по един ред за всеки изтеглен файл с адреса му, мястото, където е записан, размера му и контролната му сума, така че скрипт да може да провери или обработи копието.
+Записва по един ред за всеки изтеглен файл с адреса му, локалния път, размера и контролната сума, така че скрипт да може да провери копието.
 Write a list of the refused links (hts-events.jsonl)
 Записване на списък на отказаните препратки (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Записва по един ред за всяка препратка, която огледалото не е последвало, с причината, така че да можете да разберете защо дадена страница липсва в копието.
+Записва по един ред за всяка препратка, която огледалото не е последвало, с причината. Използвайте го, за да разберете защо липсва дадена страница.
 Wait for each file's type:
 Изчакване на типа на всеки файл:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ No, guess it from the address\nYes (default)\nYes, also during updates
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Изчаква сървърът да съобщи какво е всеки файл, преди да му бъде дадено име, така че страниците да получат правилното разширение. Изчакването и при обновяване е по-бавно, но открива файл, чийто тип се е променил.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Не е достъпно при структура, определена от потребителя, DOS имена (8+3) или ISO9660 имена, самостоятелни страници или MHT архив, или когато „Изчакване на типа на всеки файл“ е „Не“.
+Не е достъпно при структура, различна от структурата на сайта, DOS имена (8+3) или ISO9660 имена, самостоятелни страници или MHT архив, или когато „Изчакване на типа на всеки файл“ е „Не“.
 Not available with self-contained pages.
 Не е достъпно при самостоятелни страници.
+HTTrack ignores these project settings:
+HTTrack пренебрегва тези опции на проекта:

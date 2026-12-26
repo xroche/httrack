@@ -1419,11 +1419,11 @@ Die Endung jeder Datei so beibehalten, wie die Website sie benennt, statt sie an
 Write a list of the downloaded files (hts-manifest.jsonl)
 Liste der heruntergeladenen Dateien schreiben (hts-manifest.jsonl)
 Write one line per downloaded file with its address, local path, size and checksum, so a script can check the copy.
-Für jede heruntergeladene Datei eine Zeile mit ihrer Adresse, ihrem Speicherort, ihrer Größe und ihrer Prüfsumme schreiben, damit ein Skript die Kopie prüfen oder verarbeiten kann.
+Für jede heruntergeladene Datei eine Zeile mit Adresse, lokalem Pfad, Größe und Prüfsumme schreiben, damit ein Skript die Kopie prüfen kann.
 Write a list of the refused links (hts-events.jsonl)
 Liste der abgelehnten Links schreiben (hts-events.jsonl)
 Write one line per link the mirror did not follow, with the reason. Use it to find why a page is missing.
-Für jeden Link, dem der Kopiervorgang nicht gefolgt ist, eine Zeile mit dem Grund schreiben, damit Sie herausfinden können, warum eine Seite in der Kopie fehlt.
+Für jeden Link, dem der Kopiervorgang nicht gefolgt ist, eine Zeile mit dem Grund schreiben. So finden Sie heraus, warum eine Seite fehlt.
 Wait for each file's type:
 Auf den Typ jeder Datei warten:
 No, guess it from the address\nYes (default)\nYes, also during updates
@@ -1431,6 +1431,8 @@ Nein, aus der Adresse erraten\nJa (Standard)\nJa, auch bei Aktualisierungen
 Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
 Warten, bis der Server meldet, was jede Datei ist, bevor sie benannt wird, damit Seiten die richtige Endung erhalten. Auch bei Aktualisierungen zu warten ist langsamer, erkennt aber eine Datei, deren Typ sich geändert hat.
 Not available with a structure other than the site structure, 8.3 or ISO 9660 names, self-contained pages, an MHT archive, or the file type check set to No.
-Nicht verfügbar bei benutzerdefinierter Struktur, DOS-Namen (8+3) oder ISO9660-Namen, eigenständigen Seiten, einem MHT-Archiv oder wenn „Auf den Typ jeder Datei warten“ auf „Nein“ steht.
+Nicht verfügbar bei einer anderen Struktur als der Site-Struktur, DOS-Namen (8+3) oder ISO9660-Namen, eigenständigen Seiten, einem MHT-Archiv oder wenn „Auf den Typ jeder Datei warten“ auf „Nein“ steht.
 Not available with self-contained pages.
 Nicht verfügbar bei eigenständigen Seiten.
+HTTrack ignores these project settings:
+HTTrack ignoriert diese Projekteinstellungen:
