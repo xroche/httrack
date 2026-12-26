@@ -1039,7 +1039,7 @@ Het WARC-archief, de CDXJ-index en de gespiegelde pagina's in één WACZ-bestand
 WARC segment size limit:
 Maximale grootte van een WARC-segment:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Een nieuw WARC-segment beginnen zodra het huidige dit aantal bytes overschrijdt; laat leeg of 0 voor één bestand.
+Een nieuw WARC-bestand beginnen zodra het huidige dit aantal bytes bereikt, zodat elk bestand klein genoeg blijft om gemakkelijk te kopiëren of te uploaden. Laat leeg of 0 om één bestand te houden.
 Host aliases:
 Host-aliassen (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 Dit bestand met de lijst van adressen verwijst nog naar de verwijderde aanmelding, dus de volgende spiegeling stopt totdat u het achtervoegsel "#httrack-bundle=" eruit verwijdert:\n\n%1
 Spider:
 Zoekrobot:
+Save pages as folders (clean URLs)
+Pagina's opslaan als mappen (nette URL's)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Elke pagina opslaan als een map met index.html, zodat de kopie de adressen van de site behoudt wanneer een webserver die aanbiedt.
+Keep the original file extensions
+De oorspronkelijke bestandsextensies behouden
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+De extensie van elk bestand behouden zoals de site die gebruikt, in plaats van deze aan te passen aan het type dat de server stuurt. Zet dit aan wanneer de kopie dezelfde bestandsnamen als de site moet gebruiken.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Een lijst van de gedownloade bestanden schrijven (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Eén regel schrijven voor elk gedownload bestand, met het adres, de opslaglocatie, de grootte en de controlesom, zodat een script de kopie kan controleren of verwerken.
+Write a list of the refused links (hts-events.jsonl)
+Een lijst van de geweigerde links schrijven (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Eén regel schrijven voor elke link die de spiegeling niet heeft gevolgd, met de reden, zodat u kunt nagaan waarom een pagina in de kopie ontbreekt.
+Wait for each file's type:
+Wachten op het type van elk bestand:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nee, raden aan de hand van het adres\nJa (default)\nJa, ook bij updates
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Wachten tot de server zegt wat elk bestand is voordat het een naam krijgt, zodat pagina's de juiste extensie krijgen. Ook bij updates wachten is trager, maar merkt een bestand op waarvan het type is veranderd.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Niet beschikbaar met een door de gebruiker gedefinieerde structuur, DOS-namen (8+3) of ISO9660-namen, op zichzelf staande pagina's of een MHT-archief, of als "Wachten op het type van elk bestand" op "Nee" staat.
+Not available with self-contained pages.
+Niet beschikbaar met op zichzelf staande pagina's.

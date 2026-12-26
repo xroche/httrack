@@ -1039,7 +1039,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 WARC segment size limit:
 Макс. памер сегмента WARC:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Пачынаць новы сегмент WARC, калі бягучы перавысіць гэтую колькасць байтаў; пакіньце пустым або 0, каб быў адзін файл.
+Пачынаць новы файл WARC, калі бягучы дасягне гэтай колькасці байтаў, каб кожны файл заставаўся дастаткова малым для лёгкага капіявання або выгрузкі на сервер. Пакіньце пустым або 0, каб быў толькі адзін файл.
 Host aliases:
 Псеўданімы хастоў (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 У гэтым файле спісу адрасоў усё яшчэ ёсць выдалены ўваход, таму наступнае стварэнне люстэрка спыніцца, пакуль вы не выдаліце яго суфікс "#httrack-bundle=":\n\n%1
 Spider:
 Павук:
+Save pages as folders (clean URLs)
+Захоўваць старонкі як тэчкі (чыстыя URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Захоўваць кожную старонку як тэчку з index.html, каб копія захоўвала адрасы сайта, калі яе аддае вэб-сервер.
+Keep the original file extensions
+Захоўваць арыгінальныя пашырэнні файлаў
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Захоўваць пашырэнне кожнага файла такім, якім яго называе сайт, замест таго каб змяняць яго паводле тыпу, які дасылае сервер. Уключыце гэта, калі копія павінна мець тыя ж імёны файлаў, што і сайт.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Запісваць спіс запампаваных файлаў (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Запісваць па адным радку для кожнага запампаванага файла з яго адрасам, месцам захавання, памерам і кантрольнай сумай, каб скрыпт мог праверыць або апрацаваць копію.
+Write a list of the refused links (hts-events.jsonl)
+Запісваць спіс адхіленых спасылак (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Запісваць па адным радку для кожнай спасылкі, па якой люстэрка не перайшло, з прычынай, каб вы маглі даведацца, чаму старонкі няма ў копіі.
+Wait for each file's type:
+Чакаць тып кожнага файла:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Не, угадваць па адрасе\nТак (па змаўчанні)\nТак, і пры абнаўленні
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Чакаць, пакуль сервер паведаміць, што гэта за файл, перш чым даць яму імя, каб старонкі атрымлівалі правільнае пашырэнне. Чаканне і пры абнаўленні павольнейшае, але выяўляе файл, тып якога змяніўся.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Недаступна пры структуры, зададзенай карыстальнікам, DOS-імёнах (8+3) або імёнах ISO9660, аўтаномных старонках, архіве MHT або калі «Чакаць тып кожнага файла» мае значэнне «Не».
+Not available with self-contained pages.
+Недаступна, калі ўключаны аўтаномныя старонкі.

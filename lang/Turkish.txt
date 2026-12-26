@@ -1039,7 +1039,7 @@ WARC arşivini, CDXJ dizinini ve yansılanan sayfaları tek bir WACZ dosyasında
 WARC segment size limit:
 WARC parça boyutu sınırı:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Geçerli parça bu bayt sayısını aştığında yeni bir WARC parçası başlat; tek dosya için boş bırakın veya 0 girin.
+Geçerli WARC dosyası bu kadar bayta ulaştığında yeni bir WARC dosyası başlat, böylece her dosya kolayca kopyalanacak veya yüklenecek kadar küçük kalır. Tek bir dosya tutmak için boş bırakın veya 0 girin.
 Host aliases:
 Sunucu takma adları (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 Bu adres listesi dosyası kaldırılan oturum açma bilgisini hâlâ içeriyor, bu yüzden "#httrack-bundle=" sonekini kaldırana kadar sonraki yansılama durur:\n\n%1
 Spider:
 Ağ Örümceği:
+Save pages as folders (clean URLs)
+Sayfaları klasör olarak kaydet (temiz URL'ler)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Her sayfayı index.html içeren bir klasör olarak kaydet, böylece kopya bir web sunucusu tarafından sunulduğunda sitenin adreslerini korur.
+Keep the original file extensions
+Özgün dosya uzantılarını koru
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Her dosyanın uzantısını, sunucunun gönderdiği türe uyacak şekilde değiştirmek yerine sitenin adlandırdığı gibi koru. Kopyanın siteyle aynı dosya adlarını kullanması gerektiğinde bunu açın.
+Write a list of the downloaded files (hts-manifest.jsonl)
+İndirilen dosyaların listesini yaz (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+İndirilen her dosya için adresini, nereye kaydedildiğini, boyutunu ve sağlama toplamını içeren bir satır yaz, böylece bir betik kopyayı denetleyebilir veya işleyebilir.
+Write a list of the refused links (hts-events.jsonl)
+Reddedilen bağlantıların listesini yaz (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Yansının izlemediği her bağlantı için nedenini içeren bir satır yaz, böylece bir sayfanın kopyada neden eksik olduğunu öğrenebilirsiniz.
+Wait for each file's type:
+Her dosyanın türünü bekle:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Hayır, adresten tahmin et\nEvet (varsayılan)\nEvet, güncellemeler sırasında da
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Her dosyayı adlandırmadan önce sunucunun dosyanın ne olduğunu bildirmesini bekle, böylece sayfalar doğru uzantıyı alır. Güncellemeler sırasında da beklemek daha yavaştır, ancak türü değişmiş bir dosyayı yakalar.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Kullanıcı tanımlı yapı, DOS (8+3) veya ISO9660 adları, kendi kendine yeten sayfalar ya da MHT arşivi kullanılırken veya “Her dosyanın türünü bekle” “Hayır” olarak ayarlıyken kullanılamaz.
+Not available with self-contained pages.
+Kendi kendine yeten sayfalar kullanılırken kullanılamaz.

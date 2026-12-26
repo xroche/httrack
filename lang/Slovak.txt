@@ -1039,7 +1039,7 @@ Zlúčiť archív WARC, jeho index CDXJ a skopírované stránky do jedného sú
 WARC segment size limit:
 Najväčšia veľkosť segmentu WARC:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Začať nový segment WARC, keď aktuálny prekročí tento počet bajtov; ponechajte prázdne alebo 0 pre jeden súbor.
+Začať nový súbor WARC, keď aktuálny dosiahne tento počet bajtov, aby každý súbor zostal dostatočne malý na jednoduché kopírovanie alebo nahrávanie. Ak chcete ponechať jeden súbor, nechajte pole prázdne alebo zadajte 0.
 Host aliases:
 Aliasy hostiteľa (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 Tento súbor so zoznamom adries stále uvádza odstránené prihlásenie, takže ďalšie kopírovanie sa zastaví, kým neodstránite jeho príponu "#httrack-bundle=":\n\n%1
 Spider:
 Pavúk:
+Save pages as folders (clean URLs)
+Uložiť stránky ako adresáre (čisté URL)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Uložiť každú stránku ako adresár so súborom index.html, aby kópia zachovala adresy webu, keď ju poskytuje webový server.
+Keep the original file extensions
+Zachovať pôvodné prípony súborov
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Zachovať príponu každého súboru tak, ako ju pomenúva web, namiesto jej zmeny podľa typu, ktorý posiela server. Zapnite, ak kópia musí používať rovnaké názvy súborov ako web.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Zapísať zoznam stiahnutých súborov (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Zapísať jeden riadok pre každý stiahnutý súbor s jeho adresou, miestom uloženia, veľkosťou a kontrolným súčtom, aby skript mohol kópiu overiť alebo spracovať.
+Write a list of the refused links (hts-events.jsonl)
+Zapísať zoznam odmietnutých linkov (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Zapísať jeden riadok pre každý link, ktorý kopírovanie nenasledovalo, s dôvodom, aby ste mohli zistiť, prečo v kópii chýba stránka.
+Wait for each file's type:
+Čakať na typ každého súboru:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Nie, odhadnúť ho z adresy\nÁno (default)\nÁno, aj počas aktualizácií
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Počkať, kým server oznámi, čo je každý súbor, a až potom ho pomenovať, aby stránky dostali správnu príponu. Čakanie aj počas aktualizácií je pomalšie, ale odhalí súbor, ktorého typ sa zmenil.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Nie je k dispozícii so štruktúrou definovanou užívateľom, DOS názvami (8+3) alebo názvami ISO9660, samostatnými stránkami alebo archívom MHT, ani keď je „Čakať na typ každého súboru“ nastavené na „Nie“.
+Not available with self-contained pages.
+Nie je k dispozícii so samostatnými stránkami.

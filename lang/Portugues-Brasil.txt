@@ -1039,7 +1039,7 @@ Reunir o arquivo WARC, seu índice CDXJ e as páginas do espelho em um único ar
 WARC segment size limit:
 Tamanho máximo do segmento WARC:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Iniciar um novo segmento WARC quando o atual passar deste número de bytes; deixe em branco ou 0 para um único arquivo.
+Iniciar um novo arquivo WARC quando o atual atingir este número de bytes, para que cada arquivo continue pequeno o bastante para ser copiado ou enviado com facilidade. Deixe em branco ou 0 para manter um único arquivo.
 Host aliases:
 Apelidos de host (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 Este arquivo da lista de endereços ainda cita o login removido, por isso a próxima cópia vai parar até você remover o sufixo "#httrack-bundle=":\n\n%1
 Spider:
 Indexador:
+Save pages as folders (clean URLs)
+Salvar páginas como pastas (URLs limpas)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Salvar cada página como uma pasta contendo index.html, para que a cópia mantenha os endereços do site quando for servida por um servidor web.
+Keep the original file extensions
+Manter as extensões originais dos arquivos
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Manter a extensão de cada arquivo como o site a nomeia, em vez de alterá-la para corresponder ao tipo enviado pelo servidor. Ative quando a cópia precisar usar os mesmos nomes de arquivo do site.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Gravar uma lista dos arquivos baixados (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Gravar uma linha para cada arquivo baixado, com seu endereço, onde foi salvo, seu tamanho e sua soma de verificação, para que um script possa verificar ou processar a cópia.
+Write a list of the refused links (hts-events.jsonl)
+Gravar uma lista dos links recusados (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Gravar uma linha para cada link que o espelhamento não seguiu, com o motivo, para que você possa descobrir por que uma página está faltando na cópia.
+Wait for each file's type:
+Aguardar o tipo de cada arquivo:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Não, deduzir pelo endereço\nSim (padrão)\nSim, também durante atualizações
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Aguardar que o servidor informe o que é cada arquivo antes de nomeá-lo, para que as páginas recebam a extensão correta. Aguardar também durante as atualizações é mais lento, mas detecta um arquivo cujo tipo mudou.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Indisponível com estrutura definida pelo usuário, nomes DOS (8+3) ou ISO9660, páginas autônomas ou arquivo MHT, ou com “Aguardar o tipo de cada arquivo” em “Não”.
+Not available with self-contained pages.
+Indisponível com páginas autônomas.

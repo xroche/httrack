@@ -1039,7 +1039,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 WARC segment size limit:
 Най-голям размер на WARC сегмент:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
-Започване на нов WARC сегмент, когато текущият надхвърли този брой байтове; оставете празно или 0 за един файл.
+Започва нов WARC файл, щом текущият достигне този брой байтове, така че всеки файл да остане достатъчно малък за лесно копиране или качване. Оставете празно или 0, за да има само един файл.
 Host aliases:
 Псевдоними на хоста (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1408,3 +1408,29 @@ This address list file still names the removed login, so the next mirror stops u
 Този файл с адреси все още съдържа премахнатия вход, затова следващото създаване на огледало ще спре, докато не премахнете неговия суфикс "#httrack-bundle=":\n\n%1
 Spider:
 Паяк:
+Save pages as folders (clean URLs)
+Записване на страниците като директории (чисти URL адреси)
+Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.
+Записва всяка страница като директория с index.html, така че копието да запази адресите на сайта, когато се предоставя от уеб сървър.
+Keep the original file extensions
+Запазване на оригиналните разширения на файловете
+Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.
+Запазва разширението на всеки файл така, както го именува сайтът, вместо да го променя според типа, който изпраща сървърът. Включете го, когато копието трябва да използва същите имена на файлове като сайта.
+Write a list of the downloaded files (hts-manifest.jsonl)
+Записване на списък на изтеглените файлове (hts-manifest.jsonl)
+Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.
+Записва по един ред за всеки изтеглен файл с адреса му, мястото, където е записан, размера му и контролната му сума, така че скрипт да може да провери или обработи копието.
+Write a list of the refused links (hts-events.jsonl)
+Записване на списък на отказаните препратки (hts-events.jsonl)
+Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.
+Записва по един ред за всяка препратка, която огледалото не е последвало, с причината, така че да можете да разберете защо дадена страница липсва в копието.
+Wait for each file's type:
+Изчакване на типа на всеки файл:
+No, guess it from the address\nYes (default)\nYes, also during updates
+Не, отгатване по адреса\nДа (по подразбиране)\nДа, също и при обновяване
+Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.
+Изчаква сървърът да съобщи какво е всеки файл, преди да му бъде дадено име, така че страниците да получат правилното разширение. Изчакването и при обновяване е по-бавно, но открива файл, чийто тип се е променил.
+Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.
+Не е достъпно при структура, определена от потребителя, DOS имена (8+3) или ISO9660 имена, самостоятелни страници или MHT архив, или когато „Изчакване на типа на всеки файл“ е „Не“.
+Not available with self-contained pages.
+Не е достъпно при самостоятелни страници.

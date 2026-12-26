@@ -102,7 +102,6 @@ Belarussian	Also write a sorted CDXJ index listing every record in the WARC arch
 Belarussian	Package the crawl as a WACZ file	claude-fable-5-2+claude-opus-5-5
 Belarussian	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.	claude-fable-5-2+claude-opus-5-5
 Belarussian	WARC segment size limit:	claude-fable-5-2+claude-opus-5-5
-Belarussian	Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Host aliases:	claude-fable-5-2+claude-opus-5-5
 Belarussian	Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).	claude-fable-5-2+claude-opus-5-5
 Belarussian	Mirror %s and every host below it	claude-fable-5-2+claude-opus-5-5
@@ -4401,3 +4400,423 @@ Svenska	Spider:	claude-fable-5-2+claude-opus-5-5
 Turkish	Spider:	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Spider:	claude-fable-5-2+claude-opus-5-5
 Uzbek	Spider:	claude-fable-5-2+claude-opus-5-5
+Belarussian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Belarussian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Belarussian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Belarussian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Castellano	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Castellano	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Castellano	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Castellano	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Castellano	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Castellano	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Castellano	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Castellano	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Castellano	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Castellano	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Castellano	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Castellano	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Castellano	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Castellano	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Cesky	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Cesky	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Cesky	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Cesky	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Cesky	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Cesky	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Cesky	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Cesky	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Cesky	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Cesky	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Cesky	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Cesky	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Cesky	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Cesky	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Croatian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Croatian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Croatian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Croatian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Croatian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Croatian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Croatian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Croatian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Croatian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Croatian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Croatian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Croatian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Croatian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Croatian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Dansk	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Dansk	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Dansk	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Dansk	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Dansk	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Dansk	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Dansk	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Dansk	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Dansk	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Dansk	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Dansk	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Dansk	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Dansk	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Dansk	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Deutsch	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Deutsch	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Deutsch	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Eesti	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Eesti	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Eesti	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Eesti	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Eesti	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Eesti	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Eesti	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Eesti	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Eesti	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Eesti	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Eesti	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Eesti	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Eesti	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Eesti	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Finnish	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Finnish	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Finnish	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Finnish	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Finnish	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Finnish	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Finnish	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Finnish	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Finnish	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Finnish	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Finnish	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Finnish	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Finnish	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Finnish	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Francais	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Francais	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Francais	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Francais	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Francais	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Francais	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Francais	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Francais	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Francais	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Francais	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Francais	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Francais	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Francais	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Francais	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Greek	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Greek	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Greek	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Greek	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Greek	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Greek	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Greek	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Greek	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Greek	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Greek	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Greek	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Greek	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Greek	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Greek	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Italiano	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Italiano	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Italiano	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Italiano	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Italiano	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Italiano	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Italiano	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Italiano	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Italiano	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Italiano	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Italiano	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Italiano	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Italiano	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Italiano	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Japanese	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Japanese	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Japanese	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Japanese	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Japanese	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Japanese	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Japanese	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Japanese	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Japanese	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Japanese	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Japanese	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Japanese	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Japanese	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Japanese	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Macedonian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Macedonian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Macedonian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Magyar	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Magyar	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Magyar	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Magyar	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Magyar	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Magyar	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Magyar	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Magyar	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Magyar	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Magyar	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Magyar	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Magyar	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Magyar	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Magyar	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Nederlands	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Nederlands	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Nederlands	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Norsk	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Norsk	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Norsk	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Norsk	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Norsk	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Norsk	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Norsk	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Norsk	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Norsk	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Norsk	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Norsk	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Norsk	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Norsk	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Norsk	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Polski	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Polski	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Polski	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Polski	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Polski	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Polski	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Polski	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Polski	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Polski	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Polski	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Polski	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Polski	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Polski	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Polski	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Portugues	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Portugues	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Portugues	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Portugues	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Portugues	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Portugues	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Portugues	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Portugues	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Portugues	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Portugues	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Portugues	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Portugues	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Portugues	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Portugues	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Romanian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Romanian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Romanian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Romanian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Romanian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Romanian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Romanian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Romanian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Romanian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Romanian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Romanian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Romanian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Romanian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Romanian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Russian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Russian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Russian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Russian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Russian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Russian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Russian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Russian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Russian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Russian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Russian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Russian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Russian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Russian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Slovak	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Slovak	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Slovak	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Slovak	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Slovak	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Slovak	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Slovak	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Slovak	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Slovak	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Slovak	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Slovak	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Slovak	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Slovak	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Slovak	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Slovenian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Slovenian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Slovenian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Svenska	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Svenska	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Svenska	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Svenska	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Svenska	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Svenska	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Svenska	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Svenska	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Svenska	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Svenska	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Svenska	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Svenska	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Svenska	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Svenska	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Turkish	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Turkish	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Turkish	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Turkish	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Turkish	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Turkish	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Turkish	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Turkish	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Turkish	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Turkish	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Turkish	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Turkish	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Turkish	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Turkish	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Save pages as folders (clean URLs)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Save each page as a folder holding index.html, so the copy keeps the site's addresses when a web server serves it.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Keep the original file extensions	claude-fable-5-2+claude-opus-5-5
+Uzbek	Keep each file's extension as the site names it, rather than changing it to match the type the server sends. Turn it on when the copy must use the same file names as the site.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write a list of the downloaded files (hts-manifest.jsonl)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write one line for each downloaded file, with its address, where it was saved, its size and its checksum, so a script can check or process the copy.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write a list of the refused links (hts-events.jsonl)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write one line for each link the mirror did not follow, with the reason, so you can find out why a page is missing from the copy.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Wait for each file's type:	claude-fable-5-2+claude-opus-5-5
+Uzbek	No, guess it from the address\nYes (default)\nYes, also during updates	claude-fable-5-2+claude-opus-5-5
+Uzbek	Wait for the server to say what each file is before naming it, so pages get the right extension. Waiting during updates too is slower, but it catches a file whose type changed.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Not available with a custom structure, short (8.3 or ISO 9660) names, self-contained pages, an MHT archive, or the file type check set to No.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Not available with self-contained pages.	claude-fable-5-2+claude-opus-5-5
