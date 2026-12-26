@@ -23,12 +23,15 @@ cat >"$root/b.html" <<'HTML'
 <a onclick=a.href='unquoted.html'>y</a>
 <p data-y=x='dirty.html'>y</p>
 HTML
+# a fuzzer case: NUL bytes and an unquoted handler
+printf '<a href="n.html">n</a>\n' >>"$root/index.html"
+printf '\0\0$<st" onclick=ndow.open(\047j1\0\047)"\0src' >"$root/n.html"
 for f in "a b.html" a e1 inside.html unquoted.html dirty.html; do
     echo '<html>t</html>' >"$root/$f"
 done
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
-    --found inside.html --found unquoted.html --found dirty.html \
+    --found inside.html --found unquoted.html --found dirty.html --found n.html \
     --not-found "a b.html" --not-found a --not-found e1 \
     --file-matches b.html '^<a onclick="a\.href="/e1\+' \
     --file-matches b.html "^<a onload=a\\.href='a b\\.html'>x</a>\$" \
