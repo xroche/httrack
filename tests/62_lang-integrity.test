@@ -702,16 +702,18 @@ for f in "$langdir"/*.txt; do
     fi
 done
 
+# Escaped backslashes go first: in "\\n" the break belongs to neither the pair
+# nor the n, and counting it hides a row that never breaks.
+awk_breaks='
+    function breaks(s,   n) {
+        gsub(/\\\\/, "", s)
+        n = gsub(/\\r\\n/, "", s)
+        return n + gsub(/\\n/, "", s)
+    }'
+
 # A "\n" in a combo value starts a row, so break counts are pinned per catalog.
 count_linebreaks() {
-    LC_ALL=C awk -v name="$2" '
-        # Escaped backslashes go first: in "\\n" the break belongs to neither
-        # the pair nor the n, and counting it hides a row that never breaks.
-        function breaks(s,   n) {
-            gsub(/\\\\/, "", s)
-            n = gsub(/\\r\\n/, "", s)
-            return n + gsub(/\\n/, "", s)
-        }
+    LC_ALL=C awk -v name="$2" "$awk_breaks"'
         { sub(/\r$/, "") }
         NR % 2 == 1 { key = $0; next }
         # An empty value renders as English, breaks included.
@@ -775,6 +777,40 @@ LC_ALL=C awk -v pin="$lbpin" '
         exit(bad > 0)
     }
 ' "$tmp/lb" || fail=1
+
+# The GUIs map an option list's rows to option values, so these never drift.
+list_drift() {
+    LC_ALL=C awk -v lists="$listkeys" -v name="$2" "$awk_breaks"'
+        BEGIN {
+            while ((getline l < lists) > 0)
+                if (l !~ /^(#|$)/)
+                    want[l] = 1
+        }
+        { sub(/\r$/, "") }
+        NR % 2 == 1 { key = $0; next }
+        $0 != "" && (key in want) && breaks(key) != breaks($0) {
+            printf "%s: %d rows for a %d-row option list: %s\n", name, breaks($0) + 1, breaks(key) + 1, key
+        }
+    ' "$1"
+}
+listkeys="$testdir/62_lang-list-keys.txt"
+[ -f "$listkeys" ] || fail "cannot find $listkeys"
+nlists=0
+while IFS= read -r k; do
+    case $k in '#'* | '') continue ;; esac
+    LC_ALL=C command grep -qxF -- "$k" "$keys" || fail "option list not in $eng: $k"
+    nlists=$((nlists + 1))
+done <"$listkeys"
+[ "$nlists" -ge 14 ] || fail "only $nlists option lists in $listkeys"
+printf 'normal\\nextended\\ndebug\nnormal\\nextended\n' >"$tmp/list.txt"
+[ -n "$(list_drift "$tmp/list.txt" list.txt)" ] || fail "a dropped option-list row goes unnoticed"
+for f in "$langdir"/*.txt; do
+    found=$(list_drift "$f" "${f##*/}")
+    if [ -n "$found" ]; then
+        printf '%s\n' "$found"
+        fail=1
+    fi
+done
 
 # A wrongly re-encoded catalog is still UTF-8, so look for text that survives a
 # Latin-1 round trip. A byte pattern would flag French no-break spaces.

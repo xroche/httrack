@@ -43,6 +43,7 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	tag-html5lib-cases.txt \
 	62_lang-identical-ok.tsv \
 	62_lang-linebreaks.counts \
+	62_lang-list-keys.txt \
 	834_engine-entities-sweep.pairs \
 	topindex.golden
 
