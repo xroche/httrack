@@ -2027,6 +2027,7 @@ typedef struct parse_link {
   int p;       /* offset from html to a link value, 0 none, -1 stop looking */
   int valid_p; /* take the link even when p is 0 */
   int module_base;           /* module specifier: resolve against the script */
+  int module_specifier;      /* a module specifier in code: write a "./" */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -3256,10 +3257,13 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                   // accept it, as an ordinary link
                   if (url_ok) {
                     lk->valid_p = 1;
-                    // a quote inside a string never opens an import() operand
                     lk->module_base =
-                        ps->script.inscript && pos_prev == INSCRIPT_START &&
+                        ps->script.inscript &&
                         hts_js_quote_is_import_arg(ps->html, r->adr);
+                    // a quote in a string or a comment opens no import()
+                    lk->module_specifier = lk->module_base &&
+                                           pos_prev == INSCRIPT_START &&
+                                           !ps->script.brackets.html_comment;
                   }
                 }
               }
@@ -3783,6 +3787,8 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
       // a non-zero p: the string is a link
       lk->p = jslink.offset;
       lk->module_base = jslink.is_module;
+      lk->module_specifier =
+          jslink.is_module && !ps->script.brackets.html_comment;
       lk->escape_parens = jslink.escape_parens;
       lk->entity_end = jslink.entity_quote;
       if (jslink.unquoted_end != '\0')
@@ -4111,8 +4117,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         const size_t sf_start = TypedArraySize(ps->sink.buf);
 
         // a bare name would be a module id, which the browser refuses
-        if (lk->module_base && ps->script.js_literals && !ps->script.incss &&
-            !js_specifier_is_url(tempo))
+        if (lk->module_specifier && ps->script.js_literals &&
+            !ps->script.incss && !js_specifier_is_url(tempo))
           sink_add(&ps->sink, "./");
 
         // write the rewritten relative link
@@ -5148,6 +5154,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.p = 0;
         lk.valid_p = 0;
         lk.module_base = 0;
+        lk.module_specifier = 0;
         lk.ending_p = '\0';
         lk.value_end = NULL;
         lk.scan_end = NULL;

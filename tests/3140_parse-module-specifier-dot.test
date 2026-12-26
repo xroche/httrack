@@ -24,6 +24,10 @@ cat >"$root/index.html" <<'HTML'
 <script src="/assets/classic.js"></script>
 <button onclick="import('/assets/h.js')">go</button>
 <script>var help = "Run import('/assets/s.js') first";</script>
+<script>
+<!-- import('/assets/c1.js')
+<!-- import x from "/assets/c2.js"
+</script>
 <script type="text/x-template"><p>Photo from "/assets/f.html"
 </p></script>
 <script type="text/x-template"><style>@import "/plain2.css";</style></script>
@@ -50,7 +54,7 @@ cat >"$root/assets/classic.js" <<'JS'
 var u = "/assets/page.html";
 var m = "Call import('/assets/u.js'); done";
 JS
-for f in assets/h.js assets/s.js assets/u.js assets/same.js assets/sub/deep.js top.js \
+for f in assets/c1.js assets/c2.js assets/h.js assets/s.js assets/u.js assets/same.js assets/sub/deep.js top.js \
     assets/side.js assets/reexp.js assets/lazy.js assets/sub/lazy2.js toplazy.js inl.js; do
     printf 'export default 1;\n' >"$root/$f"
 done
@@ -82,6 +86,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --file-matches 'index.html' '<style>@import "plain2\.css";</style>' \
     --file-matches 'index.html' 'background:import\("bg\.png"\)' \
     --file-matches 'assets/classic.js' '^var u = "[^./][^"]*page\.html";$' \
-    --file-matches 'assets/classic.js' "^var m = \"Call import\\('[^./][^']*u\\.js'\\); done\";\$" \
+    --file-matches 'assets/classic.js' "^var m = \"Call import\\('u\\.js'\\); done\";\$" \
+    --file-not-matches 'index.html' '<!-- import.*"\./' \
+    --file-not-matches 'index.html' "<!-- import\\('\\./" \
     --file-matches 'index.html' "var help = \"Run import\\('assets/s\\.js'\\) first\";" \
     httrack BASEURL/index.html -q -%v0 -r4
