@@ -86,11 +86,12 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
   If the final URL is to be forbidden, sets 'forbidden_url' to the corresponding
   value
 */
-/* When fetch is not NULL, each redirect hop followed is merged into it. */
+/* When fetch is not NULL, each redirect hop followed is merged into it. When
+   error_status is not NULL, it gets the error status of the reply, or 0. */
 HTS_CHECK_RESULT int hts_wait_delayed(htsmoduleStruct *str,
                                       lien_adrfilsave *afs, char *parent_adr,
                                       char *parent_fil, lien_adrfil *former,
-                                      int *forbidden_url,
-                                      hts_fetch_meta *fetch);
+                                      int *forbidden_url, hts_fetch_meta *fetch,
+                                      int *error_status);
 
 #endif

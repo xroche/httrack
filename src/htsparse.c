@@ -2028,6 +2028,7 @@ typedef struct parse_link {
   int valid_p; /* take the link even when p is 0 */
   int module_base;           /* module specifier: resolve against the script */
   int module_specifier;      /* a module specifier in code: write a "./" */
+  hts_boolean script_guess;  /* a string -%P guessed in script code */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -3257,6 +3258,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                   // accept it, as an ordinary link
                   if (url_ok) {
                     lk->valid_p = 1;
+                    lk->script_guess = ps->script.inscript && !ps->script.incss;
                     lk->module_base =
                         ps->script.inscript &&
                         hts_js_quote_is_import_arg(ps->html, r->adr);
@@ -3861,6 +3863,20 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
                       htssafe_strnlen_(ps->lastsaved,
                                        (size_t) (p_flush - ps->lastsaved)));
   }
+}
+
+/* Did the reply prove a script string guess wrong? It failed (ERROR_STATUS),
+   or its type changed GUESS_EXT, the URL's known extension, in SAVE. */
+static hts_boolean script_guess_missed(const char *const guess_ext,
+                                       const int error_status,
+                                       const char *const save) {
+  const char *const dot = hts_path_ext_dot(save, "/\\");
+
+  if (error_status != 0)
+    return HTS_TRUE;
+  return guess_ext[0] != '\0' &&
+         (dot == NULL ||
+          !hts_span_eq_ci(hts_span_of(dot + 1), hts_span_of(guess_ext)));
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -4783,9 +4799,15 @@ static capture_link_status capture_link(parse_state *const ps,
       if (afs.af.adr[0] != '\0') {
         // heap_sav(opt, ptr): simplifier les ../ et autres joyeusetés
         int r_sv = 0;
+        int guess_error = 0;
+        char guess_ext[16]; // a script guess's known extension, or empty
 
         // En cas de moved, adresse première
         lien_adrfil former;
+
+        guess_ext[0] = '\0';
+        if (lk->script_guess && is_knowntype(opt, afs.af.fil))
+          (void) !hts_buf_put_span(HTS_BUF(guess_ext), hts_fil_ext(afs.af.fil));
 
         //
         afs.save[0] = '\0';
@@ -4881,7 +4903,7 @@ static capture_link_status capture_link(parse_state *const ps,
           // pas d'erreur, on continue
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
-                                  &forbidden_url, ln->link_fetch);
+                                  &forbidden_url, ln->link_fetch, &guess_error);
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
@@ -4891,8 +4913,19 @@ static capture_link_status capture_link(parse_state *const ps,
             hts_mirror_process_user_interaction(pg->str, pg->stre);
           }
         }
+        /* a wrong guess in code costs its request, never its text */
+        const hts_boolean keep_guess =
+            r_sv != -1 && lk->script_guess && forbidden_url != 1 &&
+            script_guess_missed(guess_ext, guess_error, afs.save);
+
+        if (keep_guess)
+          hts_log_print(opt, LOG_INFO,
+                        "script string kept as is, as its guess did not hold "
+                        "(status %d, saved as %s): %s%s",
+                        guess_error, afs.save, adr_nologin(opt, afs.af.adr),
+                        afs.af.fil);
         // record!
-        if (r_sv != -1) { // pas d'erreur, on continue
+        if (r_sv != -1 && !keep_guess) { // named, and not a wrong guess
           /* log */
           if ((opt->debug > 1) && (opt->log != NULL)) {
             if (forbidden_url != 1) {              // le lien va être chargé
@@ -5157,6 +5190,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.valid_p = 0;
         lk.module_base = 0;
         lk.module_specifier = 0;
+        lk.script_guess = HTS_FALSE;
         lk.ending_p = '\0';
         lk.value_end = NULL;
         lk.scan_end = NULL;

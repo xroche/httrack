@@ -1101,6 +1101,40 @@ class Handler(SimpleHTTPRequestHandler):
             b'window.location = "%(k)s3.html";\n' % {b"k": key.encode()}
         )
 
+    # --- A wrong guess in a script keeps its text (fix 2) -------------------
+    # Every quoted string of guess.js is a guess that fails or changes type,
+    # so its mirrored copy must equal guess.bin, the same bytes left unscanned.
+    JSGUESS_SCRIPT = (
+        b'var a = f("/jsguess/lib/missing.js");\n'
+        b'var b = f("/jsguess/lib/fails.js");\n'
+        b'var c = f("/jsguess/conf/config.json");\n'
+        b'var d = f("/jsguess/lib/spa.js");\n'
+    )
+
+    def route_jsguess(self):
+        rest = urlsplit(self.path).path[len("/jsguess/") :]
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script src="guess.js"></script>\n'
+                '<a href="guess.bin">reference copy</a>\n'
+                '<script>var ok = f("/jsguess/lib/ok.js");</script>\n'
+                '<a href="/jsguess/gone.html">gone</a>\n'
+            )
+        elif rest in ("guess.js", "guess.bin"):
+            kind = (
+                "text/javascript" if rest == "guess.js" else "application/octet-stream"
+            )
+            self.send_raw(self.JSGUESS_SCRIPT, kind)
+        elif rest == "lib/ok.js":
+            self.send_raw(b"var ok = 1;\n", "text/javascript")
+        elif rest == "lib/fails.js":
+            self.send_raw(b"<html>server error</html>\n", "text/html", status=500)
+        elif rest in ("conf/config.json", "lib/spa.js"):
+            # an app server answering every path with its page
+            self.send_raw(b"<html><body>app</body></html>\n", "text/html")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
     def route_jsmime(self):
         path = urlsplit(self.path).path
         rest = path[len("/jsmime/") :]
@@ -7206,6 +7240,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsmime/"):
             self.route_jsmime()
+            return True
+        if path.startswith("/jsguess/"):
+            self.route_jsguess()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

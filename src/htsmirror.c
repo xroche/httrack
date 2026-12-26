@@ -252,7 +252,7 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
                    stre->hash_, ptr, str->numero_passe, NULL);
   if (named != -1 && IS_DELAYED_EXT(afs->save))
     named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                             &former, &forbidden, NULL);
+                             &former, &forbidden, NULL, NULL);
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
@@ -879,8 +879,8 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   /* No headers were passed, so the name may still be a placeholder: the
      parser resolves it before recording, and so must we (#1253). */
   if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
-    r_sv =
-        hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url, NULL);
+    r_sv = hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url,
+                            NULL, NULL);
   }
   /* nothing is recorded once the run is stopping, a cancelled probe included */
   if (hts_run_is_ending(opt))
@@ -1408,7 +1408,8 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
 /* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
-                     int *forbidden_url, hts_fetch_meta *fetch) {
+                     int *forbidden_url, hts_fetch_meta *fetch,
+                     int *error_status) {
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1422,6 +1423,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   LLint in_error_size = 0;
   char in_error_msg[32];
 
+  if (error_status != NULL)
+    *error_status = 0;
   // resolve unresolved type
   if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
       *forbidden_url == 0 && IS_DELAYED_EXT(afs->save) &&
@@ -1865,6 +1868,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
     } // while(IS_DELAYED_EXT(save))
 
+    if (error_status != NULL)
+      *error_status = in_error;
     if (in_error != 0) {
       /* 'no error page' selected or file discarded by size rules! */
       if (!opt->errpage || (in_error == STATUSCODE_TOO_BIG)) {
