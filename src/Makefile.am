@@ -13,7 +13,8 @@ DevIncludes_DATA = \
 	htsdefines.h \
 	htsstrings.h \
 	htsarrays.h \
-	htssafe.h
+	htssafe.h \
+	htsbrowserlogin.h
 
 # What hands a consumer the include path and the rpath the @rpath id needs (#978).
 pkgconfigdir = $(libdir)/pkgconfig

@@ -1,0 +1,128 @@
+#!/bin/bash
+#
+# htsbrowserlogin.h, as installed, builds a backend and a host in C and in
+# C++17 without exceptions or RTTI, with the same layout in both, and on its own;
+# the uninstalled test header builds beside it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+[ -n "${abs_top_builddir:-}" ] || skip "abs_top_builddir unset, no automake environment"
+[ -f "$abs_top_builddir/src/Makefile" ] || fail "$abs_top_builddir/src is not configured"
+read -r -a cc_argv <<<"${CC:-cc}"
+command -v "${cc_argv[0]}" >/dev/null 2>&1 || skip "no C compiler (${cc_argv[0]})"
+make=${MAKE:-make}
+command -v "$make" >/dev/null 2>&1 || skip "no make ($make)"
+
+tmp=$(mktemp -d) || exit 1
+cleanup_push rm -rf "$tmp"
+consumer=$testdir/browserlogin-consumer.c
+test -r "$consumer" || fail "no $consumer"
+
+run_with_install_lock env MAKEFLAGS= MFLAGS= "$make" -C "$abs_top_builddir/src" \
+    install-DevIncludesDATA DevIncludesdir="$tmp/include/httrack" >"$tmp/install.log" 2>&1 ||
+    {
+        cat "$tmp/install.log" >&2
+        fail "install-DevIncludesDATA failed"
+    }
+header=$tmp/include/httrack/htsbrowserlogin.h
+test -f "$header" || fail "htsbrowserlogin.h was not installed"
+
+# A backend builds without the engine, so the header stands alone.
+includes=$(sed -n 's/^[[:space:]]*#[[:space:]]*include[[:space:]]*//p' "$header" | sort | tr '\n' ' ')
+[ "$includes" = "<stddef.h> <stdint.h> " ] || fail "htsbrowserlogin.h includes more than the C library: $includes"
+mkdir "$tmp/alone"
+cp "$header" "$tmp/alone/"
+
+# The test table stays out of the install and out of the production header.
+test_header=$testdir/browserlogin/htsbrowserlogin_test.h
+test -r "$test_header" || fail "no $test_header"
+[ ! -e "$tmp/include/httrack/htsbrowserlogin_test.h" ] || fail "the test header was installed"
+test_ids='hts_browser_login_get_test|HTS_BROWSER_LOGIN_TEST|HTS_BL_EV_|HTS_BL_RESULT_UNSUPPORTED|_test_(api|config)'
+grep -Eq "$test_ids" "$test_header" || fail "the test-identifier pattern misses the test header"
+if grep -Eq "$test_ids" "$header"; then
+    fail "the installed header names test identifiers: $(grep -E "$test_ids" "$header" | head -3)"
+fi
+cp "$test_header" "$tmp/alone/"
+cat >"$tmp/both.c" <<'TU'
+#include "htsbrowserlogin_test.h"
+int main(void) {
+  return sizeof(hts_browser_login_test_api) + sizeof(hts_browser_login_test_config) +
+             sizeof(hts_browser_login_request) + sizeof(hts_browser_login_api) +
+             sizeof(hts_browser_login_cookie) ==
+         0;
+}
+TU
+
+warn=(-Wall -Wextra -Werror -pedantic)
+"${cc_argv[@]}" -std=c99 "${warn[@]}" -I"$tmp/alone" -o "$tmp/c" "$consumer" 2>"$tmp/cc.log" || {
+    cat "$tmp/cc.log" >&2
+    fail "the consumer does not build as C99"
+}
+"$tmp/c" >"$tmp/c.out" || fail "the C consumer failed"
+# Both headers, with no padding in any struct.
+"${cc_argv[@]}" -std=c99 "${warn[@]}" -Wpadded -I"$tmp/alone" -fsyntax-only "$tmp/both.c" 2>"$tmp/both.log" || {
+    cat "$tmp/both.log" >&2
+    fail "the two headers do not build together as C99 without padding"
+}
+expected=$'trace open\ntrace page\ntrace info\ntrace cookie\ntrace finished'
+[ "$(grep '^trace ' "$tmp/c.out")" = "$expected" ] || fail "the C consumer saw: $(cat "$tmp/c.out")"
+# The header promises an unpadded cookie with expires at offset 8 on every target.
+grep -qx 'sizeof.hts_browser_login_cookie [0-9]* unpadded' "$tmp/c.out" || fail "the cookie struct is padded"
+grep -qx 'hts_browser_login_cookie.expires 8' "$tmp/c.out" || fail "the cookie's expires is not at offset 8"
+
+cxx=""
+for cand in "${CXX:-}" g++ clang++ c++; do
+    if [ -n "$cand" ] && command -v "$cand" >/dev/null 2>&1; then
+        cxx=$cand
+        break
+    fi
+done
+if [ -z "$cxx" ]; then
+    echo "no C++ compiler found, skipping the C++ leg" >&2
+else
+    cp "$consumer" "$tmp/consumer.cpp"
+    "$cxx" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -I"$tmp/alone" \
+        -o "$tmp/cxx" "$tmp/consumer.cpp" 2>"$tmp/cxx.log" || {
+        cat "$tmp/cxx.log" >&2
+        fail "the consumer does not build as C++17 without exceptions or RTTI"
+    }
+    "$tmp/cxx" >"$tmp/cxx.out" || fail "the C++ consumer failed"
+    cp "$tmp/both.c" "$tmp/both.cpp"
+    "$cxx" -std=c++17 -fno-exceptions -fno-rtti "${warn[@]}" -Wpadded -I"$tmp/alone" \
+        -fsyntax-only "$tmp/both.cpp" 2>"$tmp/both.log" || {
+        cat "$tmp/both.log" >&2
+        fail "the two headers do not build together as C++17 without padding"
+    }
+    diff "$tmp/c.out" "$tmp/cxx.out" >&2 || fail "C and C++ disagree on the API layout"
+fi
+
+# A front end finds it through the include path libhttrack.pc hands out.
+pkgconfig=${PKG_CONFIG:-pkg-config}
+pc=$abs_top_builddir/src/libhttrack.pc
+if command -v "$pkgconfig" >/dev/null 2>&1 && [ -r "$pc" ]; then
+    read -r -a cflags <<<"$("$pkgconfig" --define-variable=includedir="$tmp/include" --cflags "$pc")"
+    printf '#include <htsbrowserlogin.h>\nint main(void) { return HTS_BROWSER_LOGIN_ABI > 0 ? 0 : 1; }\n' >"$tmp/pc.c"
+    "${cc_argv[@]}" ${cflags[@]+"${cflags[@]}"} -o "$tmp/pc" "$tmp/pc.c" 2>"$tmp/pc.log" || {
+        cat "$tmp/pc.log" >&2
+        fail "pkg-config --cflags libhttrack does not reach htsbrowserlogin.h"
+    }
+else
+    echo "no $pkgconfig or no $pc, skipping the pkg-config leg" >&2
+fi
+
+# libhttrack reserves the prefix and defines none of it.
+lib=$(find "$abs_top_builddir/src/.libs" -maxdepth 1 \( -name 'libhttrack.so*' -o -name 'libhttrack*.dylib' \) -type f 2>/dev/null | head -1)
+if [ -n "$lib" ] && command -v nm >/dev/null 2>&1; then
+    syms=$(nm -g "$lib" 2>/dev/null) || syms=""
+    grep -q 'hts_main' <<<"$syms" || fail "nm -g $lib lists no hts_main, the check below proves nothing"
+    if grep -q 'hts_browser_login' <<<"$syms"; then
+        fail "libhttrack defines a hts_browser_login symbol"
+    fi
+else
+    echo "no shared libhttrack or no nm, skipping the symbol check" >&2
+fi
+
+exit 0
