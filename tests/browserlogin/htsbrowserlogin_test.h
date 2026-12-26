@@ -37,7 +37,7 @@ typedef struct hts_browser_login_test_config {
   int32_t force_absent; /* 1: available() answers 0 and open() NO_RUNTIME */
   hts_browser_login_trace_fn on_trace;
   void *trace_ctx;      /* no longer used once configure() returns again */
-  int32_t width;        /* fixed window size, overriding the request */
+  int32_t width;        /* fixed web view size in logical pixels, overriding the request */
   int32_t height;
   const char *accept_language;
   const char *user_agent;
