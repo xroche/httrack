@@ -1184,6 +1184,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
   char expected;
   unsigned flags = 0;
   hts_boolean can_avoid_quotes;
+  int entity_len = 0;
   size_t k;
 
   link->offset = 0;
@@ -1207,7 +1208,9 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     before = html_prevc(cursor, buffer);
     if ((flags & JS_KW_ATTR_START) && !(in_tag && before == tag_lastc))
       continue;
-    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before))
+    // or at the start of a handler, as in onclick="location='doc'"
+    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before) &&
+        !(in_tag && before == tag_lastc))
       continue;
     /* A name merely ending in the keyword is no match, or the default rule
        takes its assignment as a link. */
@@ -1243,7 +1246,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     a++;
   while (is_realspace(*a))
     a++;
-  if ((*a != 34) && (*a != '\'') && (!can_avoid_quotes))
+  // an attribute may quote with an entity: onclick="f(&quot;a.html&quot;)"
+  const char entity_quote = in_tag && (can_avoid_quotes || !in_css)
+                                ? html_entity_quote(a, &entity_len)
+                                : '\0';
+  if ((*a != 34) && (*a != '\'') && (!can_avoid_quotes) && entity_quote == '\0')
     return HTS_FALSE;
 
   {
@@ -1251,13 +1258,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     int ndelim = 1;    // length of the opening delimiter
     int close_len = 1; // length of the closing delimiter
     int valid_url = 0;
-    // a style attribute may quote url() with an entity: url(&quot;a.png&quot;)
-    const char entity_quote =
-        in_tag && can_avoid_quotes ? html_entity_quote(a, &ndelim) : '\0';
 
-    if (entity_quote != '\0')
+    if (entity_quote != '\0') {
+      ndelim = entity_len;
       a += ndelim;
-    else if ((*a == 34) || (*a == '\''))
+    } else if ((*a == 34) || (*a == '\''))
       a++;
     else
       ndelim = 0;

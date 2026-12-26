@@ -463,8 +463,8 @@ static hts_boolean jsscan_model(httrackp *opt, const char *cursor,
       if (!in_tag || tag_lastc != prev)
         continue;
       break;
-    case JSGUARD_SPACE_BEFORE:
-      if (!hts_isspace((unsigned char) prev))
+    case JSGUARD_SPACE_BEFORE: /* or the start of the attribute */
+      if (!hts_isspace((unsigned char) prev) && !(in_tag && tag_lastc == prev))
         continue;
       break;
     case JSGUARD_NO_IDENT_BYTE:
@@ -729,6 +729,15 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       /* a bare location needs a space before it */
       {" location=\"a\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 10, 1},
       {"alocation=\"a\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* or the start of a handler, where the attribute's quote sits */
+      {"\"location='a';", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 10, 1},
+      /* a handler may quote its string with an entity */
+      {"x.href=&quot;a.html&quot;\"", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 12, 6},
+      {"x.href=&#39;a.html&#39;;", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 11, 6},
+      /* but not one that only opens, nor outside a tag */
+      {"x.href=&quot;a.html\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.href=&quot;a.html&#39;\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.href=&quot;a.html&quot;;", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       /* a name ending in "url" is one identifier token, so neither its
          assignment nor its call carries a link (#1739) */
       {"aurl=\"pic.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},

@@ -12,5 +12,7 @@ window.location = "j-location.html";
 <script src="j-plain.js"></script>
 <script type="module" src="j-module.js"></script>
 <a href="j-anchor.html" onclick="window.open('j-onclick.html'); return false;">inline handler</a>
+<a onclick="location=&quot;j-entity-location.html&quot;">entity-quoted handler</a>
+<a onclick="a.href=&quot;j-entity-open.html">entity that only opens</a>
 <body onload="go('j-onload.html')">
 </body></html>

@@ -1,0 +1,41 @@
+#!/bin/bash
+#
+# A handler may quote its string with an entity, which the browser decodes
+# first, and may start with a bare location.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root"
+printf '<a href="b.html">b</a>\n' >"$root/index.html"
+cat >"$root/b.html" <<'HTML'
+<a onclick="location=&quot;p.html&quot;">x</a>
+<a onclick="a.href=&quot;/sub/q.html&quot;">x</a>
+<a onclick='location="l.html"'>x</a>
+<a onclick="a.href=&quot;o.html">x</a>
+<a onclick="a.href=&quot;m.html&#39;">x</a>
+<a onclick="a.href=&quot;v.html&quot; w">x</a>
+<p data-x="a.href=&quot;d.html&quot;">x</p>
+<a onclick='a.href="u.html'>x</a>
+<a onclick="x;location=&quot;g.html&quot;">x</a>
+<a onclick="a.href=&quot;e.html" title="&quot;">x</a>
+HTML
+mkdir -p "$root/sub"
+for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html; do
+    echo '<html>t</html>' >"$root/$f"
+done
+
+# o: an entity that only opens; m: closed by the other quote; v: runs on past
+# the string; d: no handler; u: an unclosed string; g: location glued to ';';
+# e: closed past the value's end
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --found p.html --found sub/q.html --found l.html \
+    --not-found o.html --not-found m.html --not-found v.html \
+    --not-found d.html --not-found u.html --not-found g.html --not-found e.html \
+    --file-matches b.html '^<a onclick="a\.href=&quot;sub/q\.html&quot;">x</a>$' \
+    httrack BASEURL/index.html -q -%v0 -r3 '+*'
