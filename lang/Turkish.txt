@@ -469,7 +469,7 @@ Sorgu dizesi olmadan dahili bağlantıları yaz
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Bir bağlantıyla ilgili HTML dışı dosyaları da al, örn. harici .ZIP veya resimler
 Test all links (even forbidden ones)
-Tüm bağlantıları test et (yasak olanları bile)
+Tüm bağlantıların geçerliliğini test et (harici olanları bile)
 Try to catch all URLs (even in unknown tags/code)
 Tüm URL'leri yakalamaya çalış (bilinmeyen etiketler/kodlar içinde olsalar bile)
 Get HTML files first!
@@ -503,7 +503,7 @@ Genel gezinme modu
 These options should be modified only exceptionally
 Bu seçenekler yalnızca istisnai durumlarda değiştirilmelidir
 Activate Debugging Mode (winhttrack.log)
-Hata Ayıklama Modunu Etkinleştir (winhttrack.log)
+HTTP Başlıklarını Kaydet (hts-ioinfo.txt)
 Rewrite links: internal / external
 Bağlantıları yeniden yaz: dahili / harici
 Flow control
@@ -523,7 +523,7 @@ Varsayılan referer adresi
 N# connections
 N# bağlantı
 Abandon host if error
-Hata oluşursa sunucuyu terk et
+Zaman aşımı olursa sunucuyu kaldır
 Minimum transfer rate (B/s)
 Minimum aktarım hızı (B/s)
 Abandon host if too slow
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Çerez deposu olarak Netscape biçiminde bir cookies.txt dosyası kullan. HTTrack bu dosyayı yansı işleminden önce yükler ve sonunda geri yazar; ancak içindeki bir satır yüklenemediyse geri yazmaz.
 Pause between files:
-Dosyalar arasında bekleme:
+Dosyalar arasında bekleme (sn):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Dosya indirmeleri arasında saniye cinsinden rastgele gecikme. Rastgele bir aralık için MIN:MAX kullanın (örn. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC parça boyutu sınırı:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Geçerli parça bu bayt sayısını aştığında yeni bir WARC parçası başlat; tek dosya için boş bırakın veya 0 girin.
 Host aliases:
-Sunucu takma adları:
+Sunucu takma adları (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Aynı siteyi sunan ve tek bir ada indirgenen diğer sunucu adları; her satırda bir kural (örn. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 İşlem
 Activate Debugging Mode (httraqt.log)
-Hata Ayıklama Modunu Aktifleştir (httraqt.log)
+HTTP Başlıklarını Kaydet (hts-ioinfo.txt)
 Max size of any HTML file
 HTML dosyaları için maksimum boyut
 Size
@@ -1159,7 +1159,7 @@ Hazır
 waiting
 bekliyor
 Paused (select [File]/[Pause transfer] to continue)
-Duraklatıldı (devam etmek için [Dosya]/[Aktarımı duraklat]'ı seçin)
+Duraklatıldı (devam etmek için [Yansı]/[Aktarımı duraklat]'ı seçin)
 Site mirroring in progress [%s, %s]
 Sitenin yansısı alınıyor [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Bitir
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Site yeniden oturum açılmasını istediği için tarama duraklatıldı. Şimdi bir tarayıcı penceresinde oturum açılsın mı? Hayır derseniz tarama oturum olmadan devam eder.
 Double-click a project to open it
-Double-click a project to open it
+Açmak için bir projeye çift tıklayın
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Yerel dosya adları için kalıp, örneğin %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack'in User-Agent başlığında kendini tanıttığı tarayıcı
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent başlığında belirtilen işletim sistemi
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Yukarıdaki listelerden oluşturulan metin yerine kendi User-Agent metninizi yazın
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Sunuculara gönderilen User-Agent başlığı
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Sistem ve sunucu destekliyorsa Multipath TCP kullan
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Ana konuma tüm projelerinizi listeleyen bir index.html yaz
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Bu dosya türü için tarama kurallarını ekle veya kaldır
 Choose the cookies file
-Choose the cookies file
+Çerez dosyasını seçin
 Host that the last two rules apply to
-Host that the last two rules apply to
+Son iki kuralın uygulandığı sunucu
 File transfer to show
-File transfer to show
+Gösterilecek dosya aktarımı
+and %1 more
+ve %1 tane daha
+Sound and notice when a mirror ends
+Yansı bittiğinde ses ve bildirim
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Bu dosya kaydedilmedi, çünkü HTTraQt onu yazamıyor ya da bu bir bağlantı:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Yansı başlatılmadı, çünkü Web Adresleri kutusunda HTTraQt'nin motora iletmeyeceği sözcükler var:\n\n%1\n\nBunları kaldırıp yeniden deneyin.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Yansı başlatılmadı, çünkü HTTrack Web Adresleri kutusundaki bu sözcüğü kullanamıyor:\n\n%1\n\nBu sözcüğü düzeltin ya da kaldırın, sonra yeniden deneyin. Adresi çift tırnak içine almayın.
+(%1 more characters not shown)
+(%1 karakter daha gösterilmiyor)
+Links that failed on the network: %d
+Ağda başarısız olan bağlantılar: %d
+and %d more, see the log file.
+ve %d tane daha, kayıt dosyasına bakın.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Yansı artık en fazla %1 bağlantı, %2 bayt/sn ve saniyede %3 yeni bağlantı kullanıyor.
+These options were lowered to the safety limits:
+Bu seçenekler güvenlik sınırlarına düşürüldü:
+These options were refused and did not change:
+Bu seçenekler reddedildi ve değişmedi:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Tarayıcı başladığınız sitede değil, %s adresinde durdu. Devam etmeden önce adresi kontrol edin.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Yeni bir şey indirilmedi, bu yüzden hiçbir dosya değiştirilmedi.\nNedeni için kayıt dosyasına bakın.
+Cannot open a web browser for %1
+%1 için web tarayıcısı açılamıyor
+This number is too large, or written in a way HTTrack cannot read.
+Bu sayı çok büyük ya da HTTrack'in okuyamayacağı bir biçimde yazılmış.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt arayüzü: Eduard Kalinowski ve Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack bir hata nedeniyle yansıyı durdurdu.
+The cache in the hts-cache folder could not be written.
+hts-cache klasöründeki önbellek yazılamadı.
+Could not connect to the server. Check the address and your network.
+Sunucuya bağlanılamadı. Adresi ve ağınızı kontrol edin.
+The site's name could not be found. Check the address and your network.
+Sitenin adı bulunamadı. Adresi ve ağınızı kontrol edin.
+The mirror reached its maximum number of links.
+Yansı en fazla bağlantı sayısına ulaştı.
+The size limit stopped the mirror before anything was downloaded.
+Boyut sınırı, hiçbir şey indirilmeden yansıyı durdurdu.
+The time limit stopped the mirror before anything was downloaded.
+Süre sınırı, hiçbir şey indirilmeden yansıyı durdurdu.
+Could not connect to the proxy. Check your proxy settings.
+Vekil sunucuya bağlanılamadı. Vekil sunucu ayarlarınızı kontrol edin.
+The mirror was stopped before anything was downloaded.
+Yansı, hiçbir şey indirilmeden durduruldu.
+The WARC archive could not be written completely.
+WARC arşivi tam olarak yazılamadı.
+The file %s could not be written.
+%s dosyası yazılamadı.
+Recent projects
+Son projeler
+HTTrack ignores these words from the Scan Rules box:
+HTTrack, Tarama Kuralları kutusundaki şu sözcükleri yok sayıyor:
+Start the mirror anyway?
+Yansı yine de başlatılsın mı?
+Use the system proxy: %1
+Sistem vekil sunucusunu kullan: %1
+This transfer is over.
+Bu aktarım bitti.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Kullanıcı tanımlı yapı kullanılmadı: boş, çok uzun ya da motor tarafından reddedildi.\nYansı varsayılan adlandırmayı kullanacak.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows ağ bileşeni (Winsock) başlatılamadı, bu yüzden yansı çalışamaz.
+Site size limit
+Maksimum site boyutu
+Failed links
+Başarısız bağlantılar
+URL
+URL
+Reason
+Neden
+Project Options
+Proje seçenekleri
+Record every request and response header, including logins and cookies
+Tüm istek ve yanıtların başlıklarını, oturum açma bilgileri ve çerezler dahil kaydet
+Also remove this login from the address list file?\n\n%1
+Bu oturum açma bilgisi adres listesi dosyasından da kaldırılsın mı?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Bu adres listesi dosyası kaldırılan oturum açma bilgisini hâlâ içeriyor, bu yüzden "#httrack-bundle=" sonekini kaldırana kadar sonraki yansılama durur:\n\n%1

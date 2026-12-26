@@ -4929,6 +4929,21 @@ hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
   return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
 }
 
+size_t hts_fetched_scheme_len(hts_span link) {
+  static const char *const fetched[] = {"http:", "ftp:",
+#if HTS_USEOPENSSL
+                                        "https:",
+#endif
+                                        NULL};
+  size_t i;
+
+  for (i = 0; fetched[i] != NULL; i++) {
+    if (hts_span_starts_with_ci(link, hts_span_of(fetched[i])))
+      return strlen(fetched[i]);
+  }
+  return 0;
+}
+
 /* Parses URL into *V. With ADR, a "//"-less scheme may be a login or host. */
 static hts_boolean url_view_parse(hts_span url, hts_url_view *v,
                                   hts_boolean adr) {
@@ -6189,8 +6204,10 @@ hts_boolean hts_libhandles_add(httrackp *opt, void *handle,
   return HTS_TRUE;
 }
 
-int plug_wrapper(httrackp *opt, const char *moduleName, const char *argv) {
-  void *handle = openFunctionLib(moduleName);
+int plug_wrapper(httrackp *opt, const char *moduleName, const char *argv,
+                 hts_buf err) {
+  char why[256] = "";
+  void *handle = openFunctionLib(moduleName, HTS_BUF(why));
 
   if (handle != NULL) {
     t_hts_plug plug = (t_hts_plug) getFunctionPtr(handle, "hts_plug");
@@ -6227,11 +6244,9 @@ int plug_wrapper(httrackp *opt, const char *moduleName, const char *argv) {
     closeFunctionLib(handle);
     return 0;
   } else {
-    const int last_errno = errno;
-    char errbuf[HTS_STRERROR_SIZE];
-
-    hts_debug_log_print("* note: can't load %s: %s", moduleName,
-                        hts_strerror(last_errno, HTS_BUF(errbuf)));
+    hts_debug_log_print("* note: can't load %s: %s", moduleName, why);
+    if (!hts_buf_is_none(err))
+      (void) hts_buf_cpy_clip(err, why);
   }
   return -1;
 }
@@ -6449,7 +6464,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
     int i;
 
     for(i = 0; defaultModules[i] != NULL; i++) {
-      int ret = plug_wrapper(opt, defaultModules[i], defaultModules[i]);
+      int ret = plug_wrapper(opt, defaultModules[i], defaultModules[i],
+                             hts_buf_none());
 
       if (ret == 0) {           /* Module aborted initialization */
         /* Ignored. */

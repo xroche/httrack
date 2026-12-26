@@ -9,4 +9,4 @@
 set -euo pipefail
 
 out=$(httrack -O /dev/null -#test=winprofile-hostile)
-grep -qx "winprofile-hostile self-test OK, 168 cases, 3514 glued, 76 local, 15 amp, 30 address, 33 refused" <<<"$out"
+grep -qx "winprofile-hostile self-test OK, 168 cases, 3514 glued, 75 local, 15 amp, 32 address, 33 refused" <<<"$out"

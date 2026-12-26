@@ -14,7 +14,7 @@ _Copy websites to your computer (Offline browser)_
 
 HTTrack can also update an existing mirrored site, and resume interrupted downloads. HTTrack is fully configurable, and has an integrated help system.
 
-*WinHTTrack* is the Windows front end and *WebHTTrack* the one for Linux, BSD and macOS, where it also arrives with `brew install httrack` and in the release DMG. There is an [Android app](https://play.google.com/store/apps/details?id=com.httrack.android) too, and underneath all of them the `httrack` command line.
+*WinHTTrack* is the Windows front end and *WebHTTrack* the one for Linux, BSD and macOS, where it also arrives with `brew install httrack` and in the release DMG. There is an [Android app](https://play.google.com/store/apps/details?id=com.httrack.android) too, and [HTTraQt](https://github.com/xroche/httraqt), a desktop front end for Linux, macOS and Windows. All of them run on the `httrack` engine, which is also a command-line program.
 
 ## Website
 

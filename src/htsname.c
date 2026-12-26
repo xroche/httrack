@@ -2415,9 +2415,10 @@ int url_savename(lien_adrfilsave *const afs, lien_adrfil *const former,
   return r;
 }
 
-/* See htsname.h. */
-hts_boolean url_savename_page(lien_adrfilsave *const afs, httrackp *opt,
-                              hash_struct *hash) {
+/* The name afs's URL holds in the link table, or else the one it would get as
+   a 200 HTML page, ignoring collisions. HTS_FALSE when no name results. */
+static HTS_CHECK_RESULT hts_boolean url_savename_page(
+    lien_adrfilsave *const afs, httrackp *opt, hash_struct *hash) {
   lien_back *page = calloct(1, sizeof(*page));
   int r;
 
@@ -2573,4 +2574,40 @@ void url_savename_refnames_free(httrackp *opt) {
     coucal_delete(&table);
     opt->refs_written = NULL;
   }
+}
+
+/* Contract in htsname.h. */
+hts_boolean hts_redirect_same_file(httrackp *opt, hash_struct *hash,
+                                   const char *cur_adr, const char *cur_fil,
+                                   const char *cur_sav, const char *moved_adr,
+                                   const char *moved_fil) {
+  lien_adrfilsave BIGSTK cur, moved;
+
+  if (!opt->clean_urls) {
+    const int norm_slash = opt->urlhack && !opt->no_slash_dedup;
+    const int norm_query = opt->urlhack && !opt->no_query_dedup;
+
+    if (hts_strcasecmp(jump_identification_const(moved_adr),
+                       jump_identification_const(cur_adr)) != 0)
+      return HTS_FALSE;
+    fil_normalized_filtered_ex(moved_fil, moved.af.fil, NULL, norm_slash,
+                               norm_query);
+    fil_normalized_filtered_ex(cur_fil, cur.af.fil, NULL, norm_slash,
+                               norm_query);
+    return hts_strcasecmp(moved.af.fil, cur.af.fil) == 0;
+  }
+  memset(&cur, 0, sizeof(cur));
+  memset(&moved, 0, sizeof(moved));
+  strcpybuff(cur.af.adr, cur_adr);
+  strcpybuff(cur.af.fil, cur_fil);
+  strcpybuff(moved.af.adr, moved_adr);
+  strcpybuff(moved.af.fil, moved_fil);
+  /* a placeholder is no name yet */
+  if (strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
+    strcpybuff(cur.save, cur_sav);
+  else if (!url_savename_page(&cur, opt, hash))
+    return HTS_FALSE;
+  if (!url_savename_page(&moved, opt, hash))
+    return HTS_FALSE;
+  return strcmp(cur.save, moved.save) == 0;
 }

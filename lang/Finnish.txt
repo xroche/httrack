@@ -469,7 +469,7 @@ Kirjoita sisäiset linkit ilman kyselytekstiä
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Ota linkkiä koskevat muut kuin HTML-tiedostot, esimerkiksi ulkoiset zipit tai kuvat
 Test all links (even forbidden ones)
-Testaa kaikki linkit (kielletytkin)
+Testaa kaikkien linkkien kelvollisuus (ulkoisetkin)
 Try to catch all URLs (even in unknown tags/code)
 Yritä napata kaikki URL:t (jopa tuntemattomissa tageissa/koodeissa)
 Get HTML files first!
@@ -503,7 +503,7 @@ Yleinen kulkutapa
 These options should be modified only exceptionally
 Nämä asetukset pitäisi muuttaa poikkeustapauksissa
 Activate Debugging Mode (winhttrack.log)
-Aktivoi debuggaustapa (winhttrack.log)
+Kirjaa HTTP-otsakkeet (hts-ioinfo.txt)
 Rewrite links: internal / external
 Kirjoita linkit uudelleen: sisäiset / ulkoiset
 Flow control
@@ -523,7 +523,7 @@ Oletusarvoinen referer-URL
 N# connections
 Yhteyksiä
 Abandon host if error
-Hylkää isäntä, jos virhe
+Poista isäntä, jos aikakatkaistaan
 Minimum transfer rate (B/s)
 Vähimmäissiirtonopeus (t/s)
 Abandon host if too slow
@@ -981,7 +981,7 @@ Lataa evästeet tiedostosta:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Käytä Netscape-muotoista cookies.txt-tiedostoa evästeiden säilönä. HTTrack lataa sen ennen peilausta ja kirjoittaa sen takaisin lopuksi, paitsi jos jotakin sen riviä ei voitu ladata.
 Pause between files:
-Tauko tiedostojen välillä:
+Tauko tiedostojen välillä (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Satunnainen viive tiedostolatausten välillä, sekunteina. Käytä muotoa MIN:MAX satunnaista väliä varten (esim. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC-osan enimmäiskoko:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Aloita uusi WARC-osa, kun nykyinen ylittää tämän tavumäärän; jätä tyhjäksi tai 0, jolloin tiedosto pysyy yhtenä.
 Host aliases:
-Palvelimen aliakset:
+Palvelimen aliakset (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Muut samaa sivustoa palvelevat palvelinnimet yhdistettynä yhdeksi, yksi sääntö riviä kohden (esim. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Käyttöjärjestelmän tunniste
 Operation
 Operaatio
 Activate Debugging Mode (httraqt.log)
-Aktivoi debuggaustapa (httraqt.log)
+Kirjaa HTTP-otsakkeet (hts-ioinfo.txt)
 Max size of any HTML file
 HTML-tiedostojen enimmäiskoko
 Size
@@ -1159,7 +1159,7 @@ Valmis
 waiting
 odottaa
 Paused (select [File]/[Pause transfer] to continue)
-Pysäytetty (valitse [Tiedosto]/[Pysäytä siirto] jatkaaksesi)
+Pysäytetty (valitse [Peili]/[Pysäytä siirto] jatkaaksesi)
 Site mirroring in progress [%s, %s]
 Sivun peilaus käynnissä [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Valmis
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Imurointi on pysäytetty, koska sivusto pyytää uutta kirjautumista. Kirjaudutaanko nyt selainikkunassa? Jos vastaat ei, imurointi jatkuu ilman sitä.
 Double-click a project to open it
-Double-click a project to open it
+Avaa projekti kaksoisnapsauttamalla sitä
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Paikallisten tiedostonimien malli, esimerkiksi %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Selain, joksi HTTrack esittäytyy User-Agent-otsakkeessa
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent-otsakkeessa mainittu käyttöjärjestelmä
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Kirjoita oma User-Agent-teksti yllä olevista luetteloista muodostetun sijaan
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Palvelimille lähetettävä User-Agent-otsake
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Käytä Multipath TCP:tä, kun järjestelmä ja palvelin tukevat sitä
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Kirjoita peruspolkuun index.html, jossa luetellaan kaikki projektisi
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Lisää tai poista tämän tiedostotyypin lukusäännöt
 Choose the cookies file
-Choose the cookies file
+Valitse evästetiedosto
 Host that the last two rules apply to
-Host that the last two rules apply to
+Isäntä, jota kaksi viimeistä sääntöä koskevat
 File transfer to show
-File transfer to show
+Näytettävä tiedostonsiirto
+and %1 more
+ja %1 muuta
+Sound and notice when a mirror ends
+Ääni ja ilmoitus, kun peilaus päättyy
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Tätä tiedostoa ei tallennettu, koska HTTraQt ei voi kirjoittaa sitä tai koska se on linkki:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Peilausta ei aloitettu, koska Nettiosoitteet-laatikossa on sanoja, joita HTTraQt ei välitä moottorille:\n\n%1\n\nPoista ne ja yritä uudelleen.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Peilausta ei aloitettu, koska HTTrack ei voi käyttää tätä Nettiosoitteet-laatikon sanaa:\n\n%1\n\nKorjaa tai poista tämä sana ja yritä uudelleen. Älä laita osoitetta lainausmerkkeihin.
+(%1 more characters not shown)
+(lisäksi %1 merkkiä, ei näytetä)
+Links that failed on the network: %d
+Verkossa epäonnistuneita linkkejä: %d
+and %d more, see the log file.
+ja %d muuta, katso lokitiedosto.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Peilaus käyttää nyt enintään %1 yhteyttä, %2 tavua/s ja %3 uutta yhteyttä sekunnissa.
+These options were lowered to the safety limits:
+Nämä asetukset laskettiin turvarajoihin:
+These options were refused and did not change:
+Nämä asetukset hylättiin, eivätkä ne muuttuneet:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Selain päätyi osoitteeseen %s eikä sivustolle, jolta aloitit. Tarkista osoite ennen kuin jatkat.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Mitään uutta ei ladattu, joten tiedostoja ei muutettu.\nSyy löytyy lokitiedosto(i)sta.
+Cannot open a web browser for %1
+Verkkoselainta ei voi avata kohteelle %1
+This number is too large, or written in a way HTTrack cannot read.
+Tämä luku on liian suuri tai kirjoitettu tavalla, jota HTTrack ei osaa lukea.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt-käyttöliittymä: Eduard Kalinowski ja Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack pysäytti peilauksen virheen vuoksi.
+The cache in the hts-cache folder could not be written.
+Kansion hts-cache välimuistia ei voitu kirjoittaa.
+Could not connect to the server. Check the address and your network.
+Palvelimeen ei saatu yhteyttä. Tarkista osoite ja verkkoyhteytesi.
+The site's name could not be found. Check the address and your network.
+Sivuston nimeä ei löytynyt. Tarkista osoite ja verkkoyhteytesi.
+The mirror reached its maximum number of links.
+Peilaus saavutti linkkien enimmäismäärän.
+The size limit stopped the mirror before anything was downloaded.
+Kokoraja pysäytti peilauksen ennen kuin mitään ladattiin.
+The time limit stopped the mirror before anything was downloaded.
+Aikaraja pysäytti peilauksen ennen kuin mitään ladattiin.
+Could not connect to the proxy. Check your proxy settings.
+Välityspalvelimeen ei saatu yhteyttä. Tarkista välityspalvelinasetukset.
+The mirror was stopped before anything was downloaded.
+Peilaus pysäytettiin ennen kuin mitään ladattiin.
+The WARC archive could not be written completely.
+WARC-arkistoa ei voitu kirjoittaa kokonaan.
+The file %s could not be written.
+Tiedostoa %s ei voitu kirjoittaa.
+Recent projects
+Viimeisimmät projektit
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ohittaa nämä Lukusäännöt-laatikon sanat:
+Start the mirror anyway?
+Aloitetaanko peilaus silti?
+Use the system proxy: %1
+Käytä järjestelmän välityspalvelinta: %1
+This transfer is over.
+Tämä siirto on päättynyt.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Käyttäjän määrittelemää rakennetta ei käytetty: se on tyhjä, liian pitkä tai moottori hylkäsi sen.\nPeilaus käyttää oletusnimeämistä.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windowsin verkkoa (Winsock) ei voitu käynnistää, joten peilausta ei voi suorittaa.
+Site size limit
+Sivuston enimmäiskoko
+Failed links
+Epäonnistuneet linkit
+URL
+URL
+Reason
+Syy
+Project Options
+Projektin valinnat
+Record every request and response header, including logins and cookies
+Tallenna jokainen pyynnön ja vastauksen otsake, myös kirjautumistiedot ja evästeet
+Also remove this login from the address list file?\n\n%1
+Poistetaanko tämä kirjautuminen myös osoitelistatiedostosta?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Tämä osoitelistatiedosto viittaa yhä poistettuun kirjautumiseen, joten seuraava peilaus pysähtyy, kunnes poistat siitä päätteen "#httrack-bundle=":\n\n%1

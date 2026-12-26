@@ -469,7 +469,7 @@ Grabar enlaces externos sin cadena de petición
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Capturar los ficheros no html próximos (ej: ficheros ZIP situados en el exterior)
 Test all links (even forbidden ones)
-Comprobar todos los enlaces (incluso los no permitidos)
+Comprobar la validez de todos los enlaces (incluso los externos)
 Try to catch all URLs (even in unknown tags/code)
 Intentar detectar todos los enlaces (incluso los tags desconocidos / código javascript)
 Get HTML files first!
@@ -503,7 +503,7 @@ Modo de recorrido global
 These options should be modified only exceptionally
 Normalmente estas opciones no deberían ser modificadas
 Activate Debugging Mode (winhttrack.log)
-Activar el modo de depuración (winhttrack.log)
+Registrar las cabeceras HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Volver a grabar enlaces: internos / externos
 Flow control
@@ -523,7 +523,7 @@ URL de referer por defecto
 N# connections
 Nº de conexiones
 Abandon host if error
-Abandonar host en caso de error
+Quitar el host en caso de tiempo muerto
 Minimum transfer rate (B/s)
 Tasa de transferencia mínima (B/s)
 Abandon host if too slow
@@ -981,7 +981,7 @@ Cargar cookies desde un fichero:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Usar un fichero cookies.txt de Netscape como almacén de cookies. HTTrack lo carga antes del volcado y lo vuelve a escribir al final, salvo que no se haya podido cargar alguna de sus líneas.
 Pause between files:
-Pausa entre ficheros:
+Pausa entre ficheros (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Retardo aleatorio entre descargas de ficheros, en segundos. Use MIN:MAX para un rango aleatorio (p. ej. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ Tamaño máximo de segmento WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Empezar un nuevo segmento WARC cuando el actual supere este número de bytes; déjelo en blanco o 0 para un solo fichero.
 Host aliases:
-Alias de host:
+Alias de host (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Otros nombres de host que sirven este mismo sitio, unificados en uno solo, una regla por línea (p. ej. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Identidad del sistema operativo
 Operation
 Operación
 Activate Debugging Mode (httraqt.log)
-Activar el modo de depuración (httraqt.log)
+Registrar las cabeceras HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Tamaño máximo html
 Size
@@ -1159,7 +1159,7 @@ Listo
 waiting
 en espera
 Paused (select [File]/[Pause transfer] to continue)
-En pausa (escoja [Ficheros]/[Poner en pausa] para continuar)
+En pausa (escoja [Copia del sitio]/[Poner en pausa] para continuar)
 Site mirroring in progress [%s, %s]
 Volcado en ejecución [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Finalizar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 El volcado está en pausa porque el sitio pide un nuevo inicio de sesión. ¿Iniciar sesión ahora en una ventana del navegador? Si responde que no, el volcado continuará sin él.
 Double-click a project to open it
-Double-click a project to open it
+Haga doble clic en un proyecto para abrirlo
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Patrón para los nombres de los ficheros locales, por ejemplo %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Navegador con el que se identifica HTTrack en la cabecera User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Sistema operativo indicado en la cabecera User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Escriba su propio texto de User-Agent en lugar del compuesto con las listas de arriba
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Cabecera User-Agent enviada a los servidores
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Usar Multipath TCP cuando el sistema y el servidor lo admitan
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Escribir en la ruta base un index.html que enumere todos sus proyectos
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Añadir o quitar los filtros para este tipo de fichero
 Choose the cookies file
-Choose the cookies file
+Escoja el fichero de cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host al que se aplican las dos últimas reglas
 File transfer to show
-File transfer to show
+Transferencia de fichero que se muestra
+and %1 more
+y %1 más
+Sound and notice when a mirror ends
+Sonido y aviso al terminar un volcado
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Este fichero no se ha guardado, porque HTTraQt no puede escribirlo, o es un enlace:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+El volcado no se ha iniciado, porque el cuadro Dirección Web contiene palabras que HTTraQt no pasa al motor:\n\n%1\n\nElimínelas y vuelva a intentarlo.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+El volcado no se ha iniciado, porque HTTrack no puede usar esta palabra del cuadro Dirección Web:\n\n%1\n\nCorrija o elimine esta palabra y vuelva a intentarlo. No ponga una dirección entre comillas dobles.
+(%1 more characters not shown)
+(%1 caracteres más no mostrados)
+Links that failed on the network: %d
+Enlaces que han fallado en la red: %d
+and %d more, see the log file.
+y %d más, consulte el fichero de auditoría.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+El volcado usa ahora como máximo %1 conexiones, %2 bytes/s y %3 conexiones nuevas por segundo.
+These options were lowered to the safety limits:
+Estas opciones se han reducido a los límites de seguridad:
+These options were refused and did not change:
+Estas opciones se han rechazado y no han cambiado:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+El navegador ha terminado en %s, no en el sitio del que partió. Compruebe la dirección antes de continuar.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+No se ha descargado nada nuevo, así que no se ha modificado ningún fichero.\nConsulte los ficheros de auditoría para conocer el motivo.
+Cannot open a web browser for %1
+No se puede abrir un navegador web para %1
+This number is too large, or written in a way HTTrack cannot read.
+Este número es demasiado grande, o está escrito de una forma que HTTrack no puede leer.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Interfaz Qt: Eduard Kalinowski y Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack ha detenido el volcado a causa de un error.
+The cache in the hts-cache folder could not be written.
+No se ha podido escribir el caché de la carpeta hts-cache.
+Could not connect to the server. Check the address and your network.
+No se ha podido conectar con el servidor. Compruebe la dirección y su red.
+The site's name could not be found. Check the address and your network.
+No se ha encontrado el nombre del sitio. Compruebe la dirección y su red.
+The mirror reached its maximum number of links.
+El volcado ha alcanzado su número máximo de enlaces.
+The size limit stopped the mirror before anything was downloaded.
+El límite de tamaño ha detenido el volcado antes de descargar nada.
+The time limit stopped the mirror before anything was downloaded.
+El límite de tiempo ha detenido el volcado antes de descargar nada.
+Could not connect to the proxy. Check your proxy settings.
+No se ha podido conectar con el proxy. Compruebe las preferencias del proxy.
+The mirror was stopped before anything was downloaded.
+El volcado se ha detenido antes de descargar nada.
+The WARC archive could not be written completely.
+El archivo WARC no se ha podido escribir por completo.
+The file %s could not be written.
+No se ha podido escribir el fichero %s.
+Recent projects
+Proyectos recientes
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignora estas palabras del cuadro Filtros:
+Start the mirror anyway?
+¿Iniciar el volcado de todos modos?
+Use the system proxy: %1
+Usar el proxy del sistema: %1
+This transfer is over.
+Esta transferencia ha terminado.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+La estructura local de ficheros definida por el usuario no se ha usado: está vacía, es demasiado larga o el motor la ha rechazado.\nEl volcado usará los nombres por defecto.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+No se ha podido iniciar la red de Windows (Winsock), así que el volcado no puede ejecutarse.
+Site size limit
+Tamaño máximo del sitio
+Failed links
+Enlaces fallidos
+URL
+URL
+Reason
+Motivo
+Project Options
+Opciones del proyecto
+Record every request and response header, including logins and cookies
+Registrar todas las cabeceras de petición y de respuesta, incluidos los inicios de sesión y las cookies
+Also remove this login from the address list file?\n\n%1
+¿Quitar también este inicio de sesión del fichero de lista de direcciones?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Este fichero de lista de direcciones sigue nombrando el inicio de sesión eliminado, por lo que el próximo volcado se detendrá hasta que quite el sufijo "#httrack-bundle=":\n\n%1

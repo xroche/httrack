@@ -694,6 +694,24 @@ stage_install_exec() {
     stage_install_target install-exec "$1" "$2"
 }
 
+# Set PLUGIN_COPY to a private copy in $2 of the plugin $1.so or $1.dylib, or to
+# "" if none was built. A staged install relinks it in place, so never dlopen it.
+plugin_copy() { # plugin_copy BASE DIR
+    PLUGIN_COPY=
+    run_with_install_lock plugin_copy_locked "$1" "$2"
+}
+
+plugin_copy_locked() {
+    local suffix
+    for suffix in so dylib; do
+        if [ -r "$1.${suffix}" ]; then
+            PLUGIN_COPY=$2/${1##*/}.${suffix}
+            cp "$1.${suffix}" "${PLUGIN_COPY}"
+            return
+        fi
+    done
+}
+
 # The headers DevIncludes_DATA declares, kept relative to src/ as it writes them,
 # so "../config.h" still names the build product it is.
 declared_headers() {

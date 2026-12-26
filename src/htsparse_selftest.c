@@ -565,10 +565,11 @@ matched:
     }
   }
 
-  /* A specifier is a URL when it is a path or carries a scheme. */
+  /* A specifier is a URL when it is a path or carries a fetched scheme. */
   if (w->url_only && strncmp(a, "/", 1) != 0 && strncmp(a, "./", 2) != 0 &&
       strncmp(a, "../", 3) != 0 && !hts_starts_with_ci(a, "http:") &&
-      !hts_starts_with_ci(a, "https:") && !hts_starts_with_ci(a, "ftp:"))
+      (!HTS_USEOPENSSL || !hts_starts_with_ci(a, "https:")) &&
+      !hts_starts_with_ci(a, "ftp:"))
     return HTS_FALSE;
 
   /* a leading ',' or ';' says this is code, a quote or a control byte says the
@@ -808,8 +809,11 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"from\"/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 5},
       {"export{a}from\"./x.js\";", 9, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 6},
       /* an absolute specifier is a URL too, and both spellings must agree */
-      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 14},
-      {"import \"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 14},
+      {"from\"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 13},
+      {"import \"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 13},
+      /* a build without OpenSSL never fetches https */
+      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_USEOPENSSL, 5,
+       14},
       /* a query rides along: the rule reads the leading bytes only */
       {"from\"./x.js?v=1\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 10},
       /* a module id the loader resolves. The ESM grammar wants a slash after
@@ -880,13 +884,16 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
          '\0'},
         /* HTML has no &APOS; */
         {"url(&APOS;a.png&APOS;)", 0, 17, ')', HTS_TRUE, HTS_TRUE, HTS_TRUE,
-         '\0'}};
+         '\0'},
+        /* a browser reads leading zeros and &#X */
+        {"url(&#034;a.png&#X0022;)", 0, 5, '\0', HTS_TRUE, HTS_TRUE, HTS_TRUE,
+         '"'}};
 
     /* the closing entity must stand for the same quote, before a raw one or '>'
      */
-    static const char *const unclosed[] = {"url(&quot;a.png&#39;)",
-                                           "url(&quot;a.png\")",
-                                           "url(&quot;a.png)>b&quot;)"};
+    static const char *const unclosed[] = {
+        "url(&quot;a.png&#39;)", "url(&quot;a.png\")",
+        "url(&quot;a.png)>b&quot;)", "url(&quot;a.png&quot"};
 
     for (i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
       hts_js_link got;
@@ -974,6 +981,10 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"\302\240import(", HTS_TRUE},
       {"\342\200\250import(", HTS_TRUE},
       {"caf\303\251import(", HTS_FALSE},
+      /* a lone 0xA0 is a space where the page is not UTF-8 */
+      {"\240import(", HTS_TRUE},
+      {";\240import(", HTS_TRUE},
+      {"\342\202\240import(", HTS_FALSE},
       /* The walk sees bytes, not syntax, so a commented-out call reads as one.
          The parser's comment automaton is what never asks here. */
       {"// import(", HTS_TRUE},
@@ -1227,6 +1238,24 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a&Gt; /\"/;x=\"y\"", "cccccc/c/cccqqc"},
       {SCRIPT_JS, "a&#62; /\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "a&#60; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      /* leading zeros decode as a browser reads them */
+      {SCRIPT_JS, "a&#060; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#060 /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      /* the longest reference read is 62 bytes before its ';' */
+      {SCRIPT_JS,
+       "a&#000000000000000000000000000000000000000000000000000000000060; "
+       "/\"/;x=\"y\"",
+       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccrrcccc"
+       "qqc"},
+      {SCRIPT_JS,
+       "a&#0000000000000000000000000000000000000000000000000000000000060; "
+       "/\"/;x=\"y\"",
+       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/c/"
+       "cccqqc"},
+      /* &gt; glued to the slash is an operator, so a regex follows */
+      {SCRIPT_JS, "a&gt;/\"/;x=\"y\"", "cccccrrccccqqc"},
+      /* x3c; with no &# before it is no reference */
+      {SCRIPT_JS, "a.x3c;/\"/;x=\"y\"", "ccccccrrccccqqc"},
       {SCRIPT_JS, "a&#38;&#38; /\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x3E; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
@@ -1670,6 +1699,7 @@ static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
                                           const char *adr, const char *fil) {
   const hts_buf *const reply = (const hts_buf *) CALLBACKARG_USERDEF(carg);
 
+  assertf(reply != NULL); /* st_sinkcrawl always chains it with &reply */
   (void) opt;
   (void) adr;
   (void) fil;

@@ -210,6 +210,59 @@ Belarussian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that o
 Belarussian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Finish	claude-fable-5-2+claude-opus-5-5
 Belarussian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Belarussian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Belarussian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Belarussian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Belarussian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Belarussian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Belarussian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Belarussian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Belarussian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Belarussian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Belarussian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Belarussian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Belarussian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Belarussian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Belarussian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Belarussian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Belarussian	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Belarussian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Belarussian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Belarussian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Belarussian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Belarussian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Belarussian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Belarussian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Belarussian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Belarussian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Belarussian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Belarussian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Belarussian	Site size limit	claude-opus-5-5
+Belarussian	Failed links	claude-fable-5-2+claude-opus-5-5
+Belarussian	Reason	claude-fable-5-2+claude-opus-5-5
+Belarussian	Project Options	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Bulgarian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -285,6 +338,58 @@ Bulgarian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that onl
 Bulgarian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Finish	claude-fable-5-2+claude-opus-5-5
 Bulgarian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Bulgarian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Bulgarian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Bulgarian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Bulgarian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Bulgarian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Site size limit	claude-opus-5-5
+Bulgarian	Failed links	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Reason	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Project Options	claude-fable-5-2+claude-opus-5-5
 Castellano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Castellano	Login	claude-fable-5-2+claude-opus-5-5
 Castellano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -359,6 +464,58 @@ Castellano	Choose the proxy protocol. Use the CONNECT tunnel for proxies that on
 Castellano	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Castellano	Finish	claude-fable-5-2+claude-opus-5-5
 Castellano	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Castellano	and %1 more	claude-fable-5-2+claude-opus-5-5
+Castellano	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Castellano	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Castellano	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Castellano	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Castellano	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Castellano	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Castellano	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Castellano	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Castellano	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Castellano	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Castellano	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Castellano	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Castellano	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Castellano	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Castellano	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Castellano	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Castellano	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Castellano	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Castellano	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Castellano	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Castellano	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Castellano	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Castellano	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Castellano	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Castellano	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Castellano	Recent projects	claude-fable-5-2+claude-opus-5-5
+Castellano	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Castellano	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Castellano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Castellano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Castellano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Castellano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Castellano	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Castellano	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Castellano	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Castellano	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Castellano	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Castellano	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Castellano	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Castellano	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Castellano	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Castellano	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Castellano	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Castellano	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Castellano	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Castellano	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Castellano	Site size limit	claude-opus-5-5
+Castellano	Failed links	claude-fable-5-2+claude-opus-5-5
+Castellano	Reason	claude-fable-5-2+claude-opus-5-5
+Castellano	Project Options	claude-fable-5-2+claude-opus-5-5
 Cesky	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Cesky	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Cesky	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -456,6 +613,58 @@ Cesky	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Cesky	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Cesky	Finish	claude-fable-5-2+claude-opus-5-5
 Cesky	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Cesky	and %1 more	claude-fable-5-2+claude-opus-5-5
+Cesky	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Cesky	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Cesky	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Cesky	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Cesky	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Cesky	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Cesky	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Cesky	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Cesky	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Cesky	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Cesky	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Cesky	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Cesky	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Cesky	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Cesky	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Cesky	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Cesky	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Cesky	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Cesky	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Cesky	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Cesky	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Cesky	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Cesky	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Cesky	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Cesky	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Cesky	Recent projects	claude-fable-5-2+claude-opus-5-5
+Cesky	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Cesky	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Cesky	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Cesky	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Cesky	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Cesky	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Cesky	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Cesky	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Cesky	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Cesky	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Cesky	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Cesky	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Cesky	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Cesky	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Cesky	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Cesky	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Cesky	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Cesky	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Cesky	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Cesky	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Cesky	Site size limit	claude-opus-5-5
+Cesky	Failed links	claude-fable-5-2+claude-opus-5-5
+Cesky	Reason	claude-fable-5-2+claude-opus-5-5
+Cesky	Project Options	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -535,6 +744,58 @@ Chinese-BIG5	Choose the proxy protocol. Use the CONNECT tunnel for proxies that 
 Chinese-BIG5	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Finish	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	and %1 more	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Recent projects	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Site size limit	claude-opus-5-5
+Chinese-BIG5	Failed links	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Reason	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Project Options	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -631,6 +892,59 @@ Chinese-Simplified	Choose the proxy protocol. Use the CONNECT tunnel for proxies
 Chinese-Simplified	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Finish	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	and %1 more	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Recent projects	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	URLs	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Site size limit	claude-opus-5-5
+Chinese-Simplified	Failed links	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Reason	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Project Options	claude-fable-5-2+claude-opus-5-5
 Croatian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Croatian	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-5
 Croatian	Type/MIME associations	claude-fable-5-2+claude-opus-5-5
@@ -715,6 +1029,60 @@ Croatian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only
 Croatian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Croatian	Finish	claude-fable-5-2+claude-opus-5-5
 Croatian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Croatian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Croatian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Croatian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Croatian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Croatian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Croatian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Croatian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Croatian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Croatian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Croatian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Croatian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Croatian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Croatian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Croatian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Croatian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Croatian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Croatian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Croatian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Croatian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Croatian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Croatian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Croatian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Croatian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Croatian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Croatian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Croatian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Croatian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Croatian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Croatian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Croatian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Croatian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Croatian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Croatian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Croatian	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-5
+Croatian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Croatian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Croatian	Abandon host if too slow	claude-fable-5-2+claude-opus-5-5
+Croatian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Croatian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Croatian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Croatian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Croatian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Croatian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Croatian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Croatian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Croatian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Croatian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Croatian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Croatian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Croatian	Site size limit	claude-opus-5-5
+Croatian	Failed links	claude-fable-5-2+claude-opus-5-5
+Croatian	Reason	claude-fable-5-2+claude-opus-5-5
+Croatian	Project Options	claude-fable-5-2+claude-opus-5-5
 Dansk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Dansk	Stop WinHTTrack?	claude-fable-5-2+claude-opus-5-5
 Dansk	Languages	claude-fable-5-2+claude-opus-5-5
@@ -788,6 +1156,59 @@ Dansk	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Dansk	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Dansk	Finish	claude-fable-5-2+claude-opus-5-5
 Dansk	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Dansk	and %1 more	claude-fable-5-2+claude-opus-5-5
+Dansk	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Dansk	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Dansk	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Dansk	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Dansk	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Dansk	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Dansk	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Dansk	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Dansk	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Dansk	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Dansk	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Dansk	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Dansk	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Dansk	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Dansk	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Dansk	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Dansk	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Dansk	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Dansk	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Dansk	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Dansk	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Dansk	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Dansk	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Dansk	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Dansk	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Dansk	Recent projects	claude-fable-5-2+claude-opus-5-5
+Dansk	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Dansk	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Dansk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Dansk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Dansk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Dansk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Dansk	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Dansk	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Dansk	Spider	claude-fable-5-2+claude-opus-5-5
+Dansk	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Dansk	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Dansk	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Dansk	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Dansk	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Dansk	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Dansk	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Dansk	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Dansk	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Dansk	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Dansk	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Dansk	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Dansk	Site size limit	claude-opus-5-5
+Dansk	Failed links	claude-fable-5-2+claude-opus-5-5
+Dansk	Reason	claude-fable-5-2+claude-opus-5-5
+Dansk	Project Options	claude-fable-5-2+claude-opus-5-5
 Deutsch	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Deutsch	Information	claude-fable-5-2+claude-opus-5-5
 Deutsch	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -860,6 +1281,59 @@ Deutsch	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only 
 Deutsch	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Deutsch	Finish	claude-fable-5-2+claude-opus-5-5
 Deutsch	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Deutsch	and %1 more	claude-fable-5-2+claude-opus-5-5
+Deutsch	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Deutsch	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Deutsch	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Deutsch	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Deutsch	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Deutsch	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Deutsch	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Deutsch	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Deutsch	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Deutsch	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Recent projects	claude-fable-5-2+claude-opus-5-5
+Deutsch	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Deutsch	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Deutsch	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Deutsch	Spider	claude-fable-5-2+claude-opus-5-5
+Deutsch	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Deutsch	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Deutsch	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Deutsch	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Deutsch	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Deutsch	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Deutsch	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Deutsch	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Deutsch	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Deutsch	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Deutsch	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Deutsch	Site size limit	claude-opus-5-5
+Deutsch	Failed links	claude-fable-5-2+claude-opus-5-5
+Deutsch	Reason	claude-fable-5-2+claude-opus-5-5
+Deutsch	Project Options	claude-fable-5-2+claude-opus-5-5
 Eesti	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Eesti	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Eesti	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -953,6 +1427,59 @@ Eesti	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Eesti	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Eesti	Finish	claude-fable-5-2+claude-opus-5-5
 Eesti	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Eesti	and %1 more	claude-fable-5-2+claude-opus-5-5
+Eesti	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Eesti	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Eesti	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Eesti	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Eesti	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Eesti	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Eesti	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Eesti	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Eesti	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Eesti	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Eesti	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Eesti	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Eesti	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Eesti	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Eesti	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Eesti	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Eesti	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Eesti	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Eesti	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Eesti	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Eesti	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Eesti	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Eesti	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Eesti	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Eesti	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Eesti	Recent projects	claude-fable-5-2+claude-opus-5-5
+Eesti	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Eesti	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Eesti	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Eesti	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Eesti	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Eesti	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Eesti	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Eesti	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Eesti	Spider	claude-fable-5-2+claude-opus-5-5
+Eesti	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Eesti	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Eesti	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Eesti	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Eesti	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Eesti	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Eesti	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Eesti	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Eesti	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Eesti	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Eesti	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Eesti	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Eesti	Site size limit	claude-opus-5-5
+Eesti	Failed links	claude-fable-5-2+claude-opus-5-5
+Eesti	Reason	claude-fable-5-2+claude-opus-5-5
+Eesti	Project Options	claude-fable-5-2+claude-opus-5-5
 Finnish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Finnish	Select font size	claude-fable-5-2+claude-opus-5-5
 Finnish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -1025,6 +1552,58 @@ Finnish	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only 
 Finnish	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Finnish	Finish	claude-fable-5-2+claude-opus-5-5
 Finnish	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Finnish	and %1 more	claude-fable-5-2+claude-opus-5-5
+Finnish	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Finnish	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Finnish	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Finnish	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Finnish	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Finnish	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Finnish	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Finnish	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Finnish	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Finnish	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Finnish	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Finnish	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Finnish	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Finnish	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Finnish	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Finnish	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Finnish	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Finnish	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Finnish	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Finnish	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Finnish	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Finnish	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Finnish	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Finnish	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Finnish	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Finnish	Recent projects	claude-fable-5-2+claude-opus-5-5
+Finnish	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Finnish	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Finnish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Finnish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Finnish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Finnish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Finnish	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Finnish	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Finnish	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Finnish	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Finnish	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Finnish	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Finnish	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Finnish	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Finnish	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Finnish	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Finnish	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Finnish	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Finnish	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Finnish	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Finnish	Site size limit	claude-opus-5-5
+Finnish	Failed links	claude-fable-5-2+claude-opus-5-5
+Finnish	Reason	claude-fable-5-2+claude-opus-5-5
+Finnish	Project Options	claude-fable-5-2+claude-opus-5-5
 Francais	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Francais	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
 Francais	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1097,6 +1676,59 @@ Francais	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only
 Francais	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Francais	Finish	claude-fable-5-2+claude-opus-5-5
 Francais	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Francais	and %1 more	claude-fable-5-2+claude-opus-5-5
+Francais	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Francais	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Francais	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Francais	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Francais	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Francais	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Francais	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Francais	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Francais	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Francais	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Francais	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Francais	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Francais	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Francais	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Francais	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Francais	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Francais	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Francais	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Francais	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Francais	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Francais	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Francais	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Francais	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Francais	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Francais	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Francais	Recent projects	claude-fable-5-2+claude-opus-5-5
+Francais	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Francais	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Francais	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Francais	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Francais	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Francais	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Francais	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Francais	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Francais	URLs	claude-fable-5-2+claude-opus-5-5
+Francais	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Francais	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Francais	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Francais	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Francais	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Francais	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Francais	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Francais	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Francais	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Francais	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Francais	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Francais	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Francais	Site size limit	claude-opus-5-5
+Francais	Failed links	claude-fable-5-2+claude-opus-5-5
+Francais	Reason	claude-fable-5-2+claude-opus-5-5
+Francais	Project Options	claude-fable-5-2+claude-opus-5-5
 Greek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Greek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Greek	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1171,6 +1803,59 @@ Greek	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Greek	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Greek	Finish	claude-fable-5-2+claude-opus-5-5
 Greek	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Greek	and %1 more	claude-fable-5-2+claude-opus-5-5
+Greek	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Greek	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Greek	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Greek	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Greek	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Greek	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Greek	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Greek	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Greek	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Greek	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Greek	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Greek	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Greek	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Greek	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Greek	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Greek	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Greek	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Greek	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Greek	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Greek	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Greek	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Greek	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Greek	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Greek	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Greek	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Greek	Recent projects	claude-fable-5-2+claude-opus-5-5
+Greek	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Greek	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Greek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Greek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Greek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Greek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Greek	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Greek	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Greek	URLs	claude-fable-5-2+claude-opus-5-5
+Greek	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Greek	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Greek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Greek	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Greek	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Greek	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Greek	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Greek	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Greek	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Greek	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Greek	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Greek	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Greek	Site size limit	claude-opus-5-5
+Greek	Failed links	claude-fable-5-2+claude-opus-5-5
+Greek	Reason	claude-fable-5-2+claude-opus-5-5
+Greek	Project Options	claude-fable-5-2+claude-opus-5-5
 Italiano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Italiano	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
 Italiano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -1246,6 +1931,58 @@ Italiano	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only
 Italiano	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Italiano	Finish	claude-fable-5-2+claude-opus-5-5
 Italiano	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Italiano	and %1 more	claude-fable-5-2+claude-opus-5-5
+Italiano	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Italiano	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Italiano	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Italiano	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Italiano	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Italiano	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Italiano	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Italiano	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Italiano	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Italiano	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Italiano	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Italiano	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Italiano	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Italiano	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Italiano	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Italiano	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Italiano	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Italiano	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Italiano	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Italiano	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Italiano	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Italiano	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Italiano	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Italiano	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Italiano	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Italiano	Recent projects	claude-fable-5-2+claude-opus-5-5
+Italiano	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Italiano	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Italiano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Italiano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Italiano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Italiano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Italiano	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Italiano	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Italiano	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Italiano	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Italiano	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Italiano	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Italiano	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Italiano	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Italiano	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Italiano	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Italiano	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Italiano	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Italiano	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Italiano	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Italiano	Site size limit	claude-opus-5-5
+Italiano	Failed links	claude-fable-5-2+claude-opus-5-5
+Italiano	Reason	claude-fable-5-2+claude-opus-5-5
+Italiano	Project Options	claude-fable-5-2+claude-opus-5-5
 Japanese	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Japanese	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Japanese	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -1343,6 +2080,59 @@ Japanese	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only
 Japanese	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Japanese	Finish	claude-fable-5-2+claude-opus-5-5
 Japanese	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Japanese	and %1 more	claude-fable-5-2+claude-opus-5-5
+Japanese	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Japanese	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Japanese	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Japanese	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Japanese	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Japanese	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Japanese	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Japanese	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Japanese	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Japanese	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Japanese	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Japanese	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Japanese	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Japanese	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Japanese	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Japanese	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Japanese	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Japanese	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Japanese	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Japanese	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Japanese	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Japanese	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Japanese	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Japanese	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Japanese	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Japanese	Recent projects	claude-fable-5-2+claude-opus-5-5
+Japanese	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Japanese	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Japanese	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Japanese	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Japanese	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Japanese	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Japanese	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Japanese	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Japanese	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Japanese	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Japanese	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Japanese	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Japanese	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Japanese	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Japanese	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Japanese	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Japanese	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Japanese	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Japanese	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Japanese	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Japanese	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Japanese	Site size limit	claude-opus-5-5
+Japanese	Failed links	claude-fable-5-2+claude-opus-5-5
+Japanese	Reason	claude-fable-5-2+claude-opus-5-5
+Japanese	Project Options	claude-fable-5-2+claude-opus-5-5
 Macedonian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Macedonian	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-5
 Macedonian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1430,6 +2220,59 @@ Macedonian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that on
 Macedonian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Macedonian	Finish	claude-fable-5-2+claude-opus-5-5
 Macedonian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Macedonian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Macedonian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Macedonian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Macedonian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Macedonian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Macedonian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Macedonian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Macedonian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Macedonian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Macedonian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Macedonian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Macedonian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Macedonian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Macedonian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Macedonian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Macedonian	Spider	claude-fable-5-2+claude-opus-5-5
+Macedonian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Macedonian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Macedonian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Macedonian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Macedonian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Macedonian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Macedonian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Macedonian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Macedonian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Macedonian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Macedonian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Macedonian	Site size limit	claude-opus-5-5
+Macedonian	Failed links	claude-fable-5-2+claude-opus-5-5
+Macedonian	Reason	claude-fable-5-2+claude-opus-5-5
+Macedonian	Project Options	claude-fable-5-2+claude-opus-5-5
 Magyar	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Magyar	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Magyar	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -1507,6 +2350,58 @@ Magyar	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only a
 Magyar	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Magyar	Finish	claude-fable-5-2+claude-opus-5-5
 Magyar	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Magyar	and %1 more	claude-fable-5-2+claude-opus-5-5
+Magyar	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Magyar	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Magyar	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Magyar	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Magyar	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Magyar	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Magyar	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Magyar	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Magyar	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Magyar	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Magyar	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Magyar	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Magyar	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Magyar	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Magyar	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Magyar	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Magyar	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Magyar	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Magyar	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Magyar	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Magyar	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Magyar	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Magyar	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Magyar	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Magyar	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Magyar	Recent projects	claude-fable-5-2+claude-opus-5-5
+Magyar	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Magyar	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Magyar	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Magyar	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Magyar	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Magyar	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Magyar	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Magyar	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Magyar	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Magyar	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Magyar	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Magyar	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Magyar	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Magyar	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Magyar	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Magyar	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Magyar	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Magyar	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Magyar	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Magyar	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Magyar	Site size limit	claude-opus-5-5
+Magyar	Failed links	claude-fable-5-2+claude-opus-5-5
+Magyar	Reason	claude-fable-5-2+claude-opus-5-5
+Magyar	Project Options	claude-fable-5-2+claude-opus-5-5
 Nederlands	scanning	claude-fable-5-2+claude-opus-5-5
 Nederlands	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Nederlands	Paths	claude-fable-5-2+claude-opus-5-5
@@ -1588,6 +2483,62 @@ Nederlands	Choose the proxy protocol. Use the CONNECT tunnel for proxies that on
 Nederlands	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Nederlands	Finish	claude-fable-5-2+claude-opus-5-5
 Nederlands	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Nederlands	and %1 more	claude-fable-5-2+claude-opus-5-5
+Nederlands	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Nederlands	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Nederlands	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Nederlands	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Nederlands	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Nederlands	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Nederlands	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Nederlands	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Nederlands	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Nederlands	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Recent projects	claude-fable-5-2+claude-opus-5-5
+Nederlands	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Nederlands	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Nederlands	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Nederlands	Spider	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open Source offline browser	claude-fable-5-2+claude-opus-5-5
+Nederlands	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Nederlands	URLs	claude-fable-5-2+claude-opus-5-5
+Nederlands	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Nederlands	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Nederlands	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Nederlands	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Nederlands	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Nederlands	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Nederlands	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Nederlands	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Nederlands	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Nederlands	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Nederlands	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Nederlands	Site size limit	claude-opus-5-5
+Nederlands	Failed links	claude-fable-5-2+claude-opus-5-5
+Nederlands	Reason	claude-fable-5-2+claude-opus-5-5
+Nederlands	Project Options	claude-fable-5-2+claude-opus-5-5
 Norsk	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Norsk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Norsk	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1682,6 +2633,58 @@ Norsk	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Norsk	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Norsk	Finish	claude-fable-5-2+claude-opus-5-5
 Norsk	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Norsk	and %1 more	claude-fable-5-2+claude-opus-5-5
+Norsk	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Norsk	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Norsk	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Norsk	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Norsk	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Norsk	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Norsk	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Norsk	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Norsk	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Norsk	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Norsk	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Norsk	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Norsk	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Norsk	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Norsk	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Norsk	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Norsk	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Norsk	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Norsk	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Norsk	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Norsk	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Norsk	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Norsk	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Norsk	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Norsk	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Norsk	Recent projects	claude-fable-5-2+claude-opus-5-5
+Norsk	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Norsk	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Norsk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Norsk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Norsk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Norsk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Norsk	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Norsk	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Norsk	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Norsk	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Norsk	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Norsk	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Norsk	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Norsk	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Norsk	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Norsk	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Norsk	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Norsk	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Norsk	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Norsk	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Norsk	Site size limit	claude-opus-5-5
+Norsk	Failed links	claude-fable-5-2+claude-opus-5-5
+Norsk	Reason	claude-fable-5-2+claude-opus-5-5
+Norsk	Project Options	claude-fable-5-2+claude-opus-5-5
 Polski	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Polski	Select font size	claude-fable-5-2+claude-opus-5-5
 Polski	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -1757,6 +2760,58 @@ Polski	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only a
 Polski	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Polski	Finish	claude-fable-5-2+claude-opus-5-5
 Polski	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Polski	and %1 more	claude-fable-5-2+claude-opus-5-5
+Polski	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Polski	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Polski	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Polski	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Polski	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Polski	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Polski	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Polski	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Polski	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Polski	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Polski	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Polski	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Polski	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Polski	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Polski	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Polski	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Polski	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Polski	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Polski	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Polski	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Polski	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Polski	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Polski	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Polski	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Polski	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Polski	Recent projects	claude-fable-5-2+claude-opus-5-5
+Polski	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Polski	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Polski	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Polski	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Polski	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Polski	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Polski	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Polski	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Polski	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Polski	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Polski	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Polski	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Polski	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Polski	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Polski	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Polski	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Polski	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Polski	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Polski	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Polski	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Polski	Site size limit	claude-opus-5-5
+Polski	Failed links	claude-fable-5-2+claude-opus-5-5
+Polski	Reason	claude-fable-5-2+claude-opus-5-5
+Polski	Project Options	claude-fable-5-2+claude-opus-5-5
 Portugues	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Portugues	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -1857,6 +2912,58 @@ Portugues	Choose the proxy protocol. Use the CONNECT tunnel for proxies that onl
 Portugues	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Portugues	Finish	claude-fable-5-2+claude-opus-5-5
 Portugues	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Portugues	and %1 more	claude-fable-5-2+claude-opus-5-5
+Portugues	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Portugues	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Portugues	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Portugues	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Portugues	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Portugues	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Portugues	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Portugues	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Portugues	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Portugues	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Portugues	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Portugues	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Portugues	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Portugues	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Portugues	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Portugues	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Portugues	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Portugues	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Portugues	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Portugues	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Portugues	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Portugues	Recent projects	claude-fable-5-2+claude-opus-5-5
+Portugues	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Portugues	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Portugues	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Portugues	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Portugues	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Portugues	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Portugues	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Portugues	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Portugues	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Portugues	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Portugues	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Portugues	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Portugues	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Portugues	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Portugues	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Portugues	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Portugues	Site size limit	claude-opus-5-5
+Portugues	Failed links	claude-fable-5-2+claude-opus-5-5
+Portugues	Reason	claude-fable-5-2+claude-opus-5-5
+Portugues	Project Options	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Select font size	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -1930,6 +3037,58 @@ Portugues-Brasil	Choose the proxy protocol. Use the CONNECT tunnel for proxies t
 Portugues-Brasil	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Finish	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	and %1 more	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Recent projects	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Site size limit	claude-opus-5-5
+Portugues-Brasil	Failed links	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Reason	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Project Options	claude-fable-5-2+claude-opus-5-5
 Romanian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Romanian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Romanian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2010,6 +3169,58 @@ Romanian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only
 Romanian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Romanian	Finish	claude-fable-5-2+claude-opus-5-5
 Romanian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Romanian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Romanian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Romanian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Romanian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Romanian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Romanian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Romanian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Romanian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Romanian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Romanian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Romanian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Romanian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Romanian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Romanian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Romanian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Romanian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Romanian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Romanian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Romanian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Romanian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Romanian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Romanian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Romanian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Romanian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Romanian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Romanian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Romanian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Romanian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Romanian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Romanian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Romanian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Romanian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Romanian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Romanian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Romanian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Romanian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Romanian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Romanian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Romanian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Romanian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Romanian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Romanian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Romanian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Romanian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Romanian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Romanian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Romanian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Romanian	Site size limit	claude-opus-5-5
+Romanian	Failed links	claude-fable-5-2+claude-opus-5-5
+Romanian	Reason	claude-fable-5-2+claude-opus-5-5
+Romanian	Project Options	claude-fable-5-2+claude-opus-5-5
 Russian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Russian	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Russian	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -2043,6 +3254,58 @@ Russian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only 
 Russian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Russian	Finish	claude-fable-5-2+claude-opus-5-5
 Russian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Russian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Russian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Russian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Russian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Russian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Russian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Russian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Russian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Russian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Russian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Russian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Russian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Russian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Russian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Russian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Russian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Russian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Russian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Russian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Russian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Russian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Russian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Russian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Russian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Russian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Russian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Russian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Russian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Russian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Russian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Russian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Russian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Russian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Russian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Russian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Russian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Russian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Russian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Russian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Russian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Russian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Russian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Russian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Russian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Russian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Russian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Russian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Russian	Site size limit	claude-opus-5-5
+Russian	Failed links	claude-fable-5-2+claude-opus-5-5
+Russian	Reason	claude-fable-5-2+claude-opus-5-5
+Russian	Project Options	claude-fable-5-2+claude-opus-5-5
 Slovak	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Slovak	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Slovak	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2139,6 +3402,60 @@ Slovak	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only a
 Slovak	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Slovak	Finish	claude-fable-5-2+claude-opus-5-5
 Slovak	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Slovak	and %1 more	claude-fable-5-2+claude-opus-5-5
+Slovak	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Slovak	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovak	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Slovak	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Slovak	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Slovak	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Slovak	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Slovak	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Slovak	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Slovak	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Slovak	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Slovak	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Slovak	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Slovak	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Slovak	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Slovak	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Slovak	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Slovak	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Slovak	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Slovak	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovak	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovak	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Slovak	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovak	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Slovak	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Slovak	Recent projects	claude-fable-5-2+claude-opus-5-5
+Slovak	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Slovak	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Slovak	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Slovak	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Slovak	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Slovak	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovak	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Slovak	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Slovak	Abandon host if too slow	claude-fable-5-2+claude-opus-5-5
+Slovak	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Slovak	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Slovak	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Slovak	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovak	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovak	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Slovak	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Slovak	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Slovak	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Slovak	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Slovak	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Slovak	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Slovak	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Slovak	Site size limit	claude-opus-5-5
+Slovak	Failed links	claude-fable-5-2+claude-opus-5-5
+Slovak	Reason	claude-fable-5-2+claude-opus-5-5
+Slovak	Project Options	claude-fable-5-2+claude-opus-5-5
 Slovenian	String	claude-fable-5-2+claude-opus-5-5
 Slovenian	Info type:	claude-fable-5-2+claude-opus-5-5
 Slovenian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
@@ -2247,6 +3564,55 @@ Slovenian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that onl
 Slovenian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Slovenian	Finish	claude-fable-5-2+claude-opus-5-5
 Slovenian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Slovenian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Slovenian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Slovenian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovenian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Slovenian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Slovenian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Slovenian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Slovenian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Slovenian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Slovenian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Slovenian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Slovenian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Slovenian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Slovenian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Slovenian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Slovenian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Slovenian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Slovenian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovenian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovenian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Slovenian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Slovenian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Slovenian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Slovenian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Slovenian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Slovenian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Slovenian	Site size limit	claude-opus-5-5
 Svenska	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Svenska	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Svenska	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -2345,6 +3711,58 @@ Svenska	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only 
 Svenska	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Svenska	Finish	claude-fable-5-2+claude-opus-5-5
 Svenska	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Svenska	and %1 more	claude-fable-5-2+claude-opus-5-5
+Svenska	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Svenska	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Svenska	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Svenska	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Svenska	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Svenska	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Svenska	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Svenska	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Svenska	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Svenska	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Svenska	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Svenska	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Svenska	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Svenska	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Svenska	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Svenska	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Svenska	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Svenska	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Svenska	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Svenska	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Svenska	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Svenska	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Svenska	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Svenska	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Svenska	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Svenska	Recent projects	claude-fable-5-2+claude-opus-5-5
+Svenska	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Svenska	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Svenska	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Svenska	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Svenska	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Svenska	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Svenska	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Svenska	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Svenska	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Svenska	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Svenska	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Svenska	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Svenska	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Svenska	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Svenska	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Svenska	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Svenska	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Svenska	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Svenska	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Svenska	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Svenska	Site size limit	claude-opus-5-5
+Svenska	Failed links	claude-fable-5-2+claude-opus-5-5
+Svenska	Reason	claude-fable-5-2+claude-opus-5-5
+Svenska	Project Options	claude-fable-5-2+claude-opus-5-5
 Turkish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Turkish	Select font size	claude-fable-5-2+claude-opus-5-5
 Turkish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -2417,6 +3835,58 @@ Turkish	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only 
 Turkish	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Turkish	Finish	claude-fable-5-2+claude-opus-5-5
 Turkish	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Turkish	and %1 more	claude-fable-5-2+claude-opus-5-5
+Turkish	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Turkish	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Turkish	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Turkish	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Turkish	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Turkish	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Turkish	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Turkish	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Turkish	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Turkish	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Turkish	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Turkish	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Turkish	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Turkish	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Turkish	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Turkish	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Turkish	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Turkish	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Turkish	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Turkish	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Turkish	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Turkish	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Turkish	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Turkish	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Turkish	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Turkish	Recent projects	claude-fable-5-2+claude-opus-5-5
+Turkish	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Turkish	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Turkish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Turkish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Turkish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Turkish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Turkish	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Turkish	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Turkish	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Turkish	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Turkish	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Turkish	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Turkish	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Turkish	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Turkish	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Turkish	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Turkish	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Turkish	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Turkish	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Turkish	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Turkish	Site size limit	claude-opus-5-5
+Turkish	Failed links	claude-fable-5-2+claude-opus-5-5
+Turkish	Reason	claude-fable-5-2+claude-opus-5-5
+Turkish	Project Options	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -2512,6 +3982,58 @@ Ukrainian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that onl
 Ukrainian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Finish	claude-fable-5-2+claude-opus-5-5
 Ukrainian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	and %1 more	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Ukrainian	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Ukrainian	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Recent projects	claude-fable-5-2+claude-opus-5-5
+Ukrainian	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Ukrainian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Ukrainian	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Site size limit	claude-opus-5-5
+Ukrainian	Failed links	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Reason	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Project Options	claude-fable-5-2+claude-opus-5-5
 Uzbek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Uzbek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Uzbek	URLs	claude-fable-5-2+claude-opus-5-5
@@ -2594,3 +4116,258 @@ Uzbek	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only ac
 Uzbek	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Finish	claude-fable-5-2+claude-opus-5-5
 Uzbek	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Uzbek	and %1 more	claude-fable-5-2+claude-opus-5-5
+Uzbek	Sound and notice when a mirror ends	claude-fable-5-2+claude-opus-5-5
+Uzbek	This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Uzbek	The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.	claude-fable-5-2+claude-opus-5-5
+Uzbek	(%1 more characters not shown)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Links that failed on the network: %d	claude-fable-5-2+claude-opus-5-5
+Uzbek	and %d more, see the log file.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.	claude-fable-5-2+claude-opus-5-5
+Uzbek	These options were lowered to the safety limits:	claude-fable-5-2+claude-opus-5-5
+Uzbek	These options were refused and did not change:	claude-fable-5-2+claude-opus-5-5
+Uzbek	The browser finished on %s, not on the site you started from. Check the address before you go on.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Cannot open a web browser for %1	claude-fable-5-2+claude-opus-5-5
+Uzbek	This number is too large, or written in a way HTTrack cannot read.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Qt interface: Eduard Kalinowski and Xavier Roche	claude-fable-5-2+claude-opus-5-5
+Uzbek	HTTrack stopped the mirror because of an error.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The cache in the hts-cache folder could not be written.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Could not connect to the server. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The site's name could not be found. Check the address and your network.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The mirror reached its maximum number of links.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The size limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The time limit stopped the mirror before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Could not connect to the proxy. Check your proxy settings.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The mirror was stopped before anything was downloaded.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The WARC archive could not be written completely.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The file %s could not be written.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Recent projects	claude-fable-5-2+claude-opus-5-5
+Uzbek	HTTrack ignores these words from the Scan Rules box:	claude-fable-5-2+claude-opus-5-5
+Uzbek	Start the mirror anyway?	claude-fable-5-2+claude-opus-5-5
+Uzbek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
+Uzbek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Uzbek	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Uzbek	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Uzbek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Uzbek	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Uzbek	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Uzbek	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Uzbek	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Uzbek	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Uzbek	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Uzbek	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Uzbek	File transfer to show	claude-fable-5-2+claude-opus-5-5
+Slovenian	Spider	claude-fable-5-2+claude-opus-5-5
+Slovenian	Failed links	claude-fable-5-2+claude-opus-5-5
+Slovenian	Reason	claude-fable-5-2+claude-opus-5-5
+Slovenian	Project Options	claude-fable-5-2+claude-opus-5-5
+Uzbek	Site size limit	claude-opus-5-5
+Uzbek	Failed links	claude-fable-5-2+claude-opus-5-5
+Uzbek	Reason	claude-fable-5-2+claude-opus-5-5
+Uzbek	Project Options	claude-fable-5-2+claude-opus-5-5
+Belarussian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Castellano	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Castellano	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Castellano	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Cesky	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Cesky	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Cesky	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Croatian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Croatian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Dansk	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Dansk	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Deutsch	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Eesti	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Eesti	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Eesti	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Finnish	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Finnish	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Finnish	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Francais	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Francais	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Francais	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Greek	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Greek	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Greek	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Italiano	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Italiano	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Italiano	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Japanese	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Japanese	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Japanese	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Macedonian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Magyar	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Magyar	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Magyar	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Nederlands	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Norsk	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Norsk	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Norsk	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Polski	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Polski	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Portugues	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Portugues	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Portugues	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Romanian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Romanian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Russian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Russian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Russian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Slovak	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Slovak	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Slovenian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Svenska	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Svenska	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Svenska	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Turkish	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Turkish	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Turkish	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Uzbek	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Castellano	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Castellano	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Cesky	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Cesky	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Croatian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Croatian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Dansk	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Dansk	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Eesti	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Eesti	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Finnish	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Finnish	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Francais	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Francais	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Greek	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Greek	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Italiano	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Italiano	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Japanese	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Japanese	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Macedonian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Macedonian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Magyar	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Magyar	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Norsk	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Norsk	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Polski	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Polski	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Portugues	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Portugues	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Romanian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Romanian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Russian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Russian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Slovak	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Slovak	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Slovenian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Slovenian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Svenska	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Svenska	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Turkish	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Turkish	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Uzbek	Pause between files:	claude-fable-5-2+claude-opus-5-5
+Uzbek	Host aliases:	claude-fable-5-2+claude-opus-5-5
+Belarussian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Belarussian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Castellano	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Castellano	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Cesky	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Cesky	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Croatian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Croatian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Dansk	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Dansk	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Deutsch	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Deutsch	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Eesti	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Eesti	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Finnish	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Finnish	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Francais	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Francais	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Greek	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Greek	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Italiano	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Italiano	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Japanese	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Japanese	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Macedonian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Macedonian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Magyar	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Magyar	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Nederlands	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Nederlands	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Norsk	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Norsk	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Polski	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Polski	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Romanian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Romanian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Russian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Russian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovak	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovak	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovenian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Slovenian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Svenska	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Svenska	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Turkish	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Turkish	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5
+Uzbek	Also remove this login from the address list file?\n\n%1	claude-fable-5-2+claude-opus-5-5
+Uzbek	This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1	claude-fable-5-2+claude-opus-5-5

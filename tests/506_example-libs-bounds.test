@@ -11,15 +11,10 @@ set -euo pipefail
 
 top="${abs_top_srcdir:?not run under make check}"
 
-resolve() { # resolve BASE -> the built module, suffix included
-    local base=$1 suffix
-    for suffix in so dylib; do
-        if [ -r "${base}.${suffix}" ]; then
-            printf '%s\n' "${base}.${suffix}"
-            return 0
-        fi
-    done
-    return 1
+resolve() { # resolve BASE -> RESOLVED, a private copy of the built module
+    plugin_copy "$1" "$work" || fail "cannot copy $1"
+    RESOLVED=$PLUGIN_COPY
+    [ -n "$RESOLVED" ] || skip "nothing built at $1.so"
 }
 
 # No strcat() may come back to these files: each one's destination is a fixed
@@ -43,8 +38,10 @@ test ! -s "$work/found" ||
 [ "${EXAMPLE_LIBS:-yes}" = yes ] || skip "--disable-example-libs builds no plugin"
 [ -n "${FILENAME2_LIB:-}" ] || skip "FILENAME2_LIB unset, no automake environment"
 
-f2=$(resolve "${FILENAME2_LIB}") || skip "nothing built at ${FILENAME2_LIB}.so"
-cf=$(resolve "${CONTENTFILTER_LIB}") || skip "nothing built at ${CONTENTFILTER_LIB}.so"
+resolve "${FILENAME2_LIB}"
+f2=$RESOLVED
+resolve "${CONTENTFILTER_LIB}"
+cf=$RESOLVED
 
 # 256 is the width of filename2's string1 and string2.
 long256=$(printf 'a%.0s' $(seq 256))
@@ -88,8 +85,10 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
 # HTS_URLMAXSIZE. These probes check the rewrite survives and the join is whole.
 # ---------------------------------------------------------------------------
 
-bl=$(resolve "${BASELINKS_LIB}") || skip "nothing built at ${BASELINKS_LIB}.so"
-ll=$(resolve "${LISTLINKS_LIB}") || skip "nothing built at ${LISTLINKS_LIB}.so"
+resolve "${BASELINKS_LIB}"
+bl=$RESOLVED
+resolve "${LISTLINKS_LIB}"
+ll=$RESOLVED
 
 # A 200-byte relative href fits a file name and needs no BASEURL substitution.
 longseg=$(printf 'L%.0s' $(seq 200))

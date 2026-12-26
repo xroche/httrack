@@ -273,25 +273,6 @@ HTS_CHECK_RESULT hts_boolean hts_js_scan_link(
     httrackp *opt, const char *cursor, const char *buffer, hts_boolean in_tag,
     char tag_lastc, hts_boolean in_css, hts_js_link *link);
 
-/* Does a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) stay on one saved
-   file? Under --clean-urls it compares the name the source holds (cur_sav,
-   or its page name when empty or a placeholder) with the target's. Otherwise
-   it is hts_redirect_same_savefile(). Crawl thread only. */
-HTS_CHECK_RESULT hts_boolean hts_redirect_same_file(
-    httrackp *opt, hash_struct *hash, const char *cur_adr, const char *cur_fil,
-    const char *cur_sav, const char *moved_adr, const char *moved_fil);
-
-/*
-  Non-zero if a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) saves to the
-  same local file, where a "moved" stub would point at itself (#159).
-  hash_url_equals folds www and splits http/https, so it cannot replace this.
-*/
-HTS_CHECK_RESULT hts_boolean hts_redirect_same_savefile(httrackp *opt,
-                                                        const char *cur_adr,
-                                                        const char *cur_fil,
-                                                        const char *moved_adr,
-                                                        const char *moved_fil);
-
 /*
   Did a postprocess-html callback's reply come out of the engine's own storage
   (buffer, capa)? Such a reply, maybe offset past a BOM, was edited in place

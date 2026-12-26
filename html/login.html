@@ -126,7 +126,8 @@ you why.</p>
 site.</li>
 <li>Click "Log in with a browser...". A browser window opens on this address.</li>
 <li>Log in to the site as usual. If there is a CAPTCHA, solve it. Then click
-"Done".</li>
+"Done". Google accounts do not work in this window, because Google refuses embedded
+browsers.</li>
 <li>HTTraQt saves the login when the crawl starts.</li>
 </ol>
 
@@ -134,8 +135,8 @@ site.</li>
 asks "Log in now in a browser window?". Log in again in that window. HTTraQt adds the new
 cookies to the same login, and the crawl goes on.</p>
 
-<p>The button needs Qt WebEngine. The macOS app and the usual Linux builds have it. A
-Linux package built without Qt WebEngine has no button, so use the
+<p>The button needs Qt WebEngine. The Windows and macOS packages and the usual Linux
+builds have it. A Linux package built without Qt WebEngine has no button, so use the
 <a href="#manual">manual method</a> instead.</p>
 
 <h2 id="webhttrack">WebHTTrack: paste the request of your browser</h2>
@@ -186,7 +187,7 @@ subdomains. HTTraQt does the same, but it keeps the file in the
 <p>Then start the mirror. In WinHTTrack, HTTraQt and WebHTTrack, two settings protect
 your session:</p>
 <ul>
-<li>In "Set options", on the "Flow Control" tab, set "N# connections" to 2. Many fast
+<li>In "Set options", on the "Flow Control" tab, set "Number of connections" to 2. Many fast
 requests from one logged-in user look like abuse, and the site can then end your
 session.</li>
 <li>On the "Scan Rules" tab, add <code>-*logout*</code>, <code>-*signout*</code> and
@@ -263,7 +264,7 @@ logged in with:</p>
 <li>On the "Spider" tab, type the path of the cookies file in "Load cookies from file".
 Keep "Accept cookies" selected.</li>
 <li>On the "Browser ID" tab, paste the User-Agent in "Identity".</li>
-<li>On the "Flow Control" tab, set "N# connections" to 2.</li>
+<li>On the "Flow Control" tab, set "Number of connections" to 2.</li>
 <li>On the "Scan Rules" tab, add <code>-*logout*</code>, <code>-*signout*</code> and
 <code>-*sign-out*</code>.</li>
 </ul>

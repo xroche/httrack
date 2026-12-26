@@ -38,7 +38,7 @@ RULE = "\r\n".join(RULES)
 
 # An unknown ${LANG_*} renders empty, so assert the label text, not its absence.
 page = s.get("option8.html?sid=" + s.sid)
-for want in ('name="hostalias"', "Host aliases:"):
+for want in ('name="hostalias"', "Host aliases (alias=host):"):
     if want not in page:
         sys.exit("option8.html does not render %r" % want)
 

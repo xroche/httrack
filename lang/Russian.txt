@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Качать не-html файлы вблизи ссылки (напр.: внешние .ZIP или граф. файлы)
 Test all links (even forbidden ones)
-Проверять все линки (даже запрещенные к закачке)
+Проверять корректность всех линков (даже внешних)
 Try to catch all URLs (even in unknown tags/code)
 Стараться определять все URL'ы (даже в неопознанных тегах/скриптах)
 Get HTML files first!
@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Как правило, эти настройки изменять не следует
 Activate Debugging Mode (winhttrack.log)
-Включить режим отладки (winhttrack.log)
+Записывать HTTP заголовки (hts-ioinfo.txt)
 Rewrite links: internal / external
 Переименовать линки: внутренние/внешние
 Flow control
@@ -523,7 +523,7 @@ Referer URL по умолчанию
 N# connections
 N# соединений
 Abandon host if error
-Прекратить закачку с хоста, в случае ошибки
+Удалить хост в случае превышения времени ожидания
 Minimum transfer rate (B/s)
 Минимальная скорость закачки (B/s)
 Abandon host if too slow
@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Аутентификация (если нужно)
 Login
-Логин:
+Логин
 Password
-Пароль:
+Пароль
 Forms or complex links:
 Сложные линки:
 Capture URL...
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Использовать файл cookies.txt в формате Netscape для хранения cookies. HTTrack загружает его перед обходом сайта и записывает обратно в конце, если только какую-либо его строку не удалось загрузить.
 Pause between files:
-Пауза между файлами:
+Пауза между файлами (с):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Случайная задержка между закачками файлов, в секундах. Используйте MIN:MAX для случайного диапазона (например, 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC segment size limit:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Начинать новый сегмент WARC, когда текущий превысит указанное число байт; оставьте пустым или 0 для одного файла.
 Host aliases:
-Псевдонимы хоста:
+Псевдонимы хоста (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Другие имена хостов, обслуживающие этот же сайт, сведённые к одному, по одному правилу в строке (напр. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Операция
 Activate Debugging Mode (httraqt.log)
-Включить режим отладки (httraqt.log)
+Записывать HTTP заголовки (hts-ioinfo.txt)
 Max size of any HTML file
 Максимальный размер html-файла:
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 ожидание
 Paused (select [File]/[Pause transfer] to continue)
-Приостановлено (для продолжения выберите [Файл]/[Приостановить закачку])
+Приостановлено (для продолжения выберите [Зеркало]/[Приостановить закачку])
 Site mirroring in progress [%s, %s]
 Создается зеркало [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Обход приостановлен, так как сайт требует войти заново. Войти сейчас в окне браузера? Если ответить «нет», обход продолжится без входа.
 Double-click a project to open it
-Double-click a project to open it
+Дважды щёлкните по проекту, чтобы открыть его
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон имён локальных файлов, например %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Браузер, которым HTTrack представляется в заголовке User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Операционная система, указанная в заголовке User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Введите собственный текст User-Agent вместо составленного из списков выше
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Заголовок User-Agent, отправляемый серверам
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Использовать Multipath TCP, если его поддерживают система и сервер
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Записать в основной каталог файл index.html со списком всех ваших проектов
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Добавить или удалить фильтры для этого типа файлов
 Choose the cookies file
-Choose the cookies file
+Выберите файл cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Хост, к которому относятся два последних правила
 File transfer to show
-File transfer to show
+Передача файла, которую нужно показать
+and %1 more
+и ещё %1
+Sound and notice when a mirror ends
+Звук и уведомление по окончании создания зеркала
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Этот файл не сохранён, потому что HTTraQt не может его записать или потому что это ссылка:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Создание зеркала не запущено, потому что в поле «Веб адреса» есть слова, которые HTTraQt не передаст движку:\n\n%1\n\nУдалите их и попробуйте снова.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Создание зеркала не запущено, потому что HTTrack не может использовать это слово из поля «Веб адреса»:\n\n%1\n\nИсправьте или удалите это слово и попробуйте снова. Не заключайте адрес в двойные кавычки.
+(%1 more characters not shown)
+(ещё %1 символов не показано)
+Links that failed on the network: %d
+Ссылок с ошибкой сети: %d
+and %d more, see the log file.
+и ещё %d, см. лог файл.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Теперь зеркало использует не более %1 соединений, %2 байт/с и %3 новых соединений в секунду.
+These options were lowered to the safety limits:
+Эти параметры снижены до безопасных пределов:
+These options were refused and did not change:
+Эти параметры отклонены и не изменены:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Браузер остановился на %s, а не на сайте, с которого вы начали. Проверьте адрес, прежде чем продолжить.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Ничего нового не закачано, поэтому файлы не изменены.\nПричину смотрите в лог файле(ах).
+Cannot open a web browser for %1
+Не удалось открыть веб-браузер для %1
+This number is too large, or written in a way HTTrack cannot read.
+Это число слишком велико или записано так, что HTTrack не может его прочитать.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Интерфейс Qt: Eduard Kalinowski и Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack остановил создание зеркала из-за ошибки.
+The cache in the hts-cache folder could not be written.
+Не удалось записать кэш в папке hts-cache.
+Could not connect to the server. Check the address and your network.
+Не удалось подключиться к серверу. Проверьте адрес и вашу сеть.
+The site's name could not be found. Check the address and your network.
+Имя сайта не найдено. Проверьте адрес и вашу сеть.
+The mirror reached its maximum number of links.
+Зеркало достигло максимального числа ссылок.
+The size limit stopped the mirror before anything was downloaded.
+Ограничение размера остановило создание зеркала до того, как что-либо было закачано.
+The time limit stopped the mirror before anything was downloaded.
+Ограничение времени остановило создание зеркала до того, как что-либо было закачано.
+Could not connect to the proxy. Check your proxy settings.
+Не удалось подключиться к прокси. Проверьте настройки прокси.
+The mirror was stopped before anything was downloaded.
+Создание зеркала остановлено до того, как что-либо было закачано.
+The WARC archive could not be written completely.
+Не удалось полностью записать архив WARC.
+The file %s could not be written.
+Не удалось записать файл %s.
+Recent projects
+Недавние проекты
+HTTrack ignores these words from the Scan Rules box:
+HTTrack игнорирует эти слова из поля «Фильтры»:
+Start the mirror anyway?
+Всё равно начать создание зеркала?
+Use the system proxy: %1
+Использовать системный прокси: %1
+This transfer is over.
+Эта передача завершена.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Заданная пользователем структура не использована: она пустая, слишком длинная или отклонена движком.\nЗеркало будет использовать имена по умолчанию.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Не удалось запустить сеть Windows (Winsock), поэтому создание зеркала невозможно.
+Site size limit
+Макс. размер сайта
+Failed links
+Неудачные ссылки
+URL
+URL
+Reason
+Причина
+Project Options
+Настройки проекта
+Record every request and response header, including logins and cookies
+Записывать каждый заголовок запроса и ответа, включая данные входа и cookies
+Also remove this login from the address list file?\n\n%1
+Удалить эти данные входа и из файла списка адресов?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+В этом файле списка адресов всё ещё указаны удалённые данные входа, поэтому следующее создание зеркала остановится, пока вы не удалите их суффикс "#httrack-bundle=":\n\n%1

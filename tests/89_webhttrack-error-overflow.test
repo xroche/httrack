@@ -45,7 +45,7 @@ check_clipped() {
 }
 
 # The write cap is how the failing-write branch below is reached without /dev/full.
-htsserver_start --write-limit 8
+htsserver_start --write-limit 1
 test -n "${HTS_PID}" || fail "htsserver did not report its pid"
 
 # Every request body is gated by the session id (78_webhttrack-sid.test).
@@ -72,22 +72,23 @@ save "${path}" x p >/dev/null
 htsserver_alive || fail "an unwritable init file crashed the server: $(<"${HTS_LOG}")"
 check_clipped "Unable to create the init file " "${path}/p"
 
-# A large profile hits the file-size limit, which Hurd ignores, so probe first.
+# A profile over the file-size limit, which Hurd ignores, so probe first. The
+# small one stays in the stdio buffer until fclose on every libc, the large one
+# only where the buffer follows a big st_blksize, as on FreeBSD.
 if ! fsize_limit_binds; then
     echo "RLIMIT_FSIZE does not stop a write on this host, so the refused-write case cannot be built"
 else
-    path=$(padpath "${base}/full" 993)
-    mkdir -p "${path}/p/hts-cache"
-    profile=$(printf '%01024d' 0)
-    profile=${profile}${profile}${profile}${profile}
-    profile=${profile}${profile}${profile}${profile}
-    test "${#profile}" -eq 16384 || fail "built a ${#profile}-byte profile, want 16384"
-    save "${path}" "${profile}" p >/dev/null
-    htsserver_alive || fail "a short init file write crashed the server: $(<"${HTS_LOG}")"
-    written=$(wc -c <"${path}/p/hts-cache/winprofile.ini" | tr -d ' ')
-    test "${written}" -lt "${#profile}" ||
-        fail "the file-size limit did not stop the write (${written} bytes landed)"
-    check_clipped "Unable to write ${#profile} bytes in the the init file " "${path}/p"
+    for size in 2048 16384; do
+        path=$(padpath "${base}/full${size}" 993)
+        mkdir -p "${path}/p/hts-cache"
+        profile=$(printf "%0${size}d" 0)
+        save "${path}" "${profile}" p >/dev/null
+        htsserver_alive || fail "a short init file write crashed the server: $(<"${HTS_LOG}")"
+        written=$(wc -c <"${path}/p/hts-cache/winprofile.ini" | tr -d ' ')
+        test "${written}" -lt "${size}" ||
+            fail "the file-size limit did not stop the write (${written} bytes landed)"
+        check_clipped "Unable to write ${size} bytes in the the init file " "${path}/p"
+    done
 fi
 
 reply=$(htsserver_get /server/index.html || true)

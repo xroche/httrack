@@ -469,7 +469,7 @@ Zápis interních odkazů bez ověření řetězce
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Stáhnout soubory patřící k odkazu v ne-HTML formátu, např. externí .ZIP nebo obrázky
 Test all links (even forbidden ones)
-Kontrola všech odkazů (včetně zakázaných)
+Kontrola platnosti všech odkazů (včetně externích)
 Try to catch all URLs (even in unknown tags/code)
 Pokus o získání všech URL (včetně těch v neznámých znacích nebo kódech)
 Get HTML files first!
@@ -503,7 +503,7 @@ Globální mód pro cestování
 These options should be modified only exceptionally
 Tyto parametry by měli být změněny pouze vyjímečně
 Activate Debugging Mode (winhttrack.log)
-Aktivuj mód ladění (winhttrack.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Přepiš odkazy: interní/externí
 Flow control
@@ -523,7 +523,7 @@ Výchozí adresa referer
 N# connections
 Počet spojení
 Abandon host if error
-Přerušit spojení, pokud dojde k chybě serveru
+Odebrat server při překročení doby čekání
 Minimum transfer rate (B/s)
 Minimální přenosová rychlost (B/s)
 Abandon host if too slow
@@ -981,7 +981,7 @@ Načíst cookies ze souboru:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Použít soubor cookies.txt ve formátu Netscape jako úložiště cookies. HTTrack jej načte před stahováním a na konci jej zapíše zpět, ledaže se v něm některý řádek nepodařilo načíst.
 Pause between files:
-Prodleva mezi soubory:
+Prodleva mezi soubory (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Náhodná prodleva mezi stahováním souborů, v sekundách. Pro náhodný rozsah použij MIN:MAX (např. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ Největší velikost segmentu WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Začít nový segment WARC, jakmile aktuální překročí tento počet bajtů; ponech prázdné nebo 0 pro jeden soubor.
 Host aliases:
-Aliasy hostitele:
+Aliasy hostitele (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Další názvy hostitelů poskytující tentýž web, sloučené do jednoho, jedno pravidlo na řádek (např. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Totožnost operačního systému
 Operation
 Operace
 Activate Debugging Mode (httraqt.log)
-Aktivuj mód ladění (httraqt.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maximální velikost HTML souboru
 Size
@@ -1159,7 +1159,7 @@ Hotovo
 waiting
 čekání
 Paused (select [File]/[Pause transfer] to continue)
-Přerušeno (pro pokračování zvol [Soubor]/[Přerušit přenos])
+Přerušeno (pro pokračování zvol [Stahování]/[Přerušit přenos])
 Site mirroring in progress [%s, %s]
 Probíhá stahování stránek [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Dokončit
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Stahování je přerušeno, protože web vyžaduje nové přihlášení. Přihlásit se nyní v okně prohlížeče? Pokud zvolíš ne, stahování bude pokračovat bez něj.
 Double-click a project to open it
-Double-click a project to open it
+Dvojitým kliknutím projekt otevřete
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Vzor pro názvy místních souborů, například %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Prohlížeč, za který se HTTrack vydává v hlavičce User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operační systém uvedený v hlavičce User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Zadat vlastní text User-Agent místo textu sestaveného z výše uvedených seznamů
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Hlavička User-Agent odesílaná serverům
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Použít Multipath TCP, pokud jej systém i server podporují
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapsat do základní cesty soubor index.html se seznamem všech vašich projektů
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Přidat nebo odebrat filtry pro tento druh souborů
 Choose the cookies file
-Choose the cookies file
+Vybrat soubor s cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Server, na který se vztahují poslední dvě pravidla
 File transfer to show
-File transfer to show
+Přenos souboru, který se má zobrazit
+and %1 more
+a ještě %1
+Sound and notice when a mirror ends
+Zvuk a oznámení po dokončení stahování
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Tento soubor nebyl uložen, protože ho HTTraQt nemůže zapsat, nebo je to odkaz:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Stahování nebylo spuštěno, protože pole Adresa WWW obsahuje slova, která HTTraQt nepředá jádru programu:\n\n%1\n\nOdstraň je a zkus to znovu.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Stahování nebylo spuštěno, protože HTTrack nemůže použít toto slovo z pole Adresa WWW:\n\n%1\n\nOprav nebo odstraň toto slovo a zkus to znovu. Nedávej adresu do dvojitých uvozovek.
+(%1 more characters not shown)
+(nezobrazeno znaků: %1)
+Links that failed on the network: %d
+Odkazy, které selhaly v síti: %d
+and %d more, see the log file.
+a ještě %d, viz protokol.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Stahování nyní používá nejvýše %1 spojení, %2 bajtů/s a %3 nových spojení za sekundu.
+These options were lowered to the safety limits:
+Tyto volby byly sníženy na bezpečnostní limity:
+These options were refused and did not change:
+Tyto volby byly odmítnuty a nezměnily se:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Prohlížeč skončil na %s, ne na webu, ze kterého jsi vyšel. Než budeš pokračovat, zkontroluj adresu.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Nic nového nebylo staženo, proto se žádné soubory nezměnily.\nPříčinu najdeš v protokolech.
+Cannot open a web browser for %1
+Nelze otevřít webový prohlížeč pro %1
+This number is too large, or written in a way HTTrack cannot read.
+Toto číslo je příliš velké nebo zapsané tak, že ho HTTrack neumí přečíst.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Rozhraní Qt: Eduard Kalinowski a Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack zastavil stahování kvůli chybě.
+The cache in the hts-cache folder could not be written.
+Cache ve složce hts-cache se nepodařilo zapsat.
+Could not connect to the server. Check the address and your network.
+Nelze se připojit k serveru. Zkontroluj adresu a svou síť.
+The site's name could not be found. Check the address and your network.
+Název webu nebyl nalezen. Zkontroluj adresu a svou síť.
+The mirror reached its maximum number of links.
+Stahování dosáhlo maximálního počtu odkazů.
+The size limit stopped the mirror before anything was downloaded.
+Limit velikosti zastavil stahování dříve, než bylo cokoli staženo.
+The time limit stopped the mirror before anything was downloaded.
+Časový limit zastavil stahování dříve, než bylo cokoli staženo.
+Could not connect to the proxy. Check your proxy settings.
+Nelze se připojit k proxy. Zkontroluj nastavení proxy.
+The mirror was stopped before anything was downloaded.
+Stahování bylo zastaveno dříve, než bylo cokoli staženo.
+The WARC archive could not be written completely.
+Archiv WARC se nepodařilo zapsat celý.
+The file %s could not be written.
+Soubor %s se nepodařilo zapsat.
+Recent projects
+Nedávné projekty
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignoruje tato slova z pole Filtry:
+Start the mirror anyway?
+Přesto spustit stahování?
+Use the system proxy: %1
+Použít systémovou proxy: %1
+This transfer is over.
+Tento přenos skončil.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Uživatelsky-definovaná struktura nebyla použita: je prázdná, příliš dlouhá, nebo ji jádro programu odmítlo.\nStahování použije výchozí pojmenování.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Síťové rozhraní Windows (Winsock) se nepodařilo spustit, takže stahování nemůže běžet.
+Site size limit
+Maximální velikost stránky
+Failed links
+Neúspěšné odkazy
+URL
+URL
+Reason
+Důvod
+Project Options
+Nastavení projektu
+Record every request and response header, including logins and cookies
+Zaznamenat hlavičky všech požadavků a odpovědí včetně přihlášení a cookies
+Also remove this login from the address list file?\n\n%1
+Odstranit toto přihlášení také ze souboru se seznamem adres?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Tento soubor se seznamem adres stále uvádí odstraněné přihlášení, takže příští stahování se zastaví, dokud neodstraníte jeho příponu "#httrack-bundle=":\n\n%1

@@ -14,7 +14,7 @@ set -euo pipefail
 # shellcheck source=tests/crawllib.sh
 . "${0%"${0##*/}"}./crawllib.sh"
 
-assert_selftest "jsstates self-test OK (211 cases)" jsstates
+assert_selftest "jsstates self-test OK (217 cases)" jsstates
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"

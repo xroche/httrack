@@ -395,7 +395,7 @@ Pri prekoračenju vremena čekanja prekinuti sve poveznice prema dotičnom raču
 Minimum admissible transfer rate
 Najniža podnošljiva stopa prijenosa
 Cancel all links from host if too slow
-Prekinuti sve poveznice prema ugostiteljskom računalu ako je presporo
+Prekinuti sve poveznice prema poslužitelju ako je prespor
 Maximum number of retries on non-fatal errors
 Najviši broj pokušaja ponavljanja pri ne-fatalnim pogreškama
 Maximum size for any single HTML file
@@ -469,7 +469,7 @@ Unutarnje poveznice zapisivati bez teksta za upite
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Dobavljati datoteke ne-HTML-a, združene s poveznicom (primjerice vanjski .ZIP ili slike)
 Test all links (even forbidden ones)
-Provjeravati sve poveznice (čak i one zabranjene)
+Provjeravati valjanost svih poveznica (čak i vanjskih)
 Try to catch all URLs (even in unknown tags/code)
 Pokušati pronaći sve URL-e (čak i u nepoznatim oznakama/skriptama)
 Get HTML files first!
@@ -503,7 +503,7 @@ Globalni način traženja
 These options should be modified only exceptionally
 Ove mogućnosti bi trebale biti preinačavane samo iznimno
 Activate Debugging Mode (winhttrack.log)
-Aktivirati postupak traženja pogrešaka (winhttrack.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Rewrite links: internal / external
 Prilagoditi povezničke adrese: unutarnje / vanjske
 Flow control
@@ -523,11 +523,11 @@ Zadani referer URL
 N# connections
 Broj veza
 Abandon host if error
-Pri pogreškama napustiti ugostitelja
+Ukloniti poslužitelja pri prekoračenju vremena čekanja
 Minimum transfer rate (B/s)
 Minimum stope prijenosa (B/s)
 Abandon host if too slow
-Napustiti ugostitelja ukoliko je prespor
+Napustiti poslužitelja ukoliko je prespor
 Configure
 Prilagoditi
 Use proxy for ftp transfers
@@ -981,7 +981,7 @@ Učitati kolačiće iz datoteke:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Koristiti datoteku cookies.txt u Netscape formatu kao spremište kolačića. HTTrack je učitava prije zrcaljenja i na kraju je ponovno zapisuje, osim ako neki njezin redak nije bilo moguće učitati.
 Pause between files:
-Stanka između datoteka:
+Stanka između datoteka (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Nasumična odgoda između preuzimanja datoteka, u sekundama. Za nasumični raspon koristiti MIN:MAX (npr. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ Najveća veličina WARC segmenta:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Započeti novi WARC segment kada trenutni prijeđe ovaj broj bajtova; ostavite prazno ili 0 za jednu datoteku.
 Host aliases:
-Aliasi poslužitelja:
+Aliasi poslužitelja (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Ostala imena poslužitelja koja poslužuju isto mrežno mjesto, sažeta u jedno, jedno pravilo po retku (npr. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Obilježje operacijskog sustava
 Operation
 Radnja
 Activate Debugging Mode (httraqt.log)
-Aktivirati postupak traženja pogrešaka (httraqt.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Max size of any HTML file
 Najveća veličina datoteka HTML-a
 Size
@@ -1159,7 +1159,7 @@ Gotovo
 waiting
 čeka se
 Paused (select [File]/[Pause transfer] to continue)
-Stanka (za nastavak odaberite [Datoteka]/[Napraviti stanku prijenosa])
+Stanka (za nastavak odaberite [Zrcalo]/[Napraviti stanku prijenosa])
 Site mirroring in progress [%s, %s]
 Zrcaljenje sadržaja je u tijeku [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Završiti
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Obilazak je na stanci jer mrežno mjesto traži novu prijavu. Prijaviti se sada u oknu preglednika? Ako odgovorite ne, obilazak se nastavlja bez nje.
 Double-click a project to open it
-Double-click a project to open it
+Dvaput kliknite projekt da biste ga otvorili
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Uzorak za nazive mjesnih datoteka, na primjer %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Preglednik kojim se HTTrack predstavlja u zaglavlju User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operacijski sustav naveden u zaglavlju User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Utipkajte vlastiti tekst User-Agent umjesto onoga sastavljenog iz gornjih popisa
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Zaglavlje User-Agent koje se šalje poslužiteljima
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Koristiti Multipath TCP kada ga sustav i poslužitelj podržavaju
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapisati u osnovnu putanju index.html s popisom svih vaših projekata
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Dodati ili ukloniti pravila filtriranja za ovu vrstu datoteka
 Choose the cookies file
-Choose the cookies file
+Odaberite datoteku s kolačićima
 Host that the last two rules apply to
-Host that the last two rules apply to
+Poslužitelj na koji se odnose posljednja dva pravila
 File transfer to show
-File transfer to show
+Prijenos datoteke koji se prikazuje
+and %1 more
+i još %1
+Sound and notice when a mirror ends
+Zvuk i obavijest po završetku zrcaljenja
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Ova datoteka nije pohranjena, jer je HTTraQt ne može zapisati, ili je to poveznica:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Zrcaljenje nije pokrenuto, jer polje Mrežne adrese sadrži riječi koje HTTraQt ne prosljeđuje jezgri programa:\n\n%1\n\nUklonite ih pa pokušajte ponovo.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Zrcaljenje nije pokrenuto, jer HTTrack ne može koristiti ovu riječ iz polja Mrežne adrese:\n\n%1\n\nIspravite ili uklonite ovu riječ pa pokušajte ponovo. Ne stavljajte adresu u dvostruke navodnike.
+(%1 more characters not shown)
+(nije prikazano znakova: %1)
+Links that failed on the network: %d
+Poveznice koje nisu uspjele na mreži: %d
+and %d more, see the log file.
+i još %d, pogledajte zapisnik.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Zrcaljenje sada koristi najviše %1 veza, %2 bajtova/s i %3 novih veza u sekundi.
+These options were lowered to the safety limits:
+Ove su mogućnosti snižene na sigurnosna ograničenja:
+These options were refused and did not change:
+Ove su mogućnosti odbijene i nisu promijenjene:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Preglednik je završio na %s, a ne na stranici s koje ste krenuli. Provjerite adresu prije nego što nastavite.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Ništa novo nije preuzeto, pa nijedna datoteka nije promijenjena.\nRazlog potražite u zapisniku(cima).
+Cannot open a web browser for %1
+Nije moguće otvoriti mrežni preglednik za %1
+This number is too large, or written in a way HTTrack cannot read.
+Ovaj je broj prevelik ili je zapisan na način koji HTTrack ne može pročitati.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt sučelje: Eduard Kalinowski i Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack je zaustavio zrcaljenje zbog pogreške.
+The cache in the hts-cache folder could not be written.
+Međuspremnik u mapi hts-cache nije bilo moguće zapisati.
+Could not connect to the server. Check the address and your network.
+Povezivanje s poslužiteljem nije uspjelo. Provjerite adresu i svoju mrežu.
+The site's name could not be found. Check the address and your network.
+Ime stranice nije pronađeno. Provjerite adresu i svoju mrežu.
+The mirror reached its maximum number of links.
+Zrcaljenje je dosegnulo najviši broj poveznica.
+The size limit stopped the mirror before anything was downloaded.
+Ograničenje veličine zaustavilo je zrcaljenje prije nego što je išta preuzeto.
+The time limit stopped the mirror before anything was downloaded.
+Vremensko ograničenje zaustavilo je zrcaljenje prije nego što je išta preuzeto.
+Could not connect to the proxy. Check your proxy settings.
+Povezivanje s posrednikom nije uspjelo. Provjerite postavke posrednika.
+The mirror was stopped before anything was downloaded.
+Zrcaljenje je zaustavljeno prije nego što je išta preuzeto.
+The WARC archive could not be written completely.
+Arhivu WARC nije bilo moguće zapisati u cijelosti.
+The file %s could not be written.
+Datoteku %s nije bilo moguće zapisati.
+Recent projects
+Nedavni projekti
+HTTrack ignores these words from the Scan Rules box:
+HTTrack zanemaruje ove riječi iz polja Pravila filtriranja:
+Start the mirror anyway?
+Ipak pokrenuti zrcaljenje?
+Use the system proxy: %1
+Koristiti posrednik sustava: %1
+This transfer is over.
+Ovaj je prijenos završen.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Korisnikom određena struktura nije upotrijebljena: prazna je, preduga ili ju je jezgra programa odbila.\nZrcaljenje će koristiti zadano imenovanje.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Mrežu sustava Windows (Winsock) nije bilo moguće pokrenuti, pa zrcaljenje ne može raditi.
+Site size limit
+Najveća veličina sadržaja
+Failed links
+Neuspjele poveznice
+URL
+URL
+Reason
+Razlog
+Project Options
+Mogućnosti projekta
+Record every request and response header, including logins and cookies
+Bilježiti zaglavlja svih zahtjeva i odgovora, uključujući prijave i kolačiće
+Also remove this login from the address list file?\n\n%1
+Ukloniti ovu prijavu i iz datoteke sa spiskom adresa?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Ova datoteka sa spiskom adresa još uvijek navodi uklonjenu prijavu, pa će se sljedeće zrcaljenje zaustaviti dok iz nje ne uklonite sufiks "#httrack-bundle=":\n\n%1

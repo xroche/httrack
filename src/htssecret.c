@@ -171,19 +171,14 @@ static hts_boolean login_stop(char c) {
    the last login_stop() byte before i, or 0. */
 static hts_boolean login_at(hts_span s, size_t i, size_t word) {
   // schemes whose "name:local@host" is an address, not a login
-  static const char *const opaque[] = {"mailto", "news", "sip",
-                                       "sips",   "tel",  "xmpp"};
-  size_t u = i, k;
+  static const char *const opaque[] = {
+      HTS_SPAN_WORDS("mailto", "news", "sip", "sips", "tel", "xmpp")};
+  size_t u = i;
 
   if (i != 0 && s.p[i - 1] == ':') {
     u = word;
-    for (k = 0; k < sizeof(opaque) / sizeof(opaque[0]); k++) {
-      const hts_span scheme = hts_span_of(opaque[k]);
-
-      if (scheme.len == i - 1 - u &&
-          hts_span_eq_ci(hts_span_at(s.p + u, scheme.len), scheme))
-        return HTS_FALSE;
-    }
+    if (hts_span_index_ci(hts_span_at(s.p + u, i - 1 - u), opaque) >= 0)
+      return HTS_FALSE;
   }
   return word_start(s.p, u);
 }

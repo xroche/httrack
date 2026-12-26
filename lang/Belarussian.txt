@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Пампаваць не-html файлы паблізу спасылкі (напр.: знешнія .ZIP або граф. Файлы)
 Test all links (even forbidden ones)
-Правяраць усе спасылкі (нават забароненыя да запампоўкі)
+Правяраць сапраўднасць усіх спасылак (нават знешніх)
 Try to catch all URLs (even in unknown tags/code)
 Старацца знайсці ўсе URL (нават у невядомых тэгах/кодзе)
 Get HTML files first!
@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Як правіла, гэтыя налады мяняць не варта
 Activate Debugging Mode (winhttrack.log)
-Уключыць рэжым адладкі (winhttrack.log)
+Запісваць HTTP-загалоўкі (hts-ioinfo.txt)
 Rewrite links: internal / external
 Перапісваць спасылкі: унутраныя / вонкавыя
 Flow control
@@ -523,7 +523,7 @@ Referer па змаўчанні
 N# connections
 N# злучэнняў
 Abandon host if error
-Спыніць запампоўку з хаста, у выпадку памылкі
+Выдаліць хаст у выпадку перавышэння часу чакання
 Minimum transfer rate (B/s)
 Мін. хуткасць (Б/с)
 Abandon host if too slow
@@ -771,9 +771,9 @@ Proxy port:
 Authentication (only if needed)
 Аўтэнтыфікацыя (калі трэба)
 Login
-Лагін:
+Лагін
 Password
-Пароль:
+Пароль
 Enter proxy address here
 Калі ласка, увядзіце адрас проксі сервера
 Enter proxy port here
@@ -805,7 +805,7 @@ Base path:
 Project category:
 Катэгорыя праекта:
 C:\\My Web Sites
-C:\\My Web Sites
+C:\\Мае Web Сайты
 Type a new project name, \r\nor select existing project to update/resume
 Задайце назву новага праекта, \r\nці вылучыце існуючы праект для яго актуалізацыі/працягу
 New project
@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Аўтэнтыфікацыя (калі трэба)
 Login
-Лагін:
+Лагін
 Password
-Пароль:
+Пароль
 Forms or complex links:
 Складаныя спасылкі:
 Capture URL...
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Выкарыстоўваць файл cookies.txt фармату Netscape як сховішча cookies. HTTrack загружае яго перад запампоўкай і запісвае назад у канцы, акрамя выпадку, калі нейкі яго радок не ўдалося загрузіць.
 Pause between files:
-Паўза паміж файламі:
+Паўза паміж файламі (с):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Выпадковая затрымка паміж запампоўкамі файлаў, у секундах. Задайце MIN:MAX для выпадковага дыяпазону (напр. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC segment size limit:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Пачынаць новы сегмент WARC, калі бягучы перавысіць гэтую колькасць байтаў; пакіньце пустым або 0, каб быў адзін файл.
 Host aliases:
-Псеўданімы хастоў:
+Псеўданімы хастоў (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Іншыя імёны хастоў гэтага ж сайта, якія аб'ядноўваюцца ў адно, па адным правіле ў радку (напр. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Аперацыя
 Activate Debugging Mode (httraqt.log)
-Ўключыць рэжым адладкі (httraqt.log)
+Запісваць HTTP-загалоўкі (hts-ioinfo.txt)
 Max size of any HTML file
 Макс. памер html -файла:
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 чаканне
 Paused (select [File]/[Pause transfer] to continue)
-Паўза (каб працягнуць, выберыце [Файл]/[Прыпыніць запампоўку])
+Паўза (каб працягнуць, выберыце [Люстэрка]/[Прыпыніць запампоўку])
 Site mirroring in progress [%s, %s]
 Ствараецца люстэрка [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Запампоўка прыпынена, бо сайт патрабуе новага ўваходу. Увайсці зараз у акне браўзэра? Калі вы адмовіцеся, запампоўка працягнецца без яго.
 Double-click a project to open it
-Double-click a project to open it
+Двойчы пстрыкніце па праекце, каб адкрыць яго
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон імёнаў лакальных файлаў, напрыклад %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Браўзэр, якім HTTrack называе сябе ў загалоўку User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Аперацыйная сістэма, названая ў загалоўку User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Увядзіце ўласны тэкст User-Agent замест складзенага са спісаў вышэй
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Загаловак User-Agent, які адпраўляецца серверам
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Выкарыстоўваць Multipath TCP, калі яго падтрымліваюць сістэма і сервер
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Запісаць у асноўны каталог файл index.html са спісам усіх вашых праектаў
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Дадаць або выдаліць фільтры для гэтага тыпу файлаў
 Choose the cookies file
-Choose the cookies file
+Выберыце файл cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Хаст, да якога адносяцца два апошнія правілы
 File transfer to show
-File transfer to show
+Перадача файла, якую трэба паказаць
+and %1 more
+і яшчэ %1
+Sound and notice when a mirror ends
+Гук і апавяшчэнне пасля заканчэння люстравання
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Гэты файл не захаваны, бо HTTraQt не можа яго запісаць, або гэта спасылка:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Люстраванне не запушчана, бо ў полі «Вэб адрасы» ёсць словы, якія HTTraQt не перадасць рухавіку:\n\n%1\n\nВыдаліце іх і паспрабуйце зноў.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Люстраванне не запушчана, бо HTTrack не можа выкарыстаць гэта слова з поля «Вэб адрасы»:\n\n%1\n\nВыпраўце або выдаліце гэта слова і паспрабуйце зноў. Не бярыце адрас у падвойныя двукоссі.
+(%1 more characters not shown)
+(яшчэ %1 знакаў не паказана)
+Links that failed on the network: %d
+Спасылкі з сеткавымі памылкамі: %d
+and %d more, see the log file.
+і яшчэ %d, глядзіце лог файл.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Цяпер люстэрка выкарыстоўвае не больш за %1 злучэнняў, %2 байт/с і %3 новых злучэнняў за секунду.
+These options were lowered to the safety limits:
+Гэтыя параметры зніжаны да бяспечных абмежаванняў:
+These options were refused and did not change:
+Гэтыя параметры адхілены і не змяніліся:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Браўзэр спыніўся на %s, а не на сайце, з якога вы пачалі. Праверце адрас, перш чым працягваць.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Нічога новага не запампавана, таму файлы не зменены.\nПрычыну глядзіце ў лог файлах.
+Cannot open a web browser for %1
+Не ўдалося адкрыць вэб-браўзэр для %1
+This number is too large, or written in a way HTTrack cannot read.
+Гэты лік занадта вялікі або запісаны так, што HTTrack не можа яго прачытаць.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Інтэрфейс Qt: Eduard Kalinowski і Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack спыніў люстраванне з-за памылкі.
+The cache in the hts-cache folder could not be written.
+Не ўдалося запісаць кэш у тэчцы hts-cache.
+Could not connect to the server. Check the address and your network.
+Не ўдалося падлучыцца да сервера. Праверце адрас і вашу сетку.
+The site's name could not be found. Check the address and your network.
+Імя сайта не знойдзена. Праверце адрас і вашу сетку.
+The mirror reached its maximum number of links.
+Люстраванне дасягнула максімальнага ліку спасылак.
+The size limit stopped the mirror before anything was downloaded.
+Абмежаванне памеру спыніла люстраванне раней, чым нешта было запампавана.
+The time limit stopped the mirror before anything was downloaded.
+Абмежаванне часу спыніла люстраванне раней, чым нешта было запампавана.
+Could not connect to the proxy. Check your proxy settings.
+Не ўдалося падлучыцца да проксі. Праверце наладжванне проксі.
+The mirror was stopped before anything was downloaded.
+Люстраванне спынена раней, чым нешта было запампавана.
+The WARC archive could not be written completely.
+Не ўдалося цалкам запісаць архіў WARC.
+The file %s could not be written.
+Не ўдалося запісаць файл %s.
+Recent projects
+Нядаўнія праекты
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ігнаруе гэтыя словы з поля «Фільтры»:
+Start the mirror anyway?
+Усё роўна пачаць люстраванне?
+Use the system proxy: %1
+Выкарыстоўваць сістэмны проксі: %1
+This transfer is over.
+Гэтая перадача скончана.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Зададзеная карыстальнікам структура не выкарыстана: яна пустая, занадта доўгая або адхілена рухавіком.\nЛюстэрка будзе выкарыстоўваць імёны па змаўчанні.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Не ўдалося запусціць сетку Windows (Winsock), таму люстраванне немагчымае.
+Site size limit
+Макс. памер сайта
+Failed links
+Няўдалыя спасылкі
+URL
+URL
+Reason
+Прычына
+Project Options
+Налады праекта
+Record every request and response header, including logins and cookies
+Запісваць загалоўкі ўсіх запытаў і адказаў, уключаючы лагіны і cookies
+Also remove this login from the address list file?\n\n%1
+Таксама выдаліць гэты ўваход з файла спісу адрасоў?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+У гэтым файле спісу адрасоў усё яшчэ ёсць выдалены ўваход, таму наступнае стварэнне люстэрка спыніцца, пакуль вы не выдаліце яго суфікс "#httrack-bundle=":\n\n%1

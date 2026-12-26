@@ -117,13 +117,13 @@ No 'index.html' file in %s!
 Click to quit WinHTTrack Website Copier
 Click to quit WinHTTrack Website Copier
 View log files
-View log files
+View log file
 Browse HTML start page
 Browse HTML start page
 End of mirror
 End of mirror
 View log files
-View log files
+View log file
 Browse Mirrored Website
 Browse Mirrored Website
 New project...
@@ -287,7 +287,7 @@ Welcome to WinHTTrack!
 Action:
 Action:
 Max Depth
-Max Depth
+Maximum mirroring depth:
 Maximum external depth:
 Maximum external depth:
 Filters (refuse/accept links) :
@@ -299,13 +299,13 @@ Save prefs
 Define..
 Define..
 Set options..
-Set options..
+Set options...
 Preferences and mirror options:
 Preferences and mirror options:
 Project name
 Project name
 Add a URL...
-Add a URL...
+Add URL...
 Web Addresses: (URL)
 Web Addresses: (URL)
 Stop WinHTTrack?
@@ -323,13 +323,13 @@ Click to skip a link or stop parsing
 Click to skip a link
 Click to skip a link
 Bytes saved
-Bytes saved
+Bytes saved:
 Links scanned
 Links scanned
 Time:
 Time:
 Connections:
-Connections:
+Active connections:
 Running:
 Running:
 Hide
@@ -469,13 +469,13 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Test all links (even forbidden ones)
-Test all links (even forbidden ones)
+Test validity of all links (even external ones)
 Try to catch all URLs (even in unknown tags/code)
-Try to catch all URLs (even in unknown tags/code)
+Attempt to detect all links (even in unknown tags/javascript code)
 Get HTML files first!
 Get HTML files first!
 Structure type (how links are saved)
-Structure type (how links are saved)
+Local Structure Type (how links are saved)
 Use a cache for updates
 Use a cache for updates
 Do not re-download locally erased files
@@ -491,11 +491,11 @@ Log files
 DOS names (8+3)
 DOS names (8+3)
 ISO9660 names (CDROM)
-ISO9660 names (CDROM)
+ISO9660 Names
 No error pages
 No error pages
 Primary Scan Rule
-Primary Scan Rule
+Primary Scan Rule (scan mode)
 Travel mode
 Travel mode
 Global travel mode
@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 These options should be modified only exceptionally
 Activate Debugging Mode (winhttrack.log)
-Activate Debugging Mode (winhttrack.log)
+Log HTTP headers (hts-ioinfo.txt)
 Rewrite links: internal / external
 Rewrite links: internal / external
 Flow control
@@ -521,11 +521,11 @@ Additional HTTP Headers
 Default referer URL
 Default referer URL
 N# connections
-N# connections
+Number of connections
 Abandon host if error
-Abandon host if error
+Remove host if timeout
 Minimum transfer rate (B/s)
-Minimum transfer rate (B/s)
+Min Transfer Rate (B/s)
 Abandon host if too slow
 Abandon host if too slow
 Configure
@@ -547,7 +547,7 @@ Max size of any HTML file (B)
 Max size of any non-HTML file
 Max size of any non-HTML file
 Max site size
-Max site size
+Site size limit (B)
 Max time
 Max time
 Save prefs
@@ -607,7 +607,7 @@ Log, Index, Cache
 Proxy
 Proxy
 MIME Types
-MIME Types
+MIME types
 Do you really want to quit WinHTTrack Website Copier?
 Do you really want to quit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -873,7 +873,7 @@ Add this URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Warning: main process is still not responding, cannot add URL(s)..
 Type/MIME associations
-Type/MIME associations
+MIME associations
 File types:
 File types:
 MIME identity:
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Pause between files:
-Pause between files:
+Pause between files (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -997,7 +997,7 @@ Keep the original query-string order
 Do not reorder query-string parameters when deduplicating URLs.
 Do not reorder query-string parameters when deduplicating URLs.
 Strip query keys:
-Strip query keys:
+Strip query keys (e.g. sid,ref):
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Write a WARC archive of the crawl
@@ -1041,7 +1041,7 @@ WARC segment size limit:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Host aliases:
-Host aliases:
+Host aliases (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Operation
 Activate Debugging Mode (httraqt.log)
-Activate Debugging Mode (httraqt.log)
+Log HTTP headers (hts-ioinfo.txt)
 Max size of any HTML file
 Max size of any HTML file
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 waiting
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Paused (select [Mirror]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Site mirroring in progress [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1177,11 +1177,11 @@ URL list (*.txt)
 Wrong URL(s)!
 Wrong URL(s)!
 How You can thank a developer:
-How You can thank a developer:
+How you can thank the developers:
 Share the link to this program or to this project
 Share the link to this program or to this project
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Report bugs or mistakes in the program
 Donate
 Donate
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
@@ -1245,7 +1245,7 @@ Build top Index
 Open
 Open
 Make or correct translation
-Make or correct translation
+Make or correct a translation
 Browser name
 Browser name
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
@@ -1320,3 +1320,89 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+and %1 more
+Sound and notice when a mirror ends
+Sound and notice when a mirror ends
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+(%1 more characters not shown)
+(%1 more characters not shown)
+Links that failed on the network: %d
+Links that failed on the network: %d
+and %d more, see the log file.
+and %d more, see the log file.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+These options were lowered to the safety limits:
+These options were lowered to the safety limits:
+These options were refused and did not change:
+These options were refused and did not change:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Cannot open a web browser for %1
+Cannot open a web browser for %1
+This number is too large, or written in a way HTTrack cannot read.
+This number is too large, or written in a way HTTrack cannot read.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt interface: Eduard Kalinowski and Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack stopped the mirror because of an error.
+The cache in the hts-cache folder could not be written.
+The cache in the hts-cache folder could not be written.
+Could not connect to the server. Check the address and your network.
+Could not connect to the server. Check the address and your network.
+The site's name could not be found. Check the address and your network.
+The site's name could not be found. Check the address and your network.
+The mirror reached its maximum number of links.
+The mirror reached its maximum number of links.
+The size limit stopped the mirror before anything was downloaded.
+The size limit stopped the mirror before anything was downloaded.
+The time limit stopped the mirror before anything was downloaded.
+The time limit stopped the mirror before anything was downloaded.
+Could not connect to the proxy. Check your proxy settings.
+Could not connect to the proxy. Check your proxy settings.
+The mirror was stopped before anything was downloaded.
+The mirror was stopped before anything was downloaded.
+The WARC archive could not be written completely.
+The WARC archive could not be written completely.
+The file %s could not be written.
+The file %s could not be written.
+Recent projects
+Recent projects
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignores these words from the Scan Rules box:
+Start the mirror anyway?
+Start the mirror anyway?
+Use the system proxy: %1
+Use the system proxy: %1
+This transfer is over.
+This transfer is over.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Site size limit
+Site size limit
+Failed links
+Failed links
+URL
+URL
+Reason
+Reason
+Project Options
+Project Options
+Record every request and response header, including logins and cookies
+Record every request and response header, including logins and cookies
+Also remove this login from the address list file?\n\n%1
+Also remove this login from the address list file?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1

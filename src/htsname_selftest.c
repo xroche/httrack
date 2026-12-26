@@ -1942,36 +1942,34 @@ static int st_redirect_samefile_clean(httrackp *opt) {
   return rc;
 }
 
-/* #159: hts_redirect_same_savefile decides whether a redirect is a same-file
- * alias. */
+/* hts_redirect_same_file without --clean-urls, which reads no link table. */
+static hts_boolean same_url(httrackp *opt, const char *adr, const char *fil,
+                            const char *moved_adr, const char *moved_fil) {
+  return hts_redirect_same_file(opt, NULL, adr, fil, "", moved_adr, moved_fil);
+}
+
+/* #159: is a redirect a same-file alias? */
 static int st_redirect_samefile(httrackp *opt, int argc, char **argv) {
   if (argc >= 1 && strcmp(argv[0], "clean=1") == 0)
     return st_redirect_samefile_clean(opt);
   /* scheme and userinfo collapse (the #159 case); a different path does not */
-  assertf(hts_redirect_same_savefile(opt, "http://foo.com", "/a/b",
-                                     "https://foo.com", "/a/b"));
-  assertf(hts_redirect_same_savefile(opt, "http://user@foo.com", "/a",
-                                     "http://foo.com", "/a"));
-  assertf(!hts_redirect_same_savefile(opt, "http://foo.com", "/a",
-                                      "http://foo.com", "/b"));
+  assertf(same_url(opt, "http://foo.com", "/a/b", "https://foo.com", "/a/b"));
+  assertf(same_url(opt, "http://user@foo.com", "/a", "http://foo.com", "/a"));
+  assertf(!same_url(opt, "http://foo.com", "/a", "http://foo.com", "/b"));
   /* www stays distinct here because the crawl's dedup layer folds it */
   opt->urlhack = HTS_TRUE;
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-  assertf(!hts_redirect_same_savefile(opt, "http://www.foo.com", "/a",
-                                      "http://foo.com", "/a"));
+  assertf(!same_url(opt, "http://www.foo.com", "/a", "http://foo.com", "/a"));
   /* slash/query fold only when the dedup flag is on */
-  assertf(hts_redirect_same_savefile(opt, "https://foo.com", "/a//b",
-                                     "http://foo.com", "/a/b"));
-  assertf(hts_redirect_same_savefile(opt, "https://foo.com", "/p?b=2&a=1",
-                                     "http://foo.com", "/p?a=1&b=2"));
+  assertf(same_url(opt, "https://foo.com", "/a//b", "http://foo.com", "/a/b"));
+  assertf(same_url(opt, "https://foo.com", "/p?b=2&a=1", "http://foo.com",
+                   "/p?a=1&b=2"));
   opt->no_slash_dedup = opt->no_query_dedup = HTS_TRUE;
-  assertf(!hts_redirect_same_savefile(opt, "https://foo.com", "/a//b",
-                                      "http://foo.com", "/a/b"));
-  assertf(!hts_redirect_same_savefile(opt, "https://foo.com", "/p?b=2&a=1",
-                                      "http://foo.com", "/p?a=1&b=2"));
+  assertf(!same_url(opt, "https://foo.com", "/a//b", "http://foo.com", "/a/b"));
+  assertf(!same_url(opt, "https://foo.com", "/p?b=2&a=1", "http://foo.com",
+                    "/p?a=1&b=2"));
   /* but a pure scheme alias still collapses regardless of dedup opt-outs */
-  assertf(hts_redirect_same_savefile(opt, "http://foo.com", "/a/b",
-                                     "https://foo.com", "/a/b"));
+  assertf(same_url(opt, "http://foo.com", "/a/b", "https://foo.com", "/a/b"));
   opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
   printf("redirect-samefile self-test OK\n");
   return 0;

@@ -469,7 +469,7 @@ Skriv interne links uden forespørgsels-streng
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Hent ikke-HTML-filer relateret til et link, eksempelvis .ZIP -filer eller billeder
 Test all links (even forbidden ones)
-Test alle links (også forbudte links)
+Test gyldigheden af alle links (også eksterne links)
 Try to catch all URLs (even in unknown tags/code)
 Forsøg at fange alle URL'er (også i ukendte opmærkninger/kode)
 Get HTML files first!
@@ -503,7 +503,7 @@ Global søgemetode
 These options should be modified only exceptionally
 Disse valgmuligheder bør kun ændres undtagelsesvist
 Activate Debugging Mode (winhttrack.log)
-Aktivér fejlfindingstilstand (winhttrack.log)
+Log HTTP-headere (hts-ioinfo.txt)
 Rewrite links: internal / external
 Genskriv links: internt/eksternt
 Flow control
@@ -523,7 +523,7 @@ Standard reference URL
 N# connections
 Antal forbindelser
 Abandon host if error
-Forlad vært hvis der opstår fejl
+Fjern vært ved time-out
 Minimum transfer rate (B/s)
 Mindste overførselshastighed (B/s)
 Abandon host if too slow
@@ -601,7 +601,7 @@ Browser-ID
 Scan Rules
 Skanningsregler
 Spider
-Spider
+Webrobot
 Log, Index, Cache
 Log, indeks, cache
 Proxy
@@ -981,7 +981,7 @@ Indlæs cookies fra fil:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Brug en Netscape cookies.txt-fil som lager for cookies. HTTrack indlæser den før spejlkopieringen og skriver den tilbage til sidst, medmindre en linje i den ikke kunne indlæses.
 Pause between files:
-Pause mellem filer:
+Pause mellem filer (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Tilfældig forsinkelse mellem filoverførsler, i sekunder. Brug MIN:MAX for et tilfældigt interval (f.eks. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ Største størrelse på WARC-segment:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Begynd et nyt WARC-segment, når det aktuelle overstiger dette antal byte; lad feltet stå tomt eller skriv 0 for én fil.
 Host aliases:
-Værtsaliasser:
+Værtsaliasser (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Andre værtsnavne der betjener det samme websted, samlet til ét, én regel pr. linje (f.eks. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operativsystemets identitet
 Operation
 Handling
 Activate Debugging Mode (httraqt.log)
-Aktivér fejlfindingstilstand (httraqt.log)
+Log HTTP-headere (hts-ioinfo.txt)
 Max size of any HTML file
 Maksimal størrelse for enhver HTML fil
 Size
@@ -1159,7 +1159,7 @@ Klar
 waiting
 venter
 Paused (select [File]/[Pause transfer] to continue)
-Sat på pause (vælg [Fil]/[Pause overførsel] for at fortsætte)
+Sat på pause (vælg [Spejlkopiér]/[Pause overførsel] for at fortsætte)
 Site mirroring in progress [%s, %s]
 Web-sted kopieres nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Udfør
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Spejlkopieringen er sat på pause, fordi webstedet beder om et nyt login. Vil du logge ind nu i et browservindue? Hvis du svarer nej, fortsætter spejlkopieringen uden det.
 Double-click a project to open it
-Double-click a project to open it
+Dobbeltklik på et projekt for at åbne det
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Mønster for de lokale filnavne, for eksempel %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browser, som HTTrack udgiver sig for at være i User-Agent-headeren
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Styresystem angivet i User-Agent-headeren
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Skriv din egen User-Agent-tekst i stedet for den, der dannes ud fra listerne ovenfor
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+User-Agent-header, der sendes til serverne
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Brug Multipath TCP, når systemet og serveren understøtter det
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Skriv en index.html i basisstien, som viser alle dine projekter
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Tilføj eller fjern skanningsreglerne for denne filtype
 Choose the cookies file
-Choose the cookies file
+Vælg cookies-filen
 Host that the last two rules apply to
-Host that the last two rules apply to
+Vært, som de to sidste regler gælder for
 File transfer to show
-File transfer to show
+Filoverførsel, der skal vises
+and %1 more
+og %1 mere
+Sound and notice when a mirror ends
+Lyd og besked, når en spejlkopiering slutter
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Denne fil blev ikke gemt, fordi HTTraQt ikke kan skrive den, eller fordi den er et link:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Spejlkopieringen blev ikke startet, fordi feltet Webadresser indeholder ord, som HTTraQt ikke giver videre til motoren:\n\n%1\n\nFjern dem, og prøv igen.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Spejlkopieringen blev ikke startet, fordi HTTrack ikke kan bruge dette ord fra feltet Webadresser:\n\n%1\n\nRet eller fjern dette ord, og prøv igen. Sæt ikke dobbelte anførselstegn omkring en adresse.
+(%1 more characters not shown)
+(%1 tegn mere vises ikke)
+Links that failed on the network: %d
+Links, der mislykkedes på netværket: %d
+and %d more, see the log file.
+og %d mere, se logfilen.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Spejlkopieringen bruger nu højst %1 forbindelser, %2 bytes/s og %3 nye forbindelser pr. sekund.
+These options were lowered to the safety limits:
+Disse indstillinger blev sænket til sikkerhedsgrænserne:
+These options were refused and did not change:
+Disse indstillinger blev afvist og er ikke ændret:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Browseren endte på %s, ikke på det websted, du startede fra. Kontrollér adressen, før du fortsætter.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Der blev ikke hentet noget nyt, så ingen filer blev ændret.\nSe logfil(erne) for årsagen.
+Cannot open a web browser for %1
+Kan ikke åbne en webbrowser til %1
+This number is too large, or written in a way HTTrack cannot read.
+Dette tal er for stort eller skrevet på en måde, som HTTrack ikke kan læse.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt-brugerflade: Eduard Kalinowski og Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack stoppede spejlkopieringen på grund af en fejl.
+The cache in the hts-cache folder could not be written.
+Cachen i mappen hts-cache kunne ikke skrives.
+Could not connect to the server. Check the address and your network.
+Kunne ikke oprette forbindelse til serveren. Kontrollér adressen og dit netværk.
+The site's name could not be found. Check the address and your network.
+Webstedets navn blev ikke fundet. Kontrollér adressen og dit netværk.
+The mirror reached its maximum number of links.
+Spejlkopieringen nåede sit maksimale antal links.
+The size limit stopped the mirror before anything was downloaded.
+Størrelsesgrænsen stoppede spejlkopieringen, før noget blev hentet.
+The time limit stopped the mirror before anything was downloaded.
+Tidsgrænsen stoppede spejlkopieringen, før noget blev hentet.
+Could not connect to the proxy. Check your proxy settings.
+Kunne ikke oprette forbindelse til proxyen. Kontrollér dine proxy-indstillinger.
+The mirror was stopped before anything was downloaded.
+Spejlkopieringen blev stoppet, før noget blev hentet.
+The WARC archive could not be written completely.
+WARC-arkivet kunne ikke skrives fuldstændigt.
+The file %s could not be written.
+Filen %s kunne ikke skrives.
+Recent projects
+Seneste projekter
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignorerer disse ord fra feltet Skanningsregler:
+Start the mirror anyway?
+Start spejlkopieringen alligevel?
+Use the system proxy: %1
+Brug systemets proxy: %1
+This transfer is over.
+Denne overførsel er slut.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Den brugerdefinerede struktur blev ikke brugt: den er tom, for lang eller afvist af motoren.\nSpejlkopieringen bruger standardnavngivningen.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows-netværket (Winsock) kunne ikke startes, så spejlkopieringen kan ikke køre.
+Site size limit
+Maksimal størrelse af sted
+Failed links
+Mislykkede links
+URL
+URL
+Reason
+Årsag
+Project Options
+Valgmuligheder for projektet
+Record every request and response header, including logins and cookies
+Gem hver header i forespørgsler og svar, også login-oplysninger og cookies
+Also remove this login from the address list file?\n\n%1
+Skal disse login-oplysninger også fjernes fra adresselistefilen?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Denne adresselistefil henviser stadig til de fjernede login-oplysninger, så den næste spejlkopiering stopper, indtil du fjerner suffikset "#httrack-bundle=" fra den:\n\n%1

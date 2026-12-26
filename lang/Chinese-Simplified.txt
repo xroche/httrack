@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 保存所有指向非HTML文件的链接, 例如外部的ZIP文件或图片文件
 Test all links (even forbidden ones)
-测试所有链接 (即使被禁止的)
+测试所有链接的有效性 (即使是外部链接)
 Try to catch all URLs (even in unknown tags/code)
 试图捕获所有的URLs (即使存在于未知的标识符或代码内)
 Get HTML files first!
@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 以下选项只在特殊情况下修改
 Activate Debugging Mode (winhttrack.log)
-启动调试模式 (创建winhttrack.log)
+记录 HTTP 头 (hts-ioinfo.txt)
 Rewrite links: internal / external
 更置链接: 内部 / 外部
 Flow control
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 连接数
 Abandon host if error
-若发生错误, 则放弃和主机的连接
+若发生超时, 则移除主机
 Minimum transfer rate (B/s)
 最小传输率 (字节/秒)
 Abandon host if too slow
@@ -929,7 +929,7 @@ Previous
 Next
 下一步
 URLs
-
+网址
 Warning
 警告
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 使用 Netscape 格式的 cookies.txt 文件作为 cookies 的存放处。HTTrack 会在抓取前加载该文件，并在结束时写回；但如果其中有任何一行无法加载，则不会写回。
 Pause between files:
-文件间暂停:
+文件间暂停(秒):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 文件下载之间的随机延迟（秒）。使用 MIN:MAX 指定随机范围 (例如 2:8)。
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC 分段大小上限：
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 当前分段超过该字节数时开始新的 WARC 分段；留空或填 0 则保持单个文件。
 Host aliases:
-主机别名：
+主机别名(alias=host)：
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 提供同一网站的其他主机名，合并为一个，每行一条规则（例如 www2.example.com,m.example.com=example.com）。
 Mirror %s and every host below it
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 操作
 Activate Debugging Mode (httraqt.log)
-启动调试模式 (创建httraqt.log)
+记录 HTTP 头 (hts-ioinfo.txt)
 Max size of any HTML file
 单个HTML文件的最大尺寸
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 等待中
 Paused (select [File]/[Pause transfer] to continue)
-已暂停 (选择[文件]/[暂停传输]以继续)
+已暂停 (选择[镜像]/[暂停传输]以继续)
 Site mirroring in progress [%s, %s]
 站点镜像进行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1297,26 +1297,112 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 抓取已暂停，因为网站要求重新登录。现在在浏览器窗口中登录吗？如果选择“否”，抓取将在未登录的情况下继续。
 Double-click a project to open it
-Double-click a project to open it
+双击工程即可打开
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+本地文件名的模式, 例如 %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack 在 User-Agent 头中声称的浏览器
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent 头中标明的操作系统
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+输入自定义的 User-Agent 文本, 以代替由上方列表生成的内容
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+发送给服务器的 User-Agent 头
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+当系统和服务器都支持时使用 Multipath TCP
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+在总保存路径中写入一个列出所有工程的 index.html
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+添加或移除此类文件的扫描规则
 Choose the cookies file
-Choose the cookies file
+选择 cookies 文件
 Host that the last two rules apply to
-Host that the last two rules apply to
+最后两条规则所适用的主机
 File transfer to show
-File transfer to show
+要显示的文件传输
+and %1 more
+以及其他 %1 项
+Sound and notice when a mirror ends
+镜像结束时发出声音和通知
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+此文件未保存, 因为 HTTraQt 无法写入它, 或者它是一个链接:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+镜像未启动, 因为Web地址框中含有 HTTraQt 不会传递给引擎的词:\n\n%1\n\n请删除它们, 然后重试.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+镜像未启动, 因为 HTTrack 无法使用Web地址框中的这个词:\n\n%1\n\n请更正或删除这个词, 然后重试. 不要用双引号括住地址.
+(%1 more characters not shown)
+(还有 %1 个字符未显示)
+Links that failed on the network: %d
+网络上失败的链接: %d
+and %d more, see the log file.
+以及另外 %d 个, 请看日志文件.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+镜像现在最多使用 %1 个连接, %2 字节/秒, 每秒 %3 个新连接.
+These options were lowered to the safety limits:
+以下选项已降低到安全限制:
+These options were refused and did not change:
+以下选项被拒绝, 没有更改:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+浏览器最后停在 %s, 而不是您开始时的站点. 继续之前请检查地址.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+没有下载任何新内容, 因此没有文件被更改.\n请看日志文件以了解原因.
+Cannot open a web browser for %1
+无法为 %1 打开网页浏览器
+This number is too large, or written in a way HTTrack cannot read.
+这个数字太大, 或者其写法 HTTrack 无法读取.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt 界面: Eduard Kalinowski 和 Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack 因出错而停止了镜像.
+The cache in the hts-cache folder could not be written.
+无法写入 hts-cache 文件夹中的预存区.
+Could not connect to the server. Check the address and your network.
+无法连接到服务器. 请检查地址和您的网络.
+The site's name could not be found. Check the address and your network.
+找不到站点的名称. 请检查地址和您的网络.
+The mirror reached its maximum number of links.
+镜像已达到最大链接数.
+The size limit stopped the mirror before anything was downloaded.
+大小限制在下载任何内容之前就停止了镜像.
+The time limit stopped the mirror before anything was downloaded.
+时间限制在下载任何内容之前就停止了镜像.
+Could not connect to the proxy. Check your proxy settings.
+无法连接到代理. 请检查代理设置.
+The mirror was stopped before anything was downloaded.
+镜像在下载任何内容之前就被停止了.
+The WARC archive could not be written completely.
+无法完整写入 WARC 存档.
+The file %s could not be written.
+无法写入文件 %s.
+Recent projects
+最近的工程
+HTTrack ignores these words from the Scan Rules box:
+HTTrack 会忽略扫描规则框中的以下词:
+Start the mirror anyway?
+仍然启动镜像吗?
+Use the system proxy: %1
+使用系统代理: %1
+This transfer is over.
+此传输已结束.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+未使用用户自定义结构: 它为空, 太长, 或被引擎拒绝.\n镜像将使用缺省命名.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+无法启动 Windows 网络功能 (Winsock), 因此镜像无法运行.
+Site size limit
+镜像站点最大尺寸
+Failed links
+失败的链接
+URL
+URL
+Reason
+原因
+Project Options
+工程选项
+Record every request and response header, including logins and cookies
+记录每个请求和响应的 HTTP 头，包括登录信息和 cookies
+Also remove this login from the address list file?\n\n%1
+是否同时从地址列表文件中删除此登录信息？\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+此地址列表文件仍包含已删除的登录信息，因此下次镜像将会停止，直到您删除其 "#httrack-bundle=" 后缀：\n\n%1
