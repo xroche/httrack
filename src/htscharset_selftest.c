@@ -217,12 +217,12 @@ static int st_declaredcharset(httrackp *opt, int argc, char **argv) {
   char *s;
 
   memset(&r, 0, sizeof(r));
-  if (strcmp(argv[0], "-") != 0)
-    (void) !hts_buf_try_cpy(HTS_BUF(r.charset), argv[0]);
-  (void) !hts_buf_try_cpy(HTS_BUF(r.contenttype), argv[1]);
+  if (strcmp(argv[1], "-") != 0)
+    (void) !hts_buf_try_cpy(HTS_BUF(r.charset), argv[1]);
+  (void) !hts_buf_try_cpy(HTS_BUF(r.contenttype), argv[2]);
   r.adr = body;
-  r.size = (LLint) st_decode_body(argv[2], HTS_BUF(body));
-  s = hts_page_declared_charset(&r);
+  r.size = (LLint) st_decode_body(argv[3], HTS_BUF(body));
+  s = hts_page_declared_charset(&r, strcmp(argv[0], "prescan") == 0);
   printf("%s\n", s != NULL ? s : "(none)");
   freet(s);
   return 0;
@@ -1054,7 +1054,7 @@ const struct selftest_entry selftests_charset[] = {
      st_nobestfit},
     {"metacharset", "<html>", "extract the <meta> charset from an HTML page",
      st_metacharset},
-    {"declaredcharset", "<http-charset|-> <mime> <body>",
+    {"declaredcharset", "<prescan|plain> <http-charset|-> <mime> <body>",
      "the charset a page declares: byte order mark, HTTP, then meta",
      st_declaredcharset},
     {"isutf8", "<hex:..|string>", "is the string valid UTF-8 (1/0)", st_isutf8},

@@ -440,15 +440,17 @@ hts_span hts_blk_body(const htsblk *r) {
                      r->adr != NULL && r->size > 0 ? (size_t) r->size : 0);
 }
 
-char *hts_page_declared_charset(const htsblk *r) {
+char *hts_page_declared_charset(const htsblk *r, hts_boolean skip_comments) {
   const hts_span body = hts_blk_body(r);
 
   if (hts_span_starts_with(body, hts_span_of("\xEF\xBB\xBF")))
     return strdupt("utf-8");
   if (r->charset[0] != '\0')
     return strdupt(r->charset);
-  return is_html_mime_type(r->contenttype) ? hts_getCharsetFromMeta(body)
-                                           : NULL;
+  if (!is_html_mime_type(r->contenttype))
+    return NULL;
+  return skip_comments ? hts_getCharsetFromMetaPrescan(body)
+                       : hts_getCharsetFromMeta(body);
 }
 
 /* Read the next line of the custom block *REST, ended by CRLF, CR or LF.

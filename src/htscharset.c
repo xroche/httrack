@@ -40,7 +40,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsckd.h"
 #include "htsurlport.h"
 #include "htsarrays.h"
-#include "htstag.h"
 
 #include <stdint.h>
 #include <stdarg.h>
@@ -779,83 +778,102 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-/* The value of the first attribute called name, or an empty span. A bare
-   value drops a '/' that touches the closing '>', as in charset=utf-8/>. */
-static hts_span meta_attr(const hts_tag *tag, const char *name) {
-  hts_tag_attr at;
-
-  if (!hts_tag_find(tag, name, &at))
-    return hts_span_at(NULL, 0);
-  if (at.quote == HTS_TAG_BARE && at.value.len != 0 &&
-      hts_span_end(at.value) == hts_span_end(tag->attrs) &&
-      at.value.p[at.value.len - 1] == '/')
-    at.value.len--;
-  return at.value;
-}
-
-/* The charset a <meta charset> or a Content-Type http-equiv declares. */
-static char *meta_tag_charset(const hts_tag *tag) {
-  const hts_span charset = meta_attr(tag, "charset");
-  hts_span content;
-
-  if (charset.len != 0)
-    return hts_span_dup(charset);
-  if (!hts_span_eq_ci(meta_attr(tag, "http-equiv"),
-                      hts_span_of("content-type")))
-    return NULL;
-  content = meta_attr(tag, "content");
-  return content.len != 0 ? charset_from_content(content) : NULL;
-}
-
-/* Move *p past the text body the start tag opens, as the parser reads it.
-   FALSE when that body runs to the page end. */
-static hts_boolean text_element_skip(const hts_tag *tag, hts_span page,
-                                     const char **p) {
-  static const char *const tags[] = {
-      "script", "style",   "title",    "textarea", "xmp",
-      "iframe", "noembed", "noframes", "noscript", "plaintext"};
+static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
+  const char *const html = page.p;
+  const size_t size = page.len;
   size_t i;
 
-  if (tag->kind != HTS_TAG_START || tag->cut)
-    return HTS_TRUE;
-  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
-    if (hts_tag_is(tag, tags[i])) {
-      const hts_span body = hts_span_between(*p, hts_span_end(page));
-      const size_t close = strcmp(tags[i], "plaintext") == 0
-                               ? body.len
-                               : hts_tag_body_end(body, tags[i]);
+  /* HTML5 <meta charset=X> or legacy
+     <meta http-equiv="Content-Type" content="text/html; charset=X">,
+     attributes in any order; first resolvable tag wins. */
+  for (i = 0; i + 6 < size; i++) {
+    size_t j;
+    hts_span equiv = {NULL, 0}, content = {NULL, 0};
 
-      *p = body.p + close;
-      return close < body.len ? HTS_TRUE : HTS_FALSE;
+    if (skip_comments && memcmp(&html[i], "<!--", 4) == 0) {
+      // the comment ends at the first "-->", which may reuse its "<!--"
+      for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
+        ;
+      if (j + 2 >= size)
+        return NULL;
+      i = j + 2;
+      continue;
     }
+    if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
+        !hts_is_html_space(html[i + 5])) {
+      continue;
+    }
+    /* Attribute scan, strictly bounded by size. */
+    for (j = i + 6; j < size && html[j] != '>';) {
+      size_t name, name_len, val = 0, val_len = 0;
+
+      if (hts_is_html_space(html[j]) || html[j] == '/') {
+        j++;
+        continue;
+      }
+      for (name = j; j < size && html[j] != '=' && html[j] != '>' &&
+                     html[j] != '/' && !hts_is_html_space(html[j]);
+           j++)
+        ;
+      name_len = j - name;
+      for (; j < size && hts_is_html_space(html[j]); j++)
+        ;
+      if (j < size && html[j] == '=') {
+        for (j++; j < size && hts_is_html_space(html[j]); j++)
+          ;
+        if (j < size && (html[j] == '"' || html[j] == '\'')) {
+          const char quote = html[j++];
+
+          for (val = j; j < size && html[j] != quote; j++)
+            ;
+          if (j >= size) /* unterminated quote: drop the tag */
+            break;
+          val_len = j++ - val;
+        } else {
+          /* unquoted: ends at whitespace or '>' only (HTML5 prescan); '/'
+             belongs to the value except as the tail of a self-close */
+          for (val = j;
+               j < size && !hts_is_html_space(html[j]) && html[j] != '>'; j++)
+            ;
+          val_len = j - val;
+          if (val_len != 0 && j < size && html[j] == '>' &&
+              html[val + val_len - 1] == '/') {
+            val_len--;
+          }
+        }
+      }
+      /* first occurrence of each attribute wins, as in browsers */
+      if (val_len != 0) {
+        if (name_len == 7 && hts_strncasecmp(&html[name], "charset", 7) == 0) {
+          return hts_span_dup(hts_span_at(&html[val], val_len));
+        } else if (equiv.len == 0 && name_len == 10 &&
+                   hts_strncasecmp(&html[name], "http-equiv", 10) == 0) {
+          equiv = hts_span_at(&html[val], val_len);
+        } else if (content.len == 0 && name_len == 7 &&
+                   hts_strncasecmp(&html[name], "content", 7) == 0) {
+          content = hts_span_at(&html[val], val_len);
+        }
+      }
+    }
+    if (hts_span_eq_ci(equiv, hts_span_of("content-type")) &&
+        content.len != 0) {
+      char *const s = charset_from_content(content);
+
+      if (s != NULL) {
+        return s;
+      }
+    }
+    i = j;
   }
-  return HTS_TRUE;
+  return NULL;
 }
 
 char *hts_getCharsetFromMeta(hts_span page) {
-  hts_tag_page walk = hts_tag_page_of(page);
-  const char *const end = hts_span_end(page);
-  const char *p = page.p;
+  return charset_from_meta(page, HTS_FALSE);
+}
 
-  if (page.len == 0)
-    return NULL;
-  /* the first meta that resolves wins; a cut tag ends the walk */
-  while ((p = (const char *) memchr(p, '<', (size_t) (end - p))) != NULL) {
-    hts_tag tag;
-    char *charset;
-
-    if (!hts_tag_read(&walk, p, &tag)) {
-      p++;
-      continue;
-    }
-    /* an end tag offers no attributes */
-    if (hts_tag_is(&tag, "meta") && (charset = meta_tag_charset(&tag)) != NULL)
-      return charset;
-    p = hts_span_end(tag.all);
-    if (!text_element_skip(&tag, page, &p))
-      return NULL;
-  }
-  return NULL;
+char *hts_getCharsetFromMetaPrescan(hts_span page) {
+  return charset_from_meta(page, HTS_TRUE);
 }
 
 /* UTF-8 helpers */

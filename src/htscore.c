@@ -1483,7 +1483,7 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
-    char *charset = hts_page_declared_charset(r);
+    char *charset = hts_page_declared_charset(r, HTS_FALSE);
 
     /* one too long stays unset */
     if (charset != NULL) {

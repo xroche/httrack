@@ -2275,7 +2275,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
 /* Does the page declare ISO-2022-JP? */
 static hts_boolean page_is_iso2022jp(const htsblk *const r) {
   static const char *const labels[] = {"iso-2022-jp", "csiso2022jp", NULL};
-  char *charset = hts_page_declared_charset(r);
+  char *charset = hts_page_declared_charset(r, HTS_TRUE);
   const hts_span label =
       hts_span_trim(hts_span_of(charset != NULL ? charset : ""),
                     HTS_HTML_SPACES, HTS_HTML_SPACES);

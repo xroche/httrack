@@ -88,10 +88,12 @@ extern HTS_CHECK_RESULT hts_boolean hts_isStringIDNA(hts_span s);
 
 /**
  * Extract the <meta> charset from the HTML in page (HTML5 charset= or legacy
- * http-equiv form), reading tags as a browser does, so a comment hides one.
- * Returns a malloc'ed string, or NULL if none.
+ * http-equiv form). Returns a malloc'ed string, or NULL if none.
  **/
 HTS_OWNED extern char *hts_getCharsetFromMeta(hts_span page);
+
+/* hts_getCharsetFromMeta, skipping <!-- --> comments as a browser does. */
+HTS_OWNED extern char *hts_getCharsetFromMetaPrescan(hts_span page);
 
 /**
  * Is the given string an ASCII string ?
