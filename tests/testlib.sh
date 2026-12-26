@@ -616,7 +616,7 @@ expect_ok() {
 # or the failing input redirection still reports a missing file.
 install_lock_read_pid() { # install_lock_read_pid LOCKFILE
     INSTALL_LOCK_PID=
-    read -r INSTALL_LOCK_PID 2>/dev/null <"$1" || true
+    read -r INSTALL_LOCK_PID 2>/dev/null <"$1" || INSTALL_LOCK_PID=
 }
 
 # Create the lock naming $1 as its owner, or fail because it exists. noclobber

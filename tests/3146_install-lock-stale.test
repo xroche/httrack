@@ -17,7 +17,7 @@ cleanup() {
     test -z "${live}" || kill "${live}" 2>/dev/null
     rm -rf "${work}"
 }
-trap 'set +e; cleanup' EXIT
+cleanup_push cleanup
 
 export INSTALL_LOCK="${work}/lock"
 # Long enough that only a takeover, never the stale report, ends a wait.
