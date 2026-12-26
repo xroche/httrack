@@ -1,0 +1,1454 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A fake in-process browser-login backend for the conformance suite. It speaks
+   HTTP to the test server, keeps a cookie jar and a localStorage marker per
+   profile, runs a child process as its "browser", and emulates the few page
+   scripts the server serves. BLFAKE_MUTANT=<name> plants one defect. */
+#ifdef HAVE_CONFIG_H
+#include "config.h"
+#endif
+
+#ifndef _WIN32
+
+#include <dirent.h>
+#include <errno.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "htssafe.h"
+#include "blhttp.h"
+#include "blfake.h"
+
+typedef struct ck {
+  char *name, *value, *domain, *path;
+  int32_t secure, http_only, host_only, same_site;
+  int64_t expires;
+} ck;
+
+typedef struct profile {
+  int memory; /* MEMORY profile, else a folder */
+  char *key;  /* folder or name */
+  ck *jar;
+  size_t count;
+  char *marker; /* localStorage */
+  int forgetting;
+  struct profile *next;
+} profile;
+
+typedef struct session {
+  hts_browser_login_id id;
+  pthread_t gui;
+  hts_browser_login_request req;
+  char *url, *profile_name;
+  profile *prof;
+  int opened, ending, finished;
+  int32_t result;
+  pid_t child;
+  int nav_pending, redirects, crash_pending;
+  bl_url nav;
+  char *post;
+  char **sites;
+  size_t site_count;
+  char final_url[2200];
+} session;
+
+static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t big_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static struct {
+  hts_browser_login_id id;
+  int32_t mode;
+} queue[256];
+
+static size_t queue_len;
+static hts_browser_login_id next_id = 1;
+static session *live[64];
+static size_t live_count;
+
+/* Results of ended sessions, so run() can read its own after the sweep. */
+static struct {
+  hts_browser_login_id id;
+  int32_t result;
+} ended[64];
+
+static size_t ended_next;
+static int cb_depth, pumping, in_api, in_trace, in_available;
+static pthread_t gui_thread;
+static profile *profiles;
+static char mutant[64];
+
+static struct {
+  int32_t force_absent, width, height;
+  hts_browser_login_trace_fn on_trace;
+  void *trace_ctx;
+  char *accept_language, *user_agent, *automation, *done_prefix;
+} cfg;
+
+static int is_mutant(const char *name) { return strcmp(mutant, name) == 0; }
+
+static char *dupe(const char *s) { return s != NULL ? strdupt(s) : NULL; }
+
+/* Every callback goes through cb_depth, so BUSY sees "inside a callback". */
+static void trace(hts_browser_login_id id, int32_t ev, const char *url,
+                  int32_t status, const char *detail) {
+  if (cfg.on_trace == NULL)
+    return;
+  cb_depth++;
+  in_trace++;
+  cfg.on_trace(cfg.trace_ctx, id, ev, url, status, detail);
+  in_trace--;
+  cb_depth--;
+}
+
+static int64_t now_s(void) { return (int64_t) time(NULL); }
+
+static void ck_free(ck *c) {
+  freet(c->name);
+  freet(c->value);
+  freet(c->domain);
+  freet(c->path);
+}
+
+static void jar_clear(profile *p) {
+  size_t i;
+
+  for (i = 0; i < p->count; i++)
+    ck_free(&p->jar[i]);
+  freet(p->jar);
+  p->count = 0;
+}
+
+static void mkdirs(const char *path) {
+  char buf[1024];
+  size_t i;
+
+  snprintf(buf, sizeof(buf), "%s", path);
+  for (i = 1; buf[i] != '\0'; i++)
+    if (buf[i] == '/') {
+      buf[i] = '\0';
+      mkdir(buf, 0700);
+      buf[i] = '/';
+    }
+  mkdir(buf, 0700);
+}
+
+static void rmtree(const char *path) {
+  DIR *d = opendir(path);
+  struct dirent *e;
+
+  if (d != NULL) {
+    while ((e = readdir(d)) != NULL) {
+      char sub[1024];
+      struct stat st;
+
+      if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0)
+        continue;
+      snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+      if (lstat(sub, &st) == 0 && S_ISDIR(st.st_mode))
+        rmtree(sub);
+      else
+        unlink(sub);
+    }
+    closedir(d);
+  }
+  rmdir(path);
+}
+
+static void save_file(const char *dir, const profile *p) {
+  char path[1100];
+  FILE *f;
+  size_t i;
+
+  mkdirs(dir);
+  snprintf(path, sizeof(path), "%s/blfake-cookies.txt", dir);
+  f = fopen(path, "w");
+  if (f == NULL)
+    return;
+  for (i = 0; i < p->count; i++) {
+    const ck *c = &p->jar[i];
+
+    fprintf(f, "%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%lld\n", c->name, c->value,
+            c->domain, c->path, (int) c->secure, (int) c->http_only,
+            (int) c->host_only, (int) c->same_site, (long long) c->expires);
+  }
+  fclose(f);
+  snprintf(path, sizeof(path), "%s/blfake-storage.txt", dir);
+  if (p->marker == NULL) {
+    unlink(path);
+  } else if ((f = fopen(path, "w")) != NULL) {
+    fprintf(f, "%s\n", p->marker);
+    fclose(f);
+  }
+}
+
+static void save(const profile *p) {
+  if (p->memory) {
+    const char *run = getenv("XDG_RUNTIME_DIR");
+    char dir[1024];
+
+    if (is_mutant("x-memory-cwd"))
+      save_file(p->key, p);
+    if (is_mutant("x-memory-runtime-dir") && run != NULL) {
+      snprintf(dir, sizeof(dir), "%s/blfake-memory", run);
+      save_file(dir, p);
+    }
+    if (is_mutant("memory-writes-disk")) {
+      const char *cache = getenv("XDG_CACHE_HOME");
+      char dir[1024];
+
+      snprintf(dir, sizeof(dir), "%s/blfake-memory",
+               cache != NULL ? cache : "/tmp");
+      save_file(dir, p);
+    }
+    return;
+  }
+  if (is_mutant("keep-not-on-disk"))
+    return;
+  save_file(p->key, p);
+}
+
+static void load(profile *p) {
+  char path[1100], line[4096];
+  FILE *f;
+
+  jar_clear(p);
+  freet(p->marker);
+  snprintf(path, sizeof(path), "%s/blfake-cookies.txt", p->key);
+  if (!is_mutant("x-keep-forgets-cookies") && (f = fopen(path, "r")) != NULL) {
+    while (fgets(line, sizeof(line), f) != NULL) {
+      char *field[9], *save_ptr = NULL, *tok;
+      int n = 0;
+      ck *grown;
+
+      line[strcspn(line, "\n")] = '\0';
+      for (tok = strtok_r(line, "\t", &save_ptr); tok != NULL && n < 9;
+           tok = strtok_r(NULL, "\t", &save_ptr))
+        field[n++] = tok;
+      if (n != 9)
+        continue;
+      grown = realloct(p->jar, (p->count + 1) * sizeof(*grown));
+      if (grown == NULL)
+        break;
+      p->jar = grown;
+      p->jar[p->count].name = strdupt(field[0]);
+      p->jar[p->count].value = strdupt(field[1]);
+      p->jar[p->count].domain = strdupt(field[2]);
+      p->jar[p->count].path = strdupt(field[3]);
+      p->jar[p->count].secure = atoi(field[4]);
+      p->jar[p->count].http_only = atoi(field[5]);
+      p->jar[p->count].host_only = atoi(field[6]);
+      p->jar[p->count].same_site = atoi(field[7]);
+      p->jar[p->count].expires = atoll(field[8]);
+      p->count++;
+    }
+    fclose(f);
+  }
+  snprintf(path, sizeof(path), "%s/blfake-storage.txt", p->key);
+  if (!is_mutant("x-keep-drops-storage") && (f = fopen(path, "r")) != NULL) {
+    if (fgets(line, sizeof(line), f) != NULL) {
+      line[strcspn(line, "\n")] = '\0';
+      p->marker = strdupt(line);
+    }
+    fclose(f);
+  }
+}
+
+static const char *default_key(int memory) {
+  static char buf[1024];
+  const char *home = getenv("HOME");
+
+  if (memory)
+    return "";
+  snprintf(buf, sizeof(buf), "%s/.blfake-profile",
+           home != NULL ? home : "/tmp");
+  return buf;
+}
+
+static profile *find_profile(const char *key, int32_t mode, int create) {
+  int memory = mode == HTS_BL_PROFILE_MEMORY;
+  profile *p;
+
+  if (key == NULL || (memory && is_mutant("x-memory-shared")))
+    key = default_key(memory);
+  for (p = profiles; p != NULL; p = p->next)
+    if (p->memory == memory && strcmp(p->key, key) == 0)
+      return p;
+  if (!create)
+    return NULL;
+  p = calloct(1, sizeof(*p));
+  if (p == NULL)
+    return NULL;
+  p->memory = memory;
+  p->key = strdupt(key);
+  p->next = profiles;
+  profiles = p;
+  return p;
+}
+
+static void drop_profile(profile *p) {
+  profile **pp;
+
+  for (pp = &profiles; *pp != NULL; pp = &(*pp)->next)
+    if (*pp == p) {
+      *pp = p->next;
+      break;
+    }
+  jar_clear(p);
+  freet(p->marker);
+  freet(p->key);
+  freet(p);
+}
+
+static int domain_match(const ck *c, const char *host) {
+  size_t hl = strlen(host), dl = strlen(c->domain);
+
+  if (strcmp(host, c->domain) == 0 || is_mutant("x-cookie-any-host"))
+    return 1;
+  return !c->host_only && hl > dl && host[hl - dl - 1] == '.' &&
+         strcmp(host + hl - dl, c->domain) == 0;
+}
+
+static int alive(const ck *c) { return c->expires < 0 || c->expires > now_s(); }
+
+static void cookie_header(const profile *p, const bl_url *u, char *out,
+                          size_t size) {
+  size_t i, len = 0;
+
+  out[0] = '\0';
+  for (i = 0; i < p->count; i++) {
+    const ck *c = &p->jar[i];
+    int n;
+
+    if (!alive(c) || !domain_match(c, u->host) ||
+        strncmp(u->path, c->path, strlen(c->path)) != 0 ||
+        (c->secure && strcmp(u->scheme, "https") != 0))
+      continue;
+    n = snprintf(out + len, size - len, "%s%s=%s", len == 0 ? "Cookie: " : "; ",
+                 c->name, c->value);
+    if (n < 0 || (size_t) n >= size - len - 3) {
+      out[len] = '\0';
+      break;
+    }
+    len += (size_t) n;
+  }
+  if (len > 0)
+    snprintf(out + len, size - len, "\r\n");
+}
+
+static void set_cookie(session *s, profile *p, const bl_url *u,
+                       const char *line) {
+  char buf[4096], *save_ptr = NULL, *tok, *eq;
+  ck c;
+  size_t i;
+  int deleting = 0;
+
+  memset(&c, 0, sizeof(c));
+  c.expires = -1;
+  c.same_site = HTS_BL_SAMESITE_UNKNOWN;
+  c.host_only = 1;
+  snprintf(buf, sizeof(buf), "%s", line);
+  tok = strtok_r(buf, ";", &save_ptr);
+  if (tok == NULL || (eq = strchr(tok, '=')) == NULL)
+    return;
+  *eq = '\0';
+  c.name = dupe(tok);
+  c.value = dupe(eq + 1);
+  c.domain = dupe(u->host);
+  c.path = dupe("/");
+  while ((tok = strtok_r(NULL, ";", &save_ptr)) != NULL) {
+    char *val;
+
+    while (*tok == ' ')
+      tok++;
+    val = strchr(tok, '=');
+    if (val != NULL)
+      *val++ = '\0';
+    if (strcasecmp(tok, "Domain") == 0 && val != NULL) {
+      if (*val == '.')
+        val++;
+      freet(c.domain);
+      c.domain = dupe(val);
+      c.host_only = 0;
+    } else if (strcasecmp(tok, "Path") == 0 && val != NULL) {
+      freet(c.path);
+      c.path = dupe(val);
+    } else if (strcasecmp(tok, "Max-Age") == 0 && val != NULL) {
+      long age = atol(val);
+
+      if (age <= 0)
+        deleting = 1;
+      c.expires = now_s() + age;
+    } else if (strcasecmp(tok, "Secure") == 0) {
+      c.secure = 1;
+    } else if (strcasecmp(tok, "HttpOnly") == 0) {
+      c.http_only = 1;
+    } else if (strcasecmp(tok, "SameSite") == 0 && val != NULL) {
+      c.same_site = strcasecmp(val, "Strict") == 0 ? HTS_BL_SAMESITE_STRICT
+                    : strcasecmp(val, "Lax") == 0  ? HTS_BL_SAMESITE_LAX
+                    : strcasecmp(val, "None") == 0 ? HTS_BL_SAMESITE_NONE
+                                                   : HTS_BL_SAMESITE_UNKNOWN;
+    }
+  }
+  if (c.name == NULL || c.value == NULL || c.domain == NULL || c.path == NULL ||
+      (deleting && is_mutant("ignores-deletion"))) {
+    ck_free(&c);
+    return;
+  }
+  for (i = 0; i < p->count; i++) {
+    ck *old = &p->jar[i];
+
+    if (strcmp(old->name, c.name) == 0 && strcmp(old->domain, c.domain) == 0 &&
+        strcmp(old->path, c.path) == 0) {
+      if (!deleting && is_mutant("x-stale-jar")) {
+        ck_free(&c);
+        return;
+      }
+      ck_free(old);
+      p->jar[i] = p->jar[--p->count];
+      break;
+    }
+  }
+  if (!deleting) {
+    ck *grown = realloct(p->jar, (p->count + 1) * sizeof(*grown));
+
+    if (grown == NULL) {
+      ck_free(&c);
+      return;
+    }
+    p->jar = grown;
+    p->jar[p->count++] = c;
+    trace(s->id, HTS_BL_EV_COOKIE, NULL, 0, c.name);
+  } else {
+    ck_free(&c);
+  }
+  save(p);
+}
+
+static void to_api(const ck *c, hts_browser_login_cookie *out, char *dom,
+                   size_t dom_size) {
+  memset(out, 0, sizeof(*out));
+  out->size = sizeof(*out);
+  out->secure = c->secure;
+  out->expires = c->expires;
+  if (c->expires >= 0 && is_mutant("expires-ms"))
+    out->expires = c->expires * 1000;
+  out->name = c->name;
+  out->value = c->value;
+  snprintf(dom, dom_size, "%s%s", c->host_only ? "" : ".", c->domain);
+  out->domain = dom;
+  out->path = c->path;
+  out->http_only = c->http_only;
+  out->host_only = is_mutant("host-only-zero") ? 0 : c->host_only;
+  out->same_site =
+      is_mutant("samesite-unknown") ? HTS_BL_SAMESITE_UNKNOWN : c->same_site;
+  if (is_mutant("x-hostonly-others") && strcmp(c->name, "sid") != 0)
+    out->host_only = 0;
+  if (is_mutant("x-expires-session-zero") && c->expires < 0 &&
+      strcmp(c->name, "sid") != 0)
+    out->expires = 0;
+  if (is_mutant("x-expires-hour") && c->expires >= 0)
+    out->expires = c->expires + 3600;
+  if (is_mutant("x-samesite-swap") && c->same_site == HTS_BL_SAMESITE_STRICT)
+    out->same_site = HTS_BL_SAMESITE_LAX;
+  if (is_mutant("x-samesite-strict"))
+    out->same_site = HTS_BL_SAMESITE_STRICT;
+  if (is_mutant("x-domain-others") && strcmp(c->name, "persist") == 0)
+    out->domain = "evil.example";
+  if (is_mutant("x-flags-flip") && strcmp(c->name, "persist") == 0) {
+    out->http_only = !c->http_only;
+    out->secure = !c->secure;
+  }
+  if (is_mutant("x-cookie-value") && strcmp(c->name, "strict") == 0)
+    out->value = "tampered";
+  if (is_mutant("x-cookie-size"))
+    out->size = (uint32_t) HTS_BL_COOKIE_SIZE_1 - 4;
+  if (is_mutant("x-cookie-path") && strcmp(c->name, "jsvisible") == 0)
+    out->path = "/elsewhere";
+}
+
+/* WEBVIEW2_BROWSER_EXECUTABLE_FOLDER names a folder holding the runtime, and
+   QTWEBENGINEPROCESS_PATH the helper program itself. */
+static int runtime_absent(void) {
+  const char *folder = getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER");
+  const char *exe = getenv("QTWEBENGINEPROCESS_PATH");
+  char path[1100];
+  struct stat st;
+
+  if (cfg.force_absent && !is_mutant("x-force-absent-ignored"))
+    return 1;
+  if (is_mutant("x-absent-available-ok") && in_available)
+    return 0;
+  if (is_mutant("runtime-env-ignored"))
+    return 0;
+  if (is_mutant("x-runtime-dir-exists-only"))
+    return folder != NULL && stat(folder, &st) != 0;
+  if (folder != NULL) {
+    snprintf(path, sizeof(path), "%s/blfake-runtime", folder);
+    if (access(path, R_OK) != 0)
+      return 1;
+  }
+  return exe != NULL && access(exe, R_OK) != 0;
+}
+
+static session *find_session(hts_browser_login_id id) {
+  size_t i;
+
+  for (i = 0; i < live_count; i++)
+    if (live[i]->id == id && !live[i]->finished)
+      return live[i];
+  return NULL;
+}
+
+static void session_free(session *s) {
+  size_t i;
+
+  for (i = 0; i < s->site_count; i++)
+    freet(s->sites[i]);
+  freet(s->sites);
+  freet(s->url);
+  freet(s->profile_name);
+  freet(s->post);
+  freet(s);
+}
+
+static void deliver_cookies(session *s, const ck *copy, size_t n) {
+  size_t i;
+
+  for (i = 0; i < n && s->req.on_cookie != NULL; i++) {
+    hts_browser_login_cookie c;
+    char dom[300];
+    int32_t more;
+    int k, times = is_mutant("x-cookie-flood") ? 80 : 1;
+
+    to_api(&copy[i], &c, dom, sizeof(dom));
+    cb_depth++;
+    for (k = 0, more = 1; k < times && more; k++)
+      more = s->req.on_cookie(s->req.ctx, &c);
+    cb_depth--;
+    if (!more && !is_mutant("x-cookie-budget-ignored"))
+      break;
+  }
+}
+
+static void end_session(session *s, int32_t result) {
+  ck *copy = NULL;
+  size_t n = 0, i;
+  int harvest = result == HTS_BL_RESULT_DONE_BUTTON ||
+                result == HTS_BL_RESULT_DONE_WINDOW ||
+                result == HTS_BL_RESULT_DONE_HOST;
+  char size[32];
+  const char *ua = cfg.user_agent != NULL ? cfg.user_agent : "blfake/1";
+
+  if (s->ending)
+    return;
+  if (is_mutant("x-result-none") && result == HTS_BL_RESULT_DISCARDED)
+    result = HTS_BL_RESULT_NONE;
+  if (is_mutant("x-host-close-no-harvest") && result == HTS_BL_RESULT_DONE_HOST)
+    harvest = 0;
+  s->ending = 1;
+  s->result = result;
+  ended[ended_next % 64].id = s->id;
+  ended[ended_next++ % 64].result = result;
+  if ((result == HTS_BL_RESULT_DISCARDED &&
+       is_mutant("discard-delivers-cookies")) ||
+      (result == HTS_BL_RESULT_BROWSER_GONE &&
+       is_mutant("gone-delivers-cookies")))
+    harvest = 1;
+  if (s->child > 0) {
+    kill(s->child, SIGKILL);
+    waitpid(s->child, NULL, 0);
+    s->child = 0;
+  }
+  /* Collect first, so nothing a callback does reaches this harvest. */
+  if (harvest) {
+    copy = calloct(s->prof->count + 1, sizeof(*copy));
+    for (i = 0; copy != NULL && i < s->prof->count; i++)
+      if (alive(&s->prof->jar[i]) &&
+          !(is_mutant("x-partial-harvest") &&
+            result != HTS_BL_RESULT_DONE_BUTTON &&
+            strcmp(s->prof->jar[i].name, "sid") != 0)) {
+        copy[n] = s->prof->jar[i];
+        copy[n].name = dupe(copy[n].name);
+        copy[n].value = dupe(copy[n].value);
+        copy[n].domain = dupe(copy[n].domain);
+        copy[n].path = dupe(copy[n].path);
+        n++;
+      }
+  }
+  if (!is_mutant("x-no-close-trace-gone") ||
+      result != HTS_BL_RESULT_BROWSER_GONE)
+    trace(s->id, HTS_BL_EV_CLOSE, s->final_url, result, NULL);
+  if (is_mutant("end-order"))
+    deliver_cookies(s, copy, n);
+  for (i = 0; i < s->site_count && s->req.on_page != NULL; i++) {
+    size_t k = is_mutant("x-page-reversed") ? s->site_count - 1 - i : i;
+    int32_t more;
+
+    cb_depth++;
+    more = s->req.on_page(s->req.ctx, s->sites[k]);
+    if (is_mutant("x-page-twice"))
+      s->req.on_page(s->req.ctx, s->sites[k]);
+    cb_depth--;
+    if (!more && !is_mutant("x-page-budget-ignored"))
+      break;
+  }
+  if (s->req.on_info != NULL &&
+      !(is_mutant("x-info-only-done") && result != HTS_BL_RESULT_DONE_BUTTON)) {
+    int32_t w = cfg.width > 0      ? cfg.width
+                : s->req.width > 0 ? s->req.width
+                                   : 1024;
+    int32_t h = cfg.height > 0      ? cfg.height
+                : s->req.height > 0 ? s->req.height
+                                    : 768;
+
+    if (is_mutant("x-winsize-ignored")) {
+      w = 1024;
+      h = 768;
+    }
+    snprintf(size, sizeof(size), "%dx%d", (int) w, (int) h);
+    cb_depth++;
+    s->req.on_info(s->req.ctx, "user-agent",
+                   is_mutant("x-info-ua") ? "blfake/1" : ua);
+    s->req.on_info(s->req.ctx, "final-url",
+                   is_mutant("x-final-url-first")   ? s->req.url
+                   : is_mutant("x-final-url-empty") ? ""
+                                                    : s->final_url);
+    s->req.on_info(s->req.ctx, "window-size", size);
+    cb_depth--;
+  }
+  if (!is_mutant("end-order"))
+    deliver_cookies(s, copy, n);
+  for (i = 0; i < n; i++)
+    ck_free(&copy[i]);
+  freet(copy);
+  s->finished = 1;
+  cb_depth++;
+  if (s->req.on_finished != NULL)
+    s->req.on_finished(s->req.ctx, s->id, result);
+  if (is_mutant("double-finish") || (is_mutant("x-double-finish-discard") &&
+                                     result == HTS_BL_RESULT_DISCARDED))
+    s->req.on_finished(s->req.ctx, s->id, result);
+  if (is_mutant("x-info-after-finish") && s->req.on_info != NULL)
+    s->req.on_info(s->req.ctx, "user-agent", ua);
+  cb_depth--;
+}
+
+static void *gone_thread(void *arg) {
+  end_session(arg, HTS_BL_RESULT_BROWSER_GONE);
+  return NULL;
+}
+
+static void add_site(session *s, const bl_url *u) {
+  char site[400];
+  size_t i;
+  char **grown;
+
+  if ((is_mutant("page-first-only") && s->site_count > 0) ||
+      is_mutant("x-no-pages"))
+    return;
+  bl_url_site(u, site, sizeof(site));
+  if (is_mutant("x-page-extra") && s->site_count == 0 &&
+      (grown = realloct(s->sites, sizeof(*grown))) != NULL) {
+    s->sites = grown;
+    s->sites[s->site_count++] = strdupt("http://never-answered.invalid:80");
+  }
+  for (i = 0; i < s->site_count; i++)
+    if (strcmp(s->sites[i], site) == 0)
+      return;
+  grown = realloct(s->sites, (s->site_count + 1) * sizeof(*grown));
+  if (grown == NULL)
+    return;
+  s->sites = grown;
+  s->sites[s->site_count++] = strdupt(site);
+}
+
+/* Copies the value="..." of the input named NAME in BODY. */
+static void form_field(const char *body, const char *name, char *out,
+                       size_t size) {
+  char needle[128];
+  const char *p, *v, *e;
+
+  out[0] = '\0';
+  snprintf(needle, sizeof(needle), "name=\"%s\" value=\"", name);
+  p = strstr(body, needle);
+  if (p == NULL)
+    return;
+  v = p + strlen(needle);
+  e = strchr(v, '"');
+  if (e == NULL || (size_t) (e - v) >= size)
+    return;
+  memcpy(out, v, (size_t) (e - v));
+  out[e - v] = '\0';
+}
+
+/* The value the automation script types into element ID. */
+static void script_value(const char *id, char *out, size_t size) {
+  char needle[128];
+  const char *p, *e;
+
+  out[0] = '\0';
+  if (cfg.automation == NULL)
+    return;
+  snprintf(needle, sizeof(needle), "getElementById(\"%s\").value = \"", id);
+  p = strstr(cfg.automation, needle);
+  if (p == NULL)
+    return;
+  p += strlen(needle);
+  e = strchr(p, '"');
+  if (e != NULL && (size_t) (e - p) < size) {
+    memcpy(out, p, (size_t) (e - p));
+    out[e - p] = '\0';
+  }
+}
+
+/* Appends the User-Agent and Accept-Language lines a browser sends. */
+static void browser_headers(char *extra, size_t size) {
+  size_t len = strlen(extra);
+  const char *ua = cfg.user_agent != NULL && !is_mutant("x-ua-ignored")
+                       ? cfg.user_agent
+                       : "blfake/1";
+
+  snprintf(extra + len, size - len, "User-Agent: %s\r\n", ua);
+  len = strlen(extra);
+  if (cfg.accept_language != NULL && !is_mutant("x-lang-ignored"))
+    snprintf(extra + len, size - len, "Accept-Language: %s\r\n",
+             cfg.accept_language);
+}
+
+/* The server's storage page: sets then reads localStorage, then reports. */
+static void storage_page(session *s, const bl_url *u, const char *body) {
+  const char *m = strstr(body, "var marker = ");
+  char marker[64] = "", report[512], cookies[4096];
+  bl_url r;
+  bl_resp resp;
+
+  if (m == NULL)
+    return;
+  m += strlen("var marker = ");
+  if (*m == '"' && sscanf(m + 1, "%63[0-9a-f]", marker) == 1) {
+    freet(s->prof->marker);
+    s->prof->marker = strdupt(marker);
+    save(s->prof);
+  }
+  snprintf(report, sizeof(report), "/storage/report?status=%s&local=%s&idb=%s",
+           s->prof->marker != NULL ? "PRESENT" : "EMPTY",
+           s->prof->marker != NULL ? s->prof->marker : "",
+           s->prof->marker != NULL ? s->prof->marker : "");
+  if (!bl_url_resolve(u, report, &r))
+    return;
+  cookie_header(s->prof, &r, cookies, sizeof(cookies) - 512);
+  browser_headers(cookies, sizeof(cookies));
+  if (bl_http("GET", &r, cookies, NULL, &resp))
+    bl_resp_free(&resp);
+}
+
+static void nav_step(session *s) {
+  char url_text[2200], extra[8192], value[4096], loc[2048];
+  bl_url u = s->nav;
+  bl_resp resp;
+  char *post = s->post;
+  int ok, i;
+
+  s->post = NULL;
+  bl_url_format(&u, url_text, sizeof(url_text));
+  trace(s->id, HTS_BL_EV_NAV_START, url_text, 0, NULL);
+  cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
+  browser_headers(extra, sizeof(extra));
+  ok = bl_http(post != NULL ? "POST" : "GET", &u, extra, post, &resp);
+  freet(post);
+  snprintf(s->final_url, sizeof(s->final_url), "%s", url_text);
+  if (!ok) {
+    trace(s->id, HTS_BL_EV_NAV_DONE, url_text, -1, NULL);
+    s->nav_pending = 0;
+    return;
+  }
+  add_site(s, &u);
+  for (i = 0; bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
+       i++)
+    set_cookie(s, s->prof, &u, value);
+  trace(s->id, HTS_BL_EV_NAV_DONE, url_text, resp.status, NULL);
+  if (resp.status >= 300 && resp.status < 400 &&
+      bl_header(resp.headers, "Location", 0, loc, sizeof(loc)) &&
+      s->redirects++ < 20 && bl_url_resolve(&u, loc, &s->nav)) {
+    bl_resp_free(&resp);
+    return;
+  }
+  s->nav_pending = 0;
+  s->redirects = 0;
+  if (strncmp(u.path, "/storage", 8) == 0 &&
+      strncmp(u.path, "/storage/", 9) != 0)
+    storage_page(s, &u, resp.body);
+  if (cfg.done_prefix != NULL &&
+      strncmp(url_text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0) {
+    bl_resp_free(&resp);
+    end_session(s, is_mutant("done-as-host") ? HTS_BL_RESULT_DONE_HOST
+                                             : HTS_BL_RESULT_DONE_BUTTON);
+    return;
+  }
+  if (strstr(resp.body, "window.close()") != NULL) {
+    bl_resp_free(&resp);
+    end_session(s, is_mutant("window-as-done") ? HTS_BL_RESULT_DONE_BUTTON
+                                               : HTS_BL_RESULT_DONE_WINDOW);
+    return;
+  }
+  if (cfg.automation != NULL && strncmp(u.path, "/login", 6) == 0 &&
+      strstr(resp.body, "<form id=\"login\"") != NULL &&
+      strstr(resp.body, "LOGIN-FAILED") == NULL) {
+    char next[512], scenario[256], user[64], pass[64];
+    size_t len;
+
+    form_field(resp.body, "next", next, sizeof(next));
+    form_field(resp.body, "scenario", scenario, sizeof(scenario));
+    script_value("user", user, sizeof(user));
+    script_value("pass", pass, sizeof(pass));
+    len = strlen(next) + strlen(scenario) + strlen(user) + strlen(pass) + 64;
+    s->post = malloct(len);
+    if (s->post != NULL && bl_url_resolve(&u, "/login", &s->nav)) {
+      /* The fields hold no character a form would escape. */
+      snprintf(s->post, len, "next=%s&scenario=%s&user=%s&pass=%s", next,
+               scenario, user, pass);
+      s->nav_pending = 1;
+    }
+  }
+  bl_resp_free(&resp);
+}
+
+static void deliver_open(session *s) {
+  s->opened = 1;
+  trace(s->id, HTS_BL_EV_OPEN, s->url, 0, NULL);
+  if (is_mutant("x-info-before-open") && s->req.on_info != NULL) {
+    cb_depth++;
+    s->req.on_info(s->req.ctx, "tls-error", "early");
+    cb_depth--;
+  }
+  if (s->req.on_open != NULL) {
+    cb_depth++;
+    s->req.on_open(s->req.ctx, s->id);
+    cb_depth--;
+  }
+}
+
+static void sweep(void) {
+  size_t i = 0;
+
+  while (i < live_count)
+    if (live[i]->finished) {
+      session_free(live[i]);
+      live[i] = live[--live_count];
+    } else {
+      i++;
+    }
+}
+
+static void enqueue(hts_browser_login_id id, int32_t mode) {
+  pthread_mutex_lock(&q_lock);
+  if (queue_len < sizeof(queue) / sizeof(queue[0])) {
+    queue[queue_len].id = id;
+    queue[queue_len++].mode = mode;
+  }
+  pthread_mutex_unlock(&q_lock);
+}
+
+/* One turn of the "host loop". */
+static void pump_once(void) {
+  size_t i, n, pending;
+  int busy = 0;
+
+  pthread_mutex_lock(&big_lock);
+  pthread_mutex_lock(&q_lock);
+  pending = queue_len;
+  pthread_mutex_unlock(&q_lock);
+  while (pending-- > 0) {
+    hts_browser_login_id id;
+    int32_t mode;
+    session *s;
+
+    pthread_mutex_lock(&q_lock);
+    id = queue[0].id;
+    mode = queue[0].mode;
+    memmove(queue, queue + 1, --queue_len * sizeof(queue[0]));
+    pthread_mutex_unlock(&q_lock);
+    s = find_session(id);
+    if (s == NULL || s->ending)
+      continue;
+    if (!s->opened) {
+      /* A close waits for on_open, the session's first callback. */
+      deliver_open(s);
+      enqueue(id, mode);
+    } else {
+      int harvest = mode == HTS_BL_CLOSE_HARVEST;
+
+      if (is_mutant("x-harvest-as-discard"))
+        harvest = 0;
+      else if (is_mutant("x-discard-as-host"))
+        harvest = 1;
+      end_session(s,
+                  harvest ? HTS_BL_RESULT_DONE_HOST : HTS_BL_RESULT_DISCARDED);
+    }
+    busy = 1;
+  }
+  n = live_count;
+  for (i = 0; i < n && i < live_count; i++) {
+    session *s = live[i];
+
+    if (s->finished || s->ending)
+      continue;
+    if (!s->opened) {
+      if (pumping == 0 && is_mutant("x-open-needs-run"))
+        continue;
+      deliver_open(s);
+      busy = 1;
+    } else if (s->child > 0 && waitpid(s->child, NULL, WNOHANG) == s->child) {
+      s->child = 0;
+      if (is_mutant("x-gone-thread")) {
+        pthread_t t;
+
+        if (pthread_create(&t, NULL, gone_thread, s) == 0)
+          pthread_join(t, NULL);
+      } else {
+        end_session(s, is_mutant("x-gone-as-discard")
+                           ? HTS_BL_RESULT_DISCARDED
+                           : HTS_BL_RESULT_BROWSER_GONE);
+      }
+      busy = 1;
+    } else if (s->crash_pending) {
+      s->crash_pending = 0;
+      s->nav_pending = 0;
+      if (is_mutant("x-crash-ends")) {
+        end_session(s, HTS_BL_RESULT_BROWSER_GONE);
+        continue;
+      }
+      if (!is_mutant("x-crash-no-trace"))
+        trace(s->id, HTS_BL_EV_RENDERER_CRASH, NULL, 0, NULL);
+      if (s->req.on_info != NULL && !is_mutant("x-crash-no-info")) {
+        cb_depth++;
+        s->req.on_info(s->req.ctx, "renderer-crash", "");
+        cb_depth--;
+      }
+      busy = 1;
+    } else if (s->nav_pending) {
+      nav_step(s);
+      busy = 1;
+    }
+  }
+  sweep();
+  pthread_mutex_unlock(&big_lock);
+  if (!busy)
+    usleep(2000);
+}
+
+static int32_t HTS_BL_CALL fake_available(char *version, size_t size) {
+  int absent;
+
+  in_available++;
+  absent = runtime_absent();
+  in_available--;
+  if (version != NULL && size < 11 && is_mutant("x-available-cut-refused"))
+    return 0;
+  if (absent || (cb_depth > 0 && is_mutant("x-available-in-callback-0")))
+    return 0;
+  if (version != NULL && is_mutant("x-version-overflow"))
+    memcpy(version, "blfake 1.0", 11);
+  else if (version != NULL && size > 0)
+    snprintf(version, size, "blfake 1.0");
+  return 1;
+}
+
+static void fresh_wipe(profile *p) {
+  char *keep_marker = is_mutant("fresh-keeps-storage") ? dupe(p->marker) : NULL;
+
+  if (is_mutant("fresh-keeps-cookies")) {
+    load(p);
+    freet(p->marker);
+  } else if (is_mutant("x-fresh-keeps-persist")) {
+    size_t i = 0;
+
+    load(p);
+    while (i < p->count)
+      if (strcmp(p->jar[i].name, "persist") != 0) {
+        ck_free(&p->jar[i]);
+        p->jar[i] = p->jar[--p->count];
+      } else {
+        i++;
+      }
+    freet(p->marker);
+  } else {
+    jar_clear(p);
+    freet(p->marker);
+    rmtree(p->key);
+  }
+  p->marker = keep_marker;
+  save(p);
+}
+
+static hts_browser_login_id open_session(const hts_browser_login_request *req,
+                                         int32_t *result) {
+  int32_t dummy;
+  session *s;
+  profile *p;
+
+  int lax = result == NULL && is_mutant("x-null-result-ok");
+  int32_t mode = req != NULL && req->profile_mode > HTS_BL_PROFILE_MEMORY &&
+                         is_mutant("x-mode7-ok")
+                     ? HTS_BL_PROFILE_MEMORY
+                 : req != NULL ? req->profile_mode
+                               : 0;
+
+  if (result == NULL)
+    result = &dummy;
+  *result = HTS_BL_RESULT_NONE;
+  if (req == NULL ||
+      (req->size < HTS_BL_REQUEST_SIZE_1 &&
+       !is_mutant("bad-request-accepts-small") && !lax) ||
+      (req->size != sizeof(*req) && is_mutant("x-request-size-exact")) ||
+      (req->on_finished == NULL && !is_mutant("x-null-finished-ok")) ||
+      mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY) {
+    *result = HTS_BL_RESULT_BAD_REQUEST;
+    if (req != NULL && req->on_finished != NULL &&
+        is_mutant("x-failed-open-finishes"))
+      req->on_finished(req->ctx, 0, *result);
+    return 0;
+  }
+  if ((in_trace > 0 && in_api > 0 && !is_mutant("x-trace-open-ok")) ||
+      (cb_depth > 0 && is_mutant("x-open-in-callback-refused"))) {
+    *result = HTS_BL_RESULT_BUSY;
+    return 0;
+  }
+  if (req->url == NULL && is_mutant("x-blank-refused")) {
+    *result = HTS_BL_RESULT_NO_WINDOW;
+    return 0;
+  }
+  if (runtime_absent()) {
+    *result = is_mutant("x-absent-nobrowser") ? HTS_BL_RESULT_NO_BROWSER
+                                              : HTS_BL_RESULT_NO_RUNTIME;
+    if (is_mutant("x-failed-open-finishes"))
+      req->on_finished(req->ctx, 0, *result);
+    return 0;
+  }
+  p = find_profile(req->profile, mode, 0);
+  if (p != NULL && p->forgetting && !is_mutant("x-open-during-forget")) {
+    *result = HTS_BL_RESULT_BUSY;
+    return 0;
+  }
+  if (live_count >= sizeof(live) / sizeof(live[0]) ||
+      (s = calloct(1, sizeof(*s))) == NULL) {
+    *result = HTS_BL_RESULT_NO_WINDOW;
+    return 0;
+  }
+  in_api++;
+  if (p == NULL) {
+    p = find_profile(req->profile, mode, 1);
+    if (p != NULL)
+      trace(0, HTS_BL_EV_PROFILE_CREATED, NULL, 0, p->key);
+  }
+  if (p != NULL && !p->memory) {
+    if (mode == HTS_BL_PROFILE_FRESH)
+      fresh_wipe(p);
+    else if (!is_mutant("keep-not-on-disk"))
+      load(p);
+  }
+  in_api--;
+  if (p == NULL) {
+    freet(s);
+    *result = HTS_BL_RESULT_NO_WINDOW;
+    return 0;
+  }
+  s->prof = p;
+  s->req = *req;
+  s->req.size = sizeof(s->req);
+  s->req.profile_mode = mode;
+  s->url = dupe(req->url);
+  s->profile_name = dupe(req->profile);
+  s->req.url = s->url;
+  s->req.profile = s->profile_name;
+  s->req.texts = NULL;
+  s->req.text_count = 0;
+  s->gui = pthread_self();
+  gui_thread = s->gui;
+  s->id = next_id++;
+  if (is_mutant("x-ids-reused"))
+    for (s->id = 1; find_session(s->id) != NULL; s->id++)
+      continue;
+  if (req->url != NULL && bl_url_parse(req->url, &s->nav))
+    s->nav_pending = 1;
+  snprintf(s->final_url, sizeof(s->final_url), "%s",
+           req->url != NULL ? req->url : "about:blank");
+  s->child = is_mutant("x-no-child") ? 0 : fork();
+  if (s->child == 0 && !is_mutant("x-no-child")) {
+    for (;;)
+      pause();
+  }
+  if (s->child < 0) {
+    session_free(s);
+    *result = HTS_BL_RESULT_NO_BROWSER;
+    return 0;
+  }
+  live[live_count++] = s;
+  if (is_mutant("open-inline-callback"))
+    deliver_open(s);
+  return s->id;
+}
+
+static hts_browser_login_id HTS_BL_CALL
+fake_open(const hts_browser_login_request *req, int32_t *result) {
+  return open_session(req, result);
+}
+
+static int pumping_busy(void) { return cb_depth > 0 || pumping > 0; }
+
+static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
+  int32_t result;
+  hts_browser_login_id id;
+  session *s;
+
+  if (pumping_busy() && !is_mutant("x-run-not-busy"))
+    return HTS_BL_RESULT_BUSY;
+  id = open_session(req, &result);
+  if (id == 0)
+    return result;
+  pumping++;
+  s = find_session(id);
+  if (s != NULL && !s->opened)
+    deliver_open(s);
+  for (;;) {
+    size_t i;
+    int found = 0;
+
+    pthread_mutex_lock(&big_lock);
+    for (i = 0; i < live_count; i++)
+      if (live[i]->id == id && !live[i]->finished)
+        found = 1;
+    for (i = 0; i < 64 && !found; i++)
+      if (ended[i].id == id)
+        result = ended[i].result;
+    pthread_mutex_unlock(&big_lock);
+    if (found != 1)
+      break;
+    pump_once();
+  }
+  pumping--;
+  if (is_mutant("x-run-result") && result == HTS_BL_RESULT_DONE_BUTTON)
+    result = HTS_BL_RESULT_DONE_HOST;
+  return result;
+}
+
+static void HTS_BL_CALL fake_close(hts_browser_login_id id, int32_t mode) {
+  if (is_mutant("close-sync") && !pthread_equal(gui_thread, pthread_self())) {
+    session *s;
+
+    pthread_mutex_lock(&big_lock);
+    s = find_session(id);
+    if (s != NULL && s->opened && !s->ending &&
+        !pthread_equal(s->gui, pthread_self()))
+      end_session(s, mode == HTS_BL_CLOSE_HARVEST ? HTS_BL_RESULT_DONE_HOST
+                                                  : HTS_BL_RESULT_DISCARDED);
+    pthread_mutex_unlock(&big_lock);
+  }
+  if (is_mutant("x-close-inline") &&
+      pthread_equal(gui_thread, pthread_self())) {
+    session *s = find_session(id);
+
+    if (s != NULL && s->opened && !s->ending) {
+      end_session(s, mode == HTS_BL_CLOSE_HARVEST ? HTS_BL_RESULT_DONE_HOST
+                                                  : HTS_BL_RESULT_DISCARDED);
+      return;
+    }
+  }
+  enqueue(id, mode);
+  if (is_mutant("x-close-blocks") && !pthread_equal(gui_thread, pthread_self()))
+    for (;;) {
+      int live_still;
+
+      pthread_mutex_lock(&big_lock);
+      live_still = find_session(id) != NULL;
+      pthread_mutex_unlock(&big_lock);
+      if (!live_still)
+        break;
+      usleep(1000);
+    }
+}
+
+static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
+                                        hts_browser_login_cookie_fn on_cookie,
+                                        void *ctx) {
+  profile *p;
+  size_t i;
+
+  if (pumping_busy() && !is_mutant("no-busy"))
+    return HTS_BL_RESULT_BUSY;
+  if (on_cookie == NULL && is_mutant("x-cookies-null-cb"))
+    return HTS_BL_RESULT_OK;
+  if (mode > HTS_BL_PROFILE_MEMORY && is_mutant("x-cookies-mode7"))
+    return HTS_BL_RESULT_OK;
+  if (on_cookie == NULL || mode < HTS_BL_PROFILE_KEEP ||
+      mode > HTS_BL_PROFILE_MEMORY)
+    return HTS_BL_RESULT_BAD_REQUEST;
+  if (runtime_absent() && !is_mutant("x-cookies-no-runtime"))
+    return HTS_BL_RESULT_NO_RUNTIME;
+  if (mode == HTS_BL_PROFILE_MEMORY && is_mutant("x-cookies-nobrowser"))
+    return HTS_BL_RESULT_NO_BROWSER;
+  p = find_profile(prof, mode, 0);
+  if (p == NULL && mode != HTS_BL_PROFILE_MEMORY) {
+    p = find_profile(prof, mode, 1);
+    if (p != NULL && !is_mutant("keep-not-on-disk"))
+      load(p);
+  }
+  if (p == NULL || (is_mutant("x-cookies-keep-empty") && !p->memory))
+    return HTS_BL_RESULT_OK;
+  for (i = 0; i < p->count; i++) {
+    hts_browser_login_cookie c;
+    char dom[300];
+
+    if (!alive(&p->jar[i]) ||
+        (is_mutant("x-cookies-only-sid") && strcmp(p->jar[i].name, "sid") != 0))
+      continue;
+    to_api(&p->jar[i], &c, dom, sizeof(dom));
+    if (!on_cookie(ctx, &c) && !is_mutant("x-cookies-budget-ignored"))
+      break;
+  }
+  return HTS_BL_RESULT_OK;
+}
+
+static int32_t HTS_BL_CALL fake_forget(const char *prof, int32_t mode,
+                                       uint32_t wait_ms) {
+  profile *p;
+  size_t i;
+
+  int32_t ok = is_mutant("x-forget-bad-result") ? HTS_BL_RESULT_NO_SESSION
+                                                : HTS_BL_RESULT_OK;
+
+  (void) wait_ms;
+  if (pumping_busy() && !is_mutant("x-forget-not-busy"))
+    return HTS_BL_RESULT_BUSY;
+  if (mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY)
+    return is_mutant("x-forget-mode7") ? HTS_BL_RESULT_OK
+                                       : HTS_BL_RESULT_BAD_REQUEST;
+  if ((is_mutant("x-forget-keep-noop") && mode != HTS_BL_PROFILE_MEMORY) ||
+      (is_mutant("x-forget-memory-noop") && mode == HTS_BL_PROFILE_MEMORY))
+    return ok;
+  p = find_profile(prof, mode, 0);
+  if (p == NULL) {
+    if (mode != HTS_BL_PROFILE_MEMORY && prof != NULL &&
+        !is_mutant("x-forget-keeps-folder"))
+      rmtree(prof);
+    return ok;
+  }
+  if (p->memory && is_mutant("x-memory-disk-at-forget")) {
+    const char *cache = getenv("XDG_CACHE_HOME");
+    char dir[1024];
+
+    snprintf(dir, sizeof(dir), "%s/blfake-forget",
+             cache != NULL ? cache : "/tmp");
+    save_file(dir, p);
+  }
+  pumping++;
+  in_api++;
+  p->forgetting = 1;
+  pthread_mutex_lock(&big_lock);
+  for (i = 0; i < live_count && !is_mutant("x-forget-ignores-live"); i++)
+    if (live[i]->prof == p && !live[i]->finished && !live[i]->ending) {
+      if (!live[i]->opened)
+        deliver_open(live[i]);
+      end_session(live[i], HTS_BL_RESULT_DISCARDED);
+    }
+  sweep();
+  pthread_mutex_unlock(&big_lock);
+  if (!p->memory && !is_mutant("x-forget-keeps-folder"))
+    rmtree(p->key);
+  trace(0, HTS_BL_EV_PROFILE_DESTROYED, NULL, 0, p->key);
+  /* A session may still hold P under these two mutants. */
+  if (is_mutant("x-open-during-forget") || is_mutant("x-forget-ignores-live")) {
+    jar_clear(p);
+    freet(p->marker);
+    p->forgetting = 0;
+  } else {
+    drop_profile(p);
+  }
+  in_api--;
+  pumping--;
+  return ok;
+}
+
+static const hts_browser_login_api fake_api = {sizeof(hts_browser_login_api),
+                                               HTS_BROWSER_LOGIN_ABI,
+                                               fake_available,
+                                               fake_open,
+                                               fake_run,
+                                               fake_close,
+                                               fake_cookies,
+                                               fake_forget};
+
+static int32_t HTS_BL_CALL
+fake_configure(const hts_browser_login_test_config *c) {
+  int32_t sticky = is_mutant("x-absent-sticky") ? cfg.force_absent : 0;
+
+  if (pumping_busy() && !is_mutant("x-configure-not-busy"))
+    return HTS_BL_RESULT_BUSY;
+  if (c != NULL && c->size < HTS_BL_TEST_CONFIG_SIZE_1)
+    return HTS_BL_RESULT_BAD_REQUEST;
+  if (c != NULL && c->accept_language != NULL) {
+    if (is_mutant("x-configure-lang-bad"))
+      return HTS_BL_RESULT_BAD_REQUEST;
+    if (is_mutant("x-lang-unsupported"))
+      return HTS_BL_RESULT_UNSUPPORTED;
+  }
+  freet(cfg.accept_language);
+  freet(cfg.user_agent);
+  freet(cfg.automation);
+  freet(cfg.done_prefix);
+  memset(&cfg, 0, sizeof(cfg));
+  if (c == NULL)
+    return HTS_BL_RESULT_OK;
+  cfg.force_absent = c->force_absent || sticky;
+  cfg.on_trace = c->on_trace;
+  cfg.trace_ctx = c->trace_ctx;
+  cfg.width = c->width;
+  cfg.height = c->height;
+  cfg.accept_language = dupe(c->accept_language);
+  cfg.user_agent = dupe(c->user_agent);
+  cfg.automation = dupe(c->automation_script);
+  cfg.done_prefix = dupe(c->done_url_prefix);
+  return HTS_BL_RESULT_OK;
+}
+
+static int32_t HTS_BL_CALL fake_crash(hts_browser_login_id id) {
+  session *s = find_session(id);
+
+  if (is_mutant("x-unsupported-crash"))
+    return HTS_BL_RESULT_UNSUPPORTED;
+  if (s == NULL || s->ending || is_mutant("x-crash-refused"))
+    return HTS_BL_RESULT_NO_SESSION;
+  s->crash_pending = 1;
+  return HTS_BL_RESULT_OK;
+}
+
+static int32_t HTS_BL_CALL fake_storage(const char *prof, int32_t mode,
+                                        char *folder, size_t size) {
+  const char *path;
+
+  if (is_mutant("unsupported-storage"))
+    return HTS_BL_RESULT_UNSUPPORTED;
+  if (cb_depth > 0 && is_mutant("x-storage-busy-in-callback"))
+    return HTS_BL_RESULT_BUSY;
+  if (mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY ||
+      folder == NULL)
+    return HTS_BL_RESULT_BAD_REQUEST;
+  path = mode == HTS_BL_PROFILE_MEMORY ? ""
+         : prof != NULL                ? prof
+                                       : default_key(0);
+  if (mode == HTS_BL_PROFILE_MEMORY && is_mutant("x-storage-memory-folder"))
+    path = "/tmp";
+  if (mode != HTS_BL_PROFILE_MEMORY && is_mutant("x-storage-nowhere"))
+    path = "/nonexistent-folder";
+  if (strlen(path) >= size) {
+    if (!is_mutant("too-small-truncates") || size == 0)
+      return HTS_BL_RESULT_TOO_SMALL;
+    memcpy(folder, path, size - 1);
+    folder[size - 1] = '\0';
+    return HTS_BL_RESULT_OK;
+  }
+  memcpy(folder, path, strlen(path) + 1);
+  return HTS_BL_RESULT_OK;
+}
+
+static int32_t HTS_BL_CALL fake_screenshot(hts_browser_login_id id,
+                                           const char *png) {
+  /* A 1x1 PNG: the fake has no pixels. */
+  static const unsigned char one[] = {
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+      0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xff, 0xff, 0x3f,
+      0x00, 0x05, 0xfe, 0x02, 0xfe, 0xa7, 0x35, 0x81, 0x84, 0x00, 0x00, 0x00,
+      0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+  session *s;
+  FILE *f;
+  size_t skip;
+
+  if (is_mutant("x-unsupported-shot"))
+    return HTS_BL_RESULT_UNSUPPORTED;
+  if (pumping_busy() && !is_mutant("x-screenshot-not-busy"))
+    return HTS_BL_RESULT_BUSY;
+  if (png == NULL)
+    return HTS_BL_RESULT_BAD_REQUEST;
+  s = find_session(id);
+  if (s == NULL && is_mutant("x-screenshot-ended-ok"))
+    return HTS_BL_RESULT_OK;
+  if (s == NULL || s->ending || is_mutant("x-screenshot-fails"))
+    return HTS_BL_RESULT_NO_SESSION;
+  pumping++;
+  while ((s = find_session(id)) != NULL && !s->opened)
+    pump_once();
+  pumping--;
+  if (s == NULL || s->ending)
+    return HTS_BL_RESULT_NO_SESSION;
+  f = fopen(png, "wb");
+  if (f == NULL)
+    return HTS_BL_RESULT_BAD_REQUEST;
+  skip = is_mutant("x-screenshot-garbage") ? 1 : 0;
+  fwrite(one + skip, 1, sizeof(one) - skip, f);
+  fclose(f);
+  return HTS_BL_RESULT_OK;
+}
+
+static const hts_browser_login_test_api fake_test_api = {
+    sizeof(hts_browser_login_test_api),
+    HTS_BROWSER_LOGIN_ABI,
+    fake_configure,
+    fake_crash,
+    fake_storage,
+    fake_screenshot};
+
+static void read_mutant(void) {
+  const char *m = getenv("BLFAKE_MUTANT");
+
+  snprintf(mutant, sizeof(mutant), "%s", m != NULL ? m : "");
+}
+
+/* Copies of the tables with a bad abi and size, for two mutants. */
+static hts_browser_login_api bad_api;
+static hts_browser_login_test_api bad_test_api;
+
+const hts_browser_login_api *HTS_BL_CALL blfake_get(uint32_t abi) {
+  read_mutant();
+  if (abi != HTS_BROWSER_LOGIN_ABI && !is_mutant("x-any-abi"))
+    return NULL;
+  if (!is_mutant("x-api-bad") && !is_mutant("x-api-null"))
+    return &fake_api;
+  bad_api = fake_api;
+  if (is_mutant("x-api-null")) {
+    bad_api.forget = NULL;
+    return &bad_api;
+  }
+  bad_api.abi = 0;
+  bad_api.size = (uint32_t) HTS_BL_API_SIZE_1 - 1;
+  return &bad_api;
+}
+
+const hts_browser_login_test_api *HTS_BL_CALL blfake_get_test(uint32_t abi) {
+  read_mutant();
+  if (abi != HTS_BROWSER_LOGIN_ABI && !is_mutant("x-any-abi"))
+    return NULL;
+  if (!is_mutant("x-test-bad") && !is_mutant("x-test-null"))
+    return &fake_test_api;
+  bad_test_api = fake_test_api;
+  if (is_mutant("x-test-null")) {
+    bad_test_api.storage = NULL;
+    return &bad_test_api;
+  }
+  bad_test_api.abi = 0;
+  bad_test_api.size = (uint32_t) HTS_BL_TEST_API_SIZE_1 - 1;
+  return &bad_test_api;
+}
+
+void blfake_pump(void) { pump_once(); }
+
+#endif

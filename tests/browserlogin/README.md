@@ -13,9 +13,10 @@ Endpoints (each works over HTTP and HTTPS, and one session is valid on both):
 - `/xorigin`: behind the login, it sends 302 to `/xorigin/away` on the other loopback host. `localhost` and 127.0.0.1 swap. That page sends 302 back to `/xorigin/home` on the first host. That page shows `XORIGIN-OK`. Log in on the first host only: its cookies must not reach the other one.
 - `/to-https?next=/path`: over HTTP, 302 to the same host and path over HTTPS. Over HTTPS, 302 to `next`.
 - `/storage`: shows `STORAGE-PRESENT`, `STORAGE-PARTIAL` or `STORAGE-EMPTY` with the marker values from localStorage and IndexedDB, in `<p id="storage">` and in the title, then reports them to `/storage/report`. `?set=1` first writes a new random marker. Load `?set=1`, Clear or restart, then load `/storage` to prove the storage was wiped.
+- `/close-window`: a page whose script calls `window.close()`, so a backend ends the session as if its window's close button was pressed (`HTS_BL_RESULT_DONE_WINDOW`).
 - `/cookies`: JSON of the cookies the request carried.
 - `/state`: JSON with the hits per path and the session and login counters. `issued` lists each login with its scheme, host, scenario, cookie values and `persist_expires` (epoch seconds). Each login has new random values. `cookie_header` has the raw Cookie header of the last request per path. `last_cookie_header` has the one of the last request, or null. It also has `storage_marker` and `storage_seen`. `/state`, `/log`, `/reset` and `/quit` do not change the last Cookie header.
-- `/log`: every request in order, with method, path, `Host` header, scheme and cookie names.
+- `/log`: every request in order, with method, path, `Host` header, scheme, cookie names, and the `User-Agent` and `Accept-Language` headers (null when absent).
 - `/reset`, or `/state?reset=1` after it returns the state: clears sessions, counters, `issued`, the log and the markers.
 - `/logout`: ends the sessions and deletes every cookie, with the Domain and Path it was set with.
 
@@ -37,6 +38,23 @@ Cookies, named by kind (all `Path=/`):
 
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=localhost -addext "subjectAltName=DNS:localhost,DNS:bl.localhost,DNS:*.bl.localhost,IP:127.0.0.1,IP:::1" -addext "basicConstraints=critical,CA:FALSE" -addext extendedKeyUsage=serverAuth -keyout testkey.pem -out testcert.pem
 
-**A conformance test** starts the server and reads the ready file. It then opens a session on `<https_localhost>/protected`, with `automation_script` set to the text of `automation.js` and `done_url_prefix` set to `<https_localhost>/protected`. The script fills and submits the form on `/login` and does nothing on other pages. The session must end with `closed_by` = DONE. The test then checks every reported cookie's flags against the table above, and checks `/state` for one login.
+## The conformance suite
+
+`blsuite.c` checks a backend against this server. It is MIT, C99, and needs only libc, the OS's threads, sockets and folder calls, and the two browser-login headers (`htsbrowserlogin.h` and `htsbrowserlogin_test.h`), so a GUI can build it from its httrack clone. `blsuite.h` declares its one entry point.
+
+**Running `blsuite`.** Start the server, make a scratch folder, and run the program from inside that folder:
+
+    python3 blserver.py --ready-file /tmp/ready.json &
+    mkdir -p "$S/home" "$S/tmp" ... && cd "$S"
+    HOME="$S/home" TMPDIR="$S/tmp" XDG_CONFIG_HOME=... blsuite --ready /tmp/ready.json --scratch "$S" [--backend LIB --engine NAME] [--absent-leg]
+
+`HOME`, `TMPDIR`, every `XDG_*` variable (on Windows `LOCALAPPDATA`, `APPDATA`, `TMP`, `TEMP` and `USERPROFILE`) and the current folder must all point inside `--scratch`, because the suite scans that tree for login data a MEMORY profile must not write. Without `--backend`, `blsuite` runs the built-in fake. `--backend` loads a library that exports `hts_browser_login_get` and `hts_browser_login_get_test`, and `--engine` (`webview2`, `qt` or `wkwebview`) names the row of what that engine may skip. `--absent-leg` runs only the runtime-absent case. The program prints one line per FAIL, SKIP and NOTE, then a summary, and exits 0 when nothing failed, 1 otherwise and 2 on a setup error. `3125_browser-login-conformance.test` shows the full setup, and runs every mutant fake (`BLFAKE_MUTANT` in `blfake.c`).
+
+**Calling it from a GUI.** A GUI whose backend lives in its own process compiles `blsuite.c` and calls, on its GUI thread:
+
+    blsuite_options o = {.engine = "qt", .ready_file = ready, .scratch = scratch};
+    int failures = blsuite_run(api, test_api, my_loop, my_ctx, &o);
+
+`my_loop(ctx, done, arg, timeout_ms)` pumps the GUI's events until `done(arg)` returns nonzero or the time runs out, and returns the last `done(arg)`. Set `o.report` to get each result line instead of stdout. The suite returns the failure count, or -1 when it cannot start.
 
 `selftest.sh` (curl) and `selftest.py` (urllib, for Windows) check the server itself.
