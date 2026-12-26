@@ -94,3 +94,11 @@ def field(page, name):
     """
     m = re.search(r'name="%s"[^>]*\bvalue="([^"]*)"' % name, page)
     return m.group(1) if m else None
+
+
+def textarea_label(page, name):
+    """The whole text line above textarea NAME in the rendered PAGE, or None."""
+    m = re.search(
+        r'(?:\A|\n)([^\n]*?)\r?\n<br>\r?\n<textarea name="%s"[ >]' % name, page
+    )
+    return m.group(1).strip() if m else None
