@@ -151,8 +151,7 @@ served() {
     mv "$tmp/$1.html" "$tmp/$1.$2"
     links=${links//\"$1.html\"/\"$1.$2\"}
 }
-# a non-ASCII reference is kept on a page that is not UTF-8, so its link
-# reads as on the page
+# a non-ASCII reference is kept, so its link reads as on the page
 served latin l1 '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>'
 printf 'target\n' >"$tmp/latinéé-f.html"
 checks+=(--found "latinéé-f.html")
@@ -171,16 +170,19 @@ done
 # twin NAME EXT URL: URL in a srcdoc and on a page served as EXT resolve to
 # one link, whatever the converter; /tw- links are not fetched
 twin() {
+    local saved=$1.$2.html
+    [[ $2 != html ]] || saved=$1.html
     printf '%b' "<iframe srcdoc=\"<img src=&quot;/tw-s-$3&quot;>\"></iframe><img src=\"/tw-i-$3\">" >"$tmp/$1.$2"
     links="$links<a href=\"$1.$2\">$1</a>\n"
-    files+=(--file-matches "$1.$2.html" '/tw-s-([^"&]*)&quot;>"></iframe><img src="[^"]*/tw-i-\1">$')
+    files+=(--file-matches "$saved" '/tw-s-([^"&]*)&quot;>"></iframe><img src="[^"]*/tw-i-\1">$')
 }
-# bytes that happen to be valid UTF-8, refs after a stray lead byte, and a
-# Hebrew letter the converter holds back
+# bytes that happen to be valid UTF-8, refs after a stray lead byte, a
+# Hebrew letter the converter holds back, and a page read as ISO-8859-1
 twin gbk gbk 'a&#x4E00;b.png'
 twin w1252 w1252 'a&#xC3;&#xA9;b.png'
 twin uhc uhc 'a\xa4&#x3042;b.png'
 twin cp1255 cp1255 'z&#x5D0;'
+twin undeclared html 'a\xe9&#xE9;b.png?q=&#xE9;'
 # a srcdoc is a document of its own, outside the template around it
 page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
 printf 'target\n' >"$tmp/c5/template-f.html"

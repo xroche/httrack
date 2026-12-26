@@ -2616,7 +2616,6 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
-    hts_boolean utf8_links; /* declared UTF-8, so links read its bytes as is */
   } page;
 
   parse_sink sink;      /* output HTML */
@@ -3838,21 +3837,19 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* May REF, read as U8 in UTF-8, be decoded? Not a named nbsp (a space), nor a
-   non-ASCII one unless the link code reads the page as UTF-8. */
-static hts_boolean ref_may_decode(const hts_span ref, const char *const u8,
-                                  const hts_boolean utf8_page) {
+/* May REF, read as U8 in UTF-8, be decoded? Only an ASCII one, not a named
+   nbsp (a space): a link reads any other one as it reads it on a page. */
+static hts_boolean ref_may_decode(const hts_span ref, const char *const u8) {
   // the decoder reads a named no-break space as a space
   if (u8[0] == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  return (unsigned char) u8[0] < 0x80 || utf8_page;
+  return (unsigned char) u8[0] < 0x80;
 }
 
 /* Decode the value of f into f->doc as a browser decodes an attribute value,
    noting where each reference was. Returns HTS_FALSE when memory runs out. */
 static hts_boolean srcdoc_decode(srcdoc_frame *const f,
-                                 const char *const charset,
-                                 const hts_boolean utf8_page) {
+                                 const char *const charset) {
   const hts_span v = f->value;
   size_t i = 0;
 
@@ -3877,7 +3874,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
     // n again, unless its UTF-8 read failed
     u8_n = html_ref_decode1(ref_at, bare, NULL, HTS_BUF(u8));
     // a reference kept is read as on a page
-    if (n != 0 && u8_n == n && ref_may_decode(ref_at, u8, utf8_page)) {
+    if (n != 0 && u8_n == n && ref_may_decode(ref_at, u8)) {
       const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
                               .dec_len = strlen(out),
                               .enc = i,
@@ -3929,8 +3926,7 @@ static hts_boolean srcdoc_enter(parse_state *const ps, htsblk *const r,
       TypedArraySize(ps->frames) >= SRCDOC_MAX_DEPTH ||
       !TypedArrayReserve(ps->frames, 1))
     return HTS_FALSE;
-  if (!srcdoc_decode(&f, r->charset[0] != '\0' ? r->charset : NULL,
-                     ps->page.utf8_links) ||
+  if (!srcdoc_decode(&f, r->charset[0] != '\0' ? r->charset : NULL) ||
       (ps->served != NULL &&
        !srcdoc_served_twin(&f, served_at(ps->served, r, at->value.p)))) {
     srcdoc_frame_free(&f);
@@ -5396,8 +5392,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                      .body_end = r->adr,
                      .js_literals = HTS_TRUE},
           .doc = {.link_frame = -1, .sf_may_mark = sf_may_mark},
-          .page = {.back_add_stats = opt->state.back_add_stats,
-                   .utf8_links = hts_isCharsetUTF8(str->page_charset_)}};
+          .page = {.back_add_stats = opt->state.back_add_stats}};
       parse_state *const ps = &ps_store;
 
       ps->sink.enabled = (opt->getmode & HTS_GETMODE_HTML) && ptr > 0;
