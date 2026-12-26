@@ -912,7 +912,7 @@ static size_t bc_record_len(const hts_browser_login_cookie *c) {
            (LLint) (c->expires == -1 ? 0 : c->expires));
   return strlen(c->domain) - (c->domain[0] == '.') + (c->host_only ? 7 : 6) +
          strlen(c->path) + (c->secure ? 6 : 7) + strlen(expires) + 1 +
-         strlen(c->name) + 1 + strlen(c->value) + 1;
+         strlen(c->name) + 1 + strlen(c->value) + strlen(LF);
 }
 
 /* htsbundle.c's PASTE_MAX: the cookie text stays below it. */
