@@ -306,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
             "host": self.headers.get("Host"),
             "scheme": self.server.scheme,
             "cookies": sorted(self.request_cookies()),
+            "user_agent": self.headers.get("User-Agent"),
+            "accept_language": self.headers.get("Accept-Language"),
         }
         with self.state.lock:
             self.state.hits[url.path] = self.state.hits.get(url.path, 0) + 1
@@ -365,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
                 next_path = self.host_url("https", self.host_name(), next_path)
             self.redirect(next_path)
         elif path == "/close-window":
-            # The page asks to close its window: the suite's WINDOW close reason.
+            # A backend ends the session as DONE_WINDOW when the page closes it.
             self.send(200, '<p id="ok">CLOSING</p><script>window.close();</script>')
         elif path == "/storage":
             self.storage(query)

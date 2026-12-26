@@ -16,7 +16,7 @@ Endpoints (each works over HTTP and HTTPS, and one session is valid on both):
 - `/close-window`: a page whose script calls `window.close()`, so a backend ends the session as if its window's close button was pressed (`HTS_BL_RESULT_DONE_WINDOW`).
 - `/cookies`: JSON of the cookies the request carried.
 - `/state`: JSON with the hits per path and the session and login counters. `issued` lists each login with its scheme, host, scenario, cookie values and `persist_expires` (epoch seconds). Each login has new random values. `cookie_header` has the raw Cookie header of the last request per path. `last_cookie_header` has the one of the last request, or null. It also has `storage_marker` and `storage_seen`. `/state`, `/log`, `/reset` and `/quit` do not change the last Cookie header.
-- `/log`: every request in order, with method, path, `Host` header, scheme and cookie names.
+- `/log`: every request in order, with method, path, `Host` header, scheme, cookie names, and the `User-Agent` and `Accept-Language` headers (null when absent).
 - `/reset`, or `/state?reset=1` after it returns the state: clears sessions, counters, `issued`, the log and the markers.
 - `/logout`: ends the sessions and deletes every cookie, with the Domain and Path it was set with.
 
