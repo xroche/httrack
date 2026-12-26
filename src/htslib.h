@@ -110,9 +110,10 @@ HTS_CHECK_RESULT hts_boolean hts_location_is_safe(const char *location);
 /** Load a plugin shared library and run its hts_plug(opt, argv) entry point. On
     success the handle is recorded in opt and unloaded by hts_free_opt().
     @return 1 if loaded and hts_plug succeeded; 0 if loaded but hts_plug was
-    missing or refused; -1 if the library could not be loaded. */
+    missing or refused; -1 if the library could not be loaded, with the loader's
+    reason in @p err (may be hts_buf_none()). */
 HTS_CHECK_RESULT int plug_wrapper(httrackp *opt, const char *moduleName,
-                                  const char *argv);
+                                  const char *argv, hts_buf err);
 
 /** va_list form of hts_log_print(). @p opt may be NULL (only the callback
    runs). Preserves errno. @p format must be non-NULL. */
@@ -1151,7 +1152,9 @@ extern int _DEBUG_HEAD;
 extern FILE *ioinfo;
 
 // htsmodule.c definitions
-extern HTS_CHECK_RESULT void *openFunctionLib(const char *file_);
+/* Load FILE_, then libFILE_.so (FILE_.dll on Windows). On failure, ERR gets the
+   loader's reason for FILE_. */
+extern HTS_CHECK_RESULT void *openFunctionLib(const char *file_, hts_buf err);
 extern HTS_CHECK_RESULT void *getFunctionPtr(void *handle, const char *fncname);
 extern void closeFunctionLib(void *handle);
 

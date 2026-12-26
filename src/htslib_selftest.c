@@ -6264,13 +6264,13 @@ static int st_plugoom(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   hts_realloct_fault_selftest = 1;
-  ret = plug_wrapper(opt, argv[0], argv[0]);
+  ret = plug_wrapper(opt, argv[0], argv[0], hts_buf_none());
   hts_realloct_fault_selftest = 0;
   ok = ret == 0 && opt->libHandles.count == before;
   printf("refused: ret=%d ok=%d\n", ret, ok);
   all = ok;
 
-  ret = plug_wrapper(opt, argv[0], argv[0]);
+  ret = plug_wrapper(opt, argv[0], argv[0], hts_buf_none());
   ok = ret == 1 && opt->libHandles.count == before + 1;
   printf("control: ret=%d ok=%d\n", ret, ok);
   all = all && ok;

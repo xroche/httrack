@@ -3228,6 +3228,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   if (*pos == 0 || *pos == ',' || *pos == ':') {
                     int ret;
                     char *moduleName;
+                    char why[256];
 
                     moduleName = hts_span_dup(hts_span_between(argv[na], pos));
                     if (moduleName == NULL) {
@@ -3236,7 +3237,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                     }
                     if (*pos != '\0')
                       *pos = ','; /* force the separator to ',' */
-                    ret = plug_wrapper(opt, moduleName, argv[na]);
+                    ret = plug_wrapper(opt, moduleName, argv[na], HTS_BUF(why));
                     freet(moduleName);
                     if (ret == 0) {
                       char BIGSTK tmp[1024 * 2];
@@ -3249,14 +3250,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                       return -1;
                     } else if (ret == -1) {
                       char BIGSTK tmp[1024 * 2];
-                      char errbuf[HTS_STRERROR_SIZE];
-                      const int last_errno = errno;
 
                       slprintfbuff_clip(
                           tmp, sizeof(tmp),
                           "option %%W : unable to load the module %s: %s "
                           "(check the library path ?)",
-                          argv[na], hts_strerror(last_errno, HTS_BUF(errbuf)));
+                          argv[na], why);
                       cmdl_panic(opt, tmp);
                       return -1;
                     }
