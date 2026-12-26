@@ -3497,6 +3497,29 @@ static void cookie_write_long(const char *path, int n, const char *last) {
   assertf(fclose(fp) == 0);
 }
 
+/* CPU seconds used so far, because clock() is wall time on Windows. */
+static double cookie_cpu_seconds(void) {
+#ifdef _WIN32
+  FILETIME created, ended, kernel, user;
+  ULARGE_INTEGER k, u;
+
+  if (!GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user))
+    return 0;
+  k.LowPart = kernel.dwLowDateTime;
+  k.HighPart = kernel.dwHighDateTime;
+  u.LowPart = user.dwLowDateTime;
+  u.HighPart = user.dwHighDateTime;
+  return (double) (k.QuadPart + u.QuadPart) / 1e7;
+#else
+  struct rusage ru;
+
+  if (getrusage(RUSAGE_SELF, &ru) != 0)
+    return 0;
+  return (double) (ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) +
+         (double) (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6;
+#endif
+}
+
 /* Least CPU time over three loads of path into a copy of base. */
 static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
                               const char *dir, int *ret) {
@@ -3504,13 +3527,12 @@ static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
   int i;
 
   for (i = 0; i < 3; i++) {
-    clock_t t;
     double dt;
 
     *jar = *base;
-    t = clock();
+    dt = cookie_cpu_seconds();
     *ret = cookie_load(NULL, jar, dir, "cookies.txt");
-    dt = (double) (clock() - t) / CLOCKS_PER_SEC;
+    dt = cookie_cpu_seconds() - dt;
     if (best < 0 || dt < best)
       best = dt;
   }
@@ -3549,8 +3571,8 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
   t_full = cookie_load_cpu(&jar, &full, dir, &ret);
   ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
                       strlen(jar.data) != strlen(full.data) + one);
-  // a quadratic load is about 10 times slower here
-  if (t_full > 4 * t_empty + 0.02) {
+  // a quadratic load is about 10 times slower; the slack covers Windows ticks
+  if (t_full > 4 * t_empty + 0.05) {
     fprintf(stderr,
             "cookielong: %.3fs with a full jar, %.3fs with an empty one\n",
             t_full, t_empty);

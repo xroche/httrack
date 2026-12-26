@@ -1287,8 +1287,8 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
   char BIGSTK line[8192];
   const size_t line_max = COOKIE_MAX_LINE;
   int lineno = 0;
-  // the jar's length, measured again only when a record may have changed it
-  size_t used = strlen(cookie->data);
+  // cookie_set keeps the jar below max_len, so only a jar full on entry stops
+  const size_t used = strlen(cookie->data);
   // this load's records alone, so a line repeating one is caught
   t_cookie *seen = (t_cookie *) calloct(1, sizeof(t_cookie));
 
@@ -1405,12 +1405,10 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
           attr.http_only = is_httponly || tabs == 7;
           attr.expires = cookie_record_expiry(rec);
           // an expired one is skipped, because a browser drops it too
-          const hts_boolean live =
-              attr.expires == 0 || attr.expires > (int64_t) time(NULL);
-
-          if (live && (filter == NULL ||
-                       filter->admit(filter, cookie, repeated, cook_name,
-                                     cook_value, domain, path, &attr))) {
+          if ((attr.expires == 0 || attr.expires > (int64_t) time(NULL)) &&
+              (filter == NULL ||
+               filter->admit(filter, cookie, repeated, cook_name, cook_value,
+                             domain, path, &attr))) {
             // cookie_set stores it host-only
             if (!attr.host_only && cookie_domain_is_suffix(domain))
               cookie_warn(opt, filter, given, NULL,
@@ -1442,9 +1440,6 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
               (void) cookie_set(seen, cook_name, "", domain, path, NULL);
             }
           }
-          // cookie_set may have grown the jar
-          if (live)
-            used = strlen(cookie->data);
         }
       }
     }
