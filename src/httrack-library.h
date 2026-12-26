@@ -1473,9 +1473,8 @@ typedef struct hts_bundle_args {
       from url. The bundle is then written to <folder>/<name>.hts. An engine
       without hts_has_feature("challenge-target") ignores it. */
   const char *name;
-  /** ncookies cookies from a browser login window, written as a cookies.txt
-      paste would be, with paste NULL. An engine without
-      hts_has_feature("bundle-cookies") ignores them. */
+  /** browser login cookies, used instead of paste, which must stay NULL. An
+      engine without hts_has_feature("bundle-cookies") ignores them. */
   const hts_browser_login_cookie *const *cookies;
   /** how many pointers cookies holds; 0 means none */
   size_t ncookies;
@@ -1485,13 +1484,14 @@ typedef struct hts_bundle_args {
     into the bundle. One bad header line refuses the whole bundle: a control
     byte, a leading blank, an invalid name, a second Authorization, or a header
     the engine sets itself, such as Host, Cookie, User-Agent (pass agent
-    instead), Accept-Encoding, Content-Length or Range. Each cookie's domain
-    joins hosts. One bad cookie refuses the whole bundle: one shorter than
-    HTS_BL_COOKIE_SIZE_1, a missing name, value or domain, a control byte, a
-    ';' in its name or value, a ',' in its domain, or an expiry below -1.
-    hts_has_feature("bundle-headers") tells whether the engine has this call.
-    HTS_FALSE when refused, with the reason in result->error, or with result
-    untouched when args is NULL or args->size or result->size is too small. */
+    instead), Accept-Encoding, Content-Length or Range. Each usable cookie's
+    domain joins hosts, and result->dropped also counts the cookies left out
+    because they are malformed or do not fit. A NULL cookies array, a NULL
+    entry, a cookie shorter than HTS_BL_COOKIE_SIZE_1, or paste plus cookies
+    refuse the call. hts_has_feature("bundle-headers") tells whether the
+    engine has this call. HTS_FALSE when refused, with the reason in
+    result->error, or with result untouched when args is NULL or args->size or
+    result->size is too small. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_bundle_write(const hts_bundle_args *args, hts_paste_result *result);
 

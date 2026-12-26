@@ -1139,9 +1139,19 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 /* The fields of hts_cookie a caller must give, up to expires. */
 #define HTS_COOKIE_MIN (offsetof(hts_cookie, expires) + sizeof(int64_t))
 
-/* Does s hold a byte the jar or a Cookie header cannot carry? */
-static hts_boolean live_has_control(const char *s) {
-  return hts_span_has_control(hts_span_of(s), "\t");
+/* Can a cookie with these fields enter the jar? A control byte outside
+   allowed refuses it. */
+static hts_boolean cookie_usable(const char *name, const char *value,
+                                 const char *domain, const char *path,
+                                 const char *allowed) {
+  return name != NULL && value != NULL && domain != NULL && path != NULL &&
+         name[0] != '\0' && path[0] == '/' && strchr(name, ';') == NULL &&
+         strchr(value, ';') == NULL &&
+         !hts_span_has_control(hts_span_of(name), allowed) &&
+         !hts_span_has_control(hts_span_of(value), allowed) &&
+         !hts_span_has_control(hts_span_of(domain), allowed) &&
+         !hts_span_has_control(hts_span_of(path), allowed) &&
+         cookie_fields_ok(name, value, domain, path);
 }
 
 /* See httrack-library.h. */
@@ -1158,12 +1168,8 @@ HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
   memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
   if (c.path == NULL)
     c.path = "/";
-  if (c.name == NULL || c.value == NULL || c.domain == NULL ||
-      c.name[0] == '\0' || c.path[0] != '/' || strchr(c.name, ';') != NULL ||
-      strchr(c.value, ';') != NULL || live_has_control(c.name) ||
-      live_has_control(c.value) || live_has_control(c.domain) ||
-      live_has_control(c.path) ||
-      !cookie_fields_ok(c.name, c.value, c.domain, c.path))
+  // a TAB is kept, because the jar does not split on it
+  if (!cookie_usable(c.name, c.value, c.domain, c.path, "\t"))
     return HTS_LIVE_BAD_VALUE;
   memset(&op, 0, sizeof(op));
   op.kind = LIVE_LOGIN_COOKIE;
@@ -2456,80 +2462,83 @@ static const char *paste_merge_loss(const hts_bundle_args *args,
   return why;
 }
 
+/* Does s hold only the bytes a host name holds? */
+static hts_boolean paste_cookie_host(const char *s) {
+  static const char host[] = "abcdefghijklmnopqrstuvwxyz"
+                             "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._";
+
+  return s[strspn(s, host)] == '\0';
+}
+
 /* Append cookie to text as a cookies.txt record, and its domain to the
-   comma-separated hosts. NULL, or why the cookie is refused. */
-static const char *paste_cookie_record(const hts_browser_login_cookie *cookie,
+   comma-separated hosts. Is the cookie usable? */
+static hts_boolean paste_cookie_record(const hts_browser_login_cookie *cookie,
                                        String *text, String *hosts) {
   hts_browser_login_cookie c;
+  String rec = STRING_EMPTY;
   char expires[32];
   const char *domain, *path;
+  hts_boolean ok;
 
-  if (cookie == NULL)
-    return "a cookie is missing";
-  if (cookie->size < HTS_BL_COOKIE_SIZE_1)
-    return "a cookie is smaller than its first version";
   memset(&c, 0, sizeof(c));
   memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
   path = c.path != NULL ? c.path : "/";
-  if (c.name == NULL || c.value == NULL || c.domain == NULL)
-    return "a cookie lacks its name, value or domain";
+  if (c.domain == NULL)
+    return HTS_FALSE;
   domain = c.domain[0] == '.' ? c.domain + 1 : c.domain;
-  if (c.name[0] == '\0' || domain[0] == '\0' || path[0] != '/')
-    return "a cookie has an empty name or domain, or a relative path";
-  // a TAB, CR or LF would forge a column or a record
-  if (hts_span_has_control(hts_span_of(c.name), "") ||
-      hts_span_has_control(hts_span_of(c.value), "") ||
-      hts_span_has_control(hts_span_of(domain), "") ||
-      hts_span_has_control(hts_span_of(path), ""))
-    return "a cookie holds a control byte";
-  if (strchr(c.name, ';') != NULL || strchr(c.value, ';') != NULL)
-    return "a cookie name or value holds a ';'";
-  if (strchr(domain, ',') != NULL) // it would split the hosts list
-    return "a cookie domain holds a ','";
-  if (!cookie_fields_ok(c.name, c.value, domain, path))
-    return "a cookie does not fit in a bundle";
-  if (c.expires < -1)
-    return "a cookie has a negative expiry";
+  // the host check keeps a TAB, CR, LF or ',' out of the domain
+  if (!paste_cookie_host(domain) || c.expires < -1 ||
+      !cookie_usable(c.name, c.value, domain, path, ""))
+    return HTS_FALSE;
   if (c.http_only)
-    StringCat(*text, COOKIE_HTTPONLY_PREFIX);
-  StringCat(*text, domain);
-  StringCat(*text, c.host_only ? "\tFALSE\t" : "\tTRUE\t");
-  StringCat(*text, path);
-  StringCat(*text, c.secure ? "\tTRUE\t" : "\tFALSE\t");
+    StringCat(rec, COOKIE_HTTPONLY_PREFIX);
+  StringCat(rec, domain);
+  StringCat(rec, c.host_only ? "\tFALSE\t" : "\tTRUE\t");
+  StringCat(rec, path);
+  StringCat(rec, c.secure ? "\tTRUE\t" : "\tFALSE\t");
   // -1 is a session cookie, which cookies.txt writes as 0
   snprintf(expires, sizeof(expires), LLintP,
            (LLint) (c.expires == -1 ? 0 : c.expires));
-  StringCat(*text, expires);
-  StringCat(*text, "\t");
-  StringCat(*text, c.name);
-  StringCat(*text, "\t");
-  StringCat(*text, c.value);
-  StringCat(*text, LF);
-  if (StringNotEmpty(*hosts))
-    StringCat(*hosts, ",");
-  StringCat(*hosts, domain);
-  return NULL;
+  StringCat(rec, expires);
+  StringCat(rec, "\t");
+  StringCat(rec, c.name);
+  StringCat(rec, "\t");
+  StringCat(rec, c.value);
+  StringCat(rec, LF);
+  // text stays below PASTE_MAX, the paste limit
+  ok = StringLength(rec) < PASTE_MAX - StringLength(*text);
+  if (ok) {
+    StringCat(*text, StringBuff(rec));
+    if (StringNotEmpty(*hosts))
+      StringCat(*hosts, ",");
+    StringCat(*hosts, domain);
+  }
+  StringFree(rec);
+  return ok;
 }
 
-/* Turn the n cookies into the cookies.txt text, and hosts, the given list
-   given_hosts or NULL, followed by their domains. NULL, or why they are
-   refused. */
+/* Write the usable cookies of the n as cookies.txt to text, and given_hosts
+   (may be NULL) then each of their domains to hosts. *skipped counts the
+   unusable ones. NULL, or why the call is refused. */
 static const char *
 paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
-                  const char *given_hosts, String *text, String *hosts) {
+                  const char *given_hosts, String *text, String *hosts,
+                  int *skipped) {
   size_t i;
 
   if (cookies == NULL)
     return "no cookies";
+  for (i = 0; i < n; i++) {
+    if (cookies[i] == NULL)
+      return "a cookie is missing";
+    if (cookies[i]->size < HTS_BL_COOKIE_SIZE_1)
+      return "a cookie is smaller than its first version";
+  }
   if (given_hosts != NULL)
     StringCat(*hosts, given_hosts);
   for (i = 0; i < n; i++) {
-    const char *const why = paste_cookie_record(cookies[i], text, hosts);
-
-    if (why != NULL)
-      return why;
-    if (StringLength(*text) >= PASTE_MAX)
-      return "the cookies are too long for a bundle";
+    if (!paste_cookie_record(cookies[i], text, hosts))
+      (*skipped)++;
   }
   return NULL;
 }
@@ -2562,7 +2571,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   const char *why;
   text_src src;
   hts_boolean curl, ok = HTS_TRUE;
-  int count = 0, dropped = 0, lost = 0, line;
+  int count = 0, dropped = 0, skipped = 0, lost = 0, line;
   size_t len, i, own = 0, keep = 0, size = 0, clear, ncookies;
 
   memset(&c, 0, sizeof(c));
@@ -2598,7 +2607,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       goto fail;
     }
     why = paste_cookie_text(args->cookies, ncookies, hosts, &cookie_text,
-                            &cookie_hosts);
+                            &cookie_hosts, &skipped);
     if (why != NULL) {
       paste_fail(result, "%s", why);
       goto fail;
@@ -2630,7 +2639,8 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   if (strncmp(paste, "\xEF\xBB\xBF", 3) == 0)
     paste += 3;
 
-  curl = paste_is_curl(paste);
+  // cookie text is never a cURL command, whatever a cookie domain says
+  curl = ncookies == 0 && paste_is_curl(paste);
   if (curl) {
     why = curl_split(paste, &c);
     if (why == NULL)
@@ -2900,7 +2910,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     strcpybuff(result->agent, ua);
   result->cookies = count;
   if (size >= PASTE_RESULT_MIN + sizeof(result->dropped))
-    result->dropped = dropped;
+    result->dropped = dropped + skipped;
   if (size >= offsetof(hts_paste_result, lost) + sizeof(result->lost))
     result->lost = lost;
 
