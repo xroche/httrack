@@ -817,7 +817,7 @@ URL:
 Authentication (only if needed)
 Autentificare (doar dacă e necesară)
 Login
-Nume utilizator (Login) :
+Nume utilizator (Login)
 Password
 Parola
 Forms or complex links:

@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Identificação (se necessária)
 Login
-Login:
+Nome do usuário (Login)
 Password
-Senha:
+Senha
 Forms or complex links:
 Formulários ou links complexos:
 Capture URL...

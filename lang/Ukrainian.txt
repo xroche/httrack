@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Аутентифікація (якщо потрібно)
 Login
-Логін:
+Логін
 Password
-Пароль:
+Пароль
 Forms or complex links:
 Складні лінки:
 Capture URL...

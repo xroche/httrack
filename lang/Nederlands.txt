@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Identificatie (enkel indien nodig)
 Login
-Login:
+Login
 Password
-Password:
+Wachtwoord
 Forms or complex links:
 Ingaveschermen of complexe links:
 Capture URL...

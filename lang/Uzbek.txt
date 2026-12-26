@@ -817,9 +817,9 @@ URL:
 Authentication (only if needed)
 Autentifikatsiya (agar kerak bo’lsa)
 Login
-Login:
+Login
 Password
-Parol:
+Parol
 Forms or complex links:
 Murakkab havolalar:
 Capture URL...
