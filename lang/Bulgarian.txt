@@ -1159,7 +1159,7 @@ Ready
 waiting
 изчакване
 Paused (select [File]/[Pause transfer] to continue)
-Пауза (изберете [Файл]/[Пауза на трансфера], за да продължите)
+Пауза (изберете [Огледало]/[Пауза на трансфера], за да продължите)
 Site mirroring in progress [%s, %s]
 Прогрес на създаването на огледалния сайт [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Мрежата на Windows (Winsock) не можа да бъде стартирана, затова създаването на огледалния сайт не може да се изпълни.
 Site size limit
 Максимален размер на сайта
+Failed links
+Неуспешни препратки
+URL
+URL
+Reason
+Причина
+Project Options
+Опции на проекта

@@ -1159,7 +1159,7 @@ Ready
 waiting
 чека
 Paused (select [File]/[Pause transfer] to continue)
-Пауза (изберете [Датотека]/[Пауза на трансферот] за продолжување)
+Пауза (изберете [Копија на сајтот]/[Пауза на трансферот] за продолжување)
 Site mirroring in progress [%s, %s]
 Во тек е копирање на сајтот [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Мрежата на Windows (Winsock) не можеше да се стартува, па копирањето на сајтот не може да работи.
 Site size limit
 Максимална големина на сајтот
+Failed links
+Неуспешни линкови
+URL
+URL
+Reason
+Причина
+Project Options
+Опции на проектот

@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# An escaped quote does not end a script string, so the -%P scan must not take
+# the bytes before it as a link, but an escaped backslash before the closing
+# quote still ends one. A quote of the other kind still stops the scan, so
+# j.js comes back unchanged.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_dirtyesc.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root/e1" "$root/e2" "$root/d"
+for f in e1/index.html e2/index.html ok1.html ok2.html ok3 q view.php p.html d/index.html; do
+    echo "$f" >"$root/$f"
+done
+
+# the -%P walk must stay inside each string here
+cat >"$root/j.js" <<'EOF'
+var q = 1; u = "view.php?s='" + q + "'";
+f("p.html?q='1'", 1);
+v = "d/#\"";
+w = url("p.html?q=\"1\"");
+EOF
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" --log "$tmp/server.log"
+
+# BASEURL is only known now, so the page is written after the server starts
+cat >"$root/index.html" <<EOF
+<html><body>
+<script src="j.js"></script>
+<script>f("$BASEURL/e1\\",1");</script>
+<script>f('$BASEURL/e2\\',1');</script>
+<script>f("$BASEURL/q?q=\\"x",1);</script>
+<script>f("$BASEURL/ok1.html",1);</script>
+<script>f('$BASEURL/ok2.html',1);</script>
+<script>f("$BASEURL/ok3?a\\\\",1);</script>
+</body></html>
+EOF
+
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$tmp/out" \
+    -r2 --robots=0 --quiet -%F '' || true
+site=$tmp/out/127.0.0.1_$SRV_PORT
+for f in ok1.html ok2.html ok3; do
+    grep -q "GET /$f" "$tmp/server.log" || fail_dump "$f not fetched" "$tmp/server.log"
+done
+if grep -E 'GET /(e[12]|q)[/? ]' "$tmp/server.log" >&2; then
+    fail "a string cut at an escaped quote was fetched"
+fi
+test -f "$site/j.js" || fail_dump "no j.js" "$tmp/crawl.log"
+cmp -s "$root/j.js" "$site/j.js" || {
+    diff "$root/j.js" "$site/j.js" >&2 || true
+    fail "j.js was rewritten"
+}

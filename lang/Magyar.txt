@@ -1159,7 +1159,7 @@ Kész
 waiting
 várakozás
 Paused (select [File]/[Pause transfer] to continue)
-Szüneteltetve (a folytatáshoz válassza a [Fájl]/[Átvitel szüneteltetése] parancsot)
+Szüneteltetve (a folytatáshoz válassza a [Tükrözés]/[Átvitel szüneteltetése] parancsot)
 Site mirroring in progress [%s, %s]
 A tükrözés folyamatban [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 A Windows hálózatkezelést (Winsock) nem sikerült elindítani, ezért a tükrözés nem futhat.
 Site size limit
 A webhely max. mérete
+Failed links
+Sikertelen hivatkozások
+URL
+URL
+Reason
+Ok
+Project Options
+Projekt beállításai
