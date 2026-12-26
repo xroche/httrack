@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# The shared browser login test server answers as tests/browserlogin/README.md says.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$testdir/browserlogin
+python=${PYTHON:-python3}
+command -v "$python" >/dev/null 2>&1 || skip "no $python"
+command -v curl >/dev/null 2>&1 || skip "no curl"
+"$python" -c 'import ssl' 2>/dev/null || skip "$python has no ssl module"
+
+PYTHON=$python bash "$dir/selftest.sh" || fail "selftest.sh found failures"
+"$python" "$dir/selftest.py" || fail "selftest.py found failures"
