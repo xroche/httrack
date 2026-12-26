@@ -131,6 +131,9 @@ declared iso-8859-1 text/html '<meta charset=koi8-r>' 'iso-8859-1'
 declared - text/html '<!-- <meta charset=gb2312> --><meta charset=koi8-r>' 'koi8-r'
 declared - text/css '<meta charset=koi8-r>' '(none)'
 declared - text/html '<p>x</p>' '(none)'
+# a NUL inside a tag is a space, and --!> ends a comment
+declared - text/html 'hex:3c6d65746100636861727365743d6b6f69382d723e' 'koi8-r'
+declared - text/html '<!-- x --!><meta charset=koi8-r>' 'koi8-r'
 
 # hostile truncations: no crash, no match
 meta '<meta charset="utf-8' '(none)'
