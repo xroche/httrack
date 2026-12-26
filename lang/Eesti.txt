@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Kas eemaldada see sisselogimine ka aadressinimekirja failist?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 See aadressinimekirja fail nimetab endiselt eemaldatud sisselogimist, seega järgmine kopeerimine peatub, kuni eemaldate selle järelliite "#httrack-bundle=":\n\n%1
+Spider:
+Veebiämblik:

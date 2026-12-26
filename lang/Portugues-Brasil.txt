@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Remover também este login do arquivo da lista de endereços?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Este arquivo da lista de endereços ainda cita o login removido, por isso a próxima cópia vai parar até você remover o sufixo "#httrack-bundle=":\n\n%1
+Spider:
+Indexador:
