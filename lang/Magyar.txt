@@ -503,7 +503,7 @@ Globális közlekedési mód
 These options should be modified only exceptionally
 Csak kivételes esetben módosítsa ezeket az opciókat
 Activate Debugging Mode (winhttrack.log)
-Hibakereső mód aktiválása (winhttrack.log)
+HTTP fejlécek naplózása (hts-ioinfo.txt)
 Rewrite links: internal / external
 Hivatkozások átírása: belső / külső
 Flow control
@@ -1145,7 +1145,7 @@ Operációs rendszer azonosítója
 Operation
 Művelet
 Activate Debugging Mode (httraqt.log)
-Hibakereső mód aktiválása (httraqt.log)
+HTTP fejlécek naplózása (hts-ioinfo.txt)
 Max size of any HTML file
 Bármilyen HTML fájl max. mérete
 Size
@@ -1400,3 +1400,5 @@ Reason
 Ok
 Project Options
 Projekt beállításai
+Record every request and response header, including logins and cookies
+Minden kérés- és válaszfejléc rögzítése, a bejelentkezési adatokkal és a sütikkel együtt

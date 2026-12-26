@@ -503,7 +503,7 @@ Modo de percurso global
 These options should be modified only exceptionally
 Opções a modificar apenas excepcionalmente
 Activate Debugging Mode (winhttrack.log)
-Activar o modo de debug (winhttrack.log)
+Registar os cabeçalhos HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Reescrever hiperligações: internas / externas
 Flow control
@@ -1145,7 +1145,7 @@ Identidade do sistema operativo
 Operation
 Operação
 Activate Debugging Mode (httraqt.log)
-Activar o modo de debug (httraqt.log)
+Registar os cabeçalhos HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Tamanho máximo dos ficheiros HTML
 Size
@@ -1400,3 +1400,5 @@ Reason
 Motivo
 Project Options
 Opções do projecto
+Record every request and response header, including logins and cookies
+Registar todos os cabeçalhos de pedido e de resposta, incluindo inícios de sessão e cookies

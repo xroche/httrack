@@ -503,7 +503,7 @@ Globalny tryb podróżniczy (mirror)
 These options should be modified only exceptionally
 Zwykle te opcje nie powinny być modyfikowane
 Activate Debugging Mode (winhttrack.log)
-Aktywacja trybu dla debuggera (winthhrack.log)
+Zapisuj nagłówki HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Przepisz łącza: na dostępne lokalnie (pobierane i lokalne)/ na dostępne przez Internet (zewnętrzne i niepobierane)
 Flow control
@@ -1145,7 +1145,7 @@ Identyfikacja systemu operacyjnego
 Operation
 Operacja
 Activate Debugging Mode (httraqt.log)
-Aktywacja trybu dla debuggera (httraqt.log)
+Zapisuj nagłówki HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maksymalna wielkość pliku HTML
 Size
@@ -1400,3 +1400,5 @@ Reason
 Przyczyna
 Project Options
 Opcje projektu
+Record every request and response header, including logins and cookies
+Zapisuj każdy nagłówek żądania i odpowiedzi, w tym dane logowania i ciasteczka (cookies)
