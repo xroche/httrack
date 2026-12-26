@@ -240,10 +240,14 @@ tmp = sys.argv[1]
 log = json.load(open(f"{tmp}/log.json"))
 ready = json.load(open(f"{tmp}/ready.json"))
 names = sorted(["sid", "persist", "domcookie", "strict", "jsvisible", "nonesecure", "secureonly"])
+ua = log[0]["user_agent"]
+assert ua and ua.startswith("curl/"), log
 assert log[0] == {"method": "GET", "path": "/cookies", "scheme": "https",
-                  "host": f"localhost:{ready['https_port']}", "cookies": names}, log
+                  "host": f"localhost:{ready['https_port']}", "cookies": names,
+                  "user_agent": ua, "accept_language": None}, log
 assert log[1] == {"method": "POST", "path": "/login", "scheme": "http",
-                  "host": f"127.0.0.1:{ready['http_port']}", "cookies": []}, log
+                  "host": f"127.0.0.1:{ready['http_port']}", "cookies": [],
+                  "user_agent": ua, "accept_language": None}, log
 assert [e["path"] for e in log[2:]] == ["/log"], log
 EOF
 pycheck "/state after reset" <<'EOF'

@@ -332,6 +332,8 @@ def extended(ready, ctx, tls, sid):
             "cookies": [],
         },
     ]
+    headers = [(e.pop("user_agent", 0), e.pop("accept_language", 0)) for e in log]
+    check("/log headers", all(lang is None and ua != 0 for ua, lang in headers))
     check("/log entries", log[:2] == want and [e["path"] for e in log[2:]] == ["/log"])
     st = state()
     counts = (st["logins"], st["failed_logins"], st["sessions"], len(st["issued"]))
