@@ -880,13 +880,16 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
          '\0'},
         /* HTML has no &APOS; */
         {"url(&APOS;a.png&APOS;)", 0, 17, ')', HTS_TRUE, HTS_TRUE, HTS_TRUE,
-         '\0'}};
+         '\0'},
+        /* a browser reads leading zeros and &#X */
+        {"url(&#034;a.png&#X0022;)", 0, 5, '\0', HTS_TRUE, HTS_TRUE, HTS_TRUE,
+         '"'}};
 
     /* the closing entity must stand for the same quote, before a raw one or '>'
      */
-    static const char *const unclosed[] = {"url(&quot;a.png&#39;)",
-                                           "url(&quot;a.png\")",
-                                           "url(&quot;a.png)>b&quot;)"};
+    static const char *const unclosed[] = {
+        "url(&quot;a.png&#39;)", "url(&quot;a.png\")",
+        "url(&quot;a.png)>b&quot;)", "url(&quot;a.png&quot"};
 
     for (i = 0; i < sizeof(ends) / sizeof(ends[0]); i++) {
       hts_js_link got;
@@ -1231,6 +1234,22 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a&Gt; /\"/;x=\"y\"", "cccccc/c/cccqqc"},
       {SCRIPT_JS, "a&#62; /\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "a&#60; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      /* leading zeros decode as a browser reads them */
+      {SCRIPT_JS, "a&#060; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#060 /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      /* the longest reference read is 62 bytes before its ';' */
+      {SCRIPT_JS,
+       "a&#000000000000000000000000000000000000000000000000000000000060; "
+       "/\"/;x=\"y\"",
+       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccrrcccc"
+       "qqc"},
+      {SCRIPT_JS,
+       "a&#0000000000000000000000000000000000000000000000000000000000060; "
+       "/\"/;x=\"y\"",
+       "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/c/"
+       "cccqqc"},
+      /* x3c; with no &# before it is no reference */
+      {SCRIPT_JS, "a.x3c;/\"/;x=\"y\"", "ccccccrrccccqqc"},
       {SCRIPT_JS, "a&#38;&#38; /\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x3E; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},

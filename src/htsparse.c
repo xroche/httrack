@@ -76,6 +76,9 @@ Please visit our Website: http://www.httrack.com
    ("http://") plus a ".class" it may append, and the NUL. */
 #define HTS_LINK_TAIL_ROOM 16
 
+/* Bytes of a character reference html_ref_decode1 reads, with its NUL. */
+#define HTML_REF_MAX 64
+
 /** Append bytes to the output buffer up to the pointer 'html'. **/
 #define HT_add_adr                                                             \
   do {                                                                         \
@@ -307,26 +310,47 @@ static hts_boolean js_is_name_byte(const unsigned char c) {
   return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
 }
 
-/* How long is the character reference at "v", which starts with '&', or 0 if
-   there is none? Sets "*sharp" when it decodes to '#'. */
-static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
-  char ref[64];
-  char decoded[sizeof(ref)];
+/* Decode the character reference at the start of "v" into "out", in
+   "charset" (NULL for UTF-8), as hts_unescapeEntities does, &#X included. It
+   ends at its ';', or with "bare" at the end of "v". Returns the bytes read, or
+   0 when "v" holds no reference. "out" holds at least HTML_REF_MAX bytes. */
+static size_t html_ref_decode1(const hts_span v, const hts_boolean bare,
+                               const char *charset, hts_buf out) {
+  char ref[HTML_REF_MAX];
   size_t n;
 
+  assertf(out.size >= sizeof(ref));
+  if (v.len == 0 || v.p[0] != '&')
+    return 0;
   for (n = 1; n < v.len && v.p[n] != ';'; n++) {
     if (v.p[n] == '&')
       return 0;
   }
-  if (n >= v.len || n + 1 >= sizeof(ref))
+  // room for the ';' and the NUL
+  if ((n == v.len && !bare) || n > sizeof(ref) - 2)
     return 0;
-  memcpy(ref, v.p, n + 1);
+  memcpy(ref, v.p, n);
+  ref[n] = ';';
   ref[n + 1] = '\0';
-  if (hts_unescapeEntities(ref, HTS_BUF(decoded)) != 0 ||
-      strcmp(ref, decoded) == 0)
+  if (n > 2 && ref[1] == '#' && ref[2] == 'X')
+    ref[2] = 'x';
+  if (hts_unescapeEntitiesWithCharset(
+          ref, out, charset != NULL ? charset : "UTF-8") != 0 ||
+      strcmp(ref, out.p) == 0)
     return 0;
-  *sharp = strcmp(decoded, "#") == 0;
-  return n + 1;
+  return n < v.len ? n + 1 : n;
+}
+
+/* The ASCII byte the reference at "v" decodes to, or '\0'. Sets "*len",
+   unless NULL, to the bytes read as html_ref_decode1 does. */
+static char html_ref_char(const hts_span v, const hts_boolean bare,
+                          size_t *len) {
+  char out[HTML_REF_MAX];
+  const size_t n = html_ref_decode1(v, bare, NULL, HTS_BUF(out));
+
+  if (len != NULL)
+    *len = n;
+  return n != 0 && (unsigned char) out[0] < 0x80 ? out[0] : '\0';
 }
 
 /* Return the automaton's next state from "pos" on byte "c". */
@@ -352,11 +376,10 @@ static hts_boolean js_template_text_only(const hts_span v) {
     const unsigned char c = (unsigned char) v.p[i];
 
     if (c == '&' && i >= ref_end) {
-      hts_boolean sharp = HTS_FALSE;
-      const size_t len =
-          html_reference_length(hts_span_at(v.p + i, v.len - i), &sharp);
+      size_t len;
 
-      if (sharp)
+      if (html_ref_char(hts_span_at(v.p + i, v.len - i), HTS_FALSE, &len) ==
+          '#')
         break;
       ref_end = i + len;
     }
@@ -834,23 +857,10 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
   return !js_glues_keyword(buffer + i, buffer);
 }
 
-/* Is the entity name body[j..i) one of &lt; &gt; or &amp;, an operator? */
-static hts_boolean js_entity_is_operator(const char *body, size_t j, size_t i) {
-  static const char *const operators[] = {"lt",  "LT",  "gt",  "GT", "amp",
-                                          "AMP", "#60", "#62", "#38"};
-  static const char *const hex_operators[] = {"#x3c", "#x3e", "#x26"};
-  const hts_span name = hts_span_at(body + j, i - j);
-  size_t k;
-
-  for (k = 0; k < sizeof(operators) / sizeof(operators[0]); k++) {
-    if (hts_span_eq(name, hts_span_of(operators[k])))
-      return HTS_TRUE;
-  }
-  for (k = 0; k < sizeof(hex_operators) / sizeof(hex_operators[0]); k++) {
-    if (hts_span_eq_ci(name, hts_span_of(hex_operators[k])))
-      return HTS_TRUE;
-  }
-  return HTS_FALSE;
+/* The ASCII byte the reference body[j - 1..i), maybe with no ';', decodes
+   to, or '\0'. */
+static char js_entity_char(const char *body, size_t j, size_t i) {
+  return html_ref_char(hts_span_at(body + j - 1, i + 1 - j), HTS_TRUE, NULL);
 }
 
 /* Where does the entity name ending at body[i - 1] start, or 0 when no '&'
@@ -868,9 +878,10 @@ static size_t js_entity_start(const char *body, size_t i, const size_t max) {
    than one of an operator? */
 static hts_boolean js_ends_entity(const char *body, size_t i) {
   const size_t j = js_entity_start(body, i - 1, (size_t) -1);
+  const char c = j != 0 ? js_entity_char(body, j, i) : '\0';
 
   /* &lt; &gt; and &amp; decode to an operator, which a regex may follow */
-  return j != 0 && !js_entity_is_operator(body, j, i - 1);
+  return j != 0 && (c == '\0' || strchr("<>&", c) == NULL);
 }
 
 /* Does body[0..i) end with "word", not glued to a name before it? */
@@ -880,6 +891,16 @@ static hts_boolean js_ends_word(const char *body, size_t i,
 
   return i >= n && memcmp(body + i - n, word, n) == 0 &&
          !js_glues_keyword(body + i - n, body);
+}
+
+/* Does body[0..i) end with one of the NULL-terminated "words", unglued? */
+static hts_boolean js_ends_any(const char *body, size_t i,
+                               const char *const *words) {
+  for (; *words != NULL; words++) {
+    if (js_ends_word(body, i, *words))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
 }
 
 /* Is the '>' or ';' at body[i - 1] an operator rather than the end of a tag
@@ -909,11 +930,10 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
                                         const js_bracket closed) {
   const char *const last = b->last;
   /* an expression may follow these keywords */
-  static const char *const keywords[] = {
-      "await", "case", "delete", "do",    "else",   "in",   "instanceof",
-      "new",   "of",   "return", "throw", "typeof", "void", "yield"};
+  static const char *const keywords[] = {HTS_SPAN_WORDS(
+      "await", "case", "delete", "do", "else", "in", "instanceof", "new", "of",
+      "return", "throw", "typeof", "void", "yield")};
   size_t i;
-  size_t k;
   char c;
 
   if (last == NULL || last < body || last >= slash || b->division)
@@ -934,22 +954,23 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
       b->scanned_operator = js_markup_end_is_operator(body, i);
     }
     /* &lt; right before the '/' is the < of an end tag, as in </ */
-    return b->scanned_operator &&
-           !(c == ';' && body + i == slash && i >= 4 &&
-             (hts_strncasecmp(body + i - 4, "&lt;", 4) == 0 ||
-              hts_strncasecmp(body + i - 4, "#60;", 4) == 0 ||
-              hts_strncasecmp(body + i - 4, "x3c;", 4) == 0));
+    if (c == ';' && body + i == slash && b->scanned_operator) {
+      const size_t j = js_entity_start(body, i - 1, HTML_REF_MAX);
+
+      return j == 0 || js_entity_char(body, j, i) != '<';
+    }
+    return b->scanned_operator;
   }
   /* A handler or javascript: URL decodes &lt, &#60 and the other operator
      entities with no ';' unless a name byte or '=' follows, and "last" is
      followed by neither. */
   if (b->entities && hts_isalnum((unsigned char) c)) {
     const size_t j = js_entity_start(body, i, 4);
+    const char op = j != 0 ? js_entity_char(body, j, i) : '\0';
 
     /* &lt, &#60 or &#x3c right before the '/' is the < of an end tag */
-    if (j != 0 && js_entity_is_operator(body, j, i))
-      return body + i != slash || !(body[j] == 'l' || body[j] == 'L' ||
-                                    c == '0' || c == 'c' || c == 'C');
+    if (op != '\0' && strchr("<>&", op) != NULL)
+      return body + i != slash || op != '<';
   }
   /* a '<' right before the '/' opens an end tag such as </a> */
   if (c == '<')
@@ -959,11 +980,7 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
   /* keywords end in these */
   if (c < 'a' || c > 'z' || strchr("defnotw", c) == NULL)
     return HTS_FALSE;
-  for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
-    if (hts_lastchar(keywords[k]) == c && js_ends_word(body, i, keywords[k]))
-      return HTS_TRUE;
-  }
-  return HTS_FALSE;
+  return js_ends_any(body, i, keywords);
 }
 
 /* What does a { open after a ':' whose innermost bracket is "top"? */
@@ -983,14 +1000,14 @@ static js_bracket js_colon_opens(const js_bracket top) {
 
 static void js_track_bracket(script_brackets *const b, const char *const at,
                              const char *const body) {
-  static const char *const statement_parens[] = {"if", "while", "for", "with"};
+  static const char *const statement_parens[] = {
+      HTS_SPAN_WORDS("if", "while", "for", "with")};
   /* keywords that js_slash_opens_regex() counts as operators */
-  static const char *const block_keywords[] = {"else", "do"};
+  static const char *const block_keywords[] = {HTS_SPAN_WORDS("else", "do")};
   const char c = *at;
   const size_t n = TypedArraySize(b->open);
   const js_bracket top = n != 0 ? TypedArrayAt(b->open, n - 1) : JS_BR_NONE;
   size_t i = (size_t) (at - body);
-  size_t k;
   js_bracket kind;
 
   if (c == ')' || c == '}') {
@@ -1023,13 +1040,8 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
     kind = JS_BR_TERNARY;
   } else if (c == '(') {
     kind = JS_BR_PAREN;
-    /* every keyword checked here ends in a letter */
-    for (k = 0; i != 0 && hts_isalpha((unsigned char) body[i - 1]) &&
-                k < sizeof(statement_parens) / sizeof(statement_parens[0]);
-         k++) {
-      if (js_ends_word(body, i, statement_parens[k]))
-        kind = JS_BR_STMT;
-    }
+    if (js_ends_any(body, i, statement_parens))
+      kind = JS_BR_STMT;
     /* for await (...) */
     if (i != 0 && body[i - 1] == 't' && js_ends_word(body, i, "await") &&
         b->before_word != NULL && b->before_word >= body &&
@@ -1048,14 +1060,8 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
     /* where an expression may start, a { opens an object literal */
     kind = js_slash_opens_regex(at, body, b, JS_BR_NONE) ? JS_BR_OBJECT
                                                          : JS_BR_BLOCK;
-    /* else and do end in 'e' and 'o' */
-    for (k = 0; kind == JS_BR_OBJECT && i != 0 &&
-                (body[i - 1] == 'e' || body[i - 1] == 'o') &&
-                k < sizeof(block_keywords) / sizeof(block_keywords[0]);
-         k++) {
-      if (js_ends_word(body, i, block_keywords[k]))
-        kind = JS_BR_BLOCK;
-    }
+    if (kind == JS_BR_OBJECT && js_ends_any(body, i, block_keywords))
+      kind = JS_BR_BLOCK;
   }
   /* when memory runs out, the bracket is forgotten and a '/' after its
      closing one stays a division */
@@ -1135,26 +1141,17 @@ static hts_boolean js_specifier_is_url(const char *s) {
 /* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
    NULL, to the entity's length when it is one. */
 static char html_entity_quote(const char *s, int *len) {
-  static const struct {
-    const char *name;
-    char quote;
-  } entities[] = {{"&quot;", '"'}, {"&QUOT;", '"'},  {"&#34;", '"'},
-                  {"&#x22;", '"'}, {"&#X22;", '"'},  {"&apos;", '\''},
-                  {"&#39;", '\''}, {"&#x27;", '\''}, {"&#X27;", '\''}};
+  size_t n;
+  const char c = *s == '&'
+                     ? html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)),
+                                     HTS_FALSE, &n)
+                     : '\0';
 
-  size_t i;
-
-  // case matters: HTML has &QUOT; but no &APOS;
-  for (i = 0; i < sizeof(entities) / sizeof(entities[0]); i++) {
-    const size_t n = strlen(entities[i].name);
-
-    if (strncmp(s, entities[i].name, n) == 0) {
-      if (len != NULL)
-        *len = (int) n;
-      return entities[i].quote;
-    }
-  }
-  return '\0';
+  if (c != '"' && c != '\'')
+    return '\0';
+  if (len != NULL)
+    *len = (int) n;
+  return c;
 }
 
 /* Contract in htsparse.h. */
