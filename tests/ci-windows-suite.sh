@@ -313,8 +313,6 @@ ci_suite_heartbeat() {
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
-# browser-login-conformance drives the blsuite helper binary the same way, so
-# BLSUITE_BIN is unset and it skips itself.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
 # local-mptcp asks for Multipath TCP, which Windows has no protocol for, so
@@ -430,8 +428,7 @@ expected_skips_msys="01_engine-usercommand.test
 2864_local-long-link-log.test
 2908_local-proxy-url-long-query.test
 2787_local-clean-urls-crawl.test
-01_engine-tag-read-oracle.test
-3125_browser-login-conformance.test"
+01_engine-tag-read-oracle.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -448,8 +445,6 @@ expected_skips_msys="01_engine-usercommand.test
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
-# browser-login-conformance drives the blsuite helper binary the same way, so
-# BLSUITE_BIN is unset and it skips itself.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
 # local-mptcp asks for Multipath TCP, which Windows has no protocol for, so
@@ -562,8 +557,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2864_local-long-link-log.test
 2908_local-proxy-url-long-query.test
 2787_local-clean-urls-crawl.test
-01_engine-tag-read-oracle.test
-3125_browser-login-conformance.test"
+01_engine-tag-read-oracle.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,
