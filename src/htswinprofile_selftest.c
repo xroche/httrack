@@ -70,7 +70,7 @@ static hts_boolean wp_holds(char **argv, const char *const *seq, size_t n) {
    reads? W is cut at its bundle marker as hts_bundle_take() cuts it. */
 static hts_boolean wp_engine_host_agrees(const char *w) {
   char url[HTS_CDLMAXSIZE], typed[HTS_CDLMAXSIZE * 3], host[HTS_URLMAXSIZE];
-  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  const char *const at = strstrcase(w, HTS_BUNDLE_SUFFIX);
   lien_adrfil af;
   hts_span h;
 
@@ -1105,7 +1105,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
         hts_words_dangerous(1, &address[i], NULL)) {
       fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);
       return 1;
-    } else if (strstr(address[i], HTS_BUNDLE_SUFFIX) != NULL &&
+    } else if (strstrcase(address[i], HTS_BUNDLE_SUFFIX) != NULL &&
                !wp_engine_host_agrees(address[i])) {
       fprintf(stderr,
               "winprofile-hostile: the engine reads another host in %s\n",

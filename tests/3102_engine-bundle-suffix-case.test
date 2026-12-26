@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# The #httrack-bundle= suffix of a start URL is matched in any case.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+printf '%s\n' '# HTTrack bundle 1' 'ua S' 'header X-S: 1' >"$tmpdir/site.hts"
+printf '%s\n' '# HTTrack bundle 1' 'url http://a.test/#HTTrack-Bundle=x' \
+    >"$tmpdir/bad.hts"
+
+for suffix in httrack-bundle HTTRACK-BUNDLE HTTrack-Bundle; do
+    selftest_queue 'site http://s.test/' bundlecut "http://s.test/#$suffix=site"
+    selftest_queue 'http://s.test ua=S headers=X-S: 1|' bundle "$dir" \
+        "http://s.test/#$suffix=site" host:http://s.test
+    selftest_queue '1: site' bundlenames "http://s.test/#$suffix=site"
+done
+selftest_queue "bad: invalid login bundle name: use letters, digits, '.', '_' and '-'" \
+    bundlecut 'http://s.test/#httrack-bundle=a#HTTRACK-BUNDLE=b'
+selftest_queue 'refused: /bad.hts, line 2: invalid url' bundle "$dir" \
+    'http://s.test/#httrack-bundle=bad'
+# controls: no suffix, so nothing is cut
+selftest_queue none bundlecut 'http://s.test/#httrack-bundl=site'
+selftest_queue none bundlecut 'http://s.test/#HTTRACK-BUNDLE'
+selftest_queue '0:' bundlenames 'http://s.test/#HTTRACK-BUNDL=site'
+selftest_run_queued

@@ -3303,7 +3303,8 @@ static const words_case words_cases[] = {
     WD(1, "x", "http://www.10.0.0.1/#httrack-bundle=10.0.0.1"),
     WD(1, "x", "http://a/x%23y#httrack-bundle=a"),
     WD(1, "x", "http://a/#httrack-bundle=a#httrack-bundle=a"),
-    WD(1, "x", "http://a/#HTTRACK-BUNDLE=a"),
+    WD(1, "x", "http://a/#HTTRACK-BUNDLE=a#httrack-bundle=a"),
+    WD(1, "x", "https://github.com/#HTTrack-Bundle=other.com"),
     WD(1, "x", "http://u@a/#httrack-bundle=a"),
     WD(1, "x", "http:a#httrack-bundle=a"),
     WD(1, "x", "+http://a/#httrack-bundle=a"),
@@ -3401,6 +3402,8 @@ static const words_case words_cases[] = {
     WD(1, ".", "localhost:8080"),
     /* a login bundle named after its host or its registrable domain */
     WD(1, ".", "http://a/#httrack-bundle=a"),
+    WD(1, ".", "http://a/#HTTRACK-BUNDLE=a"),
+    WD(1, ".", "http://a/#HTTrack-Bundle=a"),
     WD(1, ".", "https://github.com/#httrack-bundle=github.com"),
     WD(1, ".", "https://www.github.com/login#httrack-bundle=github.com"),
     WD(2, "..", "--add", "http://a/#httrack-bundle=a"),

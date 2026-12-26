@@ -172,7 +172,7 @@ hts_boolean hts_word_names_bundle(const char *w) {
 }
 
 const char *hts_bundle_refusal(const char *url) {
-  const char *const at = strstr(url, HTS_BUNDLE_SUFFIX);
+  const char *const at = strstrcase(url, HTS_BUNDLE_SUFFIX);
 
   return at != NULL ? bundle_name_refusal(at + strlen(HTS_BUNDLE_SUFFIX))
                     : NULL;
@@ -181,7 +181,8 @@ const char *hts_bundle_refusal(const char *url) {
 /* Cut the suffix off url into name ("" if none). Returns NULL, or why the name
  * is refused. */
 static const char *bundle_cut(char *url, hts_buf name) {
-  char *const at = strstr(url, HTS_BUNDLE_SUFFIX);
+  const char *const found = strstrcase(url, HTS_BUNDLE_SUFFIX);
+  char *const at = found != NULL ? url + (found - url) : NULL;
   const char *const why = hts_bundle_refusal(url);
 
   name.p[0] = '\0';
@@ -521,7 +522,7 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
       if (strlen(value) >= HTS_URLMAXSIZE ||
           !hts_escape_typed_login(value, HTS_BUF(typed)) ||
           strlen(typed) >= HTS_URLMAXSIZE ||
-          strstr(typed, HTS_BUNDLE_SUFFIX) != NULL ||
+          strstrcase(typed, HTS_BUNDLE_SUFFIX) != NULL ||
           !cookie_url_host(hts_typed_url_start(typed), HTS_BUF(host)))
         return bundle_fail(err, "%s, line %d: invalid url", b->file, lineno);
       if (TypedArraySize(b->urls) >= BUNDLE_LIST_MAX)
