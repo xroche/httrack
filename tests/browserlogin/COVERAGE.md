@@ -1,6 +1,6 @@
 # Spec coverage of the conformance suite
 
-Each row is one rule of the browser login spec (httrack-works `httraqt/browser-login-api.md` at cbc6c54). It names the suite cases that check the rule, and the mutants of `blfake.c` that break it. A mutant name says the defect the fake plants. `3125_browser-login-conformance.test` runs every mutant listed here and fails when one is missing from its table.
+Each row is one rule of the browser login spec (httrack-works `httraqt/browser-login-api.md` at 060477f). It names the suite cases that check the rule, and the mutants of `blfake.c` that break it. A mutant name says the defect the fake plants. `3125_browser-login-conformance.test` runs every mutant listed here and fails when one is missing from its table.
 
 ## Results of each call
 
@@ -10,13 +10,14 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | open() with a size below SIZE_1: BAD_REQUEST | bad-request | `bad-request-accepts-small` |
 | open() or run() with an unknown profile_mode: BAD_REQUEST | bad-request | `mode7-ok`, `mode-neg-ok` |
 | open() with no on_finished: BAD_REQUEST | bad-request | `null-finished-ok` |
-| A refused open() or run() calls no callback | bad-request | `failed-open-finishes` |
+| A refused open() or run() calls no callback, BUSY included | bad-request, reentrancy | `failed-open-finishes`, `busy-calls-finished` |
 | A request larger than SIZE_1 is accepted | big-request | `request-size-exact` |
 | A NULL url opens a blank page | big-request | `blank-refused` |
 | open() copies the request, its strings and its texts table | request | `request-not-copied`, `texts-refused` |
 | Every callback but on_finished may be NULL | request | `optional-callbacks-required` |
 | A NULL profile is one shared default: two sessions share its cookies | default-profile | `null-profile-refused` |
 | open() under force_absent: NO_RUNTIME | force-absent | `absent-nobrowser`, `force-absent-ignored` |
+| run() refused by its open() returns that result | force-absent | `run-refused-none` |
 | open() during a forget() of the same profile: BUSY | forget-live | `open-during-forget` |
 | open() of another profile during a forget() opens a session | forget-live, forget-live-keep | `open-busy-any-forget`, `open-after-forget-busy` |
 | Ids are never reused, and 0 is never a session | done | `ids-reused` |
@@ -28,9 +29,10 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | close() before on_open still ends the session as DISCARDED | early-close | `early-close-lost` |
 | close() ends only the session it names | reentrancy, two-sessions | `close-wrong-id`, `close-zero-kills-all` |
 | cookies() hands over every cookie, with every field | memory | `cookies-only-sid`, `cookies-stripped` |
+| cookies() of a KEEP folder hands over its persistent cookie with every field | keep | `cookies-keep-stripped` |
 | cookies() of a profile with no cookies: OK | memory | `cookies-empty-refused` |
 | cookies() with no on_cookie or an unknown mode: BAD_REQUEST | bad-request | `cookies-null-cb`, `cookies-mode7` |
-| cookies() under force_absent: NO_RUNTIME | force-absent | `cookies-no-runtime` |
+| cookies() with no runtime: NO_RUNTIME | force-absent, runtime-absent | `cookies-no-runtime`, `cookies-env-absent-ok` |
 | cookies() of a live MEMORY profile answers OK, not NO_BROWSER | memory | `cookies-nobrowser` |
 | cookies() may answer UNSUPPORTED only for a closed KEEP folder, in the engine rows that allow it | keep, fresh | `cookies-keep-unsupported` |
 | cookies(NULL) reads the shared default profile | default-profile | `cookies-null-refused` |
@@ -45,8 +47,8 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | After DEFERRED, open() on that folder answers BUSY until it is gone | keep | `deferred-liar` |
 | forget() answers OK, BUSY, BAD_REQUEST or DEFERRED | done, bad-request | `forget-bad-result`, `forget-mode7` |
 | forget() leaves other profiles alone | memory | `forget-all-memory` |
-| forget(NULL) acts on the shared default profile | default-profile | `forget-null-noop` |
-| available() cuts the version to fit, and writes no byte past it | available | `version-overflow`, `available-cut-refused`, `version-empty` |
+| forget(NULL) acts on the shared default profile, for MEMORY and KEEP | default-profile | `forget-null-noop`, `forget-null-keep-noop` |
+| available() cuts the version to fit, and writes no byte past it, none into a 0-byte buffer | available | `version-overflow`, `available-cut-refused`, `version-empty`, `version-size0-written` |
 | A missing runtime: available() 0 and open() NO_RUNTIME, or 1 and NO_BROWSER on Qt | runtime-absent | `runtime-env-ignored`, `runtime-dir-exists-only`, `absent-available-ok`, `absent-nobrowser` |
 | force_absent lasts only until the next configure() | force-absent | `absent-sticky` |
 
@@ -57,7 +59,8 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | available() inside a callback, and from another thread | reentrancy, available | `available-in-callback-0`, `available-off-thread-0` |
 | open() inside a callback is allowed, end callbacks included | reentrancy, forget-live | `open-in-callback-refused`, `open-busy-in-end-callback` |
 | The new session's callbacks start after that callback returns | reentrancy | `open-inline-callback` |
-| open() from an on_trace inside open(), cookies() or forget(): BUSY | reentrancy | `trace-open-ok` |
+| open() from an on_trace inside open() or forget(): BUSY | reentrancy, forget-live | `trace-open-ok` |
+| run(), cookies(), forget(), configure() and screenshot() inside on_trace: BUSY | reentrancy | `busy-not-in-trace` |
 | close() inside a callback takes effect after it returns | big-request | `close-inline` |
 | close() from another thread posts and never blocks | host-close | `close-sync`, `close-blocks` |
 | run(), cookies(), forget() inside a callback: BUSY | reentrancy, two-sessions | `run-not-busy`, `no-busy`, `forget-not-busy`, `busy-only-on-open` |
@@ -67,6 +70,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | A call marked "no" from another thread | | untestable here: the spec leaves it undefined, so no answer is wrong |
 | A pumping call made while another pumps: BUSY | | untestable here: the suite has no host event that fires during a pump |
 | A host window message during the end sequence counts as a callback | | untestable here: the fake has no parent window |
+| open() from an on_trace inside cookies(): BUSY | | untestable here: the fake traces nothing during cookies() |
 
 ## Callbacks and the session end
 
@@ -74,20 +78,22 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 |---|---|---|
 | Every callback runs on the thread that called open() | browser-gone | `gone-thread` |
 | on_open is the first callback, and a plain open() gets it at the first pump | big-request, forget-live | `info-before-open`, `open-needs-run` |
-| Exactly one on_finished per session, and no callback after it | big-request | `double-finish`, `double-finish-discard`, `info-after-finish` |
+| Exactly one on_finished per session, with the session's id, and no callback or trace after it | big-request | `double-finish`, `double-finish-discard`, `info-after-finish`, `finished-wrong-id`, `trace-after-finished` |
+| No pumping between the end callbacks: no other session's event comes inside them | end-no-pump | `end-pumps-others` |
 | The end order: on_page, on_info, on_cookie, on_finished | done | `end-order` |
 | on_finished never gets RESULT_NONE | big-request | `result-none` |
 | DISCARDED delivers no on_cookie | discard | `discard-delivers-cookies` |
 | A dead browser ends the session as BROWSER_GONE, with no cookie and a CLOSE trace | browser-gone | `gone-as-discard`, `gone-delivers-cookies`, `no-close-trace-gone`, `no-child` |
 | After its on_finished, calls with the id answer NO_SESSION | host-close | `crash-ended-ok`, `screenshot-ended-ok` |
-| on_info reports user-agent, final-url and window-size at the end | big-request, done, window, http-to-https | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `winsize-ignored` |
+| on_info reports user-agent, final-url and window-size at the end | big-request, done, window, expired, http-to-https | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `final-url-first-unless-done`, `winsize-ignored` |
 | on_info reports tls-error only when one happens | big-request | `spurious-tls-error` |
 | A renderer crash keeps the window, reports renderer-crash, and Done still harvests | renderer-crash | `crash-ends`, `crash-no-info` |
 | on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
-| on_page or on_cookie answering 0 takes no more | takes-no-more | `page-budget-ignored`, `cookie-budget-ignored` |
+| on_page or on_cookie answering 0 takes no more, at any cookie | takes-no-more | `page-budget-ignored`, `cookie-budget-ignored`, `cookie-budget-first-only` |
 | Done ends as DONE_BUTTON, the close button as DONE_WINDOW, both harvest | done, window | `done-as-host`, `window-as-done`, `partial-harvest` |
+| done_url_prefix matches any page that starts with it | done | `done-prefix-exact` |
 | Each cookie field matches what the server set | done | `cookie-size`, `cookie-value`, `cookie-path`, `flags-flip`, `expires-hour`, `expires-ms`, `expires-session-zero`, `domain-others`, `hostonly-others`, `host-only-zero`, `samesite-strict`, `samesite-swap`, `samesite-unknown`, `cookie-reserved` |
-| The harvest has each live cookie once and nothing else | done, logout, expired | `extra-cookie`, `cookie-flood`, `ignores-deletion`, `harvest-expired`, `stale-jar` |
+| The harvest has each live cookie once and nothing else, with the newest values | done, logout, expired, expire | `extra-cookie`, `cookie-flood`, `ignores-deletion`, `harvest-expired`, `stale-jar`, `stale-jar-except-sid` |
 | A cookie stays on its own origin | cross-origin | `cookie-any-host` |
 | The window size is the request's width and height, unless configure() fixes one | window-size, big-request | `req-size-ignored`, `winsize-ignored` |
 
@@ -98,9 +104,9 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | KEEP keeps cookies and storage in the named folder | keep | `keep-forgets-cookies`, `keep-drops-storage`, `keep-not-on-disk`, `cookies-keep-empty` |
 | FRESH empties the profile before the window opens | fresh | `fresh-keeps-cookies`, `fresh-keeps-persist`, `fresh-keeps-storage` |
 | FRESH and forget() of one profile leave a MEMORY profile alone | fresh, memory | `fresh-wipes-memory`, `forget-all-memory` |
-| MEMORY writes no login value to disk, before or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget` |
+| MEMORY writes no login value to disk, during the session, after it or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget`, `memory-transient-file`, `memory-in-var-tmp` |
 | Two MEMORY names are two profiles | done, memory | `memory-shared` |
-| A second session on a live profile opens | two-sessions | `open-shared-profile-refused` |
+| A second session on a live profile opens, MEMORY or KEEP | two-sessions, keep | `open-shared-profile-refused`, `open-shared-keep-refused` |
 
 ## Test table and ABI
 
@@ -126,8 +132,8 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | The texts table is shown | untestable here: the fake shows nothing |
 | A harvest or cookies() past HTS_BL_HARVEST_MAX_MS | untestable here: it needs a stall of 10 s in every run |
 | NO_WINDOW, NO_BROWSER at open(), NO_APARTMENT | untestable here: no fault can be injected into a real engine |
-| No pumping between the end callbacks | untestable here: the suite cannot see a pump with no other session's callback |
 | A DEFERRED folder is deleted at the next load | untestable here: the fake never holds a lock on a folder |
-| automation_script and done_url_prefix | every automated case relies on them, but a mutant that ignores them waits 15 s per session |
+| automation_script | every automated case relies on it, but a mutant that ignores it waits 15 s per session |
+| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp two levels down, only files written during the run |
 | Where WKWebView keeps a KEEP profile | a recorded difference of that backend, not a rule for every backend |
 | The host's duties, its teardown, and the ABI 4 loader | rules for the host, not the backend |
