@@ -5044,9 +5044,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,
-                     .js_literals = HTS_TRUE,
-                     // a .js file starts a line, where "-->" opens a comment
-                     .brackets = {.line_start = HTS_TRUE}},
+                     .js_literals = HTS_TRUE},
           .page = {.link_frame = -1,
                    .sf_may_mark = sf_may_mark,
                    .back_add_stats = opt->state.back_add_stats}};
