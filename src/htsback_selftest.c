@@ -2766,7 +2766,11 @@ static int st_challengebundle(httrackp *opt, int argc, char **argv) {
     strcpybuff(back->url_adr, cases[i].host);
     strcpybuff(back->url_fil, "/a.html");
     strcpybuff(seen, "(not called)");
-    (void) back_wait_challenge(opt, sback, 0, HTS_TRUE);
+    /* The hook answers CONTINUE, so nothing pauses. */
+    if (back_wait_challenge(opt, sback, 0, HTS_TRUE)) {
+      fprintf(stderr, "challengebundle: %s paused\n", cases[i].host);
+      err = 1;
+    }
     if (strcmp(seen, cases[i].want) != 0) {
       fprintf(stderr, "challengebundle: %s gave %s\n", cases[i].host, seen);
       err = 1;
