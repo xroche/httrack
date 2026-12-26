@@ -2016,6 +2016,76 @@ typedef struct parse_link {
   int add_class;             /* add .class if missing */
 } parse_link;
 
+static int base_is_slash(char c) { return c == '/' || c == '\\'; }
+
+/* Read a base as browsers do. A base with the page's scheme
+   and no "//" becomes the relative rest, and *DROPPED is set. Returns
+   HTS_FALSE for a base browsers ignore, such as an empty host. */
+static hts_boolean base_check_host(hts_buf link, const char *page_adr,
+                                   hts_boolean *dropped) {
+  char *const lien = link.p;
+  const size_t scheme_len = hts_fetched_scheme_len(hts_span_of(lien));
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
+  char scheme[8];
+  const char *rest = lien + scheme_len;
+  const char *end, *host;
+
+  *dropped = HTS_FALSE;
+  if (scheme_len == 0) {
+    const char *a = lien;
+
+    if (base_is_slash(lien[0]) && base_is_slash(lien[1])) {
+      // protocol-relative: the authority follows
+    } else {
+      if (hts_isalpha((unsigned char) *a)) {
+        while (hts_isalnum((unsigned char) *a) || *a == '+' || *a == '-' ||
+               *a == '.')
+          a++;
+        // a scheme httrack does not fetch, but not the legacy host:port
+        if (*a == ':' && strncmp(a + 1, "//", 2) != 0 &&
+            !hts_isdigit((unsigned char) a[1])) {
+          const char *const auth_end = lien + strcspn(lien, "/\\?#");
+          const char *const at = memchr(lien, '@', auth_end - lien);
+
+          // nor the legacy user:pass@host/ form, which a path follows
+          return at != NULL && at + 1 < auth_end && *auth_end == '/';
+        }
+      }
+      return HTS_TRUE;
+    }
+  } else {
+    hts_boolean same;
+
+    if (scheme_len > sizeof(scheme))
+      return HTS_FALSE; // cannot happen: the longest is "https:"
+    memcpy(scheme, lien, scheme_len - 1);
+    scheme[scheme_len - 1] = '\0';
+    same = link_has_authority(page_adr) ? adr_scheme_is(page_adr, scheme)
+                                        : hts_streq_ci(scheme, "http");
+    if (same && strncmp(rest, "//", 2) != 0) {
+      if (*rest == '\0')
+        return HTS_FALSE; // the page itself, as no base
+      memmove(lien, rest, strlen(rest) + 1);
+      *dropped = HTS_TRUE;
+      return HTS_TRUE;
+    }
+  }
+
+  // every slash before the authority is skipped
+  while (base_is_slash(*rest))
+    rest++;
+  end = rest + strcspn(rest, "/\\?#");
+  for (host = end; host > rest && host[-1] != '@'; host--)
+    ;
+  if (host == end || *host == ':')
+    return HTS_FALSE; // empty host
+  if (!hts_buf_try_cpy(HTS_BUF(tmp), scheme_len != 0 ? scheme : "") ||
+      !hts_buf_try_cat(HTS_BUF(tmp), scheme_len != 0 ? "://" : "//") ||
+      !hts_buf_try_cat(HTS_BUF(tmp), rest) || !hts_buf_try_cpy(link, tmp))
+    return HTS_FALSE;
+  return HTS_TRUE;
+}
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
    which a link other than a base only does for its length. */
@@ -2029,6 +2099,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   char *const codebase = stre->codebase;
   char *const base = stre->base;
   char *const lien = link.p;
+  hts_boolean scheme_dropped = HTS_FALSE;
 
   hts_log_print(opt, LOG_DEBUG, "position link check %s",
                 url_nologin(opt, lien));
@@ -2043,10 +2114,18 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
       }
     }
 
+    if (p_type == HTS_LINK_BASE &&
+        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
+      *stre->error_ = 1;
+      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
+                    url_nologin(opt, lien));
+      return HTS_FALSE;
+    }
+
     /* A base with no authority is relative per RFC 3986 5.2,
        except the hostname shape legacy markup writes. */
-    if (p_type == HTS_LINK_BASE && !link_has_authority(lien) &&
-        link_base_is_hostname(lien)) {
+    if (p_type == HTS_LINK_BASE && !scheme_dropped &&
+        !link_has_authority(lien) && link_base_is_hostname(lien)) {
       char BIGSTK tmp[HTS_URLMAXSIZE * 2];
 
       strcpybuff(tmp, "http://");
