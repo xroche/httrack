@@ -142,7 +142,8 @@ static const char wp_full[] =
     "AcceptLanguage=fr, en\r\nCategory=Stuff\r\nCharset=UTF-8\r\n"
     "ProfileFormat=1\r\nCurrentUrl=http://x/\r\nCurrentAction=2\r\n"
     "WarcFile=x.warc\r\nWarcMaxSize=100\r\nDebugging=1\r\nProjectName=p\r\n"
-    "KeepDoubleSlashes=1\r\n";
+    "KeepDoubleSlashes=1\r\nCleanUrls=1\r\nKeepExtension=1\r\nManifest=1\r\n"
+    "Events=1\r\nTypeCheck=2\r\n";
 
 /* What lance() builds from wp_full, one compacted flag per word, with the
    --warc-file WinHTTrack never sends. */
@@ -200,12 +201,19 @@ static const char *const wp_full_argv[] = {
     "x.warc",
     "--warc-cdx",
     "--wacz",
+    "--warc-max-size",
+    "100",
     "--sitemap-url",
     "http://e/sitemap.xml",
     "--single-file",
     "--single-file-max-size",
     "1000",
     "--changes",
+    "--clean-urls",
+    "-%t",
+    "--manifest",
+    "--events",
+    "-%D0",
     "-F",
     "TestAgent/1.0",
     "-%F",
@@ -300,7 +308,8 @@ static const char *const wp_empty_argv[] = {
     "-mime:application/foobar",
     NULL};
 
-/* Each HTTraQt key alone, and the words it adds to the empty profile's. */
+/* Each key WinHTTrack's mapping lacks alone, and the words it adds to the
+   empty profile's. */
 static const struct {
   const char *profile;
   const char *words[3];
@@ -336,6 +345,32 @@ static const struct {
      {NULL},
      "--sandbox-read"},
     {"CheckCert=1", {"--check-cert"}, NULL},
+    {"CleanUrls=1", {"--clean-urls"}, NULL},
+    {"CleanUrls=0", {NULL}, "--clean-urls"},
+    {"KeepExtension=1", {"-%t"}, NULL},
+    {"KeepExtension=0", {NULL}, "-%t"},
+    {"Manifest=1", {"--manifest"}, NULL},
+    {"Manifest=0", {NULL}, "--manifest"},
+    {"Events=1", {"--events"}, NULL},
+    {"Events=0", {NULL}, "--events"},
+    {"TypeCheck=0", {"-%N0"}, NULL},
+    {"TypeCheck=1", {NULL}, "-%N0"},
+    {"TypeCheck=1", {NULL}, "-%D0"},
+    {"TypeCheck=2", {"-%D0"}, NULL},
+    /* out of range reads as the default */
+    {"TypeCheck=3", {NULL}, "-%D0"},
+    {"TypeCheck=-1", {NULL}, "-%N0"},
+    {"TypeCheck=x", {NULL}, "-%N0"},
+    {"Warc=1\r\nWarcMaxSize= 5000 ",
+     {"--warc", "--warc-max-size", "5000"},
+     NULL},
+    {"Warc=0\r\nWarcMaxSize=5000", {NULL}, "--warc-max-size"},
+    {"WarcMaxSize=5000", {NULL}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=0", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=big", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=10M", {"--warc"}, "--warc-max-size"},
+    {"Warc=1\r\nWarcMaxSize=-5", {"--warc"}, "--warc-max-size"},
 };
 
 /* Do the HTTraQt keys each add their words, and nothing else? */

@@ -1038,7 +1038,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Zlúčiť archív WARC, jeho index CDXJ a skopírované stránky do jedného súboru WACZ. Vyžaduje archív WARC a vždy zapíše index CDXJ.
 WARC segment size limit:
 Najväčšia veľkosť segmentu WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 Začať nový segment WARC, keď aktuálny prekročí tento počet bajtov; ponechajte prázdne alebo 0 pre jeden súbor.
 Host aliases:
 Aliasy hostiteľa (alias=host):

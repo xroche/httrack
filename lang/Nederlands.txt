@@ -1038,7 +1038,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Het WARC-archief, de CDXJ-index en de gespiegelde pagina's in één WACZ-bestand bundelen. Vereist het WARC-archief en schrijft altijd de CDXJ-index.
 WARC segment size limit:
 Maximale grootte van een WARC-segment:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 Een nieuw WARC-segment beginnen zodra het huidige dit aantal bytes overschrijdt; laat leeg of 0 voor één bestand.
 Host aliases:
 Host-aliassen (alias=host):

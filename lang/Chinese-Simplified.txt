@@ -1038,7 +1038,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 将 WARC 归档、CDXJ 索引和镜像页面打包成一个 WACZ 文件。需要启用 WARC 归档，并且总是写入 CDXJ 索引。
 WARC segment size limit:
 WARC 分段大小上限：
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 当前分段超过该字节数时开始新的 WARC 分段；留空或填 0 则保持单个文件。
 Host aliases:
 主机别名(alias=host)：

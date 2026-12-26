@@ -564,6 +564,9 @@ static void wp_gated(wp_ctx *c) {
     wp_box(c, "WarcCdx");
   if (wp_set(c, "Wacz") && wp_set(c, "Warc"))
     wp_box(c, "Wacz");
+  wp_text_trimmed(c, "WarcMaxSize", &t);
+  if (wp_set(c, "Warc") && wp_number(&t, 1, INT64_MAX))
+    wp_checked(c, "--warc-max-size", StringBuff(t));
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
@@ -994,6 +997,8 @@ static const char *const wp_ipversion[] = {"", "--protocol=4", "--protocol=6"};
 static const char *const wp_mptcp[] = {"", "--mptcp", "--mptcp=0"};
 /* No "off" entry, so a profile cannot lift the CLI's write confinement. */
 static const char *const wp_sandbox[] = {"", "--sandbox"};
+/* Entry 1 is the engine default: wait for the type, but not on updates. */
+static const char *const wp_typecheck[] = {"-%N0", "", "-%D0"};
 
 /* Append V to W as a -m number, an empty one as 0. */
 static hts_boolean wp_files_number(hts_span v, String *w) {
@@ -1132,6 +1137,11 @@ static void wp_args(wp_ctx *c) {
 
   wp_gated(c);
   wp_box(c, "Changes");
+  wp_box(c, "CleanUrls");
+  wp_box(c, "KeepExtension");
+  wp_box(c, "Manifest");
+  wp_box(c, "Events");
+  wp_ladder(c, wp_int(c, "TypeCheck"), wp_typecheck, 3);
   wp_keyed(c, "-F", "UserID", HTS_CDLMAXSIZE);
   wp_keyed(c, "-%F", "Footer", HTS_FOOTER_MAXSIZE);
   wp_keyed(c, "-%l", "AcceptLanguage", HTS_LANGISO_MAXSIZE);
@@ -1179,6 +1189,7 @@ static const char *const wp_valued[] = {"-N",
                                         "--sitemap-url",
                                         "--single-file-max-size",
                                         "--warc-file",
+                                        "--warc-max-size",
                                         "--from",
                                         "--bind",
                                         "--sandbox-read",
@@ -1219,7 +1230,8 @@ static hts_boolean wp_flag_known(const char *w) {
        wp_in(w, wp_build, WP_BUILD_USERDEF) || wp_in(w, wp_scan, 5) ||
        wp_in(w, wp_travel, 4) || wp_in(w, wp_travel2, 4) ||
        wp_in(w, wp_links, 4) || wp_in(w, wp_ipversion + 1, 2) ||
-       wp_in(w, wp_mptcp + 1, 2) || wp_in(w, wp_sandbox + 1, 1);
+       wp_in(w, wp_mptcp + 1, 2) || wp_in(w, wp_sandbox + 1, 1) ||
+       wp_in(w, wp_typecheck, 3);
   /* a glued number must read back as the same word */
   for (i = 0; i < WP_GLUE_COUNT && !ok; i++) {
     const size_t len = strlen(wp_glue[i].flag);

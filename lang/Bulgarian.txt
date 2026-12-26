@@ -1038,7 +1038,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Обединяване на WARC архива, неговия CDXJ индекс и огледалните страници в един файл WACZ. Изисква WARC архива и винаги записва CDXJ индекса.
 WARC segment size limit:
 Най-голям размер на WARC сегмент:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 Започване на нов WARC сегмент, когато текущият надхвърли този брой байтове; оставете празно или 0 за един файл.
 Host aliases:
 Псевдоними на хоста (alias=host):

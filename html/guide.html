@@ -651,6 +651,20 @@ bottom are the ones that keep you welcome.</p>
 	file opens anywhere on its own. Links between mirrored pages stay relative; audio and video stay
 	links. <code>--single-file-max-size</code> caps each embedded asset, 10 MB by default.</p>
 </div>
+
+<div class="opt" id="opt-clean-urls" data-for="win qt">
+	<div class="opt-head"><span class="opt-name">Save pages as folders (clean URLs)</span><span class="cli">-@U, --clean-urls</span></div>
+	<p>Saves each page as a folder holding <code>index.html</code>, so <code>about.html</code> becomes
+	<code>about/</code>. Turn it on when a web server will serve the copy and its addresses must match
+	the site's. It is greyed out with a custom structure, DOS or ISO9660 names, <b>Inline assets as
+	data: URIs</b>, an MHT archive, or the file type check set to No.</p>
+</div>
+
+<div class="opt" id="opt-keep-extension" data-for="win qt">
+	<div class="opt-head"><span class="opt-name">Keep the original file extensions</span><span class="cli">-%t</span></div>
+	<p>Keeps each file's extension as the site names it, rather than changing it to match the type
+	the server sends. Turn it on when the copy must use the same file names as the site.</p>
+</div>
 </section>
 
 <section class="tab" id="opt-browser-id">
@@ -909,8 +923,14 @@ bottom are the ones that keep you welcome.</p>
 	and all. The mirror is a browsable copy; the WARC is the archival record of what the server
 	actually sent, which is what replay tools and web archives want.</p>
 	<p><b>WARC archive name</b> (<code>--warc-file</code>) sets the base name, blank to auto-name it
-	under the output directory. <b>WARC segment size limit</b> (<code>--warc-max-size</code>) starts a
-	new segment past that many bytes; blank or 0 keeps one file.</p>
+	under the output directory.</p>
+</div>
+
+<div class="opt" id="opt-warc-max-size" data-for="win web qt">
+	<div class="opt-head"><span class="opt-name">WARC segment size limit</span><span class="cli">-%rs, --warc-max-size N</span></div>
+	<p>Starts a new WARC file once the current one reaches this many bytes, so each file stays small
+	enough to copy or upload easily. Leave it blank or 0 to keep one file. It is greyed out until the
+	WARC archive is turned on.</p>
 </div>
 
 <div class="opt" data-for="win web qt">
@@ -929,6 +949,20 @@ bottom are the ones that keep you welcome.</p>
 	<div class="opt-head"><span class="opt-name">Report what changed since the previous mirror</span><span class="cli">-%d, --changes</span></div>
 	<p>Writes <code>hts-changes.json</code> listing what this crawl left new, changed, unchanged and
 	gone against the previous mirror. The quick way to see what an update actually did.</p>
+</div>
+
+<div class="opt" id="opt-manifest" data-for="win qt">
+	<div class="opt-head"><span class="opt-name">Write a list of the downloaded files</span><span class="cli">-@M, --manifest</span></div>
+	<p>Writes <code>hts-manifest.jsonl</code>, one line per downloaded file with its address, where it
+	was saved, its size and its checksum, so a script can check or process the copy. It cannot be
+	used with <b>Inline assets as data: URIs</b>, which rewrites the pages after the list describes
+	them.</p>
+</div>
+
+<div class="opt" id="opt-events" data-for="win qt">
+	<div class="opt-head"><span class="opt-name">Write a list of the refused links</span><span class="cli">-@E, --events</span></div>
+	<p>Writes <code>hts-events.jsonl</code>, one line per link the mirror did not follow, with the
+	reason. Turn it on to find out why a page is missing from the copy.</p>
 </div>
 </section>
 
@@ -1014,6 +1048,14 @@ are how you widen a crawl deliberately.</p>
 	<div class="opt-head"><span class="opt-name">Log HTTP headers</span><span class="cli">-%H, --debug-headers</span></div>
 	<p>Writes every request and response header to <code>hts-ioinfo.txt</code> in the project folder,
 	logins and cookies included. For diagnosing a site that behaves strangely, not for normal use.</p>
+</div>
+
+<div class="opt" id="opt-type-check" data-for="win qt">
+	<div class="opt-head"><span class="opt-name">Wait for each file's type</span><span class="cli">-%N0, -%D0</span></div>
+	<p>By default HTTrack waits for the server to say what each file is before naming it, so pages get
+	the right extension. <b>No</b> (<code>-%N0</code>) guesses the type from the address, which is
+	faster but can misname files, and turns off clean URLs. <b>Also during updates</b>
+	(<code>-%D0</code>) is slower, but catches a file whose type changed.</p>
 </div>
 </section>
 

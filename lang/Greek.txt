@@ -1038,7 +1038,7 @@ Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WAC
 Συγκέντρωση του αρχείου WARC, του ευρετηρίου CDXJ και των σελίδων του αντιγράφου σε ένα αρχείο WACZ. Απαιτεί το αρχείο WARC και γράφει πάντα το ευρετήριο CDXJ.
 WARC segment size limit:
 Μέγιστο μέγεθος τμήματος WARC:
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 Έναρξη νέου τμήματος WARC μόλις το τρέχον ξεπεράσει αυτόν τον αριθμό byte. Αφήστε κενό ή 0 για ένα ενιαίο αρχείο.
 Host aliases:
 Ψευδώνυμα host (alias=host):
