@@ -2715,15 +2715,15 @@ static int st_challengepause(httrackp *opt, int argc, char **argv) {
   return st_verdict("challengepause", err);
 }
 
-/* The bundle_url st_challengebundle's hook saw, or "-" for NULL. */
+/* The bundle and bundle_url st_challengebundle's hook saw, "-" for NULL. */
 static hts_challenge_action __cdecl st_challenge_bundle_fn(
     t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge) {
   char *const seen = (char *) CALLBACKARG_USERDEF(carg);
 
   (void) opt;
-  (void) strclipbuff(seen, HTS_URLMAXSIZE * 2,
-                     challenge->bundle_url != NULL ? challenge->bundle_url
-                                                   : "-");
+  snprintf(seen, HTS_URLMAXSIZE * 2, "%s %s",
+           challenge->bundle != NULL ? challenge->bundle : "-",
+           challenge->bundle_url != NULL ? challenge->bundle_url : "-");
   return HTS_CHALLENGE_CONTINUE;
 }
 
@@ -2733,9 +2733,9 @@ static hts_challenge_action __cdecl st_challenge_bundle_fn(
 static int st_challengebundle(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *host, *want;
-  } cases[] = {{"a.example", "http://a.example/"},
-               {"b.example", "-"},
-               {"c.example", "-"}};
+  } cases[] = {{"a.example", "site http://a.example/"},
+               {"b.example", "bare -"},
+               {"c.example", "- -"}};
 
   struct_back *sback;
   char site[] = "http://a.example/#httrack-bundle=site";
