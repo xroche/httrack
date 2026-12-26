@@ -835,6 +835,116 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* A browser login cookie with the given fields, session and not secure. */
+static hts_browser_login_cookie bc_cookie(const char *name, const char *value,
+                                          const char *domain,
+                                          hts_boolean host_only) {
+  hts_browser_login_cookie c;
+
+  memset(&c, 0, sizeof(c));
+  c.size = sizeof(c);
+  c.expires = -1;
+  c.name = name;
+  c.value = value;
+  c.domain = domain;
+  c.path = "/";
+  c.host_only = host_only ? 1 : 0;
+  c.same_site = HTS_BL_SAMESITE_UNKNOWN;
+  return c;
+}
+
+/* Write the n cookies to dir for https://www.a.test/ with paste and hosts.
+   cookies NULL passes a NULL array. size 0 means sizeof(hts_bundle_args).
+   Prints "refused: <why>" or the
+   bundle file, CR dropped. */
+static void bc_write(const char *dir, const char *label, size_t size,
+                     const char *paste, const char *hosts,
+                     const hts_browser_login_cookie *cookies, size_t n) {
+  const hts_browser_login_cookie *ptrs[8];
+  hts_bundle_args args;
+  hts_paste_result res;
+  size_t i;
+
+  assertf(n <= sizeof(ptrs) / sizeof(ptrs[0]));
+  for (i = 0; cookies != NULL && i < n; i++)
+    ptrs[i] = &cookies[i];
+  memset(&args, 0, sizeof(args));
+  args.size = size != 0 ? size : sizeof(args);
+  args.paste = paste;
+  args.folder = dir;
+  args.url = "https://www.a.test/";
+  args.hosts = hosts;
+  args.cookies = cookies != NULL ? ptrs : NULL;
+  args.ncookies = n;
+  memset(&res, 0, sizeof(res));
+  res.size = sizeof(res);
+  printf("== %s\n", label);
+  if (!hts_bundle_write(&args, &res)) {
+    printf("refused: %s\n", res.error);
+  } else {
+    char path[HTS_URLMAXSIZE * 2];
+    char *file;
+    const char *p;
+
+    printf("cookies=%d\n", res.cookies);
+    snprintf(path, sizeof(path), "%s/%s.hts", dir, res.name);
+    file = readfile2_utf8(path, NULL);
+    assertf(file != NULL);
+    for (p = file; *p != '\0'; p++) {
+      if (*p != '\r')
+        putchar(*p);
+    }
+    freet(file);
+  }
+}
+
+/* -#test=bundlecookies <dir>: hts_bundle_write() with browser login cookies,
+   each case's bundle file or refusal under a "== label" line. */
+static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
+  const char *const dir = argv[0];
+  hts_browser_login_cookie c[4];
+
+  (void) opt;
+  if (argc != 1) {
+    fprintf(stderr, "bundlecookies: takes <dir>\n");
+    return 1;
+  }
+  c[0] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
+  c[0].http_only = 1;
+  c[0].secure = 1;
+  c[1] = bc_cookie("h", "1", "www.a.test", HTS_TRUE);
+  c[1].expires = 2000000000;
+  c[1].path = NULL;
+  c[2] = bc_cookie("s", "2", ".sso.b.test", HTS_FALSE);
+  c[3] = bc_cookie("t", "3", "login.b.test", HTS_TRUE);
+  bc_write(dir, "records", 0, NULL, NULL, c, 4);
+  bc_write(dir, "given host", 0, NULL, "b.test", c, 4);
+  bc_write(dir, "own host only", 0, NULL, NULL, c, 2);
+  bc_write(dir, "both", 0, "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n", NULL, c, 1);
+  // an older caller's args end before cookies, which are then not read
+  bc_write(dir, "old size", offsetof(hts_bundle_args, cookies), NULL, NULL, c,
+           1);
+  bc_write(dir, "old size paste", offsetof(hts_bundle_args, cookies),
+           "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n", NULL, c, 1);
+  c[3] = bc_cookie("t", "3\t4", "login.b.test", HTS_TRUE);
+  bc_write(dir, "tab", 0, NULL, NULL, c, 4);
+  c[3] = bc_cookie("t", "3\nwww.a.test\tFALSE\t/\tFALSE\t0\tf\tg", "a.test",
+                   HTS_TRUE);
+  bc_write(dir, "lf", 0, NULL, NULL, c, 4);
+  c[3] = bc_cookie("t", "3", "a.test\r", HTS_TRUE);
+  bc_write(dir, "cr domain", 0, NULL, NULL, c, 4);
+  c[3] = bc_cookie("t", "3", "a.test,evil.test", HTS_FALSE);
+  bc_write(dir, "comma domain", 0, NULL, NULL, c, 4);
+  c[3] = bc_cookie("t", "3", "a.test", HTS_TRUE);
+  c[3].size = (uint32_t) HTS_BL_COOKIE_SIZE_1 - 1;
+  bc_write(dir, "small", 0, NULL, NULL, c, 4);
+  c[3] = bc_cookie("t", "3", "a.test", HTS_TRUE);
+  c[3].expires = -2;
+  bc_write(dir, "expiry", 0, NULL, NULL, c, 4);
+  bc_write(dir, "null array", 0, NULL, NULL, NULL, 1);
+  return 0;
+}
+
 const struct selftest_entry selftests_bundle[] = {
     {"bundlecut", "<url>", "the login bundle a start URL names", st_bundlecut},
     {"bundle",
@@ -857,6 +967,9 @@ const struct selftest_entry selftests_bundle[] = {
      "[name:<name>] [oldsize] [loginsize] [dry] [keep] [merge] "
      "[header:<line>]... [headerfile:<file>]...",
      "turn a pasted cURL command or cookies.txt into a login bundle", st_paste},
+    {"bundlecookies", "<dir>",
+     "hts_bundle_write() with cookies from a browser login window",
+     st_bundlecookies},
     {"pasterace", "<dir> <rounds>",
      "two threads write the same login bundle at once", st_pasterace},
     {"livelogin", "<dir>",

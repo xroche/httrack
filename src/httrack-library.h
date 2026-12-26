@@ -61,6 +61,7 @@ Please visit our Website: http://www.httrack.com
 /* CHAIN_FUNCTION() below dereferences httrackp and t_hts_callbackarg. */
 #include "htsdefines.h"
 #include "htsopt.h"
+#include "htsbrowserlogin.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -417,13 +418,13 @@ HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
     "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login",
-    "challenge-hook", "bundle-login", "challenge-target" and
-    "winprofile-dropped". "bundle-headers" names the hts_bundle_write() call,
-   "live-login" hts_add_cookie() and hts_reload_bundles(), "winprofile-dropped"
-   hts_winprofile_argv_dropped(), and "challenge-target" HTS_PASTE_MERGE,
-   hts_bundle_args.name and the target and bundle_url of hts_challenge. "mptcp"
-   also asks the running system, so it is valid after hts_init(). An unknown
-   name or NULL is HTS_FALSE. */
+    "challenge-hook", "bundle-login", "challenge-target", "winprofile-dropped"
+    and "bundle-cookies". "bundle-headers" names the hts_bundle_write() call,
+   "bundle-cookies" its cookies field, "live-login" hts_add_cookie() and
+   hts_reload_bundles(), "winprofile-dropped" hts_winprofile_argv_dropped(), and
+   "challenge-target" HTS_PASTE_MERGE, hts_bundle_args.name and the target and
+   bundle_url of hts_challenge. "mptcp" also asks the running system, so it is
+   valid after hts_init(). An unknown name or NULL is HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */
@@ -1472,13 +1473,22 @@ typedef struct hts_bundle_args {
       from url. The bundle is then written to <folder>/<name>.hts. An engine
       without hts_has_feature("challenge-target") ignores it. */
   const char *name;
+  /** ncookies cookies from a browser login window, written as a cookies.txt
+      paste would be, with paste NULL. An engine without
+      hts_has_feature("bundle-cookies") ignores them. */
+  const hts_browser_login_cookie *const *cookies;
+  /** how many pointers cookies holds; 0 means none */
+  size_t ncookies;
 } hts_bundle_args;
 
 /** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers
     into the bundle. One bad header line refuses the whole bundle: a control
     byte, a leading blank, an invalid name, a second Authorization, or a header
     the engine sets itself, such as Host, Cookie, User-Agent (pass agent
-    instead), Accept-Encoding, Content-Length or Range.
+    instead), Accept-Encoding, Content-Length or Range. Each cookie's domain
+    joins hosts. One bad cookie refuses the whole bundle: one shorter than
+    HTS_BL_COOKIE_SIZE_1, a missing name, value or domain, a control byte, a
+    ';' in its name or value, a ',' in its domain, or an expiry below -1.
     hts_has_feature("bundle-headers") tells whether the engine has this call.
     HTS_FALSE when refused, with the reason in result->error, or with result
     untouched when args is NULL or args->size or result->size is too small. */

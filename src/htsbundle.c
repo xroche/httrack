@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsencoding.h"
 #include "htssafe.h"
 #include "htsarrays.h"
+#include "htscookiefile.h"
 
 #include <limits.h>
 #include <stdarg.h>
@@ -2266,6 +2267,8 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
   (offsetof(hts_bundle_args, login) + sizeof(const char *))
 #define BUNDLE_ARGS_NAME                                                       \
   (offsetof(hts_bundle_args, name) + sizeof(const char *))
+#define BUNDLE_ARGS_COOKIES                                                    \
+  (offsetof(hts_bundle_args, ncookies) + sizeof(size_t))
 
 /* The HTS_PASTE_* flags the older entry points know. */
 #define PASTE_FLAGS_OLD (HTS_PASTE_DRY_RUN | HTS_PASTE_KEEP_EMPTY)
@@ -2453,6 +2456,84 @@ static const char *paste_merge_loss(const hts_bundle_args *args,
   return why;
 }
 
+/* Append cookie to text as a cookies.txt record, and its domain to the
+   comma-separated hosts. NULL, or why the cookie is refused. */
+static const char *paste_cookie_record(const hts_browser_login_cookie *cookie,
+                                       String *text, String *hosts) {
+  hts_browser_login_cookie c;
+  char expires[32];
+  const char *domain, *path;
+
+  if (cookie == NULL)
+    return "a cookie is missing";
+  if (cookie->size < HTS_BL_COOKIE_SIZE_1)
+    return "a cookie is smaller than its first version";
+  memset(&c, 0, sizeof(c));
+  memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
+  path = c.path != NULL ? c.path : "/";
+  if (c.name == NULL || c.value == NULL || c.domain == NULL)
+    return "a cookie lacks its name, value or domain";
+  domain = c.domain[0] == '.' ? c.domain + 1 : c.domain;
+  if (c.name[0] == '\0' || domain[0] == '\0' || path[0] != '/')
+    return "a cookie has an empty name or domain, or a relative path";
+  // a TAB, CR or LF would forge a column or a record
+  if (hts_span_has_control(hts_span_of(c.name), "") ||
+      hts_span_has_control(hts_span_of(c.value), "") ||
+      hts_span_has_control(hts_span_of(domain), "") ||
+      hts_span_has_control(hts_span_of(path), ""))
+    return "a cookie holds a control byte";
+  if (strchr(c.name, ';') != NULL || strchr(c.value, ';') != NULL)
+    return "a cookie name or value holds a ';'";
+  if (strchr(domain, ',') != NULL) // it would split the hosts list
+    return "a cookie domain holds a ','";
+  if (!cookie_fields_ok(c.name, c.value, domain, path))
+    return "a cookie does not fit in a bundle";
+  if (c.expires < -1)
+    return "a cookie has a negative expiry";
+  if (c.http_only)
+    StringCat(*text, COOKIE_HTTPONLY_PREFIX);
+  StringCat(*text, domain);
+  StringCat(*text, c.host_only ? "\tFALSE\t" : "\tTRUE\t");
+  StringCat(*text, path);
+  StringCat(*text, c.secure ? "\tTRUE\t" : "\tFALSE\t");
+  // -1 is a session cookie, which cookies.txt writes as 0
+  snprintf(expires, sizeof(expires), LLintP,
+           (LLint) (c.expires == -1 ? 0 : c.expires));
+  StringCat(*text, expires);
+  StringCat(*text, "\t");
+  StringCat(*text, c.name);
+  StringCat(*text, "\t");
+  StringCat(*text, c.value);
+  StringCat(*text, LF);
+  if (StringNotEmpty(*hosts))
+    StringCat(*hosts, ",");
+  StringCat(*hosts, domain);
+  return NULL;
+}
+
+/* Turn the n cookies into the cookies.txt text, and hosts, the given list
+   given_hosts or NULL, followed by their domains. NULL, or why they are
+   refused. */
+static const char *
+paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
+                  const char *given_hosts, String *text, String *hosts) {
+  size_t i;
+
+  if (cookies == NULL)
+    return "no cookies";
+  if (given_hosts != NULL)
+    StringCat(*hosts, given_hosts);
+  for (i = 0; i < n; i++) {
+    const char *const why = paste_cookie_record(cookies[i], text, hosts);
+
+    if (why != NULL)
+      return why;
+    if (StringLength(*text) >= PASTE_MAX)
+      return "the cookies are too long for a bundle";
+  }
+  return NULL;
+}
+
 /* hts_bundle_write(), refusing a flag outside known. kept, when not NULL,
    receives a copy of the cookie records written. */
 static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
@@ -2466,6 +2547,8 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   paste_curl c;
   String records = STRING_EMPTY;
   String text = STRING_EMPTY;
+  String cookie_text = STRING_EMPTY;
+  String cookie_hosts = STRING_EMPTY;
   bundle b, check, old;
   t_cookie *jar = NULL, *all = NULL;
   httrackp *opt = NULL;
@@ -2480,7 +2563,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   text_src src;
   hts_boolean curl, ok = HTS_TRUE;
   int count = 0, dropped = 0, lost = 0, line;
-  size_t len, i, own = 0, keep = 0, size = 0, clear;
+  size_t len, i, own = 0, keep = 0, size = 0, clear, ncookies;
 
   memset(&c, 0, sizeof(c));
   memset(&b, 0, sizeof(b));
@@ -2497,6 +2580,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   hosts = args->hosts;
   flags = args->flags;
   given = args->size >= BUNDLE_ARGS_NAME ? args->name : NULL;
+  ncookies = args->size >= BUNDLE_ARGS_COOKIES ? args->ncookies : 0;
   dry_run = (flags & HTS_PASTE_DRY_RUN) != 0;
   keep_empty = (flags & HTS_PASTE_KEEP_EMPTY) != 0;
   size = result->size;
@@ -2507,6 +2591,20 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   if ((flags & ~known) != 0) {
     paste_fail(result, "unknown flags 0x%x", flags);
     goto fail;
+  }
+  if (ncookies != 0) {
+    if (paste != NULL) {
+      paste_fail(result, "pass a paste or cookies, not both");
+      goto fail;
+    }
+    why = paste_cookie_text(args->cookies, ncookies, hosts, &cookie_text,
+                            &cookie_hosts);
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
+    paste = StringBuff(cookie_text);
+    hosts = StringBuff(cookie_hosts);
   }
   if (paste == NULL && keep_empty)
     paste = "";
@@ -2832,6 +2930,8 @@ done:
   StringFree(c.cookies);
   StringFree(records);
   StringFree(text);
+  StringFree(cookie_text);
+  StringFree(cookie_hosts);
   StringFree(extra);
   StringFree(fresh);
   if (unmerged != NULL) {

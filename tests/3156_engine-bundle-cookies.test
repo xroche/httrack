@@ -1,0 +1,65 @@
+#!/bin/bash
+#
+# hts_bundle_write() takes cookies from a browser login window: each becomes a
+# cookies.txt record, its domain joins the scope, and a hostile field is refused.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+
+out=$(httrack -O /dev/null -#test=bundlecookies "$dir" | tr -d '\r')
+fail_dump_var out
+
+T=$'\t'
+records="cookies
+#HttpOnly_.a.test${T}TRUE${T}/${T}TRUE${T}0${T}sid${T}abc
+www.a.test${T}FALSE${T}/${T}FALSE${T}2000000000${T}h${T}1"
+scoped="cookies=4
+# HTTrack bundle 1
+scope a.test
+scope b.test
+$records
+.sso.b.test${T}TRUE${T}/${T}FALSE${T}0${T}s${T}2
+login.b.test${T}FALSE${T}/${T}FALSE${T}0${T}t${T}3"
+
+expected="== records
+$scoped
+== given host
+$scoped
+== own host only
+cookies=2
+# HTTrack bundle 1
+$records
+== both
+refused: pass a paste or cookies, not both
+== old size
+refused: nothing was pasted
+== old size paste
+cookies=1
+# HTTrack bundle 1
+cookies
+.a.test${T}TRUE${T}/${T}FALSE${T}0${T}x${T}y
+== tab
+refused: a cookie holds a control byte
+== lf
+refused: a cookie holds a control byte
+== cr domain
+refused: a cookie holds a control byte
+== comma domain
+refused: a cookie domain holds a ','
+== small
+refused: a cookie is smaller than its first version
+== expiry
+refused: a cookie has a negative expiry
+== null array
+refused: no cookies"
+
+[ "$out" = "$expected" ] || fail "bundlecookies: unexpected output"
+
+out=$(httrack -O /dev/null -#test=has-feature)
+grep -q "has-feature: OK" <<<"$out" || fail "has-feature: $out"
