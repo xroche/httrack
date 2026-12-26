@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Недоступно, якщо ввімкнено самостійні сторінки.
 HTTrack ignores these project settings:
 HTTrack ігнорує ці настроювання проекту:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Створення дзеркала не запущено, бо поле «Фільтри» містить слова, які HTTraQt не передасть рушію:\n\n%1\n\nВилучіть їх і спробуйте ще раз.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Введіть не більше 1023 байтів псевдонімів хоста. Літера кирилиці або літера з діакритичним знаком займає два байти.

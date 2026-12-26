@@ -1436,3 +1436,7 @@ Spider:
 Spider:
 HTTrack ignores these project settings:
 HTTrack ignores these project settings:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.

@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 启用独立网页时不可用。
 HTTrack ignores these project settings:
 HTTrack 会忽略工程的以下选项:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+镜像未启动, 因为扫描规则框中含有 HTTraQt 不会传递给引擎的词:\n\n%1\n\n请删除它们, 然后重试.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+主机别名最多输入 1023 个字节. 带重音符号的字母占两个字节, 一个汉字占三个字节.

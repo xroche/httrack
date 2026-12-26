@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Pole saadaval iseseisvate lehtedega.
 HTTrack ignores these project settings:
 HTTrack eirab neid projekti seadeid:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Kopeerimist ei alustatud, sest Filtrite kastis on sõnu, mida HTTraQt mootorile edasi ei anna:\n\n%1\n\nEemalda need ja proovi uuesti.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Sisesta kuni 1023 baiti hosti aliaseid. Täpitäht või rõhumärgiga täht võtab kaks baiti.

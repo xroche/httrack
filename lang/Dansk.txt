@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Ikke tilgængelig med selvstændige sider.
 HTTrack ignores these project settings:
 HTTrack ignorerer disse projektindstillinger:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Spejlkopieringen blev ikke startet, fordi feltet Skanningsregler indeholder ord, som HTTraQt ikke giver videre til motoren:\n\n%1\n\nFjern dem, og prøv igen.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Indtast højst 1023 byte værtsaliasser. Bogstaver som æ, ø og å og bogstaver med accent fylder to byte.

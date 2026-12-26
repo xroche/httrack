@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Не е достапно со самостојни страници.
 HTTrack ignores these project settings:
 HTTrack ги игнорира овие опции на проектот:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Копирањето на сајтот не започна, бидејќи полето Scan филтри содржи зборови кои HTTraQt не ги предава на јадрото на програмата:\n\n%1\n\nОтстранете ги, па обидете се повторно.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Внесете најмногу 1023 бајти алијаси на хостот. Кирилична буква или буква со акцент зафаќа два бајти.

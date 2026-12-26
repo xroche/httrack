@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Nem érhető el önálló oldalakkal.
 HTTrack ignores these project settings:
 A HTTrack figyelmen kívül hagyja ezeket a projektbeállításokat:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+A tükrözés nem indult el, mert a Szűrők mező olyan szavakat tartalmaz, amelyeket a HTTraQt nem ad át a motornak:\n\n%1\n\nTávolítsa el őket, majd próbálja újra.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Legfeljebb 1023 bájtnyi kiszolgálói álnevet adjon meg. Egy ékezetes betű két bájtot foglal.
