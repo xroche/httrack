@@ -31,7 +31,7 @@ Hide password
 Save project
 Запази проекта
 Close current project?
-Затвори текущия прозорец?
+Затвори текущия проект?
 Delete this project?
 Изтрий проекта?
 Delete empty project %s?
@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 Добави препратките
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Съвет: За да добавите всички .GIF файлове, използвайте например +www.someweb.com/*.gif. \n(+*.gif / -*.gif, което ще включи/изключи ВСИЧКИ .GIF файлове от ВСИЧКИ сайтове
+Съвет: За да добавите всички .GIF файлове, използвайте например +www.someweb.com/*.gif. \n(+*.gif / -*.gif, което ще включи/изключи ВСИЧКИ .GIF файлове от ВСИЧКИ сайтове)
 Save prefs
 Запази предпочитанията
 Matching links will be excluded:
@@ -89,7 +89,7 @@ cgi-bin\r\nЩе намери препратки към директории съ
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nЩе намери препратки със съвпадащ подниз като www.someweb.com, private.someweb.com и т.н.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb.com\r\nЩе намери препратки към директории със съвпадащ подниз като www.someweb.com, www.someweb.edu, private.someweb.otherweb.com и т.н.
+someweb\r\nЩе намери препратки към директории със съвпадащ подниз като www.someweb.com, www.someweb.edu, private.someweb.otherweb.com и т.н.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nЩе намери препратки съвпадащи с целия подниз 'www.someweb.com', но не и с препратки като private.someweb.com/
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
@@ -177,7 +177,7 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 Прави разбор на HTML файл (тества препратки)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Пауза - Изберете [Огледало]/[Пауза на свалянето] за да продължите
+Пауза - Изберете [Огледало]/[Пауза на трансфера] за да продължите
 Finishing pending transfers - Select [Cancel] to stop now!
 Довършване на започнатите трансфери - Изберете [Отказ] за да спрете сега!
 scanning
@@ -193,21 +193,21 @@ Connecting to provider
 Site mirroring in progress [%s, %s bytes]
 Прогрес на създаването на огледалния сайт [%s, %s байта]
 Site mirroring finished!
-Съдаването на огледалния сайт завърши!
+Създаването на огледалния сайт завърши!
 A problem occurred during the mirroring operation\n
 Възникна проблем по време на създаването на огледалния сайт\n
 \nDuring:\n
 \nПо време на:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nВиж log-файла ако е необходимо.\n\nКликни КРАЙ за изход от WinHTTrack Website Copier.\n\nБлагодарим, Ви, че използвате WinHTTrack!
+\nВиж log-файла ако е необходимо.\n\nКликни КРАЙ за изход от WinHTTrack Website Copier.\n\nБлагодарим Ви, че използвате WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Създаването на огледалния сайт завърши!\nКликни Изход за затваряне на WinHTTrack.\nВижте log-файловете да са се уверите, че всичко е наред.\n\nБлагодарим, Ви, че използвате WinHTTrack!
+Създаването на огледалния сайт завърши!\nКликни Изход за затваряне на WinHTTrack.\nВижте log-файловете за да се уверите, че всичко е наред.\n\nБлагодарим Ви, че използвате WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ГРЕШКА ПРИ КОПИРАНЕТО! * *\r\nТекущият сайт е празен.Ако действието е било обновление, то предходното огледално копие е възстановено.\r\nПричина: първата страница(и) или не бе открита, или е възникнал проблем с връзката.\r\n=>Уверете се, че този сайт все още съществува и/или проверете Вашите proxy настройки! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Създаването на огледалния сайт спря преди края.\nВече свалените файлове са запазени.\nВижте log-файловете при нужда.\n\nБлагодарим Ви, че използвате WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nСъвет: Кликни [Виж log-файл] за предупредителните съобщения или съобщенията за грешки
+\n\nСъвет: Кликни [Прегледай log-файловете] за предупредителните съобщения или съобщенията за грешки
 Do you really want to quit WinHTTrack Website Copier?
 Сигурни ли сте, че желаете изход от WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -227,7 +227,7 @@ Log files Path
 Path
 Път
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Режим: Тестване на препратките -\n\nИзползвайте URL кутията за да въведете адреси на страници съдържащи препратки за създаване на огледално копие
+- Режим: Списък с препратки -\n\nИзползвайте URL кутията за да въведете адреси на страници съдържащи препратки за създаване на огледално копие
 New project / Import?
 Нов проект / Импорт
 Choose criterion
@@ -319,7 +319,7 @@ Stop the mirroring operation
 Minimize to System Tray
 Минимизирай в System Tray
 Click to skip a link or stop parsing
-Кликни за пропускане на препратка или за сприране на разбора
+Кликни за пропускане на препратка или за спиране на разбора
 Click to skip a link
 Кликни за пропускане на препратка
 Bytes saved
@@ -349,7 +349,7 @@ Errors:
 In progress:
 В изпълнение:
 Get non-HTML files linked from a page, even on other sites
-Следвай препратките към външни сайтове
+Вземи не-HTML файловете, към които сочи дадена страница, дори на други сайтове
 Test all links in pages
 Тествай всички препратки в страниците
 Try to ferret out all links
@@ -363,7 +363,7 @@ Set user-defined structure on disk
 Use a cache for updates and retries
 Използвай кеш за обновленията и повторните опити
 Do not update zero size or user-erased files
-Не обновявай нулевия размер на файлове изтрити от потребителя
+Не обновявай файлове с нулев размер или изтрити от потребителя
 Create a Start Page
 Създай стартова страница
 Create a word database of all html pages
@@ -435,7 +435,7 @@ Click to cancel changes
 Follow local robots rules on sites
 Следвай локалните правила за роботи в сайтовете
 Links to non-localised external pages will produce error pages
-Препратки към нелокализирани външни страници ще съдадат страници-грешки
+Препратки към нелокализирани външни страници ще създадат страници-грешки
 Do not erase obsolete files after update
 Не изтривай старите файлове след обновление
 Accept cookies?
@@ -445,13 +445,13 @@ Check document type when unknown?
 Parse java applets to retrieve included files that must be downloaded?
 Прави разбор на Java аплети за откриване на файлове, които трябва да бъдат свалени?
 Store all files in cache instead of HTML only
-Запази всички файлове в кеша, вместо само в HTML файлове
+Запази всички файлове в кеша, вместо само HTML файловете
 Log file type (if generated)
 Тип на log-файла (ако е генериран)
 Maximum mirroring depth from root address
 Максимално дълбочинно ниво на сканиране от основния адрес
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Максимално дълбочинно ниво на сканиране за външни/забранени адреси (0 - неограничено, основно по подразбиране)
+Максимално дълбочинно ниво на сканиране за външни/забранени адреси (0 - никакво, основно по подразбиране)
 Create a debugging file
 Създай debug-файл
 Use non-standard requests to get round some server bugs
@@ -471,7 +471,7 @@ Get non-HTML files related to a link, eg external .ZIP or pictures
 Test all links (even forbidden ones)
 Провери валидността на всички препратки (дори и външните)
 Try to catch all URLs (even in unknown tags/code)
-Опитай да засечеш всички URL адреси (дори при нейзвестни тагове/код)
+Опитай да засечеш всички URL адреси (дори при неизвестни тагове/код)
 Get HTML files first!
 Вземи първо HTML файловете!
 Structure type (how links are saved)
@@ -533,11 +533,11 @@ Configure
 Use proxy for ftp transfers
 Използвай прокси за FTP трансфери
 TimeOut(s)
-Прекъсване(ния)
+Време за изчакване (с)
 Persistent connections (Keep-Alive)
 Постоянни връзки (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-Намали времетраенето на връзката и времето за определяне на типа чрез простоянни връзки
+Намали времетраенето на връзката и времето за определяне на типа чрез постоянни връзки
 Retries
 Повторни опити
 Size limit
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Старт
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Моля, донастройте  парам. на връзката ако е необходимо,\nслед това натиснете КРАЙ за старт на опреацията за създаване на огледален сайт.
+Моля, донастройте  парам. на връзката ако е необходимо,\nслед това натиснете КРАЙ за старт на операцията за създаване на огледален сайт.
 Save settings only, do not launch download now.
 Само запази настройките! Не стартирай копирането сега!
 On hold
@@ -759,7 +759,7 @@ Save &As...
 User-defined structure
 Структура определена от потребителя
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tИме на файл без разширение (напр.: image)\r\n%N\tИме на файл с разширение (напр.: image.gif)\r\n%t\tСамо тип на файл(разширение)(напр.: gif)\r\n%p\tПът [без '/' накрая](напр.: /someimages)\r\n%h\tИме на хост (напр.: www.someweb.com)\r\n%M\tMD5 URL (128 бита, 32 ascii бита)\r\n%Q\tMD5 въпросителен низ (128 бита, 32 ascii бита)\r\n%q\tMD5 малък въпросителен низ (16 бита, 4 ascii бита)\r\n\r\n%s?\tКъсо име (напр.: %sN)
+%n\tИме на файл без разширение (напр.: image)\r\n%N\tИме на файл с разширение (напр.: image.gif)\r\n%t\tСамо тип на файл(разширение)(напр.: gif)\r\n%p\tПът [без '/' накрая](напр.: /someimages)\r\n%h\tИме на хост (напр.: www.someweb.com)\r\n%M\tMD5 URL (128 бита, 32 ascii байта)\r\n%Q\tMD5 въпросителен низ (128 бита, 32 ascii байта)\r\n%q\tMD5 малък въпросителен низ (16 бита, 4 ascii байта)\r\n\r\n%s?\tКъсо име (напр.: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Пример:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -821,11 +821,11 @@ Login
 Password
 Парола
 Forms or complex links:
-Формули или сложни препратки:
+Форми или сложни препратки:
 Capture URL...
 Прихвани URL...
 Enter URL address(es) here
-Въведете URL адресът(ите) тук
+Въведете URL адреса(ите) тук
 Enter site login
 Въведете идентификатор за сайта
 Enter site password
@@ -893,7 +893,7 @@ Freeze Window
 More information:
 Повече информация:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Добре дошли във WinHTTrack Website Copier!\n\nМоля кликнете върху бутона 'НАПРЕД'\n\n- за да създадете нов проект\n\n- или за да продължите незавършено сваляне
+Добре дошли във WinHTTrack Website Copier!\n\nМоля кликнете върху бутона 'НАПРЕД'\n\n- за да създадете нов проект\n- или за да продължите незавършено сваляне
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Файлови имена с разширение:\nФайлови имена съдържащи:\nТова име на файл:\nИмена на директории съдържащи:\nТова име на директория:\nПрепратки в тази област:\nПрепратки в области съдържащи:\nПрепратки от този хост:\nПрепратки съдържащи:\nТази препратка:\nВСИЧКИ ПРЕПРАТКИ
 Show all\nHide debug\nHide infos\nHide debug and infos
@@ -915,7 +915,7 @@ normal\nextended\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Свали сайта(сайтовете)\nСвали сайта(сайтовете) + въпроси\nВземи индивидуални файлове\nСвали всички сайтове в стр.(много огл. сайтове)\nТествай препр. в страниците (тест на отметките)\n* Продължи прекъснато сваляне\n* Обнови съществуващо копие
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Относ. URI / Абс. URL (по подразбиране)\nАбсолютен URL / Абсолютен URL\nАбсолютен URI / Абсолютен URI\nОригинален URL / Оригинален URL
+Относ. URI / Абс. URL (по подразбиране)\nАбсолютен URL / Абсолютен URL\nАбсолютен URI / Абсолютен URL\nОригинален URL / Оригинален URL
 Open Source offline browser
 Offline браузър Отворен Код
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -939,7 +939,7 @@ Thank you
 You can now close this window
 Сега можете да затворите този прозорец
 Server terminated
-Сървърът не отговаря
+Сървърът е спрян
 A fatal error has occurred during this mirror
 Фатална грешка при създаването на този огледален сайт
 View Documentation

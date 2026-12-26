@@ -61,13 +61,13 @@ Lisää
 Scan Rules
 Lukusäännöt
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Käytä jokerimerkkejä sisällyttääksesi URL:iä tai linkkejä.\nVoit kirjoittaa useita lukujonoja samalle riville.\nKäytä välilyöntiä erottelijana.\n\nEsimerkki: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Käytä jokerimerkkejä hylätäksesi tai sisällyttääksesi URL:iä tai linkkejä.\nVoit kirjoittaa useita lukujonoja samalle riville.\nKäytä välilyöntiä erottelijana.\n\nEsimerkki: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Hylkää linkkejä
 Include link(s)
 Sisällytä linkkejä
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Vinkki: Saadaksesi KAIKKI gif-tiedostot, kirjoita tähän tapaan: +www.jokin.fi/*.gif. \n(+*.gif / -*.gif sisällyttää/hylkää KAIKKi giffit kaikilta sivuilta)
+Vinkki: Saadaksesi KAIKKI gif-tiedostot, kirjoita tähän tapaan: +www.jokin.fi/*.gif. \n(+*.gif / -*.gif sisällyttää/hylkää KAIKKI giffit kaikilta sivuilta)
 Save prefs
 Tallenna asetukset
 Matching links will be excluded:
@@ -77,7 +77,7 @@ Sopivat linkit sisällytetään:
 Example:
 Esimerkki:
 gif\r\nWill match all GIF files
-gif\r\nSopii kaikiin gif-tiedostoihin
+gif\r\nSopii kaikkiin gif-tiedostoihin
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
 sini\r\nLöytää kaikki tiedostot, joissa on 'sini', myös sanan keskeltä kuten 'sinitaivas_pieni.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
@@ -89,7 +89,7 @@ cgi-bin\r\nLöytää linkit, joiden kansion nimessä on vain teksti 'cgi-bin' (m
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 jokinnetti.fi\r\nLöytää linkit, jotka sisältävät tekstin 'jokinnetti.fi', esimerkiksi www.jokinnetti.fi, yksityinen.jokinnetti.fi jne.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-jokinnetti\r\nLöytää linkit, joka sisältää tämän tekstin, kuten www.jokinnetti.fi, www.jokinnetti.eu, yksityinen.jokinnetti.toinennetti.fi jne.
+jokinnetti\r\nLöytää linkit, jotka sisältävät tämän tekstin, kuten www.jokinnetti.fi, www.jokinnetti.eu, yksityinen.jokinnetti.toinennetti.fi jne.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.jokinnetti.fi\r\nLöytää linkit, joissa on 'www.jokinnetti.fi' (mutta ei linkkejä yksityinen.jokinnetti.fi/...)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
@@ -97,7 +97,7 @@ jokinnetti\r\nLöytää kaikki linkit, jotka sisältävät tämän tekstin, kute
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
 www.testi.com/test/jokinnetti.html\r\nLöytää vain tiedoston 'www.testi.com/test/jokinnetti.html'. Huomaa, että sinun pitää kirjoittaa koko polku (URL + paikan polku)
 All links will match
-Kaikki linkit sopii
+Kaikki linkit sopivat
 Add exclusion filter
 Lisää hylkäävä suodatin
 Add inclusion filter
@@ -177,7 +177,7 @@ Välimuistin lataus käynnissä...
 Parsing HTML file (testing links)..
 Parsii HTML-tiedostoa (testaa linkkejä)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pysäytys - Vaihda [Peili]/[Pysäytä lataus] jatkaaksesi operaatiota
+Pysäytys - Vaihda [Peili]/[Pysäytä siirto] jatkaaksesi operaatiota
 Finishing pending transfers - Select [Cancel] to stop now!
 Päättää avoimia siirtoja - Valitse [Peruuta] lopettaaksesi nyt!
 scanning
@@ -203,11 +203,11 @@ Ongelma peilausoperaation aikana\n
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
 Peilausoperaatio valmis.\nPaina poistu sulkeaksesi WinHTTrackin.\nKatso lokitiedosto(j)a varmistaaksesi, että kaikki on kunnossa.\n\nKiitoksia WinHTTrackin käytöstä!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * PEILIVIRHE! * *\r\nHTTrack huomasi, että nykyinen peili on tyhjä. Jos se oli päivitys, edellinen peli on palautettu.\r\nSyy: ensimmäiset sivut eivät löytyneet tai tapahtui yhteysvirhe.\r\n=> Varmista että nettisivu on yhä olemassa ja tarkista välityspalvelinasetuksesi! <=
+* * PEILIVIRHE! * *\r\nHTTrack huomasi, että nykyinen peili on tyhjä. Jos se oli päivitys, edellinen peili on palautettu.\r\nSyy: ensimmäiset sivut eivät löytyneet tai tapahtui yhteysvirhe.\r\n=> Varmista että nettisivu on yhä olemassa ja tarkista välityspalvelinasetuksesi! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Peilausoperaatio pysäytettiin ennen loppua.\nJo ladatut tiedostot säilytetään.\nKatso tarvittaessa lokitiedosto(j)a.\n\nKiitoksia WinHTTrackin käytöstä!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nVinkki: Paina [Näytä lokitiedosto] nähdäksesi varoitus- ja virheviestit
+\n\nVinkki: Paina [Näytä lokitiedostot] nähdäksesi varoitus- ja virheviestit
 Do you really want to quit WinHTTrack Website Copier?
 Haluatko varmasti poistua WinHTTrack Website Copierista?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -227,7 +227,7 @@ Lokitiedostojen polku
 Path
 Polku
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Linkkilistatapa -\n\nKirjoita URL-laatikkoon sivujen osoitteet, joilla on linkkejä peileihin
+- Linkkilistatapa -\n\nKirjoita URL-laatikkoon sivujen osoitteet, joilla on peilattavia linkkejä
 New project / Import?
 Uusi projekti / Tuonti?
 Choose criterion
@@ -349,7 +349,7 @@ Virheet:
 In progress:
 Käynnissä:
 Get non-HTML files linked from a page, even on other sites
-Seuraa ulkoisia linkkejä
+Ota sivulta linkitetyt muut kuin HTML-tiedostot, myös muilta sivustoilta
 Test all links in pages
 Testaa kaikki sivujen linkit
 Try to ferret out all links
@@ -363,7 +363,7 @@ Aseta käyttäjän määrittelemä rakenne levyllä
 Use a cache for updates and retries
 Käytä välimuistia päivityksiin ja uudelleenyrityksiin
 Do not update zero size or user-erased files
-Älä päivitä tyhjiä tai käyttäjän luomia tiedostoja
+Älä päivitä tyhjiä tai käyttäjän poistamia tiedostoja
 Create a Start Page
 Luo aloitussivu
 Create a word database of all html pages
@@ -385,7 +385,7 @@ Valitse parsintasuunta
 Select global parsing direction
 Valitse yleinen parsintasuunta
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Aseta URL-uudelleenkirjoitusssäännöt sisäisille (ladatut) ja ulkoisille (ei ladattu) linkeille
+Aseta URL-uudelleenkirjoitussäännöt sisäisille (ladatut) ja ulkoisille (ei ladattu) linkeille
 Max simultaneous connections
 Yhtäaikaisten yhteyksien enimmäismäärä
 File timeout
@@ -435,7 +435,7 @@ Paina peruuttaaksesi muutokset
 Follow local robots rules on sites
 Noudata paikallisia robottisääntöjä sivuilla
 Links to non-localised external pages will produce error pages
-Linkit paikallisoimattoimiin ulkoisiin sivuihin antavat virhesivuja
+Linkit paikallistamattomiin ulkoisiin sivuihin antavat virhesivuja
 Do not erase obsolete files after update
 Älä poista vanhentuneita tiedostoja päivityksen jälkeen
 Accept cookies?
@@ -451,7 +451,7 @@ Lokitiedoston tyyppi (jos luodaan)
 Maximum mirroring depth from root address
 Juuriosoitteesta peilauksen enimmäissyvyys
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Peilauksen enimmäissyvyys ulkoisiin/kielletyihin osoitteisiin (0 eli ei mitään on vakiona)
+Peilauksen enimmäissyvyys ulkoisiin/kiellettyihin osoitteisiin (0 eli ei mitään on vakiona)
 Create a debugging file
 Luo debuggaustiedosto
 Use non-standard requests to get round some server bugs
@@ -535,7 +535,7 @@ Käytä välityspalvelinta ftp-siirtoihin
 TimeOut(s)
 Aikakatkaisut
 Persistent connections (Keep-Alive)
-Pysyvät yhteydet (herkistele)
+Pysyvät yhteydet (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
 Vähennä yhteysaikaa ja tyypintarkastusaikaa käyttämällä pysyviä yhteyksiä
 Retries
@@ -563,7 +563,7 @@ Do not purge old files
 Accept cookies
 Hyväksy evästeet
 Check document type
-Valitse dokumentin tyyppi
+Tarkista dokumentin tyyppi
 Parse java files
 Parsi java-tiedostot
 Store ALL files in cache
@@ -571,7 +571,7 @@ Tallenna KAIKKI tiedostot välimuistiin
 Tolerant requests (for servers)
 Hyväksyvät pyynnöt (palvelimille)
 Update hack (limit re-transfers)
-Päivityspilkeet (rajoita uudelleensiirtoja)
+Päivityspilkkeet (rajoita uudelleensiirtoja)
 URL hacks (join similar URLs)
 URL-pilkkeet (liitä samanlaiset URL:t)
 Force old HTTP/1.0 requests (no 1.1)
@@ -611,7 +611,7 @@ MIME-tyypit
 Do you really want to quit WinHTTrack Website Copier?
 Haluatko varmasti poistua WinHTTrack Website Copierista?
 Do not connect to a provider (already connected)
-Älä yhdistä tarjoajaan (on jo yhditetty)
+Älä yhdistä tarjoajaan (on jo yhdistetty)
 Do not use remote access connection
 Älä käytä etäyhteyttä
 Schedule the mirroring operation
@@ -807,7 +807,7 @@ Projektin luokka:
 C:\\My Web Sites
 C:\\Nettisivuni
 Type a new project name, \r\nor select existing project to update/resume
-Kirjoita uuden projektin nimi, \r\tai valitse päivitettävä tai jatkettava projekti
+Kirjoita uuden projektin nimi, \r\ntai valitse päivitettävä tai jatkettava projekti
 New project
 Uusi projekti
 Insert URL
@@ -839,7 +839,7 @@ Nappaa URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
 Aseta väliaikaisesti selaimen välityspalvelinasetukset seuraavilla arvoilla (Kopioi osoite ja portti).\nSen jälkeen paina lomakkeen Lähetä-painiketta selaimesi sivulla tai paina linkkiä, jonka haluat kaapata.
 This will send the desired link from your browser to WinHTTrack.
-Tämä lähettää halutun linkit selaimeltasi WinHTTrackiin.
+Tämä lähettää halutun linkin selaimeltasi WinHTTrackiin.
 ABORT
 KESKEYTÄ
 Copy/Paste the temporary proxy parameters here
@@ -849,7 +849,7 @@ Peruuta
 Unable to find Help files!
 Ohje-tiedostoja ei löydy!
 Unable to save parameters!
-Ei voi tallentaa parametrejä!
+Ei voi tallentaa parametreja!
 Please drag only one folder at a time
 Raahaa vain yksi kansio kerrallaan
 Please drag only folders, not files
@@ -863,7 +863,7 @@ Varmista, että käyttäjän määrittelemä merkkijono on oikea,\nmuutoin tiedo
 Do you really want to use a user-defined structure?
 Haluatko varmasti käyttää käyttäjän määrittelemää rakennetta?
 Too manu URLs, cannot handle so many links!!
-Liian monta URL:ä, ei voi käsitellä niin monta!!!
+Liian monta URL:ää, ei voi käsitellä niin monta!!!
 Not enough memory, fatal internal error..
 Ei tarpeeksi muistia, vakava sisäinen virhe...
 Unknown operation!
@@ -897,7 +897,7 @@ Tervetuloa WinHTTrack Website Copieriin!\n\nPaina seuraava\n\n- aloittaaksesi uu
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Tiedostonimet, joilla pääte:\nTiedostonimet, joissa on:\nTämä tiedostonimi:\nKansionimet, joissa on:\nTämä kansionimi:\nTämän verkkotunnuksen linkit:\nLinkit verkkotunnuksissa, joissa on:\nLinkit tältä isännältä:\nLinkit, joissa on:\nTämä linkki:\nKAIKKI LINKIT
 Show all\nHide debug\nHide infos\nHide debug and infos
-Näytä kaikki\nKätke debug\nKätke infot\nKätke debug and infot
+Näytä kaikki\nKätke debug\nKätke infot\nKätke debug ja infot
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Sivuston rakenne (vakio)\nHtml:t kansioon web/,       kuvat ja muut web/images/\nHtml:t kansioon web/html/,   kuvat ja muut web/images/\nHtml:t kansioon web/,       kuvat ja muut web/\nHtml:t kansioon web/,       kuvat ja muut web/xxx/, missä xxx on tiedostopääte\nHtml:t kansioon web/html/,   kuvat ja muut web/xxx/\nSivuston rakenne, ilman www.domain.xxx/\nHtml:t kansioon site_name/, kuvat ja muut site_name/images/\nHtml:t kansioon site_name/html/, kuvat ja muut site_name/images/\nHtml:t kansioon site_name/, kuvat ja muut site_name/\nHtml:t kansioon site_name/, kuvat ja muut site_name/xxx/\nHtml:t kansioon site_name/html/, kuvat ja muut site_name/xxx/\nKaikki kansioon web/, luo satunnaiset nimet (!)\nKaikki kansioon site_name/, luo satunnaiset nimet (!)\nKäyttäjän määrittelemä rakenne...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
@@ -913,7 +913,7 @@ ei robots.txt-sääntöjä\nrobots.txt paitsi velhoa\nnoudata robots.txt-säänt
 normal\nextended\ndebug
 normaali\nlaajennettu\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Imuroi nettisivut\nImuroi nettisivut ja kysymykset\nOta yksittäiset tiedostot\nImuroi kaikki sivut sivustolla (useat peilit)\nTestaa sivujen linkit (kirjanmerkkitestaus)\n* Jatka keskeytynyttä latausta\n* Päivitä jo imuroitu
+Imuroi nettisivut\nImuroi nettisivut ja kysymykset\nOta yksittäiset tiedostot\nImuroi kaikki sivuilla olevat sivustot (useat peilit)\nTestaa sivujen linkit (kirjanmerkkitestaus)\n* Jatka keskeytynyttä latausta\n* Päivitä jo imuroitu
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Suhteellinen URI / tarkka URL (vakio)\nTarkka URL / tarkka URL\nTarkka URI / tarkka URL\nAlkuperäinen URL / alkuperäinen URL
 Open Source offline browser

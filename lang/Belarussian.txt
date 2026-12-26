@@ -151,7 +151,7 @@ Warning/Errors log file
 Unable to initialize the OLE system
 Немагчыма ініцыялізаваць OLE сістэму
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-Ва ўказаным каталогу WinHTTrack не можа знайсці ні воднага кэша перапыненай запампоўкі!
+Ва ўказаным каталогу WinHTTrack не можа знайсці ніводнага кэша перапыненай запампоўкі!
 Could not connect to provider
 Няма сувязі з правайдэрам
 receive
@@ -179,7 +179,7 @@ Parsing HTML file (testing links)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Паўза - каб працягнуць, выберыце [Люстэрка]/[Прыпыніць запампоўку]
 Finishing pending transfers - Select [Cancel] to stop now!
-Завяршаюцца адкладзеныя запампоўкі - каб перапыніць, націсніце [Скасаваць]!
+Завяршаюцца адкладзеныя запампоўкі - каб перапыніць, націсніце [Адмена]!
 scanning
 сканаванне
 Waiting for scheduled time..
@@ -217,17 +217,17 @@ Do you really want to quit WinHTTrack Website Copier?
 - File Download Mode -\n\nEnter file address(es) in URL box
 - Рэжым запампоўкі файлаў -\n\nУвядзіце адрас(ы) у поле URL
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
-- Рэжым тэставання лінкаў-\n\nУвядзіце вэб-адрас(ы) з спасылкамі ў поле URL
+- Рэжым тэставання лінкаў-\n\nУвядзіце вэб-адрас(ы) са спасылкамі ў поле URL
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Рэжым абнаўлення -\n\nПраверце адрас(а) у поле URL, затым націсніце кнопку 'ДАЛЕЙ' і праверце параметры.
+- Рэжым абнаўлення -\n\nПраверце адрас(ы) у полі URL, затым націсніце кнопку 'ДАЛЕЙ' і праверце параметры.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Рэжым працягу раней перапыненага стварэння люстэрка-\n\nПраверце адрас(а) у поле URL, затым націсніце кнопку 'ДАЛЕЙ' і праверце параметры.
+- Рэжым працягу раней перапыненага стварэння люстэрка-\n\nПраверце адрас(ы) у полі URL, затым націсніце кнопку 'ДАЛЕЙ' і праверце параметры.
 Log files Path
 Шлях да лог файлаў
 Path
 Шлях
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Рэжым стварэння люстэркаў з спісу -\n\nУ полі URL запоўніце адрасы старонак, якія змяшчаюць URL'ы, якія вы хочаце люстраваць
+- Рэжым стварэння люстэркаў са спісу -\n\nУ полі URL запоўніце адрасы старонак, якія змяшчаюць URL'ы, якія вы хочаце люстраваць
 New project / Import?
 Новы праект / Імпарт?
 Choose criterion
@@ -277,11 +277,11 @@ File not found!
 Do you really want to change the project name/path?
 Вы сапраўды хочаце змяніць назву/шлях праекта?
 Load user-default options?
-Загрузіць ўстаноўкі па змаўчанні?
+Загрузіць устаноўкі па змаўчанні?
 Save user-default options?
 Захаваць налады?
 Reset all default options?
-Пераўсталяваць ўсе параметры па змаўчанні?
+Пераўсталяваць усе параметры па змаўчанні?
 Welcome to WinHTTrack!
 WinHTTrack вітае вас!
 Action:
@@ -383,13 +383,13 @@ Select file types to be saved to disk
 Select parsing direction
 Вылучыце напрамак прасоўвання па сайту
 Select global parsing direction
-Вылучыце глабальнае кірунак прасоўвання па сайту
+Вылучыце глабальны кірунак прасоўвання па сайту
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Ўсталяваць правілы перайменавання лінкаў як для ўнутраных (запампоўваем) так і для знешніх (не загружаных) адрасоў
+Усталяваць правілы перайменавання лінкаў як для ўнутраных (запампоўваем) так і для знешніх (не загружаных) адрасоў
 Max simultaneous connections
 Максімальны лік злучэнняў
 File timeout
-Максімальны час не актыўнасці запампоўкі
+Максімальны час неактыўнасці запампоўкі
 Cancel all links from host if timeout occurs
 У выпадку перавышэння часу чакання адмяніць усе спасылкі з дадзенага хаста
 Minimum admissible transfer rate
@@ -415,7 +415,7 @@ Maximum connections/seconds (avoid server overload)
 Maximum number of links that can be tested (not saved!)
 Максімальны лік тэставых лінкаў (тэставых, якія не захоўваюцца!)
 Browser identity
-Ідэнтыфікацыя браўзэра (радок User- Agent)
+Ідэнтыфікацыя браўзэра (радок User-Agent)
 Comment to be placed in each HTML file
 Каментар, які размяшчаецца ў кожным HTML файле
 Languages accepted by the browser
@@ -425,7 +425,7 @@ Additional HTTP headers to be sent in each requests
 HTTP referer to be sent for initial URLs
 HTTP referer, які дасылаецца для пачатковых URL
 Back to starting page
-Назад да пачатковай старонцы
+Назад да пачатковай старонкі
 Save current preferences as default values
 Захаваць налады як значэнні па змаўчанні
 Click to continue
@@ -459,15 +459,15 @@ Use non-standard requests to get round some server bugs
 Use old HTTP/1.0 requests (limits engine power!)
 Выкарыстоўваць стары пратакол HTTP/1.0 (абмяжоўвае магчымасці праграмы!)
 Attempt to limit retransfers through several tricks (file size test..)
-Спроба абмежаваць перапампоўку выкарыстоўвая некаторыя прыёмы (тэст на памер файла..)
+Спроба абмежаваць перапампоўку выкарыстоўваючы некаторыя прыёмы (тэст на памер файла..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Абмежаваць лік лінкаў, выдаляючы аналагічныя спасылкі (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Запісваць знешнія спасылкі без лагіна/пароля
 Write internal links without query string
-Захоўваць ўнутраныя спасылкі ўсечаным (да пытальніку?)
+Захоўваць унутраныя спасылкі ўсечанымі (да пытальніка?)
 Get non-HTML files related to a link, eg external .ZIP or pictures
-Пампаваць не-html файлы паблізу спасылкі (напр.: знешнія .ZIP або граф. Файлы)
+Пампаваць не-html файлы паблізу спасылкі (напр.: знешнія .ZIP або граф. файлы)
 Test all links (even forbidden ones)
 Правяраць сапраўднасць усіх спасылак (нават знешніх)
 Try to catch all URLs (even in unknown tags/code)
@@ -573,7 +573,7 @@ Tolerant requests (for servers)
 Update hack (limit re-transfers)
 Update hack (абмежаванне паўторных запамповак)
 URL hacks (join similar URLs)
-Хак URL (аб'ядналі аналагічныя URLs)
+Хак URL (аб'яднаць аналагічныя URLs)
 Force old HTTP/1.0 requests (no 1.1)
 Выкарыстоўваць стары пратакол HTTP/1.0 (не 1.1)
 Max connections / seconds
@@ -585,7 +585,7 @@ Pause after downloading..
 Hide passwords
 Схаваць паролі
 Hide query strings
-Схаваць частку радка с запытам (усе, што пасля знака?)
+Схаваць частку радка з запытам (усё, што пасля знака?)
 Links
 Спасылкі
 Build
@@ -619,7 +619,7 @@ Schedule the mirroring operation
 Quit WinHTTrack Website Copier
 Выйсці з WinHTTrack Website Copier
 Back to starting page
-Назад да пачатковай старонцы
+Назад да пачатковай старонкі
 Click to start!
 Пачаць!
 No saved password for this connection!
@@ -633,7 +633,7 @@ Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
 Пры неабходнасці змяніце параметры злучэння,\nзатым націсніце ЗАВЯРШЫЦЬ, каб пачаць люстраванне.
 Save settings only, do not launch download now.
-Толькі захаваць ўстаноўкі, не пачынаць запампоўку.
+Толькі захаваць устаноўкі, не пачынаць запампоўку.
 On hold
 Утрымліваць
 Transfer scheduled for: (hh/mm/ss)
@@ -655,7 +655,7 @@ About WinHTTrack Website Copier
 Please visit our Web page
 Калі ласка, наведайце нашу вэб-старонку
 Wizard query
-Пытанне майстры
+Пытанне майстра
 Your answer:
 Ваш адказ:
 Link detected..
@@ -677,7 +677,7 @@ Mirror domain
 Ignore all
 Ігнараваць усе
 Wizard query
-Пытанне майстры
+Пытанне майстра
 NO
 Не
 File
@@ -831,7 +831,7 @@ Enter site login
 Enter site password
 Калі ласка, увядзіце пароль для доступу да сайта
 Use this capture tool for links that can only be accessed through forms or javascript code
-Выкарыстоўвайце гэта сродак для пошуку дынамічных URL (javascript, формы і да т.п.)
+Выкарыстоўвайце гэты сродак для пошуку дынамічных URL (javascript, формы і да т.п.)
 Choose language according to preference
 Выбар мовы
 Catch URL!
@@ -849,7 +849,7 @@ Cancel
 Unable to find Help files!
 Не знойдзены файлы дапамогі!
 Unable to save parameters!
-Не магчыма захаваць параметры!
+Немагчыма захаваць параметры!
 Please drag only one folder at a time
 Калі ласка, перацягвайце толькі адну тэчку
 Please drag only folders, not files
@@ -859,29 +859,29 @@ Please drag folders only
 Select user-defined structure?
 Выбраць зададзеную вамі структуру?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Праверце, што пэўная вамі структура правільная,\nу адваротным выпадку, імёны файлаў будуць непрадказальныя
+Праверце, што зададзеная вамі структура правільная,\nу адваротным выпадку, імёны файлаў будуць непрадказальныя
 Do you really want to use a user-defined structure?
 Вы сапраўды хочаце выбраць зададзеную структуру?
 Too manu URLs, cannot handle so many links!!
 Занадта шмат URL'аў, не магу апрацаваць такую колькасць лінкаў!
 Not enough memory, fatal internal error..
-Не дастаткова памяці, фатальная ўнутраная памылка...
+Недастаткова памяці, фатальная ўнутраная памылка...
 Unknown operation!
 Невядомая аперацыя!
 Add this URL?\r\n
 Дадаць гэты URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
-Увага: праграма не адказвае на запыты, не магчыма дадаць URL'ы...
+Увага: праграма не адказвае на запыты, немагчыма дадаць URL'ы...
 Type/MIME associations
 Адпаведнасць тыпу файлаў (Type/MIME)
 File types:
 Тыпы файлаў:
 MIME identity:
-MIME identity
+Тып MIME:
 Select or modify your file type(s) here
 Выбраць ці змяніць тыпы файлаў
 Select or modify your MIME type(s) here
-Выбраць ці змяніць тыпы файлаў
+Выбраць ці змяніць тыпы MIME
 Go up
 Уверх
 Go down
@@ -909,9 +909,9 @@ Stay on the same address (default)\nStay on the same domain\nStay on the same to
 Never\nIf unknown (except /)\nIf unknown
 Ніколі\nКалі невядома (акрамя /)\nКалі невядома
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
-не падпарадкоўвацца правілам robots.txt\nrobots.txt акрамя Майстры\nпадпарадкоўвацца правілам robots.txt
+не падпарадкоўвацца правілам robots.txt\nrobots.txt акрамя Майстра\nпадпарадкоўвацца правілам robots.txt
 normal\nextended\ndebug
-Звычайная\nпашыранная\nадладка
+Звычайная\nпашыраная\nадладка
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Загрузіць сайт(ы)\nЦі хочаце атрымаць сайт(ы) + пытанні\nЦі хочаце атрымаць асобныя файлы\nЦі хочаце атрымаць усе сайты са старонкі (некалькі люстэркаў)\nТэставаць спасылкі са старонкі (тэст закладак)\n* Працягнуць перапыненую загрузку\n* Абнавіць існуючую запампоўку
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
@@ -969,7 +969,7 @@ HTTrack, магчыма, не зможа запампоўваць сайты, п
 HTTrack: mirror '%s' stopped!
 HTTrack: люстэрка '%s' спынена!
 Click on this notification to restart the interrupted mirror
-Націсніце на гэтае апавяшчэнне, каб перазапусціць перапыненае люстэрка
+Націсніце на гэтае апавяшчэнне, каб працягнуць перапыненае люстэрка
 HTTrack: could not save profile for '%s'!
 HTTrack: не ўдалося захаваць профіль для '%s'!
 Proxy type:
@@ -1177,7 +1177,7 @@ URL list (*.txt)
 Wrong URL(s)!
 Няправільны(я) URL!
 How You can thank a developer:
-Як Вы можаце падзякаваць распрацоўніка:
+Як Вы можаце падзякаваць распрацоўніку:
 Share the link to this program or to this project
 Дайце спасылку на гэтую старонку праграмы або да гэтага праекту
 Report to developer about bugs or mistakes in the program

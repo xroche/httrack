@@ -37,7 +37,7 @@ Delete this project?
 Delete empty project %s?
 刪除空的專案 %s?
 Action not yet implemented
-操作仍未執行
+操作仍未實作
 Error deleting this project
 刪除該專案時出錯
 Select a rule for the filter
@@ -191,7 +191,7 @@ Connecting to provider
 [%d seconds] to go before start of operation
 離操作開始還有[%d 秒]
 Site mirroring in progress [%s, %s bytes]
-站點鏡像進行中 [%s, %s byts]
+站點鏡像進行中 [%s, %s bytes]
 Site mirroring finished!
 站點鏡像完畢!
 A problem occurred during the mirroring operation\n
@@ -201,9 +201,9 @@ A problem occurred during the mirroring operation\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \n如有需要請看日誌檔案.\n\n點擊'結束'以離開WinHTTrack Website Copier.\n\n謝謝使用WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-鏡像完成.\n點擊'確定'以離開WinHTTrack.\n如有需要請看日誌檔案, 以確保萬無一失.\n\n謝謝使用WinHTTrack!
+鏡像完成.\n點擊'離開'以離開WinHTTrack.\n如有需要請看日誌檔案, 以確保萬無一失.\n\n謝謝使用WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * 鏡像出錯!* *\r\nHTTrack檢測到當前鏡像未儲存任何數據. 若使用的更新模式, 則前一次鏡像已被恢復.\r\n原因: 首頁未能找到, 或發生連線錯誤.\r\n=> 請確定欲鏡像的網站存在, 并/或檢查proxy設定! <=
+* * 鏡像出錯!* *\r\nHTTrack檢測到當前鏡像未儲存任何數據. 若使用的更新模式, 則前一次鏡像已被恢復.\r\n原因: 首頁未能找到, 或發生連線錯誤.\r\n=> 請確定欲鏡像的網站存在, 並/或檢查proxy設定! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 鏡像在完成前已停止.\n已下載的檔案會被保留.\n如有需要請看日誌檔案.\n\n謝謝使用WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
@@ -219,9 +219,9 @@ Do you really want to quit WinHTTrack Website Copier?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - 鏈結測試模式 -\n\n請在URL框內輸入含有鏈結的Web頁網址
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- 更新模式 -\n\n請核對URL框裏的網址, 如有需要請檢查選項, 然後點擊'Next'
+- 更新模式 -\n\n請核對URL框裏的網址, 如有需要請檢查選項, 然後點擊'下一步'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- 繼續模式 (被中斷的操作) -\n\n請核對URL框裏的網址, 如有需要請檢查選項, 然後點擊'Next'
+- 繼續模式 (被中斷的操作) -\n\n請核對URL框裏的網址, 如有需要請檢查選項, 然後點擊'下一步'
 Log files Path
 日誌檔案路徑
 Path
@@ -323,7 +323,7 @@ Click to skip a link or stop parsing
 Click to skip a link
 點擊以跳過一個鏈結
 Bytes saved
-已保存byts:
+已保存bytes:
 Links scanned
 已掃描鏈結:
 Time:
@@ -349,7 +349,7 @@ Errors:
 In progress:
 進程中:
 Get non-HTML files linked from a page, even on other sites
-跟隨外部鏈結
+取得頁面所鏈結的非HTML檔案, 即使位於其他站點
 Test all links in pages
 測試頁面中的所有鏈結
 Try to ferret out all links
@@ -363,7 +363,7 @@ Set user-defined structure on disk
 Use a cache for updates and retries
 使用預存區, 用於更新和重試
 Do not update zero size or user-erased files
-不更新零byts檔案或由使用者刪除的檔案
+不更新零bytes檔案或由使用者刪除的檔案
 Create a Start Page
 新增一個起始頁面
 Create a word database of all html pages
@@ -403,7 +403,7 @@ Maximum size for any single HTML file
 Maximum size for any single non-HTML file
 單個非HTML檔案所允許的最大size
 Maximum amount of bytes to retrieve from the Web
-最多所允許從Web接收的byts
+最多所允許從Web接收的bytes
 Make a pause after downloading this amount of bytes
 在下載這位元組量後暫停
 Maximum duration time for the mirroring operation
@@ -445,13 +445,13 @@ Check document type when unknown?
 Parse java applets to retrieve included files that must be downloaded?
 是否分析java應用程序以取回其中包含的檔案?
 Store all files in cache instead of HTML only
-將所有檔案僅保存在預存區裏 (非HTML)
+將所有檔案保存在預存區裏 (而非僅HTML)
 Log file type (if generated)
 日誌檔案類型 (若有)
 Maximum mirroring depth from root address
 從網址根部開始最大的鏡像深度
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Maximum mirroring depth for external/fodbidden addresses (0, that is, none, is the default)
+外部/被禁止網址的最大鏡像深度 (預設為0, 即不鏡像)
 Create a debugging file
 新增一個偵錯檔案
 Use non-standard requests to get round some server bugs
@@ -525,7 +525,7 @@ N# connections
 Abandon host if error
 若發生超時, 則移除主機
 Minimum transfer rate (B/s)
-最小傳輸率 (byts/秒)
+最小傳輸率 (bytes/秒)
 Abandon host if too slow
 若傳輸過慢, 則放棄和主機的連線
 Configure
@@ -537,7 +537,7 @@ TimeOut(s)
 Persistent connections (Keep-Alive)
 持續連接(保持接通)
 Reduce connection time and type lookup time using persistent connections
-持續連接時縮短連接時間和輸入持續連接查找時間
+持續連接時縮短連接時間和類型查找時間
 Retries
 重試
 Size limit
@@ -709,11 +709,11 @@ About WinHTTrack Website Copier
 Check program updates...
 檢查版本更新...
 &Toolbar
-工具欄
+&工具欄
 &Status Bar
-狀態欄
+&狀態欄
 S&plit
-分割
+&分割
 File
 檔案
 Preferences
@@ -751,7 +751,7 @@ New project\tCtrl+N
 &Save\tCtrl+S
 &保存\tCtrl+S
 Save &As...
-保存選項...
+&保存選項...
 &Delete...
 &刪除...
 &Browse sites...
@@ -759,7 +759,7 @@ Save &As...
 User-defined structure
 使用者自定結構
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\t不含副檔名的檔案名(如: image)\r\n%N\t含有副檔名的檔案名(如: image.gif)\r\n%t\t僅擴展名(如: gif)\r\n%p\t路徑[無尾隨'/'] (如: /someimages)\r\n%h\t主機名(如: www.someweb.com)\r\n%M\tMD5 URL (128位, 32 ascii byts)\r\n%Q\tMD5 query string (128位, 32 ascii byts)\r\n%q\tMD5 small query string (16位, 4 ascii byts)\r\n\r\n%s?\t短檔案名(如: %sN)
+%n\t不含副檔名的檔案名(如: image)\r\n%N\t含有副檔名的檔案名(如: image.gif)\r\n%t\t僅擴展名(如: gif)\r\n%p\t路徑[無尾隨'/'] (如: /someimages)\r\n%h\t主機名(如: www.someweb.com)\r\n%M\tMD5 URL (128位, 32 ascii bytes)\r\n%Q\tMD5 query string (128位, 32 ascii bytes)\r\n%q\tMD5 small query string (16位, 4 ascii bytes)\r\n\r\n%s?\t短檔案名(如: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 例如:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -821,7 +821,7 @@ Login
 Password
 密碼
 Forms or complex links:
-表格或復雜鏈結:
+表格或複雜鏈結:
 Capture URL...
 抓取URL網址...
 Enter URL address(es) here
@@ -831,7 +831,7 @@ Enter site login
 Enter site password
 請輸入站點登錄密碼
 Use this capture tool for links that can only be accessed through forms or javascript code
-使用此工具抓取只能通過表格或java代碼拜訪過的鏈結
+使用此工具抓取只能通過表格或javascript代碼拜訪過的鏈結
 Choose language according to preference
 請根據個人喜好選擇界面語言
 Catch URL!
@@ -869,7 +869,7 @@ Not enough memory, fatal internal error..
 Unknown operation!
 未知操作!
 Add this URL?\r\n
-增加此URL?
+增加此URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 警告: 主進程未有回應, 不能增加URL(s)..
 Type/MIME associations
@@ -877,7 +877,7 @@ Type/MIME associations
 File types:
 檔案類型:
 MIME identity:
-MIME identity
+MIME 類型:
 Select or modify your file type(s) here
 在這裡選擇或修改你的檔案類型
 Select or modify your MIME type(s) here
@@ -893,11 +893,11 @@ Freeze Window
 More information:
 更多訊息:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-歡迎使用 WinHTTrack 網站拷貝器!\n\n請點擊'NEXT'按鈕去\n\n-開始一個新專案\n- 或 繼續一個未完成的下載
+歡迎使用 WinHTTrack 網站拷貝器!\n\n請點擊'下一步'按鈕去\n\n-開始一個新專案\n- 或 繼續一個未完成的下載
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 檔案名中包含副檔名:\n檔案名中包含:\n此檔案名:\n檔案夾名中包含:\n此檔案夾名:\n此網域名稱:\n網域名稱中包含:\n此主機:\n鏈結中包含:\n此鏈結:\n所有鏈結
 Show all\nHide debug\nHide infos\nHide debug and infos
-顯示全部內容\n隱藏錯誤\n隱藏消息\n隱藏錯誤和消息
+顯示全部內容\n隱藏偵錯\n隱藏消息\n隱藏偵錯和消息
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 站點原有結構(預設)\nhtml檔案在web/, 圖片和其他檔案在web/images/\nhtml檔案在web/html, 圖片和其他檔案在web/images\nhtml檔案在web/, 圖片和其他檔案也在web/\nhtml檔案在web/, 圖片和其他檔案在web/xxx, xxx為檔案副檔名\nhtml檔案在web/html, 圖片和其他檔案在web/xxx\n站點原有結構(去掉www.domain.xxx/)\nhtml檔案在site_name/, 圖片和其他檔案在site_name/images/\nhtml檔案在site_name/html, 圖片和其他檔案在site_name/images\nhtml檔案在site_name/, 圖片和其他檔案也在site_name/\nhtml檔案在site_name/, 圖片和其他檔案在site_name/xxx\nhtml檔案在site_name/html, 圖片和其他檔案在site_name/xxx\n所有檔案在web/, 檔案名任意產生\n所有檔案在site_name/, 檔案名任意產生\n使用者自定結構..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first

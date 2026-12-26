@@ -55,13 +55,13 @@ Adicionar filtro
 Criterion
 Escolha uma regra
 String
-Escolha uma senha
+Escolha uma palavra
 Add
 Adicionar
 Scan Rules
 Regras de filtragem
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Pode-se excluir ou aceitar várias URL's ou links, usando (*) ou (?)\n Pode-se usar vírgulas (,) ou espaços entre os filtros.\n\n Por Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Pode-se excluir ou aceitar várias URL's ou links, usando (*)\n Pode-se usar espaços entre os filtros.\n\n Por Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Excluir links
 Include link(s)
@@ -73,7 +73,7 @@ Salvar preferências
 Matching links will be excluded:
 Estes links serão proibidos
 Matching links will be included:
-Estas regras serão incluidas
+Estes links serão incluídos
 Example:
 Exemplo:
 gif\r\nWill match all GIF files
@@ -85,13 +85,13 @@ grande.mov\r\nDetectará o arquivo 'grande.mov', porém não 'grande2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi\r\nDetectará links em diretórios contendo 'cgi' tais como /cgi-bin/algumacoisa.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
-cgi-bin\r\nDetectará links (diretórios) com nomes 'cgi-bin (porém não cgi-bin-2, por exemplo)
+cgi-bin\r\nDetectará links (diretórios) com nomes 'cgi-bin' (porém não cgi-bin-2, por exemplo)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
-algumacoisa.com\r\nDetectará todos os links como www.algumacosia.com, privado.algumacoisa.com etc.
+algumacoisa.com\r\nDetectará todos os links como www.algumacoisa.com, privado.algumacoisa.com etc.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
 algumsite\r\nDetectará links como www.algumsite.com, www.algumsite.edu, private.algumsite.outrosite.com, etc.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
-ww.algumsite.com\r\nDetectará todos os links como ww.algumsite.com/... (porém não links como private.algumsite.com/..)
+www.algumsite.com\r\nDetectará todos os links como www.algumsite.com/... (porém não links como private.algumsite.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 algumsite\r\nDetectará todos os links como www.algumsite.com/.., www.teste.abc/dealgumsite/index.html, www.teste.abc/teste/algumsite.html etc.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
@@ -115,7 +115,7 @@ Não há relatórios em %s!
 No 'index.html' file in %s!
 Não existe o arquivo index.html em %s!
 Click to quit WinHTTrack Website Copier
-Click para sair do Website WinHTTrack Copier
+Clique para sair do WinHTTrack Website Copier
 View log files
 Visualizar relatórios
 Browse HTML start page
@@ -151,7 +151,7 @@ Aviso/Arquivo de registro de erros
 Unable to initialize the OLE system
 Não foi possível iniciar o sistema OLE
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-O WinHTTrack não pode encontar nenhuma cópia finalizada na pasta especificada!
+O WinHTTrack não pode encontrar nenhuma cópia interrompida na pasta especificada!
 Could not connect to provider
 Não foi possível conectar ao provedor
 receive
@@ -175,9 +175,9 @@ Limpando arquivos...
 Loading cache in progress..
 Carregando cache...
 Parsing HTML file (testing links)..
-Analizando arquivo HTML (testando links)...
+Analisando arquivo HTML (testando links)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pausa - Escolher [Cópia do site]/[Suspender download] para prosseguir operação
+Pausa - Escolher [Cópia do site]/[Suspender transferência] para prosseguir operação
 Finishing pending transfers - Select [Cancel] to stop now!
 Finalizando transferências pendentes - Selecione [Cancelar] para parar agora!
 scanning
@@ -197,19 +197,19 @@ Cópia do site finalizada!
 A problem occurred during the mirroring operation\n
 Ocorreu um problema durante a operação de recebimento\n
 \nDuring:\n
-Durante:\n
+\nDurante:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Veja o relatório se necessário.\n\nClique OK para sair do WinHTTrack.\n\nObrigado por usar o WinHTTrack Website Copier!
+\nVeja o relatório se necessário.\n\nClique em Sair para sair do WinHTTrack.\n\nObrigado por usar o WinHTTrack Website Copier!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Cópia finalizada.\nClique OK para sair.\nVeja o relatório para verificar se está tudo OK.\n\nObrigado por utilizar o WinHTTrack!
+Cópia finalizada.\nClique em Sair para sair.\nVeja o relatório para verificar se está tudo OK.\n\nObrigado por utilizar o WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * ERRO DE CÓPIA! * *\r\nO HTTrack detectou que a cópia atual está vazia. Se ela fosse uma atualização, a cópia anterior teria sido restaurada.\r\nCausa: a primeira página não foi encontrada, ou um problema de conexão ocorreu.\r\n=> Assegure-se de que o website existe, e/ou verifique suas configurações proxy! <=
+* * ERRO DE CÓPIA! * *\r\nO HTTrack detectou que a cópia atual está vazia. Se ela era uma atualização, a cópia anterior foi restaurada.\r\nCausa: a primeira página não foi encontrada, ou um problema de conexão ocorreu.\r\n=> Assegure-se de que o website existe, e/ou verifique suas configurações proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 A cópia foi interrompida antes do fim.\nOs arquivos já recebidos são mantidos.\nVeja o relatório se necessário.\n\nObrigado por usar o WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-Dica: Clique [Ver relatório] para visualizar avisos e as mensagens de erro
+\n\nDica: Clique [Visualizar relatórios] para visualizar avisos e as mensagens de erro
 Do you really want to quit WinHTTrack Website Copier?
-Você quer realmente sair do WinHTTrack Website?
+Você quer realmente sair do WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Método da cópia automática -\n\nIntroduza o(s) endereço(s) na caixa de URL's
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
@@ -217,7 +217,7 @@ Você quer realmente sair do WinHTTrack Website?
 - File Download Mode -\n\nEnter file address(es) in URL box
 - Método de download do arquivo -\n\nIntroduza o(s) endereço(s) do(s) arquivo(s) na caixa de URL.
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
-- Método de teste dos Links -\n\nIntroduza o(s) endreço(s) da(s) página(s) contendo os links para testar na caixa de URL.
+- Método de teste dos Links -\n\nIntroduza o(s) endereço(s) da(s) página(s) contendo os links para testar na caixa de URL.
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
 - Método de atualização -\n\nVerifique o(s) endereço(s) na caixa de URL's, verifique os parâmetros se necessário e então clique o botão 'AVANÇAR'.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
@@ -309,7 +309,7 @@ Adicionar URL...
 Web Addresses: (URL)
 Endereço Web: (URL)
 Stop WinHTTrack?
-Suspender o WinHTTrack?
+Parar o WinHTTrack?
 No log files in %s!
 Nenhum relatório em %s!
 Pause Download?
@@ -367,7 +367,7 @@ Não atualizar arquivos presentes, com tamanho zero ou excluídos pelo usuário
 Create a Start Page
 Criar uma página inicial
 Create a word database of all html pages
-Criar uma base de dados da palavra de todas páginas HTML
+Criar uma base de dados de palavras de todas as páginas HTML
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Criar arquivo de e-mail RFC822 completo (MHT/EML) do espelho
 Create error logging and report files
@@ -413,9 +413,9 @@ Taxa de transferência máxima
 Maximum connections/seconds (avoid server overload)
 Máximo de conexões/segundos (para evitar sobrecarga dos servidores)
 Maximum number of links that can be tested (not saved!)
-Número de máximo de links que pode ser testado (não armazenado!)
+Número máximo de links que pode ser testado (não armazenado!)
 Browser identity
-Indentidade do navegador
+Identidade do navegador
 Comment to be placed in each HTML file
 Notas de rodapé em cada arquivo HTML
 Languages accepted by the browser
@@ -433,7 +433,7 @@ Clique para continuar
 Click to cancel changes
 Clique para cancelar alterações
 Follow local robots rules on sites
-Seguir as regras de mecanismo local para o site
+Seguir as regras de robots locais para o site
 Links to non-localised external pages will produce error pages
 Links para páginas externas não localizadas produzirão páginas de erro
 Do not erase obsolete files after update
@@ -465,7 +465,7 @@ Tentativas para limitar o número de links ignorando URLs similares (www.foo.com
 Write external links without login/password
 Gravar links externos sem login/senha
 Write internal links without query string
-Gravar links internos sem perguntar
+Gravar links internos sem a query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Capturar arquivos não HTML próximo de um link (ex: arquivos .ZIP localizados no exterior)
 Test all links (even forbidden ones)
@@ -477,7 +477,7 @@ Receber arquivos HTML primeiro!
 Structure type (how links are saved)
 Tipo de estrutura (como os links são gravados)
 Use a cache for updates
-Utilizar cache para atulizações
+Utilizar cache para atualizações
 Do not re-download locally erased files
 Não receber novamente arquivos excluídos localmente
 Make an index
@@ -525,7 +525,7 @@ Número de conexões
 Abandon host if error
 Remover servidor se ocorrer 'excesso de tempo'
 Minimum transfer rate (B/s)
-Taxa de transferência mínima (bps)
+Taxa de transferência mínima (B/s)
 Abandon host if too slow
 Abandonar site se for lento demais
 Configure
@@ -565,7 +565,7 @@ Aceitar cookies
 Check document type
 Verificar tipos de documento
 Parse java files
-Analizar arquivos JAVA
+Analisar arquivos JAVA
 Store ALL files in cache
 Armazenar todos os arquivos no cache
 Tolerant requests (for servers)
@@ -585,7 +585,7 @@ Suspender após copiar...
 Hide passwords
 Ocultar senha
 Hide query strings
-Ocultar seqüencia de perguntas
+Ocultar query strings
 Links
 Links
 Build
@@ -615,7 +615,7 @@ Não conectar ao provedor (se já estabelecida)
 Do not use remote access connection
 Não usar acesso remoto de conexão
 Schedule the mirroring operation
-Programar uma operação alternativa
+Programar uma operação de cópia
 Quit WinHTTrack Website Copier
 Sair do WinHTTrack Website Copier
 Back to starting page
@@ -623,7 +623,7 @@ Voltar à página inicial
 Click to start!
 Clique para iniciar
 No saved password for this connection!
-Não salvar senha para esta conexão!
+Nenhuma senha salva para esta conexão!
 Can not get remote connection settings
 Não foi possível obter parâmetros de conexão
 Select a connection provider
@@ -631,7 +631,7 @@ Selecionar uma conexão ao provedor de acesso
 Start
 Iniciar
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Favor ajustar os parâmetros de conexão se necessário,\nentão pressione INICIAR para carregar a operação alternativa
+Favor ajustar os parâmetros de conexão se necessário,\nentão pressione INICIAR para carregar a operação de cópia
 Save settings only, do not launch download now.
 Somente salvar configurações, não carregar agora.
 On hold
@@ -709,11 +709,11 @@ Sobre o WinHTTrack Website Copier
 Check program updates...
 Verificar atualizações do programa
 &Toolbar
-Barra de ferramentas
+&Barra de ferramentas
 &Status Bar
-Barra de status
+Barra de &status
 S&plit
-Dividir
+&Dividir
 File
 Arquivo
 Preferences
@@ -743,7 +743,7 @@ Preferências do idioma...
 Contents...
 Conteúdo...
 About WinHTTrack...
-Sobre o WiHTTrack Website Copier
+Sobre o WinHTTrack Website Copier
 New project\tCtrl+N
 Novo projeto\tCtrl+N
 &Open...\tCtrl+O
@@ -843,7 +843,7 @@ Isto enviará o link pretendido do seu navegador para o WinHTTrack.
 ABORT
 ABORTAR
 Copy/Paste the temporary proxy parameters here
-Copiar/Colar os parâmetros temporárias do proxy aqui
+Copiar/Colar os parâmetros temporários do proxy aqui
 Cancel
 Cancelar
 Unable to find Help files!
@@ -859,11 +859,11 @@ Por favor arraste somente pastas
 Select user-defined structure?
 Selecionar estrutura definida pelo usuário?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Assegure-se que a sequência definida pelo usuário está correta.\nDe outro modo, o nome dos arquivos serão incorretos!
+Assegure-se que a sequência definida pelo usuário está correta.\nDe outro modo, os nomes dos arquivos serão incorretos!
 Do you really want to use a user-defined structure?
 Você deseja realmente selecionar uma estrutura definida pelo usuário?
 Too manu URLs, cannot handle so many links!!
-Muitas URLs, não é possivel manejar tantos links!!
+Muitas URLs, não é possível manejar tantos links!!
 Not enough memory, fatal internal error..
 Memória insuficiente, erro fatal interno...
 Unknown operation!
@@ -871,13 +871,13 @@ Operação desconhecida!
 Add this URL?\r\n
 Adicionar esta URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
-Atenção: o processo principal não está respondendo, não foi possivel adicionar URL(s).
+Atenção: o processo principal não está respondendo, não foi possível adicionar URL(s).
 Type/MIME associations
 Associações tipo/MIME
 File types:
 Tipos de arquivo:
 MIME identity:
-MIME identity
+Identidade MIME:
 Select or modify your file type(s) here
 Selecionar ou modificar seu(s) tipo(s) de arquivo(s) aqui
 Select or modify your MIME type(s) here
@@ -897,13 +897,13 @@ Bem-vindo ao WinHTTrack Website Copier!\n\nFavor clicar o botão AVANÇAR para\n
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Tipos de arquivo:\nNomes de arquivo contendo:\nNome deste arquivo:\nNomes de pasta contendo:\nNome desta pasta:\nLinks deste domínio:\nLinks no domínio contendo:\nLinks deste servidor:\nLinks contendo:\nEste link:\nTODOS OS LINKS
 Show all\nHide debug\nHide infos\nHide debug and infos
-Exibir tudo\nOcultar erros\nOcultar informações\nOcultar erros e informações
+Exibir tudo\nOcultar debug\nOcultar informações\nOcultar debug e informações
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Estrutura do site (padrão)\nHtml na web/,       imagens/outros arquivos na web/images/\nHtml na web/html,   imagens/outros na web/images\nHtml na web/,       imagens/outros na web/\nHtml na web/,       imagens/outros na web/xxx, quando xxx é a extensão do arquivo\nHtml na web/html,   imagens/outros na web/xxx\nEstrutura do site, sem www.domain.xxx/\nHtml no site_name/, imagens/outros no site_name/images/\nHtml no site_name/html, imagens/outros no site_name/images\nHtml no site_name/, imagens/outros no site_name/\nHtml no site_name/, imagens/outros no site_name/xxx\nHtml no site_name/html, imagens/outros no site_name/xxx\nTodos os arquivos na web/, com nomes aleatórios (gadget !)\nTodos os arquivos no site_name/, com nomes aleatórios (gadget !)\nEstrutura definida pelo usuário..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
-Somente analisar\nArmazenar arquivos html\nArmazenar arquivos não html\nAmazenar todos os arquivos (padrão)\nArmazenar arquivos html primeiro
+Somente analisar\nArmazenar arquivos html\nArmazenar arquivos não html\nArmazenar todos os arquivos (padrão)\nArmazenar arquivos html primeiro
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-Permanecer no mesmo diretório\nPermite ir para abaixo (padrão)\nPermite ir para cima\nPermite ir para cima & para baixo
+Permanecer no mesmo diretório\nPermite ir para baixo (padrão)\nPermite ir para cima\nPermite ir para cima & para baixo
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Permanecer no mesmo endereço (padrão)\nPermanecer no mesmo domínio\nPermanecer no mesmo domínio do nível acima\nIr para todos os lugares da Web
 Never\nIf unknown (except /)\nIf unknown
@@ -911,13 +911,13 @@ Nunca\nSe desconhecido (exceto /)\nSe desconhecido
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 nenhuma regra para robots.txt\nregras robots.txt exceto assistente\nseguir regras robots.txt
 normal\nextended\ndebug
-normal\nextendido\ncorrigir
+normal\nestendido\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Copiar site(s) da Web\nCopiar site(s) interativos da Web (perguntas)\nReceber arquivos específicos\nCopiar todas as páginas do site (alternação múltipla)\nTestar links nas páginas (testar indicador)\n* Retomar download interrompido\n* Atualizar download existente
+Copiar site(s) da Web\nCopiar site(s) interativos da Web (perguntas)\nReceber arquivos específicos\nCopiar todos os sites nas páginas (cópia múltipla)\nTestar links nas páginas (testar indicador)\n* Retomar download interrompido\n* Atualizar download existente
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 URI Relativa / URL Absoluta (padrão)\nURL Absoluta / URL Absoluta\nURI Absoluta / URL Absoluta\nURL Original / URL Original
 Open Source offline browser
-Abrir origem offline no navegador
+Navegador offline de código aberto
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Copiador de website/Navegador Offline. Copia sites remotos para seu computador. Gratuito.
 httrack, winhttrack, webhttrack, offline browser
@@ -933,7 +933,7 @@ URLs
 Warning
 Atenção
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Seu Navegador atualmente não suporta javascript. Para melhores resultados, favor usar um navegador com javascript-aware.
+Seu Navegador atualmente não suporta javascript. Para melhores resultados, favor usar um navegador com suporte a javascript.
 Thank you
 Obrigado
 You can now close this window
@@ -969,7 +969,7 @@ O HTTrack pode não conseguir baixar sites até que esse problema seja corrigido
 HTTrack: mirror '%s' stopped!
 HTTrack: espelho '%s' interrompido!
 Click on this notification to restart the interrupted mirror
-Clique nesta notificação para reiniciar o espelho interrompido
+Clique nesta notificação para retomar o espelho interrompido
 HTTrack: could not save profile for '%s'!
 HTTrack: não foi possível salvar o perfil para '%s'!
 Proxy type:

@@ -11,7 +11,7 @@ Swedish
 OK
 OK
 Cancel
-Annulera
+Annullera
 Exit
 Avsluta
 Close
@@ -45,11 +45,11 @@ Välj vilken regel som skall gälla för detta filter
 Enter keywords for the filter
 Skriv in ett nyckelord för detta filter
 Cancel
-Annulera
+Annullera
 Add this rule
 Lägg till denna regel
 Please enter one or several keyword(s) for the rule
-Skriv in  en eller flera nykelord för denna regel
+Skriv in  ett eller flera nyckelord för denna regel
 Add Scan Rule
 Lägg till en sökregel
 Criterion
@@ -89,11 +89,11 @@ cgi-bin\r\nFinner länkar med mappnamn som matchar hela 'cgi-bin' textsträngen 
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nHittar länkar med matchande sub-string t.ex. www.someweb.com, private.someweb.com etc.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nHittar länkar med matchande mappnamn sub-string som t.ex. www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.\r\n\r\n
+someweb\r\nHittar länkar med matchande mappnamn sub-string som t.ex. www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nHittar länkar som matchar hela strängen 'www.someweb.com' , (men INTE länkar som: private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nHittar möjliga länkar med matchande text-sträng som t.ex. www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.\r\n
+someweb\r\nHittar möjliga länkar med matchande text-sträng som t.ex. www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
 www.test.com/test/someweb.html\r\nHittar bara 'www.test.com/test/someweb.html' filen. Notera att du skall skriva den fullständiga sökvägen[URL + sökväg]
 All links will match
@@ -113,7 +113,7 @@ Klicka för bekräfta
 No log files in %s!
 Det finns ingen log-fil i %s!
 No 'index.html' file in %s!
-Dettt finns ingen 'index.html'-fil i %s!
+Det finns ingen 'index.html'-fil i %s!
 Click to quit WinHTTrack Website Copier
 Klicka för att avsluta WinHTTrack Website Copier
 View log files
@@ -133,7 +133,7 @@ Granska fel/varnings-rapporten
 View report
 Granska rapporten
 Close the log file window
-Lås loggfils fönstret
+Stäng loggfils fönstret
 Info type:
 Informationstyp:
 Errors
@@ -151,11 +151,11 @@ Varning/Fel loggfil
 Unable to initialize the OLE system
 Kan inte starta OLE-systemet
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-WinHTTrack kan inte hitta någon avbruten download fil-cache i den angivna mappen!\r\n
+WinHTTrack kan inte hitta någon avbruten download fil-cache i den angivna mappen!
 Could not connect to provider
 Kan inte ansluta till Internet
 receive
-motagit
+mottagit
 request
 anmodan
 connect
@@ -169,17 +169,17 @@ fel
 Receiving files..
 Tar emot filer...
 Parsing HTML file..
-Överför HTML fil...
+Analyserar HTML fil...
 Purging files..
 Ta bort filer..
 Loading cache in progress..
 Läser in cachen..
 Parsing HTML file (testing links)..
-Överför HTML fil (testar länkar)....
+Analyserar HTML fil (testar länkar)....
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pause - Välj från menyn [Kopiera]/[Pause nerladdning] för att återuppta överföringen
+Paus - Välj [Kopiera webbsidor]/[Pausa överföring] för att återuppta överföringen
 Finishing pending transfers - Select [Cancel] to stop now!
-Avsluta pågående överföring - Välj [Avbryt] för att stoppa
+Avsluta pågående överföring - Välj [Annullera] för att stoppa
 scanning
 sökning
 Waiting for scheduled time..
@@ -195,21 +195,21 @@ Webb kopieras nu  [%s, %s bytes]
 Site mirroring finished!
 Kopieringen är avslutad !
 A problem occurred during the mirroring operation\n
-Det uppstod ett problem under kopieringen
+Det uppstod ett problem under kopieringen\n
 \nDuring:\n
 \nUnder:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nGranska eventuellt log filen.\n\nKlicka på AVSLUTA för att stänga WinHTTrack Website Copier.\n\nTack för att du använder WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Webb kopieringen är utförd. \nKlicka OK för att avsluta WinHTTrack.\nGranska log-fil(erna) för att kontrollera att allt har fungerat.\n\nTack för att du avänder WinHTTrack!\r\n
+Webb kopieringen är utförd. \nKlicka på Avsluta för att avsluta WinHTTrack.\nGranska log-fil(erna) för att kontrollera att allt har fungerat.\n\nTack för att du använder WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * KOPIERINGSFEL! * *\r\nWinHTTrack har upptäckt att den nuvarande webb-kopieringen är tom. Om det var en uppdatering du utförde, har den gamla kopian återskapats.\r\nMöjlig fel: Den första sidan kunde antingen inte hittas eller uppstod det ett problem med förbindelsen.\r\n=> Kontrollera att webbservern finns och/eller kontrollera Proxy-inställningen! <=
+* * KOPIERINGSFEL! * *\r\nWinHTTrack har upptäckt att den nuvarande webb-kopieringen är tom. Om det var en uppdatering du utförde, har den gamla kopian återskapats.\r\nMöjligt fel: Den första sidan kunde antingen inte hittas eller uppstod det ett problem med förbindelsen.\r\n=> Kontrollera att webbservern finns och/eller kontrollera Proxy-inställningen! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Kopieringen stoppades innan den var klar.\nDe filer som redan har hämtats behålls.\nGranska log-fil(erna) vid behov.\n\nTack för att du använder WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nTips: Klicka [Granska log fil]  för att granska varning/fel-meddelande
 Do you really want to quit WinHTTrack Website Copier?
-Vill du verklingen avsluta WinHTTrack Website Copier?
+Vill du verkligen avsluta WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Kopiering av webb  -\n\nSkriv webb-adressen i URL fältet
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
@@ -219,15 +219,15 @@ Vill du verklingen avsluta WinHTTrack Website Copier?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Länk test -\n\nSkriv webb-adressen i URL fältet
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Uppdatering -\n\nBekräfta webb-adressen i URL fältet. Kontrollera ev. dina inställingar och klicka sedan på 'NÄSTA'.
+- Uppdatering -\n\nBekräfta webb-adressen i URL fältet. Kontrollera ev. dina inställningar och klicka sedan på 'NÄSTA'.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Återuppta kopiering (där överföringen blev avbruten) -\n\nBekräfta webb-adressen i URL fältet. Kontrollera ev. dina inställingar och klicka sedan på 'NÄSTA'.
+- Återuppta kopiering (där överföringen blev avbruten) -\n\nBekräfta webb-adressen i URL fältet. Kontrollera ev. dina inställningar och klicka sedan på 'NÄSTA'.
 Log files Path
 Sökväg för log-fil
 Path
 Sökväg
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Länklista- \n\nAnvänd URL fältet till att ange address(er) på sidor där innehåller länkar som skall kopieras.
+- Länklista- \n\nAnvänd URL fältet till att ange adress(er) på sidor som innehåller länkar som skall kopieras.
 New project / Import?
 Nytt projekt / Import?
 Choose criterion
@@ -237,19 +237,19 @@ Max sökdjup för länkar
 Enter address(es) here
 Skriv in webb-adress(er) här
 Define additional filtering rules
-Definera ytterligare filtreringsregler
+Definiera ytterligare filtreringsregler
 Proxy Name (if needed)
 Proxy Namn (om det behövs)
 Proxy Port
 Proxy portnummer
 Define proxy settings
-Definera proxy-inställningar
+Definiera proxy-inställningar
 Use standard HTTP proxy as FTP proxy
 Använd standard HTTP proxy som FTP proxy
 Path
 Sökväg
 Select Path
-välj sökväg
+Välj sökväg
 Path
 Sökväg
 Select Path
@@ -263,13 +263,13 @@ Spara nuvarande inställningar som standard
 Click to continue
 Klicka för att fortsätta
 Click to define options
-Klicka för att definera inställingar
+Klicka för att definiera inställningar
 Click to add a URL
 Klicka för att lägga till URL
 Load URL(s) from text file
 Hämta URL från text fil
 WinHTTrack preferences (*.opt)|*.opt||
-WinHTTrack inställingar (*.opt)|*.opt||
+WinHTTrack inställningar (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
 Adresslista text fil (*.txt)|*.txt||
 File not found!
@@ -297,7 +297,7 @@ Sökväg
 Save prefs
 Spara inställningar
 Define..
-Definera...
+Definiera...
 Set options..
 Bestäm inställningar...
 Preferences and mirror options:
@@ -317,9 +317,9 @@ Paus i kopieringen?
 Stop the mirroring operation
 Stoppa kopieringen?
 Minimize to System Tray
-Minimera till verktygsfältet
+Minimera till systemfältet
 Click to skip a link or stop parsing
-Klicka för att hoppa över en länk eller stoppa överföringen
+Klicka för att hoppa över en länk eller stoppa analysen
 Click to skip a link
 Klicka för att hoppa över en länk
 Bytes saved
@@ -349,17 +349,17 @@ Fel:
 In progress:
 Arbetar:
 Get non-HTML files linked from a page, even on other sites
-Följ externa länkar
+Hämta icke-HTML-filer som länkas från en sida, även på andra webbplatser
 Test all links in pages
 Testa alla länkar på sidan
 Try to ferret out all links
-Prova att utvidga alla länkar
+Prova att hitta alla länkar
 Download HTML files first (faster)
 Ladda HTML-filer först (snabbast)
 Choose local site structure
 Välj en lokal webb-struktur
 Set user-defined structure on disk
-Bestäm användardefinerade inställningar för lokal struktur
+Bestäm användardefinierade inställningar för lokal struktur
 Use a cache for updates and retries
 Använd cache till uppdateringar och uppdateringsförsök
 Do not update zero size or user-erased files
@@ -391,17 +391,17 @@ Max antal samtidiga förbindelser
 File timeout
 Fil timeout
 Cancel all links from host if timeout occurs
-Annulera alla länkar från värd om timeout inträffar
+Annullera alla länkar från värd om timeout inträffar
 Minimum admissible transfer rate
-Min aceptabla överföringshastighet
+Min acceptabla överföringshastighet
 Cancel all links from host if too slow
-Annulera alla länkar när kommunikationen är för långsam
+Annullera alla länkar när kommunikationen är för långsam
 Maximum number of retries on non-fatal errors
 Max antal försök efter icke-fatala fel
 Maximum size for any single HTML file
 Max storlek för enskild HTML-fil
 Maximum size for any single non-HTML file
-Max storlek för enskils icke HTML-fil
+Max storlek för enskild icke HTML-fil
 Maximum amount of bytes to retrieve from the Web
 Max antal bytes som hämtas från webben
 Make a pause after downloading this amount of bytes
@@ -417,7 +417,7 @@ Max antal länkar som kan bli testade (inte sparat!)
 Browser identity
 Webbläsaridentitet
 Comment to be placed in each HTML file
-Kommentarer för infogas i varje HTML fil
+Kommentarer som infogas i varje HTML fil
 Languages accepted by the browser
 Språk som webbläsaren accepterar
 Additional HTTP headers to be sent in each requests
@@ -433,7 +433,7 @@ Klicka för att fortsätta
 Click to cancel changes
 Klicka för att ångra ändringarna
 Follow local robots rules on sites
-Följ lokala sökregler på webbsidan
+Följ lokala robots-regler på webbsidan
 Links to non-localised external pages will produce error pages
 Länkar till icke funna externa sidor kommer att skapa felsida
 Do not erase obsolete files after update
@@ -443,29 +443,29 @@ Acceptera cookies?
 Check document type when unknown?
 Kontrollera dokumenttyp när det är okänt?
 Parse java applets to retrieve included files that must be downloaded?
-Överföra java applets tillsammans med inkluderade filer som skall laddas ned?
+Analysera java applets för att hämta inkluderade filer som skall laddas ned?
 Store all files in cache instead of HTML only
-Lagra alla filer i chchen istället för enbart HTML?
+Lagra alla filer i cachen istället för enbart HTML?
 Log file type (if generated)
-Logga filtyp (om det genereras)
+Loggfilstyp (om den genereras)
 Maximum mirroring depth from root address
 Max kopieringsdjup från root adressen
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Max kopierngsdjup för externa/förbjuden adress (0, betyder ingen, är standard)
+Max kopieringsdjup för externa/förbjudna adresser (0, betyder ingen, är standard)
 Create a debugging file
 Skapar en felsökningsfil (debugg-fil)
 Use non-standard requests to get round some server bugs
-Använder icke-standard förfrågningar för att kringå serverfel
+Använder icke-standard förfrågningar för att kringgå serverfel
 Use old HTTP/1.0 requests (limits engine power!)
 Använder gamla HTTP/1.0 förfrågningar (begränsar effektiviteten!)
 Attempt to limit retransfers through several tricks (file size test..)
-Försöker att begränsa omsändningar genom att använda flera 'trick' (file size test..)
+Försöker att begränsa omsändningar genom att använda flera 'trick' (test av filstorlek..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Försök att begränsa antalet länkar genom att hoppa över liknande URL:er (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Skriver externa länkar utan att använda login/lösenord
 Write internal links without query string
-Skriver interna länkar utan frågesats
+Skriver interna länkar utan frågesträng
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Hämtar icke-HTML filer relaterat till en länk, t.ex. .ZIP eller bilder
 Test all links (even forbidden ones)
@@ -489,7 +489,7 @@ Skapa ett e-postarkiv
 Log files
 Log filer
 DOS names (8+3)
-DOS namn (8+3)*/
+DOS namn (8+3)
 ISO9660 names (CDROM)
 ISO9660-namn (CD-ROM)
 No error pages
@@ -565,13 +565,13 @@ Acceptera cookies
 Check document type
 Kontrollera dokumenttypen
 Parse java files
-Överför javafiler
+Analysera javafiler
 Store ALL files in cache
 Lagra ALLA filer i cachen
 Tolerant requests (for servers)
-Acceptera förfrågningar (från server)
+Toleranta förfrågningar (för servrar)
 Update hack (limit re-transfers)
-Uppdatera avbrott (begränsa omsändningar)
+Uppdateringshack (begränsa omsändningar)
 URL hacks (join similar URLs)
 URL-hack (slå ihop liknande URL:er)
 Force old HTTP/1.0 requests (no 1.1)
@@ -655,7 +655,7 @@ Om WinHTTrack Website Copier...
 Please visit our Web page
 Besök vår webb
 Wizard query
-Guidad frågeformulär
+Guidat frågeformulär
 Your answer:
 Ditt svar
 Link detected..
@@ -677,7 +677,7 @@ Kopiera domänen
 Ignore all
 Ignorera allt
 Wizard query
-Guidad frågeformulär
+Guidat frågeformulär
 NO
 Nej
 File
@@ -691,7 +691,7 @@ Fönster
 Help
 Hjälp
 Pause transfer
-Pause överföring
+Pausa överföring
 Exit
 Avsluta
 Modify options
@@ -731,13 +731,13 @@ Avsluta
 Load default options
 Ladda in standardinställningar
 Save default options
-Spara standard inställingar
+Spara standard inställningar
 Reset to default options
 Återställ till standardinställningar
 Load options...
-Ladda inställingar...
+Ladda inställningar...
 Save options as...
-Spara inställingar som...
+Spara inställningar som...
 Language preference...
 Valt språk...
 Contents...
@@ -757,7 +757,7 @@ Spara &som...
 &Browse sites...
 &Gå igenom webbsidor
 User-defined structure
-Användardefinerad struktur
+Användardefinierad struktur
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
 %n\tFilnamn utan filtyp (ex: image)\r\n%N\tHela filnamnet inkl. filtyp (ex: image.gif)\r\n%t\tEnbart filtyp (ex: gif)\r\n%p\tSökväg [utan ändelsen /] (ex: /someimages)\r\n%h\tVärddator-namn (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 frågesträng (128 bits, 32 ascii bytes)\r\n%q\tMD5 kort frågesträng (16 bits, 4 ascii bytes)\r\n\r\n%s?\tKort namn (ex: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
@@ -807,7 +807,7 @@ Projektkategori:
 C:\\My Web Sites
 C:\\Mina webbsidor
 Type a new project name, \r\nor select existing project to update/resume
-Skriv namnet på ett nytt projekt\neller\nvälj att uppdatera ett existerande projekt
+Skriv namnet på ett nytt projekt, \r\neller välj att uppdatera ett existerande projekt
 New project
 Nytt projekt
 Insert URL
@@ -829,7 +829,7 @@ Skriv in URL adress(er) här
 Enter site login
 Skriv in webbsidornas Användarnamn
 Enter site password
-Skriv in websidornas Lösenord
+Skriv in webbsidornas Lösenord
 Use this capture tool for links that can only be accessed through forms or javascript code
 Använd detta verktyg för att 'fånga' länkar som endast kan nås via formulär eller javascript-kod
 Choose language according to preference
@@ -839,7 +839,7 @@ Catch URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
 Sätt tillfälligt webbläsarens proxy till följande värden: (Kopiera/Klistra in Proxy Adress och Port).\nKlicka på  Form SUBMIT knappen i din webbläsare, eller klicka på den specifika länk du önskar att hämta.
 This will send the desired link from your browser to WinHTTrack.
-Detta sänder den önskade länken från din webbläsare til WinHTTrack.
+Detta sänder den önskade länken från din webbläsare till WinHTTrack.
 ABORT
 AVBRYT
 Copy/Paste the temporary proxy parameters here
@@ -849,7 +849,7 @@ Annullera
 Unable to find Help files!
 Kan inte hitta Hjälpfilerna!
 Unable to save parameters!
-Kan inte spara parametrana!
+Kan inte spara parametrarna!
 Please drag only one folder at a time
 Drag enbart en mapp åt gången!
 Please drag only folders, not files
@@ -859,7 +859,7 @@ Drag bara mappar
 Select user-defined structure?
 Välj användardefinierad struktur?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Var säker på att den användardefinierade strängen är korrekt\nImotsat fall kommer filnamnen att vara ogiltiga!
+Var säker på att den användardefinierade strängen är korrekt\nI motsatt fall kommer filnamnen att vara ogiltiga!
 Do you really want to use a user-defined structure?
 Är du riktigt säker på att använda en användardefinierad struktur?
 Too manu URLs, cannot handle so many links!!
@@ -893,13 +893,13 @@ Frys fönstret
 More information:
 Mera information:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Välkommen till WinHTTrack Website Copier!\n\nKlicka på 'Nästa' för att för att\n-Starta ett nytt projekt\n-eller uppdatera ett existerande projekt.
+Välkommen till WinHTTrack Website Copier!\n\nKlicka på 'Nästa' för att\n\n-Starta ett nytt projekt\n-eller uppdatera ett existerande projekt.
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Filnamn med filtilläg:\nFilnamn som innehåller:\nDetta filnamn:\nMappnamn som innehåller:\nDetta mappnamn:\nLänkar på denna domän:\nLänkar på denna domän som innehåller:\nLänkar från denna värd:\nLänkar som innehåller:\nDenna Länk:\nAlla Länkar
+Filnamn med filtillägg:\nFilnamn som innehåller:\nDetta filnamn:\nMappnamn som innehåller:\nDetta mappnamn:\nLänkar på denna domän:\nLänkar på domäner som innehåller:\nLänkar från denna värd:\nLänkar som innehåller:\nDenna Länk:\nAlla Länkar
 Show all\nHide debug\nHide infos\nHide debug and infos
-Visa alla\nGöm felhantering\nGöm information\nGöm felhantering och information
+Visa alla\nGöm felsökning\nGöm information\nGöm felsökning och information
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Webbplats-struktur (Standard)\nHtml i web/, Bilder/andra filer i web/images/\nHtml i web/html, Bilder och annat i web/images\nHtml i web/, Bilder och annat i web/\nHtml i web/, Bilder och annat i web/xxx, med xxx där Datatyp\nHtml i web/html, Bilder och annat i web/xxx\nWebbplats-struktur, utan www.domain.xxx/\nHtml i site_name/, Bilder och andra i site_name/images/\nHtml i site_name/html, Bilder och andra i site_name/images\nHtml i site_name/, Bilder och andra i site_name/\nHtml i site_name/, Bilder och andra i site_name/xxx\nHtml i site_name/html, Bilder och andra i site_name/xxx\nAlla filer i web/, med slumpnamn \nAlla filer i site_name/, med Slumpnamn \nAnvändardefinierad Struktur...
+Webbplats-struktur (Standard)\nHtml i web/, Bilder/andra filer i web/images/\nHtml i web/html, Bilder och annat i web/images\nHtml i web/, Bilder och annat i web/\nHtml i web/, Bilder och annat i web/xxx, där xxx är filändelsen\nHtml i web/html, Bilder och annat i web/xxx\nWebbplats-struktur, utan www.domain.xxx/\nHtml i site_name/, Bilder och andra i site_name/images/\nHtml i site_name/html, Bilder och andra i site_name/images\nHtml i site_name/, Bilder och andra i site_name/\nHtml i site_name/, Bilder och andra i site_name/xxx\nHtml i site_name/html, Bilder och andra i site_name/xxx\nAlla filer i web/, med slumpnamn \nAlla filer i site_name/, med Slumpnamn \nAnvändardefinierad Struktur...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Bara sök\nSpara html filer\nSpara icke-html filer\nSpara alla filer (standard)\nSpara html filer först
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
@@ -907,13 +907,13 @@ Bli kvar i samma mapp\nKan gå ned(standard)\nKan gå upp\nKan gå både upp och
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Bli kvar på samma adress [standard]\nBli kvar på samma domän\nBli kvar på samma toppnivå-domän\n Gå överallt på Internet.
 Never\nIf unknown (except /)\nIf unknown
-Aldrig\nOm okänt (undantaget /]\nOm okänt
+Aldrig\nOm okänt (undantaget /)\nOm okänt
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 Ingen robots.txt regel\nrobots.txt med undantag av guiden\nfölj robots.txt reglerna
 normal\nextended\ndebug
 Normal\nutvidgat\nfelsökning
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Ladda ner webbplats(er)\nLadda ner webplats(er) + frågor\nHämta separata filer\nÖverför alla sidor (multiple mirror)\nTesta länkarna på sidorna (bookmark test)\n* Fortsätt avbrutet projekt\n* Uppdatera tidigare projekt
+Ladda ner webbplats(er)\nLadda ner webbplats(er) + frågor\nHämta separata filer\nÖverför alla sidor (multiple mirror)\nTesta länkarna på sidorna (bookmark test)\n* Fortsätt avbrutet projekt\n* Uppdatera tidigare projekt
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relativ URI / Fullständig URL (default)\nFullständig URL / Fullständig URL\nFullständig URI / Fullständig URL\nUrsprunglig URL / Ursprunglig URL
 Open Source offline browser
@@ -1159,7 +1159,7 @@ Klar
 waiting
 väntar
 Paused (select [File]/[Pause transfer] to continue)
-Pausad (välj [Kopiera webbsidor]/[Pause överföring] för att fortsätta)
+Pausad (välj [Kopiera webbsidor]/[Pausa överföring] för att fortsätta)
 Site mirroring in progress [%s, %s]
 Webb kopieras nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually

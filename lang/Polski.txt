@@ -37,7 +37,7 @@ Czy usunąć ten projekt ?
 Delete empty project %s?
 Czy usunąć pusty projekt %s?
 Action not yet implemented
-Funcja jeszcze nie zaimplementowana.
+Funkcja jeszcze nie zaimplementowana.
 Error deleting this project
 Wystąpił błąd podczas usuwania tego projektu.
 Select a rule for the filter
@@ -47,7 +47,7 @@ Podaj słowa kluczowe dla filtra
 Cancel
 Anuluj
 Add this rule
-Dodaj ten filter
+Dodaj ten filtr
 Please enter one or several keyword(s) for the rule
 Proszę podać jedno lub wiele słów kluczowych dla tej reguły
 Add Scan Rule
@@ -61,13 +61,13 @@ Dodaj
 Scan Rules
 Filtry
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Możesz teraz wykluczyć lub zaakceptować klika URLi lub łaczy, dzieki użyciu wildcards.\nMożesz użyć także spacji pomiędzy filtrami.\nPrzykład: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Możesz teraz wykluczyć lub zaakceptować kilka URLi lub łączy, dzięki użyciu wildcards.\nMożesz użyć także spacji pomiędzy filtrami.\nPrzykład: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Wyklucz łącza
 Include link(s)
 Zaakceptuj łącza
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: Jeżeli chcesz zaakceptować wszystkie gify na stronie(nach) użyj czegoś w rodzaju +www.pewnastrona.com/*.gif.\n(+*.gif / -*.gif zaakceptuje/odrzuci WSZYSTKIE gify na WSZYSTKICH stornach)
+Tip: Jeżeli chcesz zaakceptować wszystkie gify na stronie(nach) użyj czegoś w rodzaju +www.pewnastrona.com/*.gif.\n(+*.gif / -*.gif zaakceptuje/odrzuci WSZYSTKIE gify na WSZYSTKICH stronach)
 Save prefs
 Zapisz ustawienia
 Matching links will be excluded:
@@ -81,7 +81,7 @@ gif\r\nZnajdzie wszystkie gify
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
 niebieskie\r\nZnajdzie wszystkie pliki zawierające człon 'niebieskie', takie jak 'niebieskieniebo-maly.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
-duzyplik.mov\r\nZnajdzie plik 'duzyplik.mov', ale nie 'duzyplik.mov'
+duzyplik.mov\r\nZnajdzie plik 'duzyplik.mov', ale nie 'duzyplik2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi\r\nZnajdzie łącza z katalogiem zawierającym 'cgi' takie jak '/cgi-bin/pewnecgi.cgi'
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
@@ -93,15 +93,15 @@ pewnastrona\r\nZnajdzie wszystkie łącza takie jak www.pewnastrona.com, www.pew
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.pewnastrona.com\r\nZnajdzie wszystkie łącza takie jak www.pewnastrona.com/ ... (lecz nie takie jak members.pewnastrona.com/...)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-pewnastrona\r\nZnajdzie wszystkie łacza takie jak www.pewnastrona.com/.., www.test.abc/mojapewnastrona/index.html, www.test.abc/test/pewnastrona.html itd.
+pewnastrona\r\nZnajdzie wszystkie łącza takie jak www.pewnastrona.com/.., www.test.abc/mojapewnastrona/index.html, www.test.abc/test/pewnastrona.html itd.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
 www.test.com/test/pewnastrona.html\r\nZnajdzie tylko łącza typu www.test.com/test/pewnastrona.html. Zauważ, że należy wpisać zarówno adres (www.xxx.yyy), jak i ścieżkę (/test/pewnastrona.html)
 All links will match
-Wszystkie łacza będą akceptowane/ignorowane (odrzucone)
+Wszystkie łącza będą akceptowane/ignorowane (odrzucone)
 Add exclusion filter
 Dodaj filtr, który będzie ignorował (odrzucał)
 Add inclusion filter
-Dodaj filtr, który bedzie akceptował.
+Dodaj filtr, który będzie akceptował.
 Existing filters
 Dodatkowe filtry
 Cancel changes
@@ -133,7 +133,7 @@ Pokaż raport o błędach i ostrzeżeniach
 View report
 Pokaż raport informacyjny
 Close the log file window
-Zamkinj okno z raportami
+Zamknij okno z raportami
 Info type:
 Typ informacji
 Errors
@@ -147,9 +147,9 @@ Znajdź słowo
 Info log file
 Raport informacyjny
 Warning/Errors log file
-Raport o błędach i ostżerzeniach
+Raport o błędach i ostrzeżeniach
 Unable to initialize the OLE system
-Nie moge zainicjalizowac OLE
+Nie mogę zainicjalizować OLE
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 W tym katalogu nie ma cache\r\nWinHTTrack nie może znaleźć żadnego przerwanego lustra (mirroru)
 Could not connect to provider
@@ -177,7 +177,7 @@ Trwa wczytywanie cache...
 Parsing HTML file (testing links)..
 Parsowanie pliku HTML (testowanie łącz)
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pauzuję (wybierz Lustro/Pauzuj transfer) aby kontunuować)
+Pauzuję (wybierz Lustro/Pauzuj transfer aby kontynuować)
 Finishing pending transfers - Select [Cancel] to stop now!
 Zatrzymywanie transferów w trakcie realizacji - Wybierz [Anuluj] aby zatrzymać teraz!
 scanning
@@ -187,7 +187,7 @@ Czekam na określoną godzinę aby wystartować
 Transferring data..
 Przesyłanie danych..
 Connecting to provider
-Łącze się z usługodawcą
+Łączę się z usługodawcą
 [%d seconds] to go before start of operation
 Lustro czeka (%d sekund(ę)) aby wystartować
 Site mirroring in progress [%s, %s bytes]
@@ -195,19 +195,19 @@ Tworzenie lustra w toku (%s, %s bajtów)
 Site mirroring finished!
 Zakończono tworzenie lustra (mirroru)
 A problem occurred during the mirroring operation\n
-Poajwił się problem podczas tworzenia lustra\r\n
+Pojawił się problem podczas tworzenia lustra\r\n
 \nDuring:\n
 Podczas:\r\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 Jeżeli jest to wymagane sprawdź logi.\r\nKliknij OK aby wyjść z WinHTTrack Website Copier.\r\nDziękujemy za używanie HTTrack !
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Zakończono tworzenie lustra.\r\nKliknij OK aby wyjść z WinHTTrack.\r\nSprawdź logi, upewnij się, czy wszystko przebiegło dobrze.\r\nDziękujemy za używanie HTTrack !
+Zakończono tworzenie lustra.\r\nKliknij Wyjście aby wyjść z WinHTTrack.\r\nSprawdź logi, upewnij się, czy wszystko przebiegło dobrze.\r\nDziękujemy za używanie HTTrack !
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * BŁĄD LUSTRA! * *\r\nHTtrack stwierdza ze obecne lustro jest puste. Jeśli było to uaktualnienie, to przywrócono poprzednią wersję lustra. Powód: Nie można było odczytać pierwszych stron lub wystąpił błąd połączenia.\r\n=> Upewnij się czy strona ciągle istnieje, lub też sprawdź ustawienia proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Tworzenie lustra zostało zatrzymane przed końcem.\nJuż pobrane pliki zostają zachowane.\nW razie potrzeby sprawdź logi.\n\nDziękujemy za używanie WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-Tip: Kliknij (Pokaż logi) aby zobaczyć informacje o błędach i ostrzeżeniach
+\n\nTip: Kliknij (Pokaż logi) aby zobaczyć informacje o błędach i ostrzeżeniach
 Do you really want to quit WinHTTrack Website Copier?
 Czy naprawdę chcesz wyjść z HTTrack ?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -219,15 +219,15 @@ Czy naprawdę chcesz wyjść z HTTrack ?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Tryb testowania łącz -\n\nPodaj adres(y) stron zawierający łącza do testowania w miejscu na URL.
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Uaktualnij/Kontunuuj tryb lustra -\n\nSprawdź adres(y) w miejscu na URL, a następnie wciśnij przycisk Następny' i sprawdź parametry.
+- Uaktualnij/Kontynuuj tryb lustra -\n\nSprawdź adres(y) w miejscu na URL, a następnie wciśnij przycisk 'Następny' i sprawdź parametry.
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Kontunuuj przerwany tryb lustra -\n\nSprawdź adres(y) w miejscu na URL, a następnie wciśnij przycisk Następny' i sprawdź parametry.
+- Kontynuuj przerwany tryb lustra -\n\nSprawdź adres(y) w miejscu na URL, a następnie wciśnij przycisk 'Następny' i sprawdź parametry.
 Log files Path
 Ścieżka dla raportów
 Path
 Ścieżka
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Tryb listy lustra, podaj adres(y) stron zawierające łącza do lustra w miejscu na URL.
+- Tryb listy lustra -\n\nPodaj adres(y) stron zawierających łącza do lustra w miejscu na URL.
 New project / Import?
 Nowy projekt / importować ?
 Choose criterion
@@ -261,7 +261,7 @@ O... WinHTTrack
 Save current preferences as default values
 Zapisz domyślne opcje
 Click to continue
-Kliknij, aby kontunować
+Kliknij, aby kontynuować
 Click to define options
 Kliknij, aby zdefiniować opcję
 Click to add a URL
@@ -269,13 +269,13 @@ Kliknij, aby dodać URL
 Load URL(s) from text file
 Wczytaj URLe z pliku tekstowego
 WinHTTrack preferences (*.opt)|*.opt||
-Opcje WinHTTrack (*.opt)|*.opt|\r\n
+Opcje WinHTTrack (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
 Tekstowy plik z adresami (*.txt)|*.txt||
 File not found!
 Nie odnaleziono pliku!
 Do you really want to change the project name/path?
-Czy naprawdę chesz zmienić nazwę projektu/ścieżkę ?
+Czy naprawdę chcesz zmienić nazwę projektu/ścieżkę ?
 Load user-default options?
 Wczytać domyślne opcje użytkownika ?
 Save user-default options?
@@ -291,7 +291,7 @@ Maksymalna głębokość
 Maximum external depth:
 Maksymalna głębokość zewnętrzna:
 Filters (refuse/accept links) :
-Filtry (odrzuć/akceptuj łacza):
+Filtry (odrzuć/akceptuj łącza):
 Paths
 Ścieżki
 Save prefs
@@ -317,7 +317,7 @@ Pauzować transfer?
 Stop the mirroring operation
 Zatrzymaj tworzenie lustra
 Minimize to System Tray
-Schowaj to okno do paseka systemowego
+Schowaj to okno do paska systemowego
 Click to skip a link or stop parsing
 Kliknij aby pominąć łącze lub przerwać parsowanie
 Click to skip a link
@@ -347,15 +347,15 @@ Zaktualizowane pliki:
 Errors:
 Błędy:
 In progress:
-Podczas:
+W toku:
 Get non-HTML files linked from a page, even on other sites
-Pobierz pliki nawet jeśli mają obcy (zwenętrzny) adres
+Pobierz pliki nawet jeśli mają obcy (zewnętrzny) adres
 Test all links in pages
 Przetestuj wszystkie łącza na stronach
 Try to ferret out all links
 Spróbuj znaleźć (wykryć) wszystkie łącza
 Download HTML files first (faster)
-Najpeirw pobierz pliki HTML (szybsze działanie)
+Najpierw pobierz pliki HTML (szybsze działanie)
 Choose local site structure
 Wybierz strukturę lokalnego serwisu
 Set user-defined structure on disk
@@ -363,7 +363,7 @@ Ustaw zdefiniowaną przez użytkownika strukturę na dysku
 Use a cache for updates and retries
 Użyj cache dla uaktualnień i ponowień
 Do not update zero size or user-erased files
-Nie pobieraj plików już obecnych lokalnie, z zerową wielkością albo wymazancyh przez użytkownika
+Nie pobieraj plików już obecnych lokalnie, z zerową wielkością albo wymazanych przez użytkownika
 Create a Start Page
 Utwórz stronę startową
 Create a word database of all html pages
@@ -375,25 +375,25 @@ Utwórz pliki z raportem o błędach i informacjach
 Generate DOS 8-3 filenames ONLY
 Twórz TYLKO pliki z nazwą w formacie 8.3
 Generate ISO9660 filenames ONLY for CDROM medias
-Stwórz nazyw plików ISO9660 TYLKO dla CDROM
+Stwórz nazwy plików ISO9660 TYLKO dla CDROM
 Do not create HTML error pages
 Nie zapisuj stron html z informacją o błędzie
 Select file types to be saved to disk
 Wybierz typy plików, które zostaną zapisane na dysku
 Select parsing direction
-Wybierz katalog lustra w tym serwisie
+Wybierz kierunek parsowania
 Select global parsing direction
-Wybierz globalny katalog lustra w tym serwisie
+Wybierz globalny kierunek parsowania
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-Ustaw metody przepisywania URL'i dla lączy dostępnych lokalnie (pobranych) oraz łączy dostępnych przez Internet (niepobranych)
+Ustaw metody przepisywania URL'i dla łączy dostępnych lokalnie (pobranych) oraz łączy dostępnych przez Internet (niepobranych)
 Max simultaneous connections
 Maksymalna liczba połączeń
 File timeout
 Maksymalna wartość przekroczenia czasu oczekiwania dla pliku
 Cancel all links from host if timeout occurs
-Odwołaj wszelkie łącza z hosta jeżeli ma miejsce przekroczenie czasu oczekiwanie
+Odwołaj wszelkie łącza z hosta jeżeli ma miejsce przekroczenie czasu oczekiwania
 Minimum admissible transfer rate
-Maksymalna tolerowana prędkość transferu
+Minimalna tolerowana prędkość transferu
 Cancel all links from host if too slow
 Odwołaj wszelkie łącza z hosta jeżeli jest za wolny
 Maximum number of retries on non-fatal errors
@@ -405,13 +405,13 @@ Maksymalna wielkość pliku
 Maximum amount of bytes to retrieve from the Web
 Maksymalna ilość bajtów możliwych do transferu z Sieci Web
 Make a pause after downloading this amount of bytes
-Zrób pauzę po sicągnięciu takiej ilości bajtów
+Zrób pauzę po ściągnięciu takiej ilości bajtów
 Maximum duration time for the mirroring operation
 Maksymalny czas dla lustra
 Maximum transfer rate
 Maksymalna prędkość transferu
 Maximum connections/seconds (avoid server overload)
-Maksymalna ilość połączeń na sekundę (zapobiwga przecążeniu serwera)
+Maksymalna ilość połączeń na sekundę (zapobiega przeciążeniu serwera)
 Maximum number of links that can be tested (not saved!)
 Maksymalna liczba łącz jakie mogą być przetestowane (zapisanych może być więcej!)
 Browser identity
@@ -425,7 +425,7 @@ Dodatkowe nagłówki HTTP wysyłane w każdym żądaniu
 HTTP referer to be sent for initial URLs
 Nagłówek HTTP referer wysyłany dla początkowych adresów URL
 Back to starting page
-Z powortem do strony startowej
+Z powrotem do strony startowej
 Save current preferences as default values
 Zapisz domyślne opcje
 Click to continue
@@ -447,7 +447,7 @@ Parsować aplety Javy aby odnaleźć zawarte w nich pliki do pobrania ?
 Store all files in cache instead of HTML only
 Zmuś do zapisania plików w cache a nie tylko w plikach HTML
 Log file type (if generated)
-Raportujj typ plików jeżeli został wygenerowany
+Typ pliku raportu (jeżeli został wygenerowany)
 Maximum mirroring depth from root address
 Maksymalna głębokość lustra od pierwszych adresów
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
@@ -457,21 +457,21 @@ Utwórz plik dla debuggera
 Use non-standard requests to get round some server bugs
 Spróbuj ominąć pewne błędy (bugs) serwera dzięki użyciu niestandardowych żądań
 Use old HTTP/1.0 requests (limits engine power!)
-Użyj trybu zgodności z starszym standardem HTTP/1.0 (ogranicza moc silnika programu)
+Użyj trybu zgodności ze starszym standardem HTTP/1.0 (ogranicza moc silnika programu)
 Attempt to limit retransfers through several tricks (file size test..)
 Próba ograniczenia powtórnych transferów dzięki kilku trikom (test wielkości pliku)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-Spróbuj ogranicznyc ilosc lacz poprzez  pomijanie podobnych URL'i (www.foo.com==foo.com, http=https ..)
+Spróbuj ograniczyć ilość łącz poprzez pomijanie podobnych URL'i (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
-Zapisuj zewnętrzne łacza bez login/hasło
+Zapisuj zewnętrzne łącza bez login/hasło
 Write internal links without query string
-Zapisuj wewnętrzne łącza bez paska wyszukiwania
+Zapisuj wewnętrzne łącza bez ciągu zapytania
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Pobierz pliki nie-html w pobliżu łącza
 Test all links (even forbidden ones)
 Testuj poprawność wszystkich łączy (nawet zewnętrznych)
 Try to catch all URLs (even in unknown tags/code)
-Próbuj pozyskać wszystkie łącza (nawet te w nieznaych tag'ach/kodzie)
+Próbuj pozyskać wszystkie łącza (nawet te w nieznanych tag'ach/kodzie)
 Get HTML files first!
 Pobierz najpierw pliki HTML
 Structure type (how links are saved)
@@ -497,7 +497,7 @@ Bez stron z błędami
 Primary Scan Rule
 Główny filtr
 Travel mode
-Tryb podóżniczy (mirror)
+Tryb podróżniczy (mirror)
 Global travel mode
 Globalny tryb podróżniczy (mirror)
 These options should be modified only exceptionally
@@ -585,7 +585,7 @@ Pauza po pobraniu
 Hide passwords
 Ukryj hasła
 Hide query strings
-Schowaj paski zapytań
+Schowaj ciągi zapytań
 Links
 Łącza
 Build
@@ -623,7 +623,7 @@ Z powrotem do strony startowej
 Click to start!
 Kliknij aby wystartować!
 No saved password for this connection!
-Nie zapisuj haseł dla tego połączenia!
+Brak zapisanego hasła dla tego połączenia!
 Can not get remote connection settings
 Nie mogłem pobrać zdalnego ustawienia połączenia
 Select a connection provider
@@ -631,7 +631,7 @@ Wybierz usługodawcę z którym chcesz się połączyć
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Możesz teraz uruchomnić tworzenie lustra przez wciśnięcie przycisku FINISH lub też zdefiniować więcej opcji połączenia
+Możesz teraz uruchomić tworzenie lustra przez wciśnięcie przycisku Zakończ lub też zdefiniować więcej opcji połączenia
 Save settings only, do not launch download now.
 Zapisz jedynie wybrane opcje, nie pobieraj żadnych plików
 On hold
@@ -709,11 +709,11 @@ O... WinHTTrack Website Copier
 Check program updates...
 Znajdź nowszą wersję programu
 &Toolbar
-Pasek narzędziowy
+&Pasek narzędziowy
 &Status Bar
-Pasek statusu
+Pasek &statusu
 S&plit
-Podział
+&Podział
 File
 Plik
 Preferences
@@ -759,9 +759,9 @@ Zapisz j&ako...
 User-defined structure
 Struktura zdefiniowana przez użytkownika
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\r\nNazwa pliku bez typu pliku (np: image)\r\n%N\r\nNazwa wraz z typem pliku (np: image.gif)\r\n%t\r\nTyp pliku (np: .gif)\r\n%p\r\nScieżka [bez końcowego /] (np: /pewneobrazki)\r\n%h\r\nNazwa hosta (np: www.pewnyhost.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tKrótka wersja dla DOS (np: %sN)
+%n\tNazwa pliku bez typu pliku (np: image)\r\n%N\tNazwa wraz z typem pliku (np: image.gif)\r\n%t\tTyp pliku (np: gif)\r\n%p\tŚcieżka [bez końcowego /] (np: /pewneobrazki)\r\n%h\tNazwa hosta (np: www.pewnyhost.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tKrótka wersja dla DOS (np: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
-Przykład:\r\n%h%p/%n%q.%t\r\n-> \t\tc:\\mirror\\www.pewienhost.com\\pewneobrazki\\obrazek.gif
+Przykład:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.pewienhost.com\\pewneobrazki\\obrazek.gif
 Proxy settings
 Ustawienia proxy
 Proxy address:
@@ -791,7 +791,7 @@ Tutaj wybierz istniejący projekt przeznaczony do aktualizacji
 Click here to select path
 Kliknij tutaj aby wybrać ścieżkę
 Select or create a new category name, to sort your mirrors in categories
-Wybierz lub stwórz nowa kategorie, tak aby posortowac lustra w kategorie
+Wybierz lub stwórz nową kategorię, tak aby posortować lustra w kategorie
 HTTrack Project Wizard...
 Kreator projektu HTTrack
 New project name:
@@ -807,7 +807,7 @@ Projekt - kategoria:
 C:\\My Web Sites
 C:\\Moje Strony Web
 Type a new project name, \r\nor select existing project to update/resume
-Wpisz nazwę nowego projektu,\r\nalbo wybierz istniejący projekt, który chesz kontunuować/uaktualnić
+Wpisz nazwę nowego projektu,\r\nalbo wybierz istniejący projekt, który chcesz kontynuować/uaktualnić
 New project
 Nowy projekt
 Insert URL
@@ -889,17 +889,17 @@ Idź w dół
 File download information
 Informacje o transferze plików
 Freeze Window
-Zachowaj układ okien
+Zamroź okno
 More information:
 Dodatkowe informacje:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Witamy w WinHTTrack Website Copier!\n\nProszę wcisną przycisk DALEJ aby\n\n- uruchomić nowy projekt\n- aby wznowić przerwany projekt
+Witamy w WinHTTrack Website Copier!\n\nProszę wcisnąć przycisk DALEJ aby\n\n- uruchomić nowy projekt\n- aby wznowić przerwany projekt
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Nazwy plików z rozszerzeniem:\nNazwy plików zawierające:\nTa nazwa pliku:\nNazwy folderów zawierające:\nTa nazwa folderu:\nŁącza w tej domenie:\nŁącza w domenie zawierające:\nŁącza z tego hosta:\nŁącza zawierające:\nTo łącze:\nWSZYSTKIE ŁĄCZA
 Show all\nHide debug\nHide infos\nHide debug and infos
 Pokaż wszystko\nUkryj debugowanie\nUkryj informacje\nUkryj debugowanie i informacje
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Struktura strony (domyślnie))\nHtml w web/,       obrazki/inne pliki w web/images/\nHtml na web/html,   obrazki/outros na web/images\nHtml na web/,       imagens/outros na web/\nHtml na web/,       imagens/outros na web/xxx, quando xxx é a extensăo do arquivo\nHtml na web/html,   imagens/outros na web/xxx\nEstrutura do site, sem www.domain.xxx/\nHtml no site_name/, imagens/outros no site_name/images/\nHtml no site_name/html, imagens/outros no site_name/images\nHtml no site_name/, imagens/outros no site_name/\nHtml no site_name/, imagens/outros no site_name/xxx\nHtml no site_name/html, imagens/outros no site_name/xxx\nTodos os arquivos na web/, com nomes aleatórios (gadget !)\nTodos os arquivos no site_name/, com nomes aleatórios (gadget !)\nEstrutura definida pelo usuário..
+Struktura strony (domyślnie)\nHtml w web/,       obrazki/inne pliki w web/images/\nHtml w web/html,   obrazki/inne w web/images\nHtml w web/,       obrazki/inne w web/\nHtml w web/,       obrazki/inne w web/xxx, gdzie xxx to rozszerzenie pliku\nHtml w web/html,   obrazki/inne w web/xxx\nStruktura strony, bez www.domain.xxx/\nHtml w site_name/, obrazki/inne pliki w site_name/images/\nHtml w site_name/html, obrazki/inne w site_name/images\nHtml w site_name/, obrazki/inne w site_name/\nHtml w site_name/, obrazki/inne w site_name/xxx\nHtml w site_name/html, obrazki/inne w site_name/xxx\nWszystkie pliki w web/, z losowymi nazwami (gadżet !)\nWszystkie pliki w site_name/, z losowymi nazwami (gadżet !)\nStruktura zdefiniowana przez użytkownika..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Skanuj\nZachowaj pliki html\nZachowaj pliki nie-html\nZachowaj wszystkie pliki (domyślnie)\nNajpierw zachowaj pliki html
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
@@ -915,33 +915,33 @@ normalny\nrozszerzony\ntestowy
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Pobierz stronę(y) Web\nPobierz stronę(y) Web + pytania\npobierz oddzielne pliki\nPobierz strony Web w stronach (wiele luster)\nTestuj łącza na stronach (test zakładek)\n* Wznów tworzenie lustra\n* Uaktualnij lustro
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Relatywne URI / Absolutne URI (domyślnie)\nAbsolutne RRL / Absolutne URL\nAbsolutne URI / Absolutne URL\nOriginalne URL / Oryginalne URL
+Relatywne URI / Absolutne URL (domyślnie)\nAbsolutne URL / Absolutne URL\nAbsolutne URI / Absolutne URL\nOryginalne URL / Oryginalne URL
 Open Source offline browser
-Przegladarka Offline Open Source
+Przeglądarka Offline Open Source
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-Program kopiujacy strony/Przegladarka Offline. Kopiuje strony WWW z Internetu na Twoj komputer. Darmowy.
+Program kopiujący strony/Przeglądarka Offline. Kopiuje strony WWW z Internetu na Twój komputer. Darmowy.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, przegladarka offline.
+httrack, winhttrack, webhttrack, przeglądarka offline.
 URL list (.txt)
 Lista URL'i (.txt)
 Previous
 Poprzedni
 Next
-Nastepny
+Następny
 URLs
 URL'e
 Warning
-Ostrzezenie
+Ostrzeżenie
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Twoja przegladarka nie obsluguje jeszcze JavaScript. Aby lepiej wyswietlac strony uzyj przegladarki z obsluga JavaScript.
+Twoja przeglądarka nie obsługuje jeszcze JavaScript. Aby lepiej wyświetlać strony użyj przeglądarki z obsługą JavaScript.
 Thank you
-Dziekuje
+Dziękuję
 You can now close this window
-Mozesz teraz zamknac to okno.
+Możesz teraz zamknąć to okno.
 Server terminated
-Serwer zakonczyl prace
+Serwer zakończył pracę
 A fatal error has occurred during this mirror
-Podczas tworzenia lustra wydarzyl sie fatalny blad.
+Podczas tworzenia lustra wydarzył się fatalny błąd.
 View Documentation
 Pokaż dokumentację
 Go To HTTrack Website

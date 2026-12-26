@@ -61,7 +61,7 @@ Adicionar
 Scan Rules
 Filtros
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Usar * ou ? para excluir ou incluir vários URL ou hiperligações.\n Pode usar vírgulas ou espaços entre os filtros.\n\n Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Usar * para excluir ou incluir vários URL ou hiperligações.\n Pode usar espaços entre os filtros.\n\n Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Excluir hiperligações
 Include link(s)
@@ -177,7 +177,7 @@ A carregar a cache..
 Parsing HTML file (testing links)..
 Teste das hiperligações da página
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pausa - Escolha [Ficheiro]/[Interromper transferência] para continuar
+Pausa - Escolha [Cópia do site]/[Suspender a transferência] para continuar
 Finishing pending transfers - Select [Cancel] to stop now!
 A concluir as transferências em curso - Seleccione [Cancelar] para terminar agora!
 scanning
@@ -197,17 +197,17 @@ Cópia terminada
 A problem occurred during the mirroring operation\n
 Ocorreu um problema durante a cópia\n
 \nDuring:\n
-Durante:\n
+\nDurante:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Veja o relatório, se necessário.\n\nClique TERMINAR para sair do WinHTTrack.\n\nObrigado por usar o WinHTTrack!
+\nVeja o relatório, se necessário.\n\nClique TERMINAR para sair do WinHTTrack.\n\nObrigado por usar o WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Cópia terminada.\nClique OK para sair.\nVeja o relatório para verificar se não há erros.\n\nObrigado por usar o WinHTTrack!
+Cópia terminada.\nClique Sair para sair.\nVeja o relatório para verificar se não há erros.\n\nObrigado por usar o WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ERRO DE CÓPIA! * *\r\nHTTrack detectou que a cópia actual está vazia. Se fez uma actualização, a cópia anterior foi restaurada.\r\nRazão: a primeira página não foi encontrada ou ocorreu um problema na conexão.\r\n=> Certifique-se de que o site existe e confirme as configurações do proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 A cópia foi interrompida antes do fim.\nOs ficheiros já transferidos são mantidos.\nVeja o relatório, se necessário.\n\nObrigado por usar o WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\nSugestão:Clique [Ver relatório] para ver os avisos e as mensagens de erro
+\n\nSugestão:Clique [Ver relatório] para ver os avisos e as mensagens de erro
 Do you really want to quit WinHTTrack Website Copier?
 Quer realmente sair de WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -227,7 +227,7 @@ Caminho para os ficheiros de relatório
 Path
 Caminho
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Modo de cópia de hiperligações -\n\nIntroduza os endereços a copiar na caixa de diálogo.
+- Modo de cópia de hiperligações -\n\nIntroduza os endereços a copiar na caixa de diálogo.
 New project / Import?
 Novo projecto / importar ?
 Choose criterion
@@ -361,7 +361,7 @@ Escolher a estrutura local de ficheiros
 Set user-defined structure on disk
 Definir os parâmetros da estrutura personalizada
 Use a cache for updates and retries
-Utilizar chache para actualizações e novas tentativas
+Utilizar cache para actualizações e novas tentativas
 Do not update zero size or user-erased files
 Não actualizar ficheiros com tamanho zero ou apagados pelo utilizador
 Create a Start Page
@@ -387,7 +387,7 @@ Limites da zona global de exploração
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
 Definir as regras de reescrita dos URL para as hiperligações internas (transferidas) e externas (não transferidas)
 Max simultaneous connections
-Numero máximo de conexões
+Número máximo de conexões
 File timeout
 Tempo máximo de espera para um ficheiro
 Cancel all links from host if timeout occurs
@@ -451,7 +451,7 @@ Tipo de relatório (se gerado)
 Maximum mirroring depth from root address
 Profundidade máxima da cópia desde o endereço inicial
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Maximum mirroring depth for external/fodbidden addresses (0, that is, none, is the default)
+Profundidade máxima da cópia para endereços externos/proibidos (0, ou seja, nenhuma, é o padrão)
 Create a debugging file
 Criar um ficheiro de debug
 Use non-standard requests to get round some server bugs
@@ -477,7 +477,7 @@ Transferir ficheiros HTML primeiro!
 Structure type (how links are saved)
 Tipo de estrutura (modo como as hiperligações são guardadas)
 Use a cache for updates
-Utilizar a cache para actulizações
+Utilizar a cache para actualizações
 Do not re-download locally erased files
 Não voltar a transferir ficheiros apagados localmente
 Make an index
@@ -565,7 +565,7 @@ Aceitar cookies
 Check document type
 Verificar os tipos de documento
 Parse java files
-Analizar os ficheiros Java
+Analisar os ficheiros Java
 Store ALL files in cache
 Guardar TODOS os ficheiros na cache
 Tolerant requests (for servers)
@@ -603,7 +603,7 @@ Filtros
 Spider
 Indexador
 Log, Index, Cache
-Relatório, Indice, Cache
+Relatório, Índice, Cache
 Proxy
 Proxy
 MIME Types
@@ -709,11 +709,11 @@ Acerca do WINHTTrack
 Check program updates...
 Procurar actualizações do WINHTTrack...
 &Toolbar
-Barra de ferramentas
+&Barra de ferramentas
 &Status Bar
-Barra de estado
+Barra de &estado
 S&plit
-Dividir
+&Dividir
 File
 Ficheiro
 Preferences
@@ -807,7 +807,7 @@ Categoria do projecto:
 C:\\My Web Sites
 C:\\Os meus Sites
 Type a new project name, \r\nor select existing project to update/resume
-Introduza o nome para um novo projecto,\nou escolha um projecto para continuar ou actualizar
+Introduza o nome para um novo projecto,\r\nou escolha um projecto para continuar ou actualizar
 New project
 Novo projecto
 Insert URL
@@ -837,7 +837,7 @@ Selecione o seu idioma aqui
 Catch URL!
 Capturar URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Queira definir temporariamente as opções do proxy no seu browser para os valores abaixo (cortar/colar o endereço proxy e a porta).\n Depois, no browser, clique no botão SUBMIT do formulário, ou clique na hiperligação específica que quer capturar.
+Queira definir temporariamente as opções do proxy no seu browser para os valores abaixo (copiar/colar o endereço proxy e a porta).\n Depois, no browser, clique no botão SUBMIT do formulário, ou clique na hiperligação específica que quer capturar.
 This will send the desired link from your browser to WinHTTrack.
 Isto enviará a hiperligação pretendida do seu browser para o WinHTTrack.
 ABORT
@@ -859,7 +859,7 @@ Arraste apenas pastas
 Select user-defined structure?
 Seleccionar uma estrutura personalizada?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Assegure-se que a cadeia personalizada está correctat\nSe não, os nomes dos ficheiros serão incorrectos!
+Assegure-se que a cadeia personalizada está correcta\nSe não, os nomes dos ficheiros serão incorrectos!
 Do you really want to use a user-defined structure?
 Quer realmente utilizar uma estrutura personalizada?
 Too manu URLs, cannot handle so many links!!
@@ -877,7 +877,7 @@ Correspondências tipo/MIME
 File types:
 Tipos de ficheiros:
 MIME identity:
-MIME identity
+Identidade MIME:
 Select or modify your file type(s) here
 Seleccione ou modifique os tipos de ficheiros aqui
 Select or modify your MIME type(s) here
@@ -893,17 +893,17 @@ Fixar a janela
 More information:
 Mais informações:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Benvindo ao WinHTTrack Website Copier!\n\nClique no botão Seguinte para\n\n- iniciar um novo projecto ou\n- retomar um projecto existente.
+Bem-vindo ao WinHTTrack Website Copier!\n\nClique no botão Seguinte para\n\n- iniciar um novo projecto ou\n- retomar um projecto existente.
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Ficheiros de tipo:\nFicheiros contendo:\nEste ficheiro:\nNomes de pastas contendo:\nEsta pasta:\nHiperligações neste domínio:\nHiperligações num domínio contendo:\nHiperligações deste servidor:\nHiperligações contendo:\nEsta hiperligação:\nTODAS AS HIPERLIGAÇÕES
 Show all\nHide debug\nHide infos\nHide debug and infos
-Mostrar tudo\nOcultar erros\nOcultar informações\nOcultar erros e informações
+Mostrar tudo\nOcultar debug\nOcultar informações\nOcultar debug e informações
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Estrutura do site (padrão)\nHtml na web/,       imagens/outros na web/images/\nHtml na web/html,   imagens/outros na web/images\nHtml na web/,       imagens/outros na web/\nHtml na web/,       imagens/outros na web/xxx, quando xxx é a extensão do ficheiro\nHtml na web/html,   imagens/outros na web/xxx\nEstrutura do site, sem www.domain.xxx/\nHtml no site_name/, imagens/outros no site_name/images/\nHtml no site_name/html, imagens/outros no site_name/images\nHtml no site_name/, imagens/outros no site_name/\nHtml no site_name/, imagens/outros no site_name/xxx\nHtml no site_name/html, imagens/outros no site_name/xxx\nTodos os ficheiros na web/, com nomes aleatórios (gadget !)\nTodos os arquivos no site_name/, com nomes aleatórios (gadget !)\nEstrutura definida pelo utilizador..
+Estrutura do site (padrão)\nHtml na web/,       imagens/outros na web/images/\nHtml na web/html,   imagens/outros na web/images\nHtml na web/,       imagens/outros na web/\nHtml na web/,       imagens/outros na web/xxx, quando xxx é a extensão do ficheiro\nHtml na web/html,   imagens/outros na web/xxx\nEstrutura do site, sem www.domain.xxx/\nHtml no site_name/, imagens/outros no site_name/images/\nHtml no site_name/html, imagens/outros no site_name/images\nHtml no site_name/, imagens/outros no site_name/\nHtml no site_name/, imagens/outros no site_name/xxx\nHtml no site_name/html, imagens/outros no site_name/xxx\nTodos os ficheiros na web/, com nomes aleatórios (gadget !)\nTodos os ficheiros no site_name/, com nomes aleatórios (gadget !)\nEstrutura definida pelo utilizador..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Só análise de hiperligações\nGuardar ficheiros HTML\nGuardar ficheiros não HTML\nGuardar todos os ficheiros (padrão)\nGuardar ficheiros HTML primeiro
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-Manter no mesmo directório\nPode ir para baixo (padrão)\nPode ir para acima\nPode ir para baixo & para cima
+Manter no mesmo directório\nPode ir para baixo (padrão)\nPode ir para cima\nPode ir para baixo & para cima
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Manter no mesmo endereço (padrão)\nManter no mesmo domínio\nManter no mesmo domínio de nível superior\nPercurso livre na Web
 Never\nIf unknown (except /)\nIf unknown
@@ -911,7 +911,7 @@ Nunca\nSe desconhecido (excepto /)\nSe desconhecido
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 sem regras robots.txt\nregras robots.txt excepto filtros\nseguir as regras robots.txt
 normal\nextended\ndebug
-normal\nestendido\ncorrigir
+normal\nestendido\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Cópia automática de sites Web\nCópia interactiva de sites Web (questões)\nTransferir ficheiros específicos\nTransferir todos os sites nas páginas (cópias múltiplas)\nTestar as hiperligações nas páginas (testar indicador)\n* Retomar cópia interrompida\n* Actualizar uma cópia existente
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
@@ -1041,7 +1041,7 @@ Tamanho máximo do segmento WARC:
 Start a new WARC file once the current one reaches this many bytes, so each file stays small enough to copy or upload easily. Leave it blank or 0 to keep one file.
 Iniciar um novo ficheiro WARC quando o actual atingir este número de bytes, para que cada ficheiro se mantenha suficientemente pequeno para ser copiado ou enviado com facilidade. Deixe em branco ou 0 para manter um único ficheiro.
 Host aliases:
-Nomes alternativos de servidores (alias=host):
+Outros nomes (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Outros nomes de servidor que servem este mesmo site, reunidos num só, uma regra por linha (ex.: www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
