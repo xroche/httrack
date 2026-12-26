@@ -308,8 +308,8 @@ static const char *const wp_empty_argv[] = {
     "-mime:application/foobar",
     NULL};
 
-/* One key per row, set alone, and the words it adds to the empty profile's
-   argv. */
+/* A profile, the words it adds to the empty profile's argv, and any word it
+   must not add. */
 static const struct {
   const char *profile;
   const char *words[3];
