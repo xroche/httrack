@@ -61,7 +61,7 @@ Adicionar
 Scan Rules
 Regras de filtragem
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Pode-se excluir ou aceitar várias URL's ou links, usando (*) ou (?)\n Pode-se usar espaços entre os filtros.\n\n Por Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Pode-se excluir ou aceitar várias URL's ou links, usando (*)\n Pode-se usar espaços entre os filtros.\n\n Por Exemplo: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Excluir links
 Include link(s)
@@ -367,7 +367,7 @@ Não atualizar arquivos presentes, com tamanho zero ou excluídos pelo usuário
 Create a Start Page
 Criar uma página inicial
 Create a word database of all html pages
-Criar uma base de dados de palavras de todas páginas HTML
+Criar uma base de dados de palavras de todas as páginas HTML
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Criar arquivo de e-mail RFC822 completo (MHT/EML) do espelho
 Create error logging and report files

@@ -199,7 +199,7 @@ Een probleem is opgetreden tijdens de spiegeling\n
 \nDuring:\n
 \nTijdens:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nIndien noodzakelijk, zie in het protocolbestand.\n\nKlik Beëindigen om WinHTTrack Website Copier te beëindigen.\n\nAlvast bedankt voor het gebruik van WinHTTrack!
+\nIndien noodzakelijk, zie in het protocolbestand.\n\nKlik Voltooien om WinHTTrack Website Copier te beëindigen.\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
 De spiegeling is uitgevoerd.\nKlik Beëindigen om WinHTTrack te beëindigen.\nIndien nodig, zie protocolbestand(en) om zeker te gaan dat alles OK is\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
@@ -367,7 +367,7 @@ Geen bestanden herladen indien deze nul bytes groot of door de gebruiker gewist 
 Create a Start Page
 Startpagina aanmaken
 Create a word database of all html pages
-Kreëer een woorden-gegevensbank van alle HTML pagina's
+Creëer een woorden-gegevensbank van alle HTML pagina's
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
 Maak een volledig RFC822 mailarchief (MHT/EML) van de spiegeling
 Create error logging and report files
@@ -893,7 +893,7 @@ Venster invriezen
 More information:
 Bijkomende informaties
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Welkom bij WinHTTrack Website Copier!\n\nGelieve VOLGENDE te klikken om\n\n- een nieuw project te starten\n- of vervolledig een gedeeltelijke download
+Welkom bij WinHTTrack Website Copier!\n\nGelieve VOLGENDE te klikken om\n\n- een nieuw project te starten\n- of een gedeeltelijke download te vervolledigen
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Bestandsnamen met extensie:\nBestandsnamen bevattend:\nDeze bestandsnaam:\nDirectory-namen bevattend:\nDeze directory:\nLinks op dit domein:\nLinks op domeinen bevattend:\nLinks van deze host:\nLinks bevattend:\nDeze link:\nALLE LINKS
 Show all\nHide debug\nHide infos\nHide debug and infos

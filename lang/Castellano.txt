@@ -229,7 +229,7 @@ Ruta
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
 Modo de volcado de enlaces; rellene las direcciones de las páginas que contengan los enlaces a volcar en la lista de URLs.
 New project / Import?
-¿Nuevo proyecto / importar ?
+¿Nuevo proyecto / importar?
 Choose criterion
 Escoja una acción
 Maximum link scanning depth

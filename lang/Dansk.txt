@@ -915,7 +915,7 @@ Normal\nUdvidet\nFejlfinding
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Download websted(er)\nDownload websted(er) + spørgsmål\nHent enkelte filer\nDownload alle steder på sider (flere spejlkopieringer)\nTest links på siderne (bogmærke test)\n* Fortsæt afbrudt projekt\n* Opdater tidligere projekt
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Relativ URI / absolut URL (standard)\nAbsolut URL / absolut URL\nAbsolut URI / absolut URL\nOriginal URL / original URL
+Relativ URL / absolut URL (standard)\nAbsolut URL / absolut URL\nAbsolut URI / absolut URL\nOriginal URL / original URL
 Open Source offline browser
 Open source-offline-browser
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.

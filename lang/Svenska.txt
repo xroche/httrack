@@ -451,7 +451,7 @@ Loggfilstyp (om den genereras)
 Maximum mirroring depth from root address
 Max kopieringsdjup från root adressen
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Max kopieringsdjup för externa/förbjuden adress (0, betyder ingen, är standard)
+Max kopieringsdjup för externa/förbjudna adresser (0, betyder ingen, är standard)
 Create a debugging file
 Skapar en felsökningsfil (debugg-fil)
 Use non-standard requests to get round some server bugs

@@ -847,7 +847,7 @@ Tukaj Kopiraj/Prilepi začasne proxy parametre
 Cancel
 Opusti
 Unable to find Help files!
-Ne morem najti datotek s pomočjo!
+Ne morem najti datotek pomoči!
 Unable to save parameters!
 Ne morem shraniti parametrov!
 Please drag only one folder at a time

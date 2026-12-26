@@ -227,7 +227,7 @@ Log files Path
 Path
 Ścieżka
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-- Tryb listy lustra -\n\nPodaj adres(y) stron zawierające łącza do lustra w miejscu na URL.
+- Tryb listy lustra -\n\nPodaj adres(y) stron zawierających łącza do lustra w miejscu na URL.
 New project / Import?
 Nowy projekt / importować ?
 Choose criterion
@@ -631,7 +631,7 @@ Wybierz usługodawcę z którym chcesz się połączyć
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Możesz teraz uruchomić tworzenie lustra przez wciśnięcie przycisku FINISH lub też zdefiniować więcej opcji połączenia
+Możesz teraz uruchomić tworzenie lustra przez wciśnięcie przycisku Zakończ lub też zdefiniować więcej opcji połączenia
 Save settings only, do not launch download now.
 Zapisz jedynie wybrane opcje, nie pobieraj żadnych plików
 On hold

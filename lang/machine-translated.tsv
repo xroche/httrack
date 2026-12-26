@@ -5971,7 +5971,7 @@ Uzbek	Ignore domain	claude-fable-5-2+claude-opus-5-6
 Uzbek	Catch this page only	claude-fable-5-2+claude-opus-5-6
 Uzbek	Mirror site	claude-fable-5-2+claude-opus-5-6
 Uzbek	Mirror domain	claude-fable-5-2+claude-opus-5-6
-Uzbek	Ignore all	claude-fable-5-2+claude-opus-5-6
+Uzbek	Ignore all	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
 Uzbek	Pause transfer	claude-fable-5-2+claude-opus-5-6
 Uzbek	Modify options	claude-fable-5-2+claude-opus-5-6
 Uzbek	View file transfers	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
@@ -5983,7 +5983,7 @@ Uzbek	Load default options	claude-fable-5-2+claude-opus-5-6
 Uzbek	Save default options	claude-fable-5-2+claude-opus-5-6
 Uzbek	Reset to default options	claude-fable-5-2+claude-opus-5-6
 Uzbek	Load options...	claude-fable-5-2+claude-opus-5-6
-Uzbek	Save options as...	claude-fable-5-2+claude-opus-5-6
+Uzbek	Save options as...	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
 Uzbek	User-defined structure	claude-fable-5-2+claude-opus-5-6
 Uzbek	%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)	claude-fable-5-2+claude-opus-5-6
 Uzbek	Authentication (only if needed)	claude-fable-5-2+claude-opus-5-6
@@ -6025,3 +6025,4 @@ Uzbek	Download web site(s)\nDownload web site(s) + questions\nGet individual fil
 Uzbek	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-6
 Uzbek	Warning	claude-fable-5-2+claude-opus-5-6+claude-sonnet-5-6
 Uzbek	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-6
+Uzbek	Save current preferences as default values	claude-opus-5-6+claude-sonnet-5-6

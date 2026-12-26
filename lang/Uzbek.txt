@@ -107,7 +107,7 @@ Qo’shimcha filtrlar
 Cancel changes
 O’zgarishlarni bekor qilmoq
 Save current preferences as default values
-Joriy sozlanmani odatiy tarzda saqlamoq
+Joriy sozlamalarni standart qiymatlar sifatida saqlash
 Click to confirm
 Tasdiqlamoq
 No log files in %s!
@@ -179,7 +179,7 @@ HTML fayli analizlanmoqda (havolalar tekshirilmoqda)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 To’xtatildi (davom etish uchun [Ko’zgu]ni/[Ko’chirishni to’xtatib turish]ni tanlang)
 Finishing pending transfers - Select [Cancel] to stop now!
-Kechiktirilgan ko’chirishlar tugatilmoqda - bekor qilish uchun, Cancelni bosing!
+Qolgan ko’chirishlar tugatilmoqda - [Bekor qilmoq]ni bosing!
 scanning
 tekshirilmoqda
 Waiting for scheduled time..
@@ -427,7 +427,7 @@ Boshlang’ich URL uchun yuboriladigan HTTP referer
 Back to starting page
 Boshlang’ich sahifaga o’tish
 Save current preferences as default values
-Joriy sozlanmani odatiy tarzda saqlamoq
+Joriy sozlamalarni standart qiymatlar sifatida saqlash
 Click to continue
 Davom etmoq
 Click to cancel changes
@@ -507,7 +507,7 @@ HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Rewrite links: internal / external
 Havolalarni qayta nomlamoq: ichki/tashqi
 Flow control
-Tekshirish yo’nalishi nazorati
+Oqim nazorati
 Limits
 Cheklovlar
 Identity
@@ -675,7 +675,7 @@ Sayt ko’zgusini yaratish
 Mirror domain
 Domen ko’zgusini yaratish
 Ignore all
-Hech biri
+Hammasini o’tkaz
 Wizard query
 Yaratuvchi savoli
 NO
@@ -737,7 +737,7 @@ Standart parametrlarni tiklash
 Load options...
 Parametrlarni yuklash...
 Save options as...
-Parametrlarni quyidagidek saqlash...
+Parametrlarni boshqa nomda saqlash...
 Language preference...
 Tilni tanlash
 Contents...
@@ -1159,7 +1159,7 @@ Tayyor
 waiting
 kutilmoqda
 Paused (select [File]/[Pause transfer] to continue)
-To’xtatib turildi (davom etish uchun [Ko’zgu]/[Ko’chirishni to’xtatib turish]ni tanlang)
+To’xtatib turildi (davom etish uchun [Fayl]/[Ko’chirishni to’xtatib turish]ni tanlang)
 Site mirroring in progress [%s, %s]
 Ko’zgu yaratilmoqda [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually

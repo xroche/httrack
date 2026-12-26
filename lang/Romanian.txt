@@ -61,7 +61,7 @@ Adaugă
 Scan Rules
 Reguli de scanare
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Folosiţi ? sau * pentru a exclude sau include URL-uri sau linkuri.\r\nPuteţi pune mai multe adrese pe aceeaşi linie.\r\nFolosiţi spaţiile ca separatori. \r\nExemplu +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Folosiţi * pentru a exclude sau include URL-uri sau linkuri.\r\nPuteţi pune mai multe adrese pe aceeaşi linie.\r\nFolosiţi spaţiile ca separatori. \r\nExemplu +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Exclude link(uri)
 Include link(s)
