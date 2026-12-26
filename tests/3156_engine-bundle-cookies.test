@@ -106,6 +106,9 @@ tab value: cookies=1 dropped=1
 lf value: cookies=1 dropped=1
 cr domain: cookies=1 dropped=1
 comma domain: cookies=1 dropped=1
+comma own: cookies=1 dropped=1
+blank own: cookies=1 dropped=1
+quote own: cookies=1 dropped=1
 semicolon name: cookies=1 dropped=1
 semicolon value: cookies=1 dropped=1
 bad expiry: cookies=1 dropped=1
