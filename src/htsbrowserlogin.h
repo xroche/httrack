@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 Xavier Roche and other contributors */
 /* clang-format must not rewrap this reviewed spec text. */
 /* clang-format off */
 #ifndef HTS_BROWSER_LOGIN_H
