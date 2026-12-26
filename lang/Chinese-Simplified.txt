@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 使用 Netscape 格式的 cookies.txt 文件作为 cookies 的存放处。HTTrack 会在抓取前加载该文件，并在结束时写回；但如果其中有任何一行无法加载，则不会写回。
 Pause between files:
-文件间暂停:
+文件间暂停(秒):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 文件下载之间的随机延迟（秒）。使用 MIN:MAX 指定随机范围 (例如 2:8)。
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ WARC 分段大小上限：
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 当前分段超过该字节数时开始新的 WARC 分段；留空或填 0 则保持单个文件。
 Host aliases:
-主机别名：
+主机别名(alias=host)：
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 提供同一网站的其他主机名，合并为一个，每行一条规则（例如 www2.example.com,m.example.com=example.com）。
 Mirror %s and every host below it

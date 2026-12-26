@@ -117,13 +117,13 @@ No 'index.html' file in %s!
 Click to quit WinHTTrack Website Copier
 Click to quit WinHTTrack Website Copier
 View log files
-View log files
+View log file
 Browse HTML start page
 Browse HTML start page
 End of mirror
 End of mirror
 View log files
-View log files
+View log file
 Browse Mirrored Website
 Browse Mirrored Website
 New project...
@@ -299,13 +299,13 @@ Save prefs
 Define..
 Define..
 Set options..
-Set options..
+Set options...
 Preferences and mirror options:
 Preferences and mirror options:
 Project name
 Project name
 Add a URL...
-Add a URL...
+Add URL...
 Web Addresses: (URL)
 Web Addresses: (URL)
 Stop WinHTTrack?
@@ -323,13 +323,13 @@ Click to skip a link or stop parsing
 Click to skip a link
 Click to skip a link
 Bytes saved
-Bytes saved
+Bytes saved:
 Links scanned
 Links scanned
 Time:
 Time:
 Connections:
-Connections:
+Active connections:
 Running:
 Running:
 Hide
@@ -495,7 +495,7 @@ ISO9660 Names
 No error pages
 No error pages
 Primary Scan Rule
-Primary Scan Rule
+Primary Scan Rule (scan mode)
 Travel mode
 Travel mode
 Global travel mode
@@ -607,7 +607,7 @@ Log, Index, Cache
 Proxy
 Proxy
 MIME Types
-MIME Types
+MIME types
 Do you really want to quit WinHTTrack Website Copier?
 Do you really want to quit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -873,7 +873,7 @@ Add this URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Warning: main process is still not responding, cannot add URL(s)..
 Type/MIME associations
-Type/MIME associations
+MIME associations
 File types:
 File types:
 MIME identity:
@@ -981,7 +981,7 @@ Load cookies from file:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Pause between files:
-Pause between files:
+Pause between files (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -997,7 +997,7 @@ Keep the original query-string order
 Do not reorder query-string parameters when deduplicating URLs.
 Do not reorder query-string parameters when deduplicating URLs.
 Strip query keys:
-Strip query keys:
+Strip query keys (e.g. sid,ref):
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Write a WARC archive of the crawl
@@ -1041,7 +1041,7 @@ WARC segment size limit:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Host aliases:
-Host aliases:
+Host aliases (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
@@ -1177,11 +1177,11 @@ URL list (*.txt)
 Wrong URL(s)!
 Wrong URL(s)!
 How You can thank a developer:
-How You can thank a developer:
+How you can thank the developers:
 Share the link to this program or to this project
 Share the link to this program or to this project
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Report bugs or mistakes in the program
 Donate
 Donate
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
@@ -1245,7 +1245,7 @@ Build top Index
 Open
 Open
 Make or correct translation
-Make or correct translation
+Make or correct a translation
 Browser name
 Browser name
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.

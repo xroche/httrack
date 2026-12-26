@@ -981,7 +981,7 @@ Carregar cookies de um ficheiro:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
 Utilizar um ficheiro cookies.txt no formato Netscape para guardar os cookies. O HTTrack carrega-o antes da cópia e volta a escrevê-lo no fim, a menos que uma das suas linhas não tenha podido ser carregada.
 Pause between files:
-Pausa entre ficheiros:
+Pausa entre ficheiros (s):
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
 Atraso aleatório entre transferências de ficheiros, em segundos. Utilize MIN:MAX para um intervalo aleatório (por ex. 2:8).
 Keep the www. prefix (do not merge www.host with host)
@@ -1041,7 +1041,7 @@ Tamanho máximo do segmento WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 Iniciar um novo segmento WARC quando o actual ultrapassar este número de bytes; deixe em branco ou 0 para um único ficheiro.
 Host aliases:
-Nomes alternativos de servidores:
+Nomes alternativos de servidores (alias=host):
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Outros nomes de servidor que servem este mesmo site, reunidos num só, uma regra por linha (ex.: www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it

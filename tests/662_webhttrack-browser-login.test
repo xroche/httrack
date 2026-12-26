@@ -52,7 +52,7 @@ htsserver_start
 sid=$(htsserver_sid)
 test "${#sid}" -eq 32 || fail "no session id in the panel (got '${sid}')"
 
-# The button sits beside "Add a URL...", and the popup renders its text.
+# The button sits beside "Add URL...", and the popup renders its text.
 page=$(htsserver_get /server/step3.html)
 grep -qF "doOpenLogin()" <<<"${page}" || fail "no login button on step 3"
 grep -qF "window.open('browserlogin.html'" <<<"${page}" ||
