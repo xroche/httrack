@@ -1402,3 +1402,7 @@ Project Options
 Projekt beállításai
 Record every request and response header, including logins and cookies
 Minden kérés- és válaszfejléc rögzítése, a bejelentkezési adatokkal és a sütikkel együtt
+Also remove this login from the address list file?\n\n%1
+A bejelentkezést a címlistafájlból is eltávolítja?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Ez a címlistafájl még tartalmazza az eltávolított bejelentkezést, ezért a következő tükrözés leáll, amíg el nem távolítja a "#httrack-bundle=" utótagot:\n\n%1

@@ -1402,3 +1402,7 @@ Project Options
 Настройки проекта
 Record every request and response header, including logins and cookies
 Записывать каждый заголовок запроса и ответа, включая данные входа и cookies
+Also remove this login from the address list file?\n\n%1
+Удалить эти данные входа и из файла списка адресов?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+В этом файле списка адресов всё ещё указаны удалённые данные входа, поэтому следующее создание зеркала остановится, пока вы не удалите их суффикс "#httrack-bundle=":\n\n%1

@@ -1402,3 +1402,7 @@ Project Options
 專案選項
 Record every request and response header, including logins and cookies
 記錄每個要求和回應的標頭，包括登入資訊和cookies
+Also remove this login from the address list file?\n\n%1
+是否也要從網址列表檔案中移除此登入資訊？\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+此網址列表檔案仍包含已移除的登入資訊，因此下次鏡像將會停止，直到您移除其 "#httrack-bundle=" 後綴：\n\n%1

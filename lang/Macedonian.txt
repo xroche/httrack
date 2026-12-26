@@ -1402,3 +1402,7 @@ Project Options
 Опции на проектот
 Record every request and response header, including logins and cookies
 Запишете ги заглавјата на сите барања и одговори, вклучувајќи ги најавите (login) и колачињата (cookies)
+Also remove this login from the address list file?\n\n%1
+Да се отстрани ли оваа најава и од датотеката со листа на адреси?\n\n%1
+This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
+Оваа датотека со листа на адреси сè уште ја наведува отстранетата најава, затоа следното копирање ќе запре додека не го отстраните нејзиниот суфикс "#httrack-bundle=":\n\n%1
