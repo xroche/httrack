@@ -503,7 +503,7 @@ Globální mód pro cestování
 These options should be modified only exceptionally
 Tyto parametry by měli být změněny pouze vyjímečně
 Activate Debugging Mode (winhttrack.log)
-Aktivuj mód ladění (winhttrack.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Přepiš odkazy: interní/externí
 Flow control
@@ -1145,7 +1145,7 @@ Totožnost operačního systému
 Operation
 Operace
 Activate Debugging Mode (httraqt.log)
-Aktivuj mód ladění (httraqt.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maximální velikost HTML souboru
 Size
@@ -1159,7 +1159,7 @@ Hotovo
 waiting
 čekání
 Paused (select [File]/[Pause transfer] to continue)
-Přerušeno (pro pokračování zvol [Soubor]/[Přerušit přenos])
+Přerušeno (pro pokračování zvol [Stahování]/[Přerušit přenos])
 Site mirroring in progress [%s, %s]
 Probíhá stahování stránek [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Síťové rozhraní Windows (Winsock) se nepodařilo spustit, takže stahování nemůže běžet.
 Site size limit
 Maximální velikost stránky
+Failed links
+Neúspěšné odkazy
+URL
+URL
+Reason
+Důvod
+Project Options
+Nastavení projektu
+Record every request and response header, including logins and cookies
+Zaznamenat hlavičky všech požadavků a odpovědí včetně přihlášení a cookies

@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 これらのオプションは普通変更されるべきではありません。
 Activate Debugging Mode (winhttrack.log)
-デバッグモードを使う (winhttrack.log)
+HTTP ヘッダを記録する (hts-ioinfo.txt)
 Rewrite links: internal / external
 リンクを再書き込みする 内部 / 外部
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 状態
 Activate Debugging Mode (httraqt.log)
-デバッグモードを使う (httraqt.log)
+HTTP ヘッダを記録する (hts-ioinfo.txt)
 Max size of any HTML file
 HTMLファイルの最大バイト数
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 待機中
 Paused (select [File]/[Pause transfer] to continue)
-中断中 ([ファイル]/[転送を中断] を選択すると再開します)
+中断中 ([ミラー]/[転送を中断] を選択すると再開します)
 Site mirroring in progress [%s, %s]
 サイトのコピー（ミラー）進行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows のネットワーク機能 (Winsock) を開始できなかったため、ミラーを実行できません。
 Site size limit
 最大サイトサイズ
+Failed links
+失敗したリンク
+URL
+URL
+Reason
+理由
+Project Options
+プロジェクトのオプション
+Record every request and response header, including logins and cookies
+すべてのリクエストとレスポンスのヘッダを記録する (ログイン情報とクッキーを含む)

@@ -177,7 +177,7 @@ Caricamento della cache in corso...
 Parsing HTML file (testing links)..
 Analisi file HTML (test dei collegamenti)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pausa (seleziona [Aiuto]/[Pausa] per continuare)
+Pausa (seleziona [Mirror]/[Pausa] per continuare)
 Finishing pending transfers - Select [Cancel] to stop now!
 Sto finendo i trasferimenti rimasti - Premi [Annulla] per terminare adesso!
 scanning
@@ -503,7 +503,7 @@ Modo di spostamento globale
 These options should be modified only exceptionally
 Normalmente queste opzioni non devono essere modificate
 Activate Debugging Mode (winhttrack.log)
-Attiva il modo di debug (winhttrack.log)
+Registra le intestazioni HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Riscrittura collegamenti: interni /esterni
 Flow control
@@ -719,7 +719,7 @@ File
 Preferences
 Opzioni
 Mirror
-Aiuto
+Mirror
 Log
 Log
 Window
@@ -1145,7 +1145,7 @@ Identità del sistema operativo
 Operation
 Operazione
 Activate Debugging Mode (httraqt.log)
-Attiva il modo di debug (httraqt.log)
+Registra le intestazioni HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Dimensione massima html:
 Size
@@ -1159,7 +1159,7 @@ Pronto
 waiting
 in attesa
 Paused (select [File]/[Pause transfer] to continue)
-In pausa (seleziona [File]/[Pausa del trasferimento] per continuare)
+In pausa (seleziona [Mirror]/[Pausa del trasferimento] per continuare)
 Site mirroring in progress [%s, %s]
 Mirror in corso [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Impossibile avviare la rete di Windows (Winsock), quindi il mirror non può essere eseguito.
 Site size limit
 Dimensione massima del sito
+Failed links
+Collegamenti non riusciti
+URL
+URL
+Reason
+Motivo
+Project Options
+Opzioni del progetto
+Record every request and response header, including logins and cookies
+Registra ogni intestazione di richiesta e di risposta, compresi i dati di accesso e i cookie

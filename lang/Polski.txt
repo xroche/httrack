@@ -503,7 +503,7 @@ Globalny tryb podróżniczy (mirror)
 These options should be modified only exceptionally
 Zwykle te opcje nie powinny być modyfikowane
 Activate Debugging Mode (winhttrack.log)
-Aktywacja trybu dla debuggera (winthhrack.log)
+Zapisuj nagłówki HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Przepisz łącza: na dostępne lokalnie (pobierane i lokalne)/ na dostępne przez Internet (zewnętrzne i niepobierane)
 Flow control
@@ -1145,7 +1145,7 @@ Identyfikacja systemu operacyjnego
 Operation
 Operacja
 Activate Debugging Mode (httraqt.log)
-Aktywacja trybu dla debuggera (httraqt.log)
+Zapisuj nagłówki HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maksymalna wielkość pliku HTML
 Size
@@ -1159,7 +1159,7 @@ Gotowe
 waiting
 czekam
 Paused (select [File]/[Pause transfer] to continue)
-Pauza (wybierz [Plik]/[Pauzuj transfer], aby kontynuować)
+Pauza (wybierz [Lustro]/[Pauzuj transfer], aby kontynuować)
 Site mirroring in progress [%s, %s]
 Tworzenie lustra w toku (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Nie można było uruchomić sieci Windows (Winsock), więc tworzenie lustra nie może działać.
 Site size limit
 Maksymalna wielkość serwisu
+Failed links
+Nieudane łącza
+URL
+URL
+Reason
+Przyczyna
+Project Options
+Opcje projektu
+Record every request and response header, including logins and cookies
+Zapisuj każdy nagłówek żądania i odpowiedzi, w tym dane logowania i ciasteczka (cookies)

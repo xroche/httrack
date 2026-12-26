@@ -503,7 +503,7 @@ Global sökmetod
 These options should be modified only exceptionally
 Dessa inställningar skall endast ändras undantagsvis!
 Activate Debugging Mode (winhttrack.log)
-Aktivera felsökningsloggen (winhttrack.log)
+Logga HTTP-huvuden (hts-ioinfo.txt)
 Rewrite links: internal / external
 Skriv om länkar: interna / externa
 Flow control
@@ -1145,7 +1145,7 @@ Operativsystemets identitet
 Operation
 Åtgärd
 Activate Debugging Mode (httraqt.log)
-Aktivera felsökningsloggen (httraqt.log)
+Logga HTTP-huvuden (hts-ioinfo.txt)
 Max size of any HTML file
 Max storlek för HTML-fil
 Size
@@ -1159,7 +1159,7 @@ Klar
 waiting
 väntar
 Paused (select [File]/[Pause transfer] to continue)
-Pausad (välj [Fil]/[Pause överföring] för att fortsätta)
+Pausad (välj [Kopiera webbsidor]/[Pause överföring] för att fortsätta)
 Site mirroring in progress [%s, %s]
 Webb kopieras nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows-nätverket (Winsock) kunde inte startas, så kopieringen kan inte köras.
 Site size limit
 Max webbplats storlek
+Failed links
+Misslyckade länkar
+URL
+URL
+Reason
+Orsak
+Project Options
+Projektinställningar
+Record every request and response header, including logins and cookies
+Spara varje huvud i begäranden och svar, även inloggningar och cookies

@@ -503,7 +503,7 @@ Globaalne liikumisviis
 These options should be modified only exceptionally
 Neid seadeid muuda ainult erandkorras
 Activate Debugging Mode (winhttrack.log)
-Aktiveeri veakontrolliolek (winhttrack.log)
+Logi HTTP-päised (hts-ioinfo.txt)
 Rewrite links: internal / external
 Linkide muutmine: siselingid / välislingid
 Flow control
@@ -1145,7 +1145,7 @@ Operatsioonisüsteemi identiteet
 Operation
 Tegevus
 Activate Debugging Mode (httraqt.log)
-Aktiveeri veakontrolliolek (httraqt.log)
+Logi HTTP-päised (hts-ioinfo.txt)
 Max size of any HTML file
 HTML-faili maksimaalne suurus
 Size
@@ -1159,7 +1159,7 @@ Valmis
 waiting
 ootel
 Paused (select [File]/[Pause transfer] to continue)
-Paus (jätkamiseks vali [Fail]/[Peata ülekanne])
+Paus (jätkamiseks vali [Saidikopeerimine]/[Peata ülekanne])
 Site mirroring in progress [%s, %s]
 Saidi kopeerimine [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windowsi võrgundust (Winsock) ei õnnestunud käivitada, seega kopeerimine ei saa toimuda.
 Site size limit
 Saidi maksimaalne suurus
+Failed links
+Ebaõnnestunud lingid
+URL
+URL
+Reason
+Põhjus
+Project Options
+Projekti seaded
+Record every request and response header, including logins and cookies
+Salvesta kõigi päringute ja vastuste päised, sealhulgas sisselogimisandmed ja küpsised

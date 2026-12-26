@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Αυτές οι επιλογές πρέπει να τροποποιούνται σπάνια
 Activate Debugging Mode (winhttrack.log)
-Ενεργοποίηση κατάστασης αποσφαλμάτωσης (winhttrack.log)
+Καταγραφή κεφαλίδων HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Ξαναγράψιμο των links: εσωτερικά/εξωτερικά
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Κατάσταση
 Activate Debugging Mode (httraqt.log)
-Ενεργοποίηση κατάστασης αποσφαλμάτωσης (httraqt.log)
+Καταγραφή κεφαλίδων HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Μέγιστο μέγεθος για κάθε HTML
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 αναμονή
 Paused (select [File]/[Pause transfer] to continue)
-Σε παύση (επιλέξτε [Αρχείο]/[Παύση μεταφοράς] για συνέχεια)
+Σε παύση (επιλέξτε [Αντίγραφο]/[Παύση μεταφοράς] για συνέχεια)
 Site mirroring in progress [%s, %s]
 Αντιγραφή τοποθεσίας σε εξέλιξη [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Δεν ήταν δυνατή η εκκίνηση της δικτύωσης των Windows (Winsock), οπότε η αντιγραφή δεν μπορεί να εκτελεστεί.
 Site size limit
 Μέγιστο μέγεθος δικτυακού τόπου
+Failed links
+Αποτυχημένα links
+URL
+URL
+Reason
+Αιτία
+Project Options
+Επιλογές εργασίας
+Record every request and response header, including logins and cookies
+Καταγραφή κάθε κεφαλίδας αίτησης και απόκρισης, μαζί με τα στοιχεία σύνδεσης και τα cookies

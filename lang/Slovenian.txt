@@ -503,7 +503,7 @@ Splošni prenosni način
 These options should be modified only exceptionally
 Te nastavitve spreminjajte le izjemoma
 Activate Debugging Mode (winhttrack.log)
-Aktiviraj Razhroščevalni način (winhttrack.log)
+Beleži glave HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Ponovno zapiši povezave: notranje / zunanje
 Flow control
@@ -1145,7 +1145,7 @@ Istovetnost operacijskega sistema
 Operation
 Opravilo
 Activate Debugging Mode (httraqt.log)
-Aktiviraj Razhroščevalni način (httraqt.log)
+Beleži glave HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Največja velikost katere koli HTML datoteke
 Size
@@ -1159,7 +1159,7 @@ Pripravljeno
 waiting
 čakanje
 Paused (select [File]/[Pause transfer] to continue)
-Pavza (za nadaljevanje izberite [Datoteka]/[Pavza med prenosom])
+Pavza (za nadaljevanje izberite [Zrcaljena stran]/[Pavza med prenosom])
 Site mirroring in progress [%s, %s]
 Zrcaljenje strani poteka [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Omrežja Windows (Winsock) ni bilo mogoče zagnati, zato zrcaljenje ne more teči.
 Site size limit
 Največja velikost strani
+Failed links
+Neuspele povezave
+URL
+URL
+Reason
+Razlog
+Project Options
+Možnosti projekta
+Record every request and response header, including logins and cookies
+Beleži glave vseh zahtev in odgovorov, vključno s prijavami in piškoti

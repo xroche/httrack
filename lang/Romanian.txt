@@ -503,7 +503,7 @@ Mod de parcurgere globală
 These options should be modified only exceptionally
 Aceste opţiuni nu se vor modifica decât în cazuri excepţionale.
 Activate Debugging Mode (winhttrack.log)
-Activează modul de depanare
+Înregistrează anteturile HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Rescrie link - uri: interne/externe
 Flow control
@@ -1145,7 +1145,7 @@ Identitatea sistemului de operare
 Operation
 Operaţie
 Activate Debugging Mode (httraqt.log)
-Activează modul de depanare (httraqt.log)
+Înregistrează anteturile HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Dimensiune maximă a oricărui fişier HTML
 Size
@@ -1159,7 +1159,7 @@ Pregătit
 waiting
 în aşteptare
 Paused (select [File]/[Pause transfer] to continue)
-În pauză (selectaţi [Fişier]/[Suspendă transfer] pentru a continua)
+În pauză (selectaţi [Clonare (copiere sit)]/[Suspendă transfer] pentru a continua)
 Site mirroring in progress [%s, %s]
 Clonare sit în desfăşurare [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Reţeaua Windows (Winsock) nu a putut fi pornită, aşa că clonarea nu poate rula.
 Site size limit
 Dimensiunea maximă a site-ului
+Failed links
+Link-uri eşuate
+URL
+URL
+Reason
+Motiv
+Project Options
+Opţiunile proiectului
+Record every request and response header, including logins and cookies
+Înregistrează fiecare antet de cerere şi de răspuns, inclusiv autentificările şi cookies-urile

@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 以下选项只在特殊情况下修改
 Activate Debugging Mode (winhttrack.log)
-启动调试模式 (创建winhttrack.log)
+记录 HTTP 头 (hts-ioinfo.txt)
 Rewrite links: internal / external
 更置链接: 内部 / 外部
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 操作
 Activate Debugging Mode (httraqt.log)
-启动调试模式 (创建httraqt.log)
+记录 HTTP 头 (hts-ioinfo.txt)
 Max size of any HTML file
 单个HTML文件的最大尺寸
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 等待中
 Paused (select [File]/[Pause transfer] to continue)
-已暂停 (选择[文件]/[暂停传输]以继续)
+已暂停 (选择[镜像]/[暂停传输]以继续)
 Site mirroring in progress [%s, %s]
 站点镜像进行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 无法启动 Windows 网络功能 (Winsock), 因此镜像无法运行.
 Site size limit
 镜像站点最大尺寸
+Failed links
+失败的链接
+URL
+URL
+Reason
+原因
+Project Options
+工程选项
+Record every request and response header, including logins and cookies
+记录每个请求和响应的 HTTP 头，包括登录信息和 cookies

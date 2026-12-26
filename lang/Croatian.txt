@@ -503,7 +503,7 @@ Globalni način traženja
 These options should be modified only exceptionally
 Ove mogućnosti bi trebale biti preinačavane samo iznimno
 Activate Debugging Mode (winhttrack.log)
-Aktivirati postupak traženja pogrešaka (winhttrack.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Rewrite links: internal / external
 Prilagoditi povezničke adrese: unutarnje / vanjske
 Flow control
@@ -1145,7 +1145,7 @@ Obilježje operacijskog sustava
 Operation
 Radnja
 Activate Debugging Mode (httraqt.log)
-Aktivirati postupak traženja pogrešaka (httraqt.log)
+Bilježiti HTTP zaglavlja (hts-ioinfo.txt)
 Max size of any HTML file
 Najveća veličina datoteka HTML-a
 Size
@@ -1159,7 +1159,7 @@ Gotovo
 waiting
 čeka se
 Paused (select [File]/[Pause transfer] to continue)
-Stanka (za nastavak odaberite [Datoteka]/[Napraviti stanku prijenosa])
+Stanka (za nastavak odaberite [Zrcalo]/[Napraviti stanku prijenosa])
 Site mirroring in progress [%s, %s]
 Zrcaljenje sadržaja je u tijeku [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Mrežu sustava Windows (Winsock) nije bilo moguće pokrenuti, pa zrcaljenje ne može raditi.
 Site size limit
 Najveća veličina sadržaja
+Failed links
+Neuspjele poveznice
+URL
+URL
+Reason
+Razlog
+Project Options
+Mogućnosti projekta
+Record every request and response header, including logins and cookies
+Bilježiti zaglavlja svih zahtjeva i odgovora, uključujući prijave i kolačiće

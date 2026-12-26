@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Вообичаено, овие опции не треба да се менуваат
 Activate Debugging Mode (winhttrack.log)
-Активирај го начин на debug (winhttrack.log)
+Запиши ги HTTP заглавјата (hts-ioinfo.txt)
 Rewrite links: internal / external
 Повторно напиши линкови: внатрешни / надворешни
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Операција
 Activate Debugging Mode (httraqt.log)
-Активирај го начин на debug (httraqt.log)
+Запиши ги HTTP заглавјата (hts-ioinfo.txt)
 Max size of any HTML file
 Максимална големина на HTML датотека
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 чека
 Paused (select [File]/[Pause transfer] to continue)
-Пауза (изберете [Датотека]/[Пауза на трансферот] за продолжување)
+Пауза (изберете [Копија на сајтот]/[Пауза на трансферот] за продолжување)
 Site mirroring in progress [%s, %s]
 Во тек е копирање на сајтот [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Мрежата на Windows (Winsock) не можеше да се стартува, па копирањето на сајтот не може да работи.
 Site size limit
 Максимална големина на сајтот
+Failed links
+Неуспешни линкови
+URL
+URL
+Reason
+Причина
+Project Options
+Опции на проектот
+Record every request and response header, including logins and cookies
+Запишете ги заглавјата на сите барања и одговори, вклучувајќи ги најавите (login) и колачињата (cookies)

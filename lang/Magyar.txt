@@ -503,7 +503,7 @@ Globális közlekedési mód
 These options should be modified only exceptionally
 Csak kivételes esetben módosítsa ezeket az opciókat
 Activate Debugging Mode (winhttrack.log)
-Hibakereső mód aktiválása (winhttrack.log)
+HTTP fejlécek naplózása (hts-ioinfo.txt)
 Rewrite links: internal / external
 Hivatkozások átírása: belső / külső
 Flow control
@@ -1145,7 +1145,7 @@ Operációs rendszer azonosítója
 Operation
 Művelet
 Activate Debugging Mode (httraqt.log)
-Hibakereső mód aktiválása (httraqt.log)
+HTTP fejlécek naplózása (hts-ioinfo.txt)
 Max size of any HTML file
 Bármilyen HTML fájl max. mérete
 Size
@@ -1159,7 +1159,7 @@ Kész
 waiting
 várakozás
 Paused (select [File]/[Pause transfer] to continue)
-Szüneteltetve (a folytatáshoz válassza a [Fájl]/[Átvitel szüneteltetése] parancsot)
+Szüneteltetve (a folytatáshoz válassza a [Tükrözés]/[Átvitel szüneteltetése] parancsot)
 Site mirroring in progress [%s, %s]
 A tükrözés folyamatban [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 A Windows hálózatkezelést (Winsock) nem sikerült elindítani, ezért a tükrözés nem futhat.
 Site size limit
 A webhely max. mérete
+Failed links
+Sikertelen hivatkozások
+URL
+URL
+Reason
+Ok
+Project Options
+Projekt beállításai
+Record every request and response header, including logins and cookies
+Minden kérés- és válaszfejléc rögzítése, a bejelentkezési adatokkal és a sütikkel együtt

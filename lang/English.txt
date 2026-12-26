@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 These options should be modified only exceptionally
 Activate Debugging Mode (winhttrack.log)
-Activate Debugging Mode (winhttrack.log)
+Log HTTP headers (hts-ioinfo.txt)
 Rewrite links: internal / external
 Rewrite links: internal / external
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Operation
 Activate Debugging Mode (httraqt.log)
-Activate Debugging Mode (httraqt.log)
+Log HTTP headers (hts-ioinfo.txt)
 Max size of any HTML file
 Max size of any HTML file
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 waiting
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Paused (select [Mirror]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Site mirroring in progress [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Site size limit
 Site size limit
+Failed links
+Failed links
+URL
+URL
+Reason
+Reason
+Project Options
+Project Options
+Record every request and response header, including logins and cookies
+Record every request and response header, including logins and cookies

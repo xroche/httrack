@@ -689,21 +689,11 @@ static hts_boolean is_http_method(hts_span s) {
 /* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
    is a protocol name in code, not a link. */
 static hts_boolean dirty_scheme_names_host(const char *s) {
-  static const char *const schemes[] = {"http:", "ftp:",
-#if HTS_USEOPENSSL
-                                        "https:",
-#endif
-                                        NULL};
-  size_t i;
+  const size_t n = hts_fetched_scheme_len(hts_span_of(s));
+  const char *const rest = s + n;
 
-  for (i = 0; schemes[i] != NULL; i++) {
-    const char *rest = s;
-
-    if (hts_skip_prefix_ci(&rest, schemes[i]))
-      return rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
-             strchr("/\\ \t\r\n\v\f", rest[2]) == NULL;
-  }
-  return HTS_FALSE;
+  return n != 0 && rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
+         strchr("/\\ \t\r\n\v\f", rest[2]) == NULL;
 }
 
 /* Contract in htsparse.h. */
@@ -1129,8 +1119,7 @@ static hts_boolean js_specifier_is_url(const char *s) {
   if (s[0] == '.' && (s[1] == '/' || (s[1] == '.' && s[2] == '/')))
     return HTS_TRUE;
   /* an absolute URL is one too, the way a bare import already takes it */
-  return hts_starts_with_ci(s, "http:") || hts_starts_with_ci(s, "https:") ||
-         hts_starts_with_ci(s, "ftp:");
+  return hts_fetched_scheme_len(hts_span_at(s, strnlen(s, 6))) != 0;
 }
 
 /* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
@@ -3096,13 +3085,21 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
         if ((*ps->html == '\"') || (*ps->html == '\'')) { // "xx.gif" 'xx.gif'
           // for example a="img.gif.. (handles comments)
           if (strchr("=(,", ps->page.parseall_lastc)) {
-            const char *a = ps->html;
-            char stop = *ps->html; // " or '
+            const char *a = ps->html + 1;
+            const char stop = *ps->html; // " or '
             int count = 0;
+            // in a string code opens, an escaped quote ends no link
+            const hts_boolean code_string =
+                pos_prev == INSCRIPT_START && ps->script.inscript;
 
-            a++;
             while ((*a) && (*a != '\'') && (*a != '\"') &&
                    (count < HTS_URLMAXSIZE)) {
+              if (code_string && *a == '\\' && a[1] == stop)
+                break;
+              if (code_string && *a == '\\' && a[1] == '\\') {
+                count++;
+                a++;
+              }
               count++;
               a++;
             }

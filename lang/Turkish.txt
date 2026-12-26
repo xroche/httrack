@@ -503,7 +503,7 @@ Genel gezinme modu
 These options should be modified only exceptionally
 Bu seçenekler yalnızca istisnai durumlarda değiştirilmelidir
 Activate Debugging Mode (winhttrack.log)
-Hata Ayıklama Modunu Etkinleştir (winhttrack.log)
+HTTP Başlıklarını Kaydet (hts-ioinfo.txt)
 Rewrite links: internal / external
 Bağlantıları yeniden yaz: dahili / harici
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 İşlem
 Activate Debugging Mode (httraqt.log)
-Hata Ayıklama Modunu Aktifleştir (httraqt.log)
+HTTP Başlıklarını Kaydet (hts-ioinfo.txt)
 Max size of any HTML file
 HTML dosyaları için maksimum boyut
 Size
@@ -1159,7 +1159,7 @@ Hazır
 waiting
 bekliyor
 Paused (select [File]/[Pause transfer] to continue)
-Duraklatıldı (devam etmek için [Dosya]/[Aktarımı duraklat]'ı seçin)
+Duraklatıldı (devam etmek için [Yansı]/[Aktarımı duraklat]'ı seçin)
 Site mirroring in progress [%s, %s]
 Sitenin yansısı alınıyor [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows ağ bileşeni (Winsock) başlatılamadı, bu yüzden yansı çalışamaz.
 Site size limit
 Maksimum site boyutu
+Failed links
+Başarısız bağlantılar
+URL
+URL
+Reason
+Neden
+Project Options
+Proje seçenekleri
+Record every request and response header, including logins and cookies
+Tüm istek ve yanıtların başlıklarını, oturum açma bilgileri ve çerezler dahil kaydet

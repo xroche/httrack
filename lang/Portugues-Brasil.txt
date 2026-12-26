@@ -503,7 +503,7 @@ Método de percurso global
 These options should be modified only exceptionally
 Normalmente estas configurações não devem ser alteradas!
 Activate Debugging Mode (winhttrack.log)
-Ativar método de debug (winhttrack.log)
+Registrar cabeçalhos HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Links substituídos: interno / externo
 Flow control
@@ -1145,7 +1145,7 @@ Identidade do sistema operacional
 Operation
 Operação
 Activate Debugging Mode (httraqt.log)
-Ativar método de debug (httraqt.log)
+Registrar cabeçalhos HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Tamanho máximo dos arquivos html:
 Size
@@ -1159,7 +1159,7 @@ Pronto
 waiting
 aguardando
 Paused (select [File]/[Pause transfer] to continue)
-Pausado (selecione [Arquivo]/[Suspender transferência] para continuar)
+Pausado (selecione [Cópia do site]/[Suspender transferência] para continuar)
 Site mirroring in progress [%s, %s]
 Processo de recebimento [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Não foi possível iniciar a rede do Windows (Winsock), então a cópia não pode ser executada.
 Site size limit
 Tamanho máximo do site
+Failed links
+Links com falha
+URL
+URL
+Reason
+Motivo
+Project Options
+Opções do projeto
+Record every request and response header, including logins and cookies
+Registrar todos os cabeçalhos de solicitação e de resposta, incluindo logins e cookies

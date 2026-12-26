@@ -503,7 +503,7 @@ Globale doorloopmodus
 These options should be modified only exceptionally
 Normaalgezien moeten deze instellingen niet aangepast worden
 Activate Debugging Mode (winhttrack.log)
-Aktiveer de debug modus (winhttrack.log)
+Log HTTP-headers (hts-ioinfo.txt)
 Rewrite links: internal / external
 Herschrijf links: intern / extern
 Flow control
@@ -1145,7 +1145,7 @@ Identiteit van het besturingssysteem
 Operation
 Bewerking
 Activate Debugging Mode (httraqt.log)
-Aktiveer de debug modus (httraqt.log)
+Log HTTP-headers (hts-ioinfo.txt)
 Max size of any HTML file
 Maximale grootte van een HTML-bestand
 Size
@@ -1159,7 +1159,7 @@ Klaar
 waiting
 wachten
 Paused (select [File]/[Pause transfer] to continue)
-Gepauzeerd (kies [Bestand]/[Pauzeer transfer] om verder te gaan)
+Gepauzeerd (kies [Spiegeling]/[Pauzeer transfer] om verder te gaan)
 Site mirroring in progress [%s, %s]
 Spiegeling is bezig... [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Het Windows-netwerk (Winsock) kon niet worden gestart, dus de spiegeling kan niet worden uitgevoerd.
 Site size limit
 Maximale site grootte
+Failed links
+Mislukte links
+URL
+URL
+Reason
+Reden
+Project Options
+Projectinstellingen
+Record every request and response header, including logins and cookies
+Leg elke verzoek- en responsheader vast, inclusief inloggegevens en cookies

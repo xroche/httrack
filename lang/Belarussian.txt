@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Як правіла, гэтыя налады мяняць не варта
 Activate Debugging Mode (winhttrack.log)
-Уключыць рэжым адладкі (winhttrack.log)
+Запісваць HTTP-загалоўкі (hts-ioinfo.txt)
 Rewrite links: internal / external
 Перапісваць спасылкі: унутраныя / вонкавыя
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Аперацыя
 Activate Debugging Mode (httraqt.log)
-Ўключыць рэжым адладкі (httraqt.log)
+Запісваць HTTP-загалоўкі (hts-ioinfo.txt)
 Max size of any HTML file
 Макс. памер html -файла:
 Size
@@ -1159,7 +1159,7 @@ Ready
 waiting
 чаканне
 Paused (select [File]/[Pause transfer] to continue)
-Паўза (каб працягнуць, выберыце [Файл]/[Прыпыніць запампоўку])
+Паўза (каб працягнуць, выберыце [Люстэрка]/[Прыпыніць запампоўку])
 Site mirroring in progress [%s, %s]
 Ствараецца люстэрка [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Не ўдалося запусціць сетку Windows (Winsock), таму люстраванне немагчымае.
 Site size limit
 Макс. памер сайта
+Failed links
+Няўдалыя спасылкі
+URL
+URL
+Reason
+Прычына
+Project Options
+Налады праекта
+Record every request and response header, including logins and cookies
+Запісваць загалоўкі ўсіх запытаў і адказаў, уключаючы лагіны і cookies

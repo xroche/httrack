@@ -503,7 +503,7 @@ Global tekshiruv rejimi
 These options should be modified only exceptionally
 Как правило, эти настройки изменять не следует
 Activate Debugging Mode (winhttrack.log)
-Tuzatish rejimini yoqmoq (winhttrack.log)
+HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Rewrite links: internal / external
 Havolalarni qayta nomlamoq: ichki/tashqi
 Flow control
@@ -1145,7 +1145,7 @@ Operatsion tizim identifikatori
 Operation
 Amal
 Activate Debugging Mode (httraqt.log)
-Tuzatish rejimini yoqmoq (httraqt.log)
+HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Max size of any HTML file
 HTML faylning maksimal hajmi
 Size
@@ -1159,7 +1159,7 @@ Tayyor
 waiting
 kutilmoqda
 Paused (select [File]/[Pause transfer] to continue)
-To’xtatib turildi (davom etish uchun [Fayl]/[Приостановить закачку]ni tanlang)
+To’xtatib turildi (davom etish uchun [Ko’zgu]/[Приостановить закачку]ni tanlang)
 Site mirroring in progress [%s, %s]
 Ko’zgu yaratilmoqda [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,13 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows tarmoq tizimini (Winsock) ishga tushirib bo’lmadi, shuning uchun ko’zgu yaratib bo’lmaydi.
 Site size limit
 Saytning maksimal hajmi
+Failed links
+Muvaffaqiyatsiz havolalar
+URL
+URL
+Reason
+Sabab
+Project Options
+Loyiha parametrlari
+Record every request and response header, including logins and cookies
+Barcha so’rov va javoblarning sarlavhalarini, jumladan loginlar va cookie fayllarini yozib olmoq
