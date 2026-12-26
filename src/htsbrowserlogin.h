@@ -50,6 +50,7 @@
 #define HTS_BL_RESULT_BUSY 16        /* this call is not allowed here: see the reentrancy table */
 #define HTS_BL_RESULT_NO_SESSION 17  /* the session id is unknown or has ended */
 #define HTS_BL_RESULT_TOO_SMALL 18   /* an output buffer is too small: nothing was written */
+#define HTS_BL_RESULT_UNSUPPORTED 19 /* this backend cannot do this call; nothing changed */
 #define HTS_BL_RESULT_DEFERRED 20    /* forget(): the folder is deleted at the backend's next load */
 
 /* profile_mode */
@@ -199,18 +200,22 @@ typedef struct hts_browser_login_api {
   /* open(), then a local message loop until on_finished has returned. Returns the result. */
   int32_t(HTS_BL_CALL *run)(const hts_browser_login_request *request);
   /* Asks a session to end, from any thread. It posts and never blocks, and the session ends
-     later through on_finished. MODE: HTS_BL_CLOSE_*. An ended id is a no-op. The host closes
-     every session and waits for its on_finished before it destroys request.parent. */
+     later through on_finished. MODE: HTS_BL_CLOSE_*. An unknown MODE ends the session with
+     no harvest, and on_finished reports BAD_REQUEST. An ended id is a no-op. The host
+     closes every session and waits for its on_finished before it destroys request.parent. */
   void(HTS_BL_CALL *close)(hts_browser_login_id id, int32_t mode);
-  /* Hands every cookie of PROFILE to ON_COOKIE with no window. A MEMORY profile has cookies
-     only until forget(). Returns OK (also for a profile with no cookies), BUSY, NO_RUNTIME,
+  /* Hands every cookie of PROFILE (NULL: the shared default, as in open()) to ON_COOKIE
+     with no window. A MEMORY profile has cookies only until forget(). Returns OK (also for
+     a profile with no cookies), UNSUPPORTED (this backend cannot read a closed KEEP folder,
+     for example Qt), BUSY, NO_RUNTIME,
      NO_BROWSER (also when the read takes longer than HTS_BL_HARVEST_MAX_MS) or BAD_REQUEST.
      No on_cookie runs after cookies() returns, whatever the result. */
   int32_t(HTS_BL_CALL *cookies)(const char *profile, int32_t profile_mode,
                                 hts_browser_login_cookie_fn on_cookie, void *ctx);
-  /* Ends every session on PROFILE as DISCARDED, except sessions already ending, which keep
-     their own result: a session counts as ending once its harvest has started, as defined
-     above; a close() still in the queue does not count. forget() never returns before
+  /* PROFILE NULL means the shared default, as in open(). Ends every session on PROFILE as
+     DISCARDED, except sessions already ending, which keep their own result: a session
+     counts as ending once its harvest has started, as defined above; a close() still in the
+     queue does not count. forget() never returns before
      every session on PROFILE has returned from on_finished, which the harvest bound limits.
      Then it drops the profile's login data and deletes its folder, waiting at most WAIT_MS
      for the browser to let go of the folder. Returns OK, BUSY, BAD_REQUEST, or DEFERRED
