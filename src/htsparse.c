@@ -3238,7 +3238,9 @@ static void detect_media(parse_state *const ps, parse_link *const lk,
 static HTS_ALWAYS_INLINE void detect_js_write(parse_state *const ps,
                                               httrackp *const opt,
                                               const htsblk *const r) {
-  const char *const end = r->adr + r->size;
+  // an event handler's string must close inside its value
+  const char *const end =
+      ps->script.inscript_tag ? ps->script.handler_value_end : r->adr + r->size;
 
   if (ps->script.inscriptgen) {
     // the cursor has reached the string's closing quote
