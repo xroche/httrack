@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+# A base with a scheme but no host is an invalid base, so links resolve against
+# the page as a browser does. A valid base of each shape still applies.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_basenohost.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+pages="n1 n2 n3 n4 n5 c1 c2 c3 c4"
+for d in $pages b c1 c2 c3; do
+    mkdir -p "$root/$d"
+    echo "$d" >"$root/$d/x.html"
+done
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" --log "$tmp/server.log"
+hostport=${BASEURL#http://}
+
+# page directory, base href, then the path the link must fetch
+cases="n1 http: /n1/x.html
+n2 http:/b/ /b/x.html
+n3 https: /n3/x.html
+n4 http:// /n4/x.html
+n5 HTTP: /n5/x.html
+c1 $BASEURL/c1/ /c1/x.html
+c2 //$hostport/c2/ /c2/x.html
+c3 /c3/ /c3/x.html
+c4 ?q=1 /c4/x.html"
+
+: >"$root/index.html"
+while read -r d base _; do
+    printf '<html><head><base href="%s"></head><body><a href="x.html">x</a></body></html>\n' \
+        "$base" >"$root/$d/index.html"
+    echo "<a href=\"$d/index.html\">$d</a>" >>"$root/index.html"
+done <<<"$cases"
+
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$tmp/out" \
+    -r3 --robots=0 --quiet -%F '' || true
+site=$tmp/out/127.0.0.1_$SRV_PORT
+while read -r d base want; do
+    grep -q "GET $want " "$tmp/server.log" ||
+        fail_dump "base \"$base\" on /$d/: $want not fetched" "$tmp/server.log"
+done <<<"$cases"
+if grep -n 'http://http\|http://https' "$site"/n*/index.html >&2; then
+    fail "a scheme became the host"
+fi

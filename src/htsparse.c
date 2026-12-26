@@ -2016,6 +2016,41 @@ typedef struct parse_link {
   int add_class;             /* add .class if missing */
 } parse_link;
 
+/* Check that a base names a host, as browsers do. A base with the page's
+   scheme and no "//" becomes the relative rest, and *DROPPED is set. Returns
+   HTS_FALSE for a base browsers ignore: an empty host, or another scheme. */
+static hts_boolean base_check_host(hts_buf link, const char *page_adr,
+                                   hts_boolean *dropped) {
+  static const char *const schemes[] = {"http", "https", "ftp", NULL};
+  char *const lien = link.p;
+  const char *rest = lien;
+  size_t i;
+
+  *dropped = HTS_FALSE;
+  for (i = 0; schemes[i] != NULL; i++) {
+    rest = lien;
+    if (hts_skip_prefix_ci(&rest, schemes[i]) && *rest == ':') {
+      rest++;
+      break;
+    }
+  }
+  if (schemes[i] == NULL)
+    rest = lien;
+  // strchr also finds the NUL, so "http://" has no host
+  if (strncmp(rest, "//", 2) == 0)
+    return strchr("/?#", rest[2]) == NULL;
+  if (rest == lien)
+    return HTS_TRUE;
+  if (link_has_authority(page_adr) ? !adr_scheme_is(page_adr, schemes[i])
+                                   : strcmp(schemes[i], "http") != 0)
+    return HTS_FALSE;
+  if (*rest == '\0')
+    return HTS_FALSE; // the page itself, as no base
+  memmove(lien, rest, strlen(rest) + 1);
+  *dropped = HTS_TRUE;
+  return HTS_TRUE;
+}
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
    which a link other than a base only does for its length. */
@@ -2029,6 +2064,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   char *const codebase = stre->codebase;
   char *const base = stre->base;
   char *const lien = link.p;
+  hts_boolean scheme_dropped = HTS_FALSE;
 
   hts_log_print(opt, LOG_DEBUG, "position link check %s",
                 url_nologin(opt, lien));
@@ -2043,10 +2079,18 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
       }
     }
 
+    if (p_type == HTS_LINK_BASE &&
+        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
+      *stre->error_ = 1;
+      hts_log_print(opt, LOG_DEBUG, "base without a host ignored: %s",
+                    url_nologin(opt, lien));
+      return HTS_FALSE;
+    }
+
     /* A base with no authority is relative per RFC 3986 5.2,
        except the hostname shape legacy markup writes. */
-    if (p_type == HTS_LINK_BASE && !link_has_authority(lien) &&
-        link_base_is_hostname(lien)) {
+    if (p_type == HTS_LINK_BASE && !scheme_dropped &&
+        !link_has_authority(lien) && link_base_is_hostname(lien)) {
       char BIGSTK tmp[HTS_URLMAXSIZE * 2];
 
       strcpybuff(tmp, "http://");
