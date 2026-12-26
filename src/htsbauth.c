@@ -796,16 +796,13 @@ char *cookie_find(char *s, const char *cook_name, const char *domain, const char
   return NULL;
 }
 
-// renvoie prochain champ
+/* The next record. Not str*: ASan's strict_string_checks reads the jar's
+   whole tail on each call, which makes a walk quadratic. */
 char *cookie_nextfield(char *a) {
-  char *b = a;
-
-  a = strchr(a, '\n');          // prochain champ
-  if (a == NULL)
-    a = b + strlen(b);          // fin
-  else
+  while (*a != '\0' && *a != '\n')
     a++;
-  a += strspn(a, "\n");
+  while (*a == '\n')
+    a++;
   return a;
 }
 
@@ -1764,12 +1761,18 @@ static const char cookie_no_field[] = "";
 
 /* See htsbundle.h. */
 hts_span cookie_field(const char *line, int n) {
-  const char *p = line + strspn(line, "\n");
+  const char *p = line;
   int i;
 
+  while (*p == '\n')
+    p++;
   /* A negative N reads field 0. */
   for (i = 0;; i++) {
-    const size_t len = strcspn(p, "\t\n");
+    size_t len = 0;
+
+    // not strcspn, for the reason cookie_nextfield gives
+    while (p[len] != '\0' && p[len] != '\t' && p[len] != '\n')
+      len++;
 
     // cookie_get has always read "a<TAB>" as one field, so no empty last field
     if (p[len] != '\t' && (i < n || len == 0))
