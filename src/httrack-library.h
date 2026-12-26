@@ -1476,7 +1476,7 @@ typedef struct hts_bundle_args {
   /** browser login cookies, used instead of paste, which must stay NULL. An
       engine without hts_has_feature("bundle-cookies") ignores them. */
   const hts_browser_login_cookie *const *cookies;
-  /** how many pointers cookies holds; 0 means none */
+  /** Count of pointers in cookies. 0 means none. */
   size_t ncookies;
 } hts_bundle_args;
 
@@ -1484,14 +1484,16 @@ typedef struct hts_bundle_args {
     into the bundle. One bad header line refuses the whole bundle: a control
     byte, a leading blank, an invalid name, a second Authorization, or a header
     the engine sets itself, such as Host, Cookie, User-Agent (pass agent
-    instead), Accept-Encoding, Content-Length or Range. Each usable cookie's
-    domain joins hosts, and result->dropped also counts the cookies left out
-    because they are malformed or do not fit. A NULL cookies array, a NULL
-    entry, a cookie shorter than HTS_BL_COOKIE_SIZE_1, or paste plus cookies
-    refuse the call. hts_has_feature("bundle-headers") tells whether the
-    engine has this call. HTS_FALSE when refused, with the reason in
-    result->error, or with result untouched when args is NULL or args->size or
-    result->size is too small. */
+    instead), Accept-Encoding, Content-Length or Range. Cookies replace paste,
+    and each usable one adds its domain to hosts. result->dropped also counts
+    the cookies that are malformed, expired or too large, or whose domain no
+    scope line can name. A NULL array or entry, a cookie below
+    HTS_BL_COOKIE_SIZE_1, both paste and cookies, or cookies of url's site
+    that overflow the jar refuse the call. A host-only and a domain cookie of
+    one name and path keep one record. hts_has_feature("bundle-headers") tells
+    whether the engine has this call. HTS_FALSE when refused, with the reason
+    in result->error, or with result untouched when args is NULL or args->size
+    or result->size is too small. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_bundle_write(const hts_bundle_args *args, hts_paste_result *result);
 

@@ -1139,18 +1139,15 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 /* The fields of hts_cookie a caller must give, up to expires. */
 #define HTS_COOKIE_MIN (offsetof(hts_cookie, expires) + sizeof(int64_t))
 
-/* Can a cookie with these fields enter the jar? A control byte outside
-   allowed refuses it. */
+/* Can these fields enter the jar? domain and path are not NULL. */
 static hts_boolean cookie_usable(const char *name, const char *value,
-                                 const char *domain, const char *path,
-                                 const char *allowed) {
-  return name != NULL && value != NULL && domain != NULL && path != NULL &&
-         name[0] != '\0' && path[0] == '/' && strchr(name, ';') == NULL &&
-         strchr(value, ';') == NULL &&
-         !hts_span_has_control(hts_span_of(name), allowed) &&
-         !hts_span_has_control(hts_span_of(value), allowed) &&
-         !hts_span_has_control(hts_span_of(domain), allowed) &&
-         !hts_span_has_control(hts_span_of(path), allowed) &&
+                                 const char *domain, const char *path) {
+  return name != NULL && value != NULL && name[0] != '\0' && path[0] == '/' &&
+         strchr(name, ';') == NULL && strchr(value, ';') == NULL &&
+         !hts_span_has_control(hts_span_of(name), "") &&
+         !hts_span_has_control(hts_span_of(value), "") &&
+         !hts_span_has_control(hts_span_of(domain), "") &&
+         !hts_span_has_control(hts_span_of(path), "") &&
          cookie_fields_ok(name, value, domain, path);
 }
 
@@ -1168,8 +1165,7 @@ HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
   memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
   if (c.path == NULL)
     c.path = "/";
-  // a TAB is kept, because the jar does not split on it
-  if (!cookie_usable(c.name, c.value, c.domain, c.path, "\t"))
+  if (c.domain == NULL || !cookie_usable(c.name, c.value, c.domain, c.path))
     return HTS_LIVE_BAD_VALUE;
   memset(&op, 0, sizeof(op));
   op.kind = LIVE_LOGIN_COOKIE;
@@ -2470,40 +2466,84 @@ static hts_boolean paste_cookie_host(const char *s) {
   return s[strspn(s, host)] == '\0';
 }
 
-/* Append cookie to text as a cookies.txt record, and its domain to the
-   comma-separated hosts. Is the cookie usable? */
-static hts_boolean paste_cookie_record(const hts_browser_login_cookie *cookie,
-                                       String *text, String *hosts) {
-  hts_browser_login_cookie c;
+/* Copy into site the registrable domain of host, or host itself when it has
+   none. Is host a cookie host? */
+static hts_boolean paste_cookie_site(const char *host,
+                                     char site[COOKIE_MAX_DOMAIN]) {
+  const char *reg;
+
+  if (!cookie_host(host, site, COOKIE_MAX_DOMAIN))
+    return HTS_FALSE;
+  reg = hts_host_is_address(hts_span_of(site))
+            ? NULL
+            : hts_psl_registrable_domain(site);
+  if (reg != NULL)
+    memmove(site, reg, strlen(reg) + 1);
+  return HTS_TRUE;
+}
+
+/* How the cookie text treats a cookie. */
+typedef enum paste_cookie_kind {
+  PASTE_COOKIE_DROP, /* the bundle could not keep it */
+  PASTE_COOKIE_OWN,  /* of the start URL's site */
+  PASTE_COOKIE_OTHER /* of another site */
+} paste_cookie_kind;
+
+/* Sort cookie, read into c with its bare domain in *domain, against own, the
+   site of the start URL (may be NULL). Can the bundle keep other sites? */
+static paste_cookie_kind
+paste_cookie_sort(const hts_browser_login_cookie *cookie, const char *own,
+                  hts_boolean others, hts_browser_login_cookie *c,
+                  const char **domain) {
+  char site[COOKIE_MAX_DOMAIN];
+  char entry[SCOPE_ENTRY_SIZE];
+
+  memset(c, 0, sizeof(*c));
+  memcpy(c, cookie, hts_min_size(cookie->size, sizeof(*c)));
+  if (c->path == NULL)
+    c->path = "/";
+  if (c->domain == NULL)
+    return PASTE_COOKIE_DROP;
+  *domain = c->domain[0] == '.' ? c->domain + 1 : c->domain;
+  // the host check keeps a TAB, CR, LF or ',' out of the domain
+  if (!paste_cookie_host(*domain) ||
+      hts_span_last(hts_span_of(*domain)) == '.' || c->expires < -1 ||
+      !cookie_usable(c->name, c->value, *domain, c->path))
+    return PASTE_COOKIE_DROP;
+  // the loader skips an expired cookie
+  if (c->expires > 0 && c->expires <= (int64_t) time(NULL))
+    return PASTE_COOKIE_DROP;
+  if (own != NULL && paste_cookie_site(*domain, site) && strcmp(site, own) == 0)
+    return PASTE_COOKIE_OWN;
+  // no scope line would let the loader keep it
+  if (!others || !paste_host_entry(hts_span_of(*domain), entry))
+    return PASTE_COOKIE_DROP;
+  return PASTE_COOKIE_OTHER;
+}
+
+/* Append c to text as a cookies.txt record, and domain to the comma-separated
+   hosts. Does it fit? */
+static hts_boolean paste_cookie_record(const hts_browser_login_cookie *c,
+                                       const char *domain, String *text,
+                                       String *hosts) {
   String rec = STRING_EMPTY;
   char expires[32];
-  const char *domain, *path;
   hts_boolean ok;
 
-  memset(&c, 0, sizeof(c));
-  memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
-  path = c.path != NULL ? c.path : "/";
-  if (c.domain == NULL)
-    return HTS_FALSE;
-  domain = c.domain[0] == '.' ? c.domain + 1 : c.domain;
-  // the host check keeps a TAB, CR, LF or ',' out of the domain
-  if (!paste_cookie_host(domain) || c.expires < -1 ||
-      !cookie_usable(c.name, c.value, domain, path, ""))
-    return HTS_FALSE;
-  if (c.http_only)
+  if (c->http_only)
     StringCat(rec, COOKIE_HTTPONLY_PREFIX);
   StringCat(rec, domain);
-  StringCat(rec, c.host_only ? "\tFALSE\t" : "\tTRUE\t");
-  StringCat(rec, path);
-  StringCat(rec, c.secure ? "\tTRUE\t" : "\tFALSE\t");
+  StringCat(rec, c->host_only ? "\tFALSE\t" : "\tTRUE\t");
+  StringCat(rec, c->path);
+  StringCat(rec, c->secure ? "\tTRUE\t" : "\tFALSE\t");
   // -1 is a session cookie, which cookies.txt writes as 0
   snprintf(expires, sizeof(expires), LLintP,
-           (LLint) (c.expires == -1 ? 0 : c.expires));
+           (LLint) (c->expires == -1 ? 0 : c->expires));
   StringCat(rec, expires);
   StringCat(rec, "\t");
-  StringCat(rec, c.name);
+  StringCat(rec, c->name);
   StringCat(rec, "\t");
-  StringCat(rec, c.value);
+  StringCat(rec, c->value);
   StringCat(rec, LF);
   // text stays below PASTE_MAX, the paste limit
   ok = StringLength(rec) < PASTE_MAX - StringLength(*text);
@@ -2517,14 +2557,25 @@ static hts_boolean paste_cookie_record(const hts_browser_login_cookie *cookie,
   return ok;
 }
 
-/* Write the usable cookies of the n as cookies.txt to text, and given_hosts
-   (may be NULL) then each of their domains to hosts. *skipped counts the
-   unusable ones. NULL, or why the call is refused. */
+/* Write the usable cookies among the n as cookies.txt to text, those of url's
+   site first, and given_hosts (may be NULL) then each of their domains to
+   hosts. *skipped counts the others. Returns NULL, or the reason the call is
+   refused. */
 static const char *
 paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
-                  const char *given_hosts, String *text, String *hosts,
-                  int *skipped) {
+                  const char *url, const char *given_hosts, String *text,
+                  String *hosts, int *skipped) {
+  char host[COOKIE_MAX_DOMAIN];
+  char own[COOKIE_MAX_DOMAIN];
+  char entry[SCOPE_ENTRY_SIZE];
+  const hts_boolean has_own =
+      url != NULL && cookie_url_host(hts_typed_url_start(url), HTS_BUF(host)) &&
+      paste_cookie_site(host, own);
+  // the loader keeps other sites only beside a scope line for the start URL
+  const hts_boolean others =
+      has_own && paste_host_entry(hts_span_of(host), entry);
   size_t i;
+  int pass;
 
   if (cookies == NULL)
     return "no cookies";
@@ -2536,9 +2587,22 @@ paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
   }
   if (given_hosts != NULL)
     StringCat(*hosts, given_hosts);
-  for (i = 0; i < n; i++) {
-    if (!paste_cookie_record(cookies[i], text, hosts))
-      (*skipped)++;
+  // the start URL's cookies first, so the paste limit never crowds them out
+  for (pass = 0; pass < 2; pass++) {
+    for (i = 0; i < n; i++) {
+      hts_browser_login_cookie c;
+      const char *domain = NULL;
+      const paste_cookie_kind kind = paste_cookie_sort(
+          cookies[i], has_own ? own : NULL, others, &c, &domain);
+
+      if (kind == PASTE_COOKIE_DROP) {
+        if (pass == 0)
+          (*skipped)++;
+      } else if ((kind == PASTE_COOKIE_OWN) == (pass == 0) &&
+                 !paste_cookie_record(&c, domain, text, hosts)) {
+        (*skipped)++;
+      }
+    }
   }
   return NULL;
 }
@@ -2606,8 +2670,10 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       paste_fail(result, "pass a paste or cookies, not both");
       goto fail;
     }
-    why = paste_cookie_text(args->cookies, ncookies, hosts, &cookie_text,
+    why = paste_cookie_text(args->cookies, ncookies, url, hosts, &cookie_text,
                             &cookie_hosts, &skipped);
+    if (why == NULL && StringLength(cookie_text) == 0 && !keep_empty)
+      why = "no cookie can go into a bundle";
     if (why != NULL) {
       paste_fail(result, "%s", why);
       goto fail;

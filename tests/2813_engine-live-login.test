@@ -25,6 +25,8 @@ replaced: example.test TRUE /app FALSE 0 SID=v2 -
 null name: BAD_VALUE
 tab: BAD_VALUE
 no domain: BAD_VALUE
+null domain: BAD_VALUE
+control domain: BAD_VALUE
 bad path: BAD_VALUE
 empty name: BAD_VALUE
 semicolon: BAD_VALUE
