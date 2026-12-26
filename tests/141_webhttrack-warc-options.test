@@ -39,7 +39,7 @@ sid = m.group(1).decode()
 page = urllib.request.urlopen(url + "/server/option9.html?sid=" + sid,
                               timeout=20).read().decode("latin-1")
 for want in ('name="warcmaxsize"', 'name="warccdx"', 'name="wacz"',
-             "CDXJ index of the WARC archive", "Package the crawl as a WACZ file",
+             "Also write a CDXJ index", "Package the archive as WACZ",
              "WARC segment size limit"):
     if want not in page:
         sys.exit("option9.html does not render %r" % want)

@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Vill du också ta bort den här inloggningen från adresslistfilen?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Den här adresslistfilen hänvisar fortfarande till den borttagna inloggningen, så nästa kopiering stoppas tills du tar bort suffixet "#httrack-bundle=" från den:\n\n%1
+Spider:
+Webbrobot:
