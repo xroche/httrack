@@ -837,7 +837,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://a/#httrack-bundle=b",
                                       "http://u@a/#httrack-bundle=a",
                                       "http://a@b/#httrack-bundle=a",
-                                      "http://a/#HTTRACK-BUNDLE=a",
                                       "http://a/#httrack-bundle=a/",
                                       "http://a:p@b/#httrack-bundle=a",
                                       "http://con/#httrack-bundle=con",
@@ -902,6 +901,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "a.example/#httrack-bundle=a.example",
       "a.example/x@y",
       "http://a/#httrack-bundle=a",
+      "http://a/#HTTRACK-BUNDLE=a",
+      "http://a/#HTTrack-Bundle=a",
       "//a.example:8080/x",
       "http:a.example/x",
       /* as hts_bundle_write() names them */
