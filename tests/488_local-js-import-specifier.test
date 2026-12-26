@@ -68,7 +68,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --not-found js/c9.js \
     --log-not-found 'jquery' \
     --log-not-found 'popper' \
-    --file-matches 'assets/app.js' 'from "mod\.js"' \
+    --file-matches 'assets/app.js' 'from "\./mod\.js"' \
     --file-matches 'assets/app.js' 'from "\.\./top\.js"' \
     --file-matches 'assets/app.js' 'from "jquery"' \
     --file-matches 'assets/app.js' 'from "popper\.js"' \

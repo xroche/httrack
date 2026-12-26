@@ -1,0 +1,67 @@
+#!/bin/bash
+#
+# A rewritten module specifier must start with "/", "./" or "../", because
+# the browser reads a bare name as a module id and refuses it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+work=$(mktemp -d)
+trap 'set +e; rm -rf "$work"' EXIT
+
+root="$work/root"
+mkdir -p "$root/assets/sub"
+
+cat >"$root/index.html" <<'HTML'
+<!DOCTYPE html><html><head><title>t</title>
+<style>@import "plain.css";</style>
+</head><body>
+<script type="module" src="/assets/app.js"></script>
+<script type="module">import "/inl.js";</script>
+<script src="/assets/classic.js"></script>
+</body></html>
+HTML
+
+# Absolute sources, so a kept "./" cannot be the input copied through.
+cat >"$root/assets/app.js" <<'JS'
+import a from "/assets/same.js";
+import b from "/assets/sub/deep.js";
+import c from "/top.js";
+import "/assets/side.js";
+export { d } from "/assets/reexp.js";
+const e = import("/assets/lazy.js");
+const f = import("/assets/sub/lazy2.js");
+const g = import("/toplazy.js");
+import $ from "jquery";
+export { a, b, c, e, f, g, $ };
+JS
+# A classic script string is no specifier, so it stays bare.
+printf 'var u = "/assets/page.html";\n' >"$root/assets/classic.js"
+for f in assets/same.js assets/sub/deep.js top.js assets/side.js \
+    assets/reexp.js assets/lazy.js assets/sub/lazy2.js toplazy.js inl.js; do
+    printf 'export default 1;\n' >"$root/$f"
+done
+printf 'p{}\n' >"$root/plain.css"
+printf '<p>x</p>\n' >"$root/assets/page.html"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --errors 0 \
+    --found assets/sub/lazy2.js \
+    --found toplazy.js \
+    --file-matches 'assets/app.js' '^import a from "\./same\.js";$' \
+    --file-matches 'assets/app.js' '^import b from "\./sub/deep\.js";$' \
+    --file-matches 'assets/app.js' '^import c from "\.\./top\.js";$' \
+    --file-matches 'assets/app.js' '^import "\./side\.js";$' \
+    --file-matches 'assets/app.js' '^export \{ d \} from "\./reexp\.js";$' \
+    --file-matches 'assets/app.js' '^const e = import\("\./lazy\.js"\);$' \
+    --file-matches 'assets/app.js' '^const f = import\("\./sub/lazy2\.js"\);$' \
+    --file-matches 'assets/app.js' '^const g = import\("\.\./toplazy\.js"\);$' \
+    --file-matches 'assets/app.js' '^import \$ from "jquery";$' \
+    --file-matches 'index.html' '<script type="module">import "\./inl\.js";' \
+    --file-matches 'index.html' '@import "plain\.css";' \
+    --file-matches 'assets/classic.js' '^var u = "[^./][^"]*page\.html";$' \
+    httrack BASEURL/index.html -q -%v0 -r4
