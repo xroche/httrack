@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Bu kirish ma’lumotlari manzillar ro’yxati faylidan ham olib tashlansinmi?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Bu manzillar ro’yxati faylida olib tashlangan kirish ma’lumotlari hali ham bor, shuning uchun siz "#httrack-bundle=" qo’shimchasini olib tashlamaguningizcha keyingi ko’zgu yaratish to’xtaydi:\n\n%1
+Spider:
+Качалка:

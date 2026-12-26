@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 Bu oturum açma bilgisi adres listesi dosyasından da kaldırılsın mı?\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 Bu adres listesi dosyası kaldırılan oturum açma bilgisini hâlâ içeriyor, bu yüzden "#httrack-bundle=" sonekini kaldırana kadar sonraki yansılama durur:\n\n%1
+Spider:
+Ağ Örümceği:
