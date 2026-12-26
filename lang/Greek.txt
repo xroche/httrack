@@ -1159,7 +1159,7 @@ Ready
 waiting
 αναμονή
 Paused (select [File]/[Pause transfer] to continue)
-Σε παύση (επιλέξτε [Αρχείο]/[Παύση μεταφοράς] για συνέχεια)
+Σε παύση (επιλέξτε [Αντίγραφο]/[Παύση μεταφοράς] για συνέχεια)
 Site mirroring in progress [%s, %s]
 Αντιγραφή τοποθεσίας σε εξέλιξη [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Δεν ήταν δυνατή η εκκίνηση της δικτύωσης των Windows (Winsock), οπότε η αντιγραφή δεν μπορεί να εκτελεστεί.
 Site size limit
 Μέγιστο μέγεθος δικτυακού τόπου
+Failed links
+Αποτυχημένα links
+URL
+URL
+Reason
+Αιτία
+Project Options
+Επιλογές εργασίας

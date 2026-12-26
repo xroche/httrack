@@ -1159,7 +1159,7 @@ Klar
 waiting
 väntar
 Paused (select [File]/[Pause transfer] to continue)
-Pausad (välj [Fil]/[Pause överföring] för att fortsätta)
+Pausad (välj [Kopiera webbsidor]/[Pause överföring] för att fortsätta)
 Site mirroring in progress [%s, %s]
 Webb kopieras nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows-nätverket (Winsock) kunde inte startas, så kopieringen kan inte köras.
 Site size limit
 Max webbplats storlek
+Failed links
+Misslyckade länkar
+URL
+URL
+Reason
+Orsak
+Project Options
+Projektinställningar

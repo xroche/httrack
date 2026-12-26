@@ -1159,7 +1159,7 @@ Gotowe
 waiting
 czekam
 Paused (select [File]/[Pause transfer] to continue)
-Pauza (wybierz [Plik]/[Pauzuj transfer], aby kontynuować)
+Pauza (wybierz [Lustro]/[Pauzuj transfer], aby kontynuować)
 Site mirroring in progress [%s, %s]
 Tworzenie lustra w toku (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Nie można było uruchomić sieci Windows (Winsock), więc tworzenie lustra nie może działać.
 Site size limit
 Maksymalna wielkość serwisu
+Failed links
+Nieudane łącza
+URL
+URL
+Reason
+Przyczyna
+Project Options
+Opcje projektu

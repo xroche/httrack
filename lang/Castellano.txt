@@ -1159,7 +1159,7 @@ Listo
 waiting
 en espera
 Paused (select [File]/[Pause transfer] to continue)
-En pausa (escoja [Ficheros]/[Poner en pausa] para continuar)
+En pausa (escoja [Copia del sitio]/[Poner en pausa] para continuar)
 Site mirroring in progress [%s, %s]
 Volcado en ejecución [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 No se ha podido iniciar la red de Windows (Winsock), así que el volcado no puede ejecutarse.
 Site size limit
 Tamaño máximo del sitio
+Failed links
+Enlaces fallidos
+URL
+URL
+Reason
+Motivo
+Project Options
+Opciones del proyecto

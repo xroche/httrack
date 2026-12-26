@@ -1159,7 +1159,7 @@ Pronto
 waiting
 aguardando
 Paused (select [File]/[Pause transfer] to continue)
-Pausado (selecione [Arquivo]/[Suspender transferência] para continuar)
+Pausado (selecione [Cópia do site]/[Suspender transferência] para continuar)
 Site mirroring in progress [%s, %s]
 Processo de recebimento [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Não foi possível iniciar a rede do Windows (Winsock), então a cópia não pode ser executada.
 Site size limit
 Tamanho máximo do site
+Failed links
+Links com falha
+URL
+URL
+Reason
+Motivo
+Project Options
+Opções do projeto

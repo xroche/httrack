@@ -1159,7 +1159,7 @@ Gotovo
 waiting
 čeka se
 Paused (select [File]/[Pause transfer] to continue)
-Stanka (za nastavak odaberite [Datoteka]/[Napraviti stanku prijenosa])
+Stanka (za nastavak odaberite [Zrcalo]/[Napraviti stanku prijenosa])
 Site mirroring in progress [%s, %s]
 Zrcaljenje sadržaja je u tijeku [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Mrežu sustava Windows (Winsock) nije bilo moguće pokrenuti, pa zrcaljenje ne može raditi.
 Site size limit
 Najveća veličina sadržaja
+Failed links
+Neuspjele poveznice
+URL
+URL
+Reason
+Razlog
+Project Options
+Mogućnosti projekta

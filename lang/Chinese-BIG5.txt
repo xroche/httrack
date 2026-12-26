@@ -1159,7 +1159,7 @@ Ready
 waiting
 等待中
 Paused (select [File]/[Pause transfer] to continue)
-已暫停 (選擇[檔案]/[暫停傳輸]以繼續)
+已暫停 (選擇[鏡像]/[暫停傳輸]以繼續)
 Site mirroring in progress [%s, %s]
 站點鏡像進行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 無法啟動 Windows 網路功能 (Winsock), 因此鏡像無法執行.
 Site size limit
 鏡像站點最大尺寸
+Failed links
+失敗的鏈結
+URL
+URL
+Reason
+原因
+Project Options
+專案選項

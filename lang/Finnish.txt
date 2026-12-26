@@ -1159,7 +1159,7 @@ Valmis
 waiting
 odottaa
 Paused (select [File]/[Pause transfer] to continue)
-Pysäytetty (valitse [Tiedosto]/[Pysäytä siirto] jatkaaksesi)
+Pysäytetty (valitse [Peili]/[Pysäytä siirto] jatkaaksesi)
 Site mirroring in progress [%s, %s]
 Sivun peilaus käynnissä [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windowsin verkkoa (Winsock) ei voitu käynnistää, joten peilausta ei voi suorittaa.
 Site size limit
 Sivuston enimmäiskoko
+Failed links
+Epäonnistuneet linkit
+URL
+URL
+Reason
+Syy
+Project Options
+Projektin valinnat

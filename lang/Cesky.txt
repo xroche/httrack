@@ -1159,7 +1159,7 @@ Hotovo
 waiting
 čekání
 Paused (select [File]/[Pause transfer] to continue)
-Přerušeno (pro pokračování zvol [Soubor]/[Přerušit přenos])
+Přerušeno (pro pokračování zvol [Stahování]/[Přerušit přenos])
 Site mirroring in progress [%s, %s]
 Probíhá stahování stránek [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Síťové rozhraní Windows (Winsock) se nepodařilo spustit, takže stahování nemůže běžet.
 Site size limit
 Maximální velikost stránky
+Failed links
+Neúspěšné odkazy
+URL
+URL
+Reason
+Důvod
+Project Options
+Nastavení projektu
