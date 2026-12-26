@@ -165,7 +165,8 @@ typedef struct hts_browser_login_request {
   int32_t profile_mode; /* HTS_BL_PROFILE_* */
   void *parent;         /* native parent window, or NULL */
   const char *url;      /* first page, or NULL for a blank one */
-  const char *profile;  /* KEEP and FRESH: a folder. MEMORY: a name. NULL: the backend's own */
+  const char *profile;  /* KEEP and FRESH: a folder. MEMORY: a name. NULL: the backend's own,
+                           ONE shared default per backend, so two NULL sessions share cookies */
   int32_t width;        /* initial window size in pixels, 0 for the default */
   int32_t height;
   const char *const *texts; /* HTS_BL_TEXT_* table, translated by the host, or NULL */
