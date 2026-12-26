@@ -3664,7 +3664,11 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
 
     if (hts_js_scan_link(opt, ps->html, r->adr, ps->script.inscript_tag,
                          attr_quote(&ps->tag.attr), ps->script.incss,
-                         &jslink)) {
+                         &jslink) &&
+        // a string the handler's closing quote opens lies past its value
+        !(ps->script.inscript_tag &&
+          jslink.offset + jslink.length >
+              ps->script.handler_value_end - ps->html)) {
       if ((opt->debug > 1) && (opt->log != NULL)) {
         char str[64];
 

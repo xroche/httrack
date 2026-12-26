@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# A script string opened by an event handler's closing quote lies past the
+# value, and taking it as a link moved the parser back and aborted it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root"
+printf '<a href="b.html">b</a>\n' >"$root/index.html"
+cat >"$root/b.html" <<'HTML'
+<a onclick="a.href="/e1+\'",1)">x</a>
+<a onclick="a.href='inside.html'">y</a>
+HTML
+echo '<html>t</html>' >"$root/inside.html"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --found inside.html --not-found e1 \
+    --file-matches b.html '^<a onclick="a\.href="/e1\+' \
+    httrack BASEURL/index.html -q -%v0 -r3 '+*'
