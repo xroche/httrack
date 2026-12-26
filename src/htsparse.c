@@ -3861,7 +3861,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
         hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX)),
         v.len - i <= HTML_REF_MAX, charset, HTS_BUF(out));
     // a stateful charset's escapes would read as markup: keep the reference
-    if (n != 0 && out[0] != '\0' && strchr(out, '\x1b') == NULL) {
+    if (n != 0 && strchr(out, '\x1b') == NULL) {
       const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
                               .dec_len = strlen(out),
                               .enc = i,

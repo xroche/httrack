@@ -135,6 +135,11 @@ expect base-page '<iframe srcdoc="<base href=&quot;&quot;>"></iframe><base href=
 # a srcdoc's meta: its refresh is a link, its robots meta is not the page's
 kept refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
 kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+# a reference decodes to the page's charset, as the bytes around it
+printf '%b' '<iframe srcdoc="<img src=&quot;latin\0351&eacute;-f.html&quot;>"></iframe>' >"$tmp/latin.l1"
+printf 'target\n' >"$tmp/latinéé-f.html"
+links="$links<a href=\"latin.l1\">latin</a>\n"
+checks+=(--found "latinéé-f.html")
 # a srcdoc is a document of its own, outside the template around it
 page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
 printf 'target\n' >"$tmp/c5/template-f.html"
@@ -148,12 +153,15 @@ kept footer '<iframe srcdoc="<head><body><meta charset=utf-8><img src=@F>"></ifr
 kept empty '<iframe srcdoc=""></iframe><a href=@F>t</a>'
 # a reference with no ';' ends at the value's end
 kept bare-end '<iframe srcdoc="<img src=@F&gt"></iframe>'
+kept script-open '<iframe srcdoc="<script>/*"></iframe><img src=@F>'
 kept cut-in '<iframe srcdoc="<p title=&quot;y"></iframe><a href=@F>t</a>'
 kept cut-out '<a href=@F>t</a><iframe srcdoc="<img src=&quot;@N&quot;>"'
 # -%P reads the values of the decoded document
 kept dirty-value '<iframe srcdoc="<p data-x=&quot;@F&quot;>t</p>"></iframe>'
 
-printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+# the mirror's index takes no title from a srcdoc
+printf '<html><iframe srcdoc="<title>srcdoc-title</title>"></iframe><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+files+=(--file-not-matches ../index.html srcdoc-title)
 
 # the default crawl is the -%P one
 for mode in -%P0 -%P -r3; do
