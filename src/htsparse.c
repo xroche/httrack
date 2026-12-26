@@ -3256,8 +3256,9 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                   // accept it, as an ordinary link
                   if (url_ok) {
                     lk->valid_p = 1;
+                    // a quote inside a string never opens an import() operand
                     lk->module_base =
-                        ps->script.inscript &&
+                        ps->script.inscript && pos_prev == INSCRIPT_START &&
                         hts_js_quote_is_import_arg(ps->html, r->adr);
                   }
                 }
