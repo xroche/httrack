@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Как правило, эти настройки изменять не следует
 Activate Debugging Mode (winhttrack.log)
-Включить режим отладки (winhttrack.log)
+Записывать HTTP заголовки (hts-ioinfo.txt)
 Rewrite links: internal / external
 Переименовать линки: внутренние/внешние
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Операция
 Activate Debugging Mode (httraqt.log)
-Включить режим отладки (httraqt.log)
+Записывать HTTP заголовки (hts-ioinfo.txt)
 Max size of any HTML file
 Максимальный размер html-файла:
 Size
@@ -1400,3 +1400,5 @@ Reason
 Причина
 Project Options
 Настройки проекта
+Record every request and response header, including logins and cookies
+Записывать каждый заголовок запроса и ответа, включая данные входа и cookies

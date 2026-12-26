@@ -503,7 +503,7 @@ Globální mód pro cestování
 These options should be modified only exceptionally
 Tyto parametry by měli být změněny pouze vyjímečně
 Activate Debugging Mode (winhttrack.log)
-Aktivuj mód ladění (winhttrack.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Přepiš odkazy: interní/externí
 Flow control
@@ -1145,7 +1145,7 @@ Totožnost operačního systému
 Operation
 Operace
 Activate Debugging Mode (httraqt.log)
-Aktivuj mód ladění (httraqt.log)
+Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Maximální velikost HTML souboru
 Size
@@ -1400,3 +1400,5 @@ Reason
 Důvod
 Project Options
 Nastavení projektu
+Record every request and response header, including logins and cookies
+Zaznamenat hlavičky všech požadavků a odpovědí včetně přihlášení a cookies

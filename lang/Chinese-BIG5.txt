@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 以下選項只在特殊情況下修改
 Activate Debugging Mode (winhttrack.log)
-啟動調試模式 (新增winhttrack.log)
+記錄 HTTP 標頭 (hts-ioinfo.txt)
 Rewrite links: internal / external
 改寫鏈結 : 內部/外部
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 操作
 Activate Debugging Mode (httraqt.log)
-啟動調試模式 (新增httraqt.log)
+記錄 HTTP 標頭 (hts-ioinfo.txt)
 Max size of any HTML file
 單個HTML檔案的最大size
 Size
@@ -1400,3 +1400,5 @@ Reason
 原因
 Project Options
 專案選項
+Record every request and response header, including logins and cookies
+記錄每個要求和回應的標頭，包括登入資訊和cookies

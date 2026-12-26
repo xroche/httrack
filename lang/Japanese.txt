@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 これらのオプションは普通変更されるべきではありません。
 Activate Debugging Mode (winhttrack.log)
-デバッグモードを使う (winhttrack.log)
+HTTP ヘッダを記録する (hts-ioinfo.txt)
 Rewrite links: internal / external
 リンクを再書き込みする 内部 / 外部
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 状態
 Activate Debugging Mode (httraqt.log)
-デバッグモードを使う (httraqt.log)
+HTTP ヘッダを記録する (hts-ioinfo.txt)
 Max size of any HTML file
 HTMLファイルの最大バイト数
 Size
@@ -1400,3 +1400,5 @@ Reason
 理由
 Project Options
 プロジェクトのオプション
+Record every request and response header, including logins and cookies
+すべてのリクエストとレスポンスのヘッダを記録する (ログイン情報とクッキーを含む)

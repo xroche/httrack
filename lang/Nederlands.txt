@@ -503,7 +503,7 @@ Globale doorloopmodus
 These options should be modified only exceptionally
 Normaalgezien moeten deze instellingen niet aangepast worden
 Activate Debugging Mode (winhttrack.log)
-Aktiveer de debug modus (winhttrack.log)
+Log HTTP-headers (hts-ioinfo.txt)
 Rewrite links: internal / external
 Herschrijf links: intern / extern
 Flow control
@@ -1145,7 +1145,7 @@ Identiteit van het besturingssysteem
 Operation
 Bewerking
 Activate Debugging Mode (httraqt.log)
-Aktiveer de debug modus (httraqt.log)
+Log HTTP-headers (hts-ioinfo.txt)
 Max size of any HTML file
 Maximale grootte van een HTML-bestand
 Size
@@ -1400,3 +1400,5 @@ Reason
 Reden
 Project Options
 Projectinstellingen
+Record every request and response header, including logins and cookies
+Leg elke verzoek- en responsheader vast, inclusief inloggegevens en cookies

@@ -4172,3 +4172,84 @@ Uzbek	Site size limit	claude-opus-5-5
 Uzbek	Failed links	claude-fable-5-2+claude-opus-5-5
 Uzbek	Reason	claude-fable-5-2+claude-opus-5-5
 Uzbek	Project Options	claude-fable-5-2+claude-opus-5-5
+Belarussian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Castellano	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Castellano	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Castellano	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Cesky	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Cesky	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Cesky	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Croatian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Croatian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Dansk	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Dansk	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Deutsch	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Eesti	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Eesti	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Eesti	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Finnish	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Finnish	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Finnish	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Francais	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Francais	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Francais	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Greek	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Greek	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Greek	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Italiano	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Italiano	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Italiano	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Japanese	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Japanese	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Japanese	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Macedonian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Magyar	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Magyar	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Magyar	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Nederlands	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Norsk	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Norsk	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Norsk	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Polski	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Polski	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Portugues	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Portugues	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Portugues	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Romanian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Romanian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Russian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Russian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Russian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Slovak	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Slovak	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Slovenian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Svenska	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Svenska	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Svenska	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Turkish	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Turkish	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Turkish	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
+Uzbek	Activate Debugging Mode (winhttrack.log)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Record every request and response header, including logins and cookies	claude-fable-5-2+claude-opus-5-5
