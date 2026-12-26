@@ -34,6 +34,7 @@ done
 
 # run_suite NAME MUTANT LEG LANE: one suite run in a fresh scratch tree, from
 # inside it, so a backend writing to its current folder is scanned too.
+# A mutant that never ends its sessions waits 15 s for each, about 130 s.
 run_suite() {
     local name=$1 mutant=$2 leg=$3 lane=$4 s=$tmp/s-$1 rc=0
     local home=$tmp/s-$1/home cwd=$tmp/s-$1 args=()
@@ -49,7 +50,7 @@ run_suite() {
         ;;
     cwd-outside) cwd=$tmp ;;
     esac
-    (cd "$cwd" && run_with_timeout 120 env HOME="$home" \
+    (cd "$cwd" && run_with_timeout 300 env HOME="$home" \
         XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
         XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
         XDG_RUNTIME_DIR="$s/run" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \

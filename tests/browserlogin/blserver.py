@@ -201,7 +201,13 @@ def logout_cookies(https, domain):
 
 def parse_scenario(text):
     """Return the scenario dict of a comma-separated list, or None if unknown."""
-    out = {"slow": False, "fail": False, "nocookie": False, "shortlived": False, "wall_after": None}
+    out = {
+        "slow": False,
+        "fail": False,
+        "nocookie": False,
+        "shortlived": False,
+        "wall_after": None,
+    }
     for word in filter(None, text.split(",")):
         name, sep, arg = word.partition("=")
         if name in ("slow", "fail", "nocookie", "shortlived") and not sep:
