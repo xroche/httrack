@@ -2715,6 +2715,69 @@ static int st_challengepause(httrackp *opt, int argc, char **argv) {
   return st_verdict("challengepause", err);
 }
 
+/* The bundle_url st_challengebundle's hook saw, or "-" for NULL. */
+static hts_challenge_action __cdecl st_challenge_bundle_fn(
+    t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge) {
+  char *const seen = (char *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  (void) strclipbuff(seen, HTS_URLMAXSIZE * 2,
+                     challenge->bundle_url != NULL ? challenge->bundle_url
+                                                   : "-");
+  return HTS_CHALLENGE_CONTINUE;
+}
+
+/* -#test=challengebundle <dir>: the hook gets a bundle's start URL, and NULL
+   for a host no bundle holds or a bundle whose start URL is empty. <dir>
+   holds site.hts and bare.hts, the latter scoped to b.example. */
+static int st_challengebundle(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *host, *want;
+  } cases[] = {{"a.example", "http://a.example/"},
+               {"b.example", "-"},
+               {"c.example", "-"}};
+
+  struct_back *sback;
+  char site[] = "http://a.example/#httrack-bundle=site";
+  char bare[] = "#httrack-bundle=bare";
+  char why[1024];
+  char seen[HTS_URLMAXSIZE * 2];
+  size_t i;
+  int err = 0;
+
+  assertf(argc == 1);
+  sback = back_new(opt, 1);
+  if (sback == NULL) {
+    printf("challengebundle: SKIP (no slot table)\n");
+    return 77;
+  }
+  opt->log = NULL;
+  StringCopy(opt->bundle_dir, argv[0]);
+  assertf(hts_bundle_take(opt, site) == NULL);
+  assertf(hts_bundle_take(opt, bare) == NULL);
+  assertf(hts_bundle_load_all(opt, NULL, HTS_BUF(why)));
+  CHAIN_FUNCTION(opt, challenge, st_challenge_bundle_fn, seen);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    lien_back *const back = &sback->lnk[0];
+
+    back->r.soc = INVALID_SOCKET;
+    back->r.statuscode = 403;
+    back->status = STATUS_CONNECTING;
+    strcpybuff(back->url_adr, cases[i].host);
+    strcpybuff(back->url_fil, "/a.html");
+    strcpybuff(seen, "(not called)");
+    (void) back_wait_challenge(opt, sback, 0, HTS_TRUE);
+    if (strcmp(seen, cases[i].want) != 0) {
+      fprintf(stderr, "challengebundle: %s gave %s\n", cases[i].host, seen);
+      err = 1;
+    }
+  }
+  back_free(&sback);
+  hts_bundle_free(opt);
+  StringCopy(opt->bundle_dir, "");
+  return st_verdict("challengebundle", err);
+}
+
 /* Reloads the loop callback saw done. st_pausedreload reads it. */
 static int __cdecl st_pausedreload_loop(t_hts_callbackarg *carg, httrackp *opt,
                                         lien_back *back, int back_max,
@@ -4899,6 +4962,9 @@ const struct selftest_entry selftests_back[] = {
     {"challengepause", "",
      "a pause or resume made during the challenge hook wins over its answer",
      st_challengepause},
+    {"challengebundle", "<dir>",
+     "the challenge hook gets a bundle's start URL, or NULL when it has none",
+     st_challengebundle},
     {"pausedreload", "", "a loop tick applies a reload queued while paused",
      st_pausedreload},
     {"reloadidentity", "<old> <new> <bare>",
