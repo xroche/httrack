@@ -838,7 +838,7 @@ static hts_boolean wp_scheme_slashes(const char *w) {
    the host the engine scopes it to, or the name browser login gives it? No
    escape or '@' may move that host. */
 static hts_boolean wp_bundle_ok(const char *w) {
-  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  const char *const at = strstrcase(w, HTS_BUNDLE_SUFFIX);
   const char *const given = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
   char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE], name[HTS_BUNDLE_NAME_MAX],
       reg[HTS_BUNDLE_NAME_MAX];
@@ -868,7 +868,6 @@ static hts_boolean wp_address_check(const char *w, hts_boolean web_only) {
   /* the engine splits rules on control bytes, so one could hide a seed */
   if (w[0] == '+' || w[0] == '-')
     return wp_printable(w, HTS_TRUE);
-  /* an upper-case suffix goes to wp_bundle_ok() too, which refuses it */
   if (strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL)
     return wp_bundle_ok(w);
   return wp_url_check(w, web_only);
