@@ -198,8 +198,8 @@ int main(int argc, char **argv) {
     return 2;
   }
   if (o.report != NULL) {
-    if (count.summaries != 1 || count.after_summary != 0 ||
-        count.fails != r || (count.summary == BLSUITE_PASS) != (r == 0)) {
+    if (count.summaries != 1 || count.after_summary != 0 || count.fails != r ||
+        (count.summary == BLSUITE_PASS) != (r == 0)) {
       fprintf(stderr,
               "blsuite: the report callback got %d FAIL line(s) for %d "
               "failure(s) and %d summaries\n",

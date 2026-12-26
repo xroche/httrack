@@ -589,8 +589,9 @@ typedef struct engine {
 } engine;
 
 static const char *const none[] = {NULL};
-static const char *const wk_skips[] = {"crash_renderer", "accept_language",
-                                       NULL};
+static const char *const wk_skips[] = {"accept_language", NULL};
+/* Qt cannot read a closed KEEP folder in cookies(). */
+static const char *const qt_skips[] = {"cookies", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
    cookies under the real home folder, whatever HOME says, so its KEEP profile
@@ -615,7 +616,7 @@ static const engine engines[] = {
      .session_ms = 30000,
      .browser_is_child = 1},
     {.name = "qt",
-     .unsupported = none,
+     .unsupported = qt_skips,
      .samesite_unknown = 1,
      .has_runtime_folder_var = 1,
      .absent_may_be_available = 1,
@@ -719,8 +720,8 @@ static void deliver_line(blsuite_verdict verdict, const char *case_name,
   if (opt->report != NULL) {
     opt->report(opt->report_ctx, verdict, case_name, text, line);
   } else if (line > 0) {
-    printf("%s %s: %s [blsuite.c:%d]\n", verdict_name(verdict), case_name,
-           text, line);
+    printf("%s %s: %s [blsuite.c:%d]\n", verdict_name(verdict), case_name, text,
+           line);
     fflush(stdout);
   } else {
     printf("%s %s: %s\n", verdict_name(verdict), case_name, text);
@@ -746,8 +747,8 @@ static void flush_reports(void) {
   }
 }
 
-static void emit(blsuite_verdict verdict, int line, const char *fmt,
-                 va_list ap) BL_PRINTF(3, 0);
+static void emit(blsuite_verdict verdict, int line, const char *fmt, va_list ap)
+    BL_PRINTF(3, 0);
 static int check_at(int line, int ok, const char *fmt, ...) BL_PRINTF(3, 4);
 static void say_at(int line, blsuite_verdict verdict, const char *fmt, ...)
     BL_PRINTF(3, 4);
@@ -842,8 +843,8 @@ static int unsupported_at(int line, const char *call, int32_t result) {
     return 0;
   for (p = eng->unsupported; *p != NULL; p++)
     if (strcmp(*p, call) == 0) {
-      say_at(line, BLSUITE_SKIP, "%s answered UNSUPPORTED, allowed for %s", call,
-             eng->name);
+      say_at(line, BLSUITE_SKIP, "%s answered UNSUPPORTED, allowed for %s",
+             call, eng->name);
       return 1;
     }
   check_at(line, 0,
@@ -904,14 +905,14 @@ typedef struct sess {
   int cookie_budget, page_budget; /* above 0: answer 0 once this many came */
   int cookies_taken, pages_taken;
   int close_blocked;
-  int early;              /* a callback came before on_open */
-  int in_callback;        /* the depth of this session's callbacks */
-  int overlapped;         /* a callback ran inside another one */
-  int close_on_page;      /* close(DISCARD) from the first on_page */
-  const char *url;        /* the first page, or NULL */
-  const char *want_size;  /* the window-size on_info wants, or NULL */
-  int unconfigured;       /* opened after configure(NULL): no trace, no UA */
-  int crash_expected;     /* renderer-crash on_info may come */
+  int early;             /* a callback came before on_open */
+  int in_callback;       /* the depth of this session's callbacks */
+  int overlapped;        /* a callback ran inside another one */
+  int close_on_page;     /* close(DISCARD) from the first on_page */
+  const char *url;       /* the first page, or NULL */
+  const char *want_size; /* the window-size on_info wants, or NULL */
+  int unconfigured;      /* opened after configure(NULL): no trace, no UA */
+  int crash_expected;    /* renderer-crash on_info may come */
   void (*on_open_hook)(struct sess *);
   void (*on_finished_hook)(struct sess *);
   struct helper *helper;
@@ -1550,8 +1551,7 @@ static void check_session(const sess *s, int32_t run_result) {
   if (count_kind(s->id, K_INFO, "user-agent") > 0) {
     info_value(s->id, "user-agent", value, sizeof(value));
     check(strcmp(value, SUITE_UA) == 0,
-          "on_info: user-agent is \"%s\", configure() set %s", value,
-          SUITE_UA);
+          "on_info: user-agent is \"%s\", configure() set %s", value, SUITE_UA);
   }
 }
 
@@ -1901,8 +1901,7 @@ static void check_log_header(const char *key, const char *value, int how) {
       ok = got != NULL && strcmp(got, value) == 0;
     if (!check(ok, "%s: the request for %s sent \"%s\", %s %s", key, path,
                got != NULL ? got : "(none)",
-               how == LOG_NOT ? "want anything but" : "configure() set",
-               value))
+               how == LOG_NOT ? "want anything but" : "configure() set", value))
       break;
   }
   check(seen > 0, "%s: the server logged no request from the backend", key);
@@ -2033,8 +2032,7 @@ static void case_bad_request(void) {
             "could not start a thread")) {
     thread_join(t);
     check(avail_thread_result == 1,
-          "available() from another thread answered %d",
-          avail_thread_result);
+          "available() from another thread answered %d", avail_thread_result);
   }
   memset(ver, 'Z', sizeof(ver));
   check(api->available(ver, 4) == 1, "available() answered 0");
@@ -2190,6 +2188,23 @@ static void case_host_close(void) {
         "DISCARDED: %d on_cookie call(s), want none",
         count_kind(s.id, K_COOKIE, NULL));
   check_pages(s.id, pages, 1);
+
+  set_case("close-unknown-mode");
+  server_reset();
+  r = session(&s,
+              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
+                               .profile = "bl-host",
+                               .url = url,
+                               .action = ACT_CLOSE,
+                               .path = "/protected",
+                               .close_mode = 7,
+                               .wait_close = 1},
+              &h);
+  check(r == HTS_BL_RESULT_BAD_REQUEST,
+        "close() with mode 7: expected BAD_REQUEST, got %s", result_name(r));
+  check(count_kind(s.id, K_COOKIE, NULL) == 0,
+        "close() with mode 7: %d on_cookie call(s), want none",
+        count_kind(s.id, K_COOKIE, NULL));
   api->forget("bl-host", HTS_BL_PROFILE_MEMORY, 2000);
 }
 
@@ -2384,8 +2399,7 @@ static void fl_finished(sess *s) {
   if (fl_late_id != 0)
     api->close(fl_late_id, HTS_BL_CLOSE_DISCARD);
   memset(&fl_other, 0, sizeof(fl_other));
-  request_init(&req, &fl_other, HTS_BL_PROFILE_MEMORY, "bl-forget-other",
-               NULL);
+  request_init(&req, &fl_other, HTS_BL_PROFILE_MEMORY, "bl-forget-other", NULL);
   fl_other_result = HTS_BL_RESULT_NONE;
   fl_other_id = api->open(&req, &fl_other_result);
   lock();
@@ -2484,11 +2498,11 @@ static void two_c_finished(sess *s) {
   int32_t r;
 
   r = api->cookies("bl-two", HTS_BL_PROFILE_MEMORY, cb_cookie, &two_late);
-  check(r == HTS_BL_RESULT_BUSY, "BUSY: cookies() inside on_finished answered %s",
-        result_name(r));
+  check(r == HTS_BL_RESULT_BUSY,
+        "BUSY: cookies() inside on_finished answered %s", result_name(r));
   r = api->forget("bl-two-none", HTS_BL_PROFILE_MEMORY, 0);
-  check(r == HTS_BL_RESULT_BUSY, "BUSY: forget() inside on_finished answered %s",
-        result_name(r));
+  check(r == HTS_BL_RESULT_BUSY,
+        "BUSY: forget() inside on_finished answered %s", result_name(r));
   r = tapi->configure(&config);
   check(r == HTS_BL_RESULT_BUSY,
         "BUSY: test configure() inside on_finished answered %s",
@@ -2849,10 +2863,24 @@ typedef struct jar_list {
   int calls, budget;
 } jar_list;
 
+/* The list of the cookies() call in progress. A call that comes after
+   cookies() returned finds NULL and is only counted, so it cannot write a
+   dead stack frame. */
+static jar_list *jar_cur;
+static int jar_late, jar_used;
+
 static int32_t HTS_BL_CALL collect(void *ctx,
                                    const hts_browser_login_cookie *c) {
-  jar_list *j = ctx;
+  jar_list *j;
 
+  (void) ctx;
+  lock();
+  j = jar_cur;
+  if (j == NULL)
+    jar_late++;
+  unlock();
+  if (j == NULL)
+    return 0;
   append(j->text, sizeof(j->text), " ");
   append(j->text, sizeof(j->text), c->name != NULL ? c->name : "(null)");
   append(j->text, sizeof(j->text), "=");
@@ -2861,9 +2889,38 @@ static int32_t HTS_BL_CALL collect(void *ctx,
   return j->budget <= 0 || j->calls < j->budget;
 }
 
-static int32_t jar_of(const char *profile, int32_t mode, jar_list *j) {
+static void check_jar_late(void) {
+  int n;
+
+  lock();
+  n = jar_late;
+  jar_late = 0;
+  unlock();
+  check(n == 0, "cookies(): %d on_cookie call(s) came after it returned", n);
+}
+
+/* Runs cookies() into J, whose on_cookie answers 0 at call BUDGET (0: never).
+ */
+static int32_t jar_budget(const char *profile, int32_t mode, jar_list *j,
+                          int budget) {
+  int32_t r;
+
+  check_jar_late();
+  jar_used = 1;
   memset(j, 0, sizeof(*j));
-  return api->cookies(profile, mode, collect, j);
+  j->budget = budget;
+  lock();
+  jar_cur = j;
+  unlock();
+  r = api->cookies(profile, mode, collect, j);
+  lock();
+  jar_cur = NULL;
+  unlock();
+  return r;
+}
+
+static int32_t jar_of(const char *profile, int32_t mode, jar_list *j) {
+  return jar_budget(profile, mode, j, 0);
 }
 
 /* Does the list hold cookie NAME, with VALUE when VALUE is not NULL? */
@@ -2898,7 +2955,7 @@ static void memory_scan(const leftovers *l, const char *when) {
 
 /* cookies() hands its cookies to this collector, which logs them under
    JAR_ID, an id no session has. */
-#define JAR_ID ((hts_browser_login_id) -1)
+#define JAR_ID ((hts_browser_login_id) - 1)
 
 static int jar_calls;
 
@@ -2993,9 +3050,7 @@ static void case_memory(void) {
         "MEMORY: another MEMORY name shares the login: cookies() answered %s "
         "with%s",
         result_name(r), j.text);
-  memset(&j, 0, sizeof(j));
-  j.budget = 1;
-  r = api->cookies("bl-mem", HTS_BL_PROFILE_MEMORY, collect, &j);
+  r = jar_budget("bl-mem", HTS_BL_PROFILE_MEMORY, &j, 1);
   check(r == HTS_BL_RESULT_OK && j.calls == 1,
         "cookies(): on_cookie answered 0 and still got %d call(s)", j.calls);
 
@@ -3005,15 +3060,15 @@ static void case_memory(void) {
   server_reset();
   configure(url, NULL, 0);
   session(&s,
-          &(session_spec) {
-              .mode = HTS_BL_PROFILE_MEMORY, .profile = "bl-mem-keep", .url = url},
+          &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
+                           .profile = "bl-mem-keep",
+                           .url = url},
           NULL);
   c = find_cookie(s.id, "sid");
   copy(mem_keep_sid, sizeof(mem_keep_sid), c != NULL ? c->value : "");
 
   forgot = api->forget("bl-mem", HTS_BL_PROFILE_MEMORY, 2000);
-  check(forget_ok(forgot), "MEMORY: forget() answered %s",
-        result_name(forgot));
+  check(forget_ok(forgot), "MEMORY: forget() answered %s", result_name(forgot));
   r = jar_of("bl-mem", HTS_BL_PROFILE_MEMORY, &j);
   check(r == HTS_BL_RESULT_OK && j.calls == 0,
         "MEMORY: forget() left %d cookie(s):%s", j.calls, j.text);
@@ -3086,9 +3141,10 @@ static void case_keep(void) {
         "KEEP: storage() answered %s \"%s\", want a folder in the scratch tree",
         result_name(r), r == HTS_BL_RESULT_OK ? folder : "");
   r = jar_of(keep, HTS_BL_PROFILE_KEEP, &j);
-  check(r == HTS_BL_RESULT_OK && jar_has(&j, "persist", persist),
-        "KEEP: cookies() answered %s without persist=%s (got%s)",
-        result_name(r), persist, j.text);
+  if (!unsupported("cookies", r))
+    check(r == HTS_BL_RESULT_OK && jar_has(&j, "persist", persist),
+          "KEEP: cookies() answered %s without persist=%s (got%s)",
+          result_name(r), persist, j.text);
   st = reload_storage(HTS_BL_PROFILE_KEEP, keep);
   check(storage_saw(st, persist),
         "KEEP: the next session did not send the kept persist cookie");
@@ -3144,8 +3200,10 @@ static void case_keep(void) {
           result_name(r2));
   }
   r2 = jar_of(keep, HTS_BL_PROFILE_KEEP, &j);
-  check(!jar_has(&j, "persist", NULL),
-        "KEEP: forget() left the login: cookies() still has%s", j.text);
+  if (!unsupported("cookies", r2))
+    check(r2 == HTS_BL_RESULT_OK && !jar_has(&j, "persist", NULL),
+          "KEEP: after forget(), cookies() answered %s with%s", result_name(r2),
+          j.text);
   if (r == HTS_BL_RESULT_OK) {
     st = reload_storage(HTS_BL_PROFILE_KEEP, keep);
     check(!storage_saw(st, persist),
@@ -3173,9 +3231,10 @@ static void case_fresh(void) {
   read_leftovers(&l);
   persist = leftover(&l, "persist");
   r = jar_of(fresh, HTS_BL_PROFILE_FRESH, &j);
-  check(r == HTS_BL_RESULT_OK && jar_has(&j, "persist", persist),
-        "FRESH: cookies() answered %s without persist=%s (got%s)",
-        result_name(r), persist, j.text);
+  if (!unsupported("cookies", r))
+    check(r == HTS_BL_RESULT_OK && jar_has(&j, "persist", persist),
+          "FRESH: cookies() answered %s without persist=%s (got%s)",
+          result_name(r), persist, j.text);
   st = reload_storage(HTS_BL_PROFILE_FRESH, fresh);
   for (i = 0; i < l.cookie_count; i++)
     if (!check(!storage_saw(st, l.values[i]),
@@ -3429,6 +3488,7 @@ static void case_expired(void) {
 /* A NULL profile is the backend's one default, so two sessions share it. */
 static void case_default_profile(void) {
   sess s;
+  jar_list j;
   char url[600];
   jnode *st;
   const jnode *logins;
@@ -3438,14 +3498,12 @@ static void case_default_profile(void) {
   server_reset();
   url_of(url, sizeof(url), "https_bl", "/protected");
   configure(url, NULL, 0);
-  r = session(&s,
-              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY, .url = url},
+  r = session(&s, &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY, .url = url},
               NULL);
   check(r == HTS_BL_RESULT_DONE_BUTTON,
         "a session with a NULL profile: expected DONE_BUTTON, got %s",
         result_name(r));
-  r = session(&s,
-              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY, .url = url},
+  r = session(&s, &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY, .url = url},
               NULL);
   check(r == HTS_BL_RESULT_DONE_BUTTON,
         "a second session with a NULL profile: expected DONE_BUTTON, got %s",
@@ -3456,14 +3514,23 @@ static void case_default_profile(void) {
         "the second session with a NULL profile logged in again, so the "
         "default profile is not shared");
   jfree(st);
-  /* The spec does not say whether forget() takes NULL. */
-  api->forget(NULL, HTS_BL_PROFILE_MEMORY, 2000);
+  r = jar_of(NULL, HTS_BL_PROFILE_MEMORY, &j);
+  check(r == HTS_BL_RESULT_OK && jar_has(&j, "sid", NULL),
+        "cookies(NULL) answered %s without the default profile's sid (got%s)",
+        result_name(r), j.text);
+  r = api->forget(NULL, HTS_BL_PROFILE_MEMORY, 2000);
+  check(r == HTS_BL_RESULT_OK, "forget(NULL) answered %s", result_name(r));
+  r = jar_of(NULL, HTS_BL_PROFILE_MEMORY, &j);
+  check(r == HTS_BL_RESULT_OK && !jar_has(&j, "sid", NULL),
+        "forget(NULL) left the default profile's login: cookies(NULL) "
+        "answered %s with%s",
+        result_name(r), j.text);
 }
 
 /* open() copies the whole request, and every callback but on_finished may be
    NULL. The host scribbles over its strings once open() returns. */
 static void case_request(void) {
-  static const char *const words[] = {"Title", "Go", "Done", "Clear",
+  static const char *const words[] = {"Title", "Go",  "Done",  "Clear",
                                       "Help",  "TLS", "Crash", "Message"};
   hts_browser_login_request req;
   sess s;
@@ -3562,6 +3629,7 @@ static void case_configure(void) {
     hts_browser_login_test_config c;
     char tail[32];
   } big;
+
   hts_browser_login_test_config small;
   sess s;
   char url[600], ua[600];
@@ -3874,6 +3942,9 @@ int blsuite_run(const hts_browser_login_api *api_table,
   }
   tapi->configure(NULL);
   set_case("log");
+  if (jar_used)
+    pump_for(300);
+  check_jar_late();
   check(events_dropped == 0 && cookies_dropped == 0 && used_count < MAX_IDS,
         "the suite's logs overflowed: %d event(s) and %d cookie(s) dropped, "
         "%u ids",

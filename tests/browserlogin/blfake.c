@@ -50,7 +50,7 @@ typedef struct session {
   char *url, *profile_name;
   profile *prof;
   int opened, ending, finished;
-  int harvest_dropped; /* mutant close-while-ending-drops */
+  int harvest_dropped;  /* mutant close-while-ending-drops */
   const char *host_url; /* mutant request-not-copied: the host's own copy */
   int32_t result;
   pid_t child;
@@ -412,7 +412,7 @@ static void set_cookie(session *s, profile *p, const bl_url *u,
       c.same_site = hts_streq_ci(val, "Strict") ? HTS_BL_SAMESITE_STRICT
                     : hts_streq_ci(val, "Lax")  ? HTS_BL_SAMESITE_LAX
                     : hts_streq_ci(val, "None") ? HTS_BL_SAMESITE_NONE
-                                                   : HTS_BL_SAMESITE_UNKNOWN;
+                                                : HTS_BL_SAMESITE_UNKNOWN;
     }
   }
   if (c.name == NULL || c.value == NULL || c.domain == NULL || c.path == NULL ||
@@ -620,8 +620,7 @@ static void end_session(session *s, int32_t result) {
         n++;
       }
   }
-  if (!is_mutant("no-close-trace-gone") ||
-      result != HTS_BL_RESULT_BROWSER_GONE)
+  if (!is_mutant("no-close-trace-gone") || result != HTS_BL_RESULT_BROWSER_GONE)
     trace(s->id, HTS_BL_EV_CLOSE, s->final_url, result, NULL);
   if (is_mutant("end-order"))
     deliver_cookies(s, copy, n);
@@ -672,8 +671,8 @@ static void end_session(session *s, int32_t result) {
   cb_depth++;
   if (s->req.on_finished != NULL)
     s->req.on_finished(s->req.ctx, s->id, result);
-  if (is_mutant("double-finish") || (is_mutant("double-finish-discard") &&
-                                     result == HTS_BL_RESULT_DISCARDED))
+  if (is_mutant("double-finish") ||
+      (is_mutant("double-finish-discard") && result == HTS_BL_RESULT_DISCARDED))
     s->req.on_finished(s->req.ctx, s->id, result);
   if (is_mutant("info-after-finish") && s->req.on_info != NULL)
     s->req.on_info(s->req.ctx, "user-agent", ua);
@@ -945,13 +944,19 @@ static void pump_once(void) {
         enqueue(id, mode);
     } else {
       int harvest = mode == HTS_BL_CLOSE_HARVEST;
+      int known = harvest || mode == HTS_BL_CLOSE_DISCARD;
 
       if (is_mutant("harvest-as-discard"))
         harvest = 0;
       else if (is_mutant("discard-as-host"))
         harvest = 1;
-      end_session(s,
-                  harvest ? HTS_BL_RESULT_DONE_HOST : HTS_BL_RESULT_DISCARDED);
+      if (!known && is_mutant("close-unknown-harvests"))
+        harvest = known = 1;
+      if (!known && is_mutant("close-unknown-discards"))
+        known = 1;
+      end_session(s, !known    ? HTS_BL_RESULT_BAD_REQUEST
+                     : harvest ? HTS_BL_RESULT_DONE_HOST
+                               : HTS_BL_RESULT_DISCARDED);
     }
     busy = 1;
   }
@@ -1110,7 +1115,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   }
   if (runtime_absent()) {
     *result = is_mutant("absent-nobrowser") ? HTS_BL_RESULT_NO_BROWSER
-                                              : HTS_BL_RESULT_NO_RUNTIME;
+                                            : HTS_BL_RESULT_NO_RUNTIME;
     if (is_mutant("failed-open-finishes"))
       req->on_finished(req->ctx, 0, *result);
     return 0;
@@ -1261,8 +1266,7 @@ static void HTS_BL_CALL fake_close(hts_browser_login_id id, int32_t mode) {
                                                   : HTS_BL_RESULT_DISCARDED);
     pthread_mutex_unlock(&big_lock);
   }
-  if (is_mutant("close-inline") &&
-      pthread_equal(gui_thread, pthread_self())) {
+  if (is_mutant("close-inline") && pthread_equal(gui_thread, pthread_self())) {
     session *s = find_session(id);
 
     if (s != NULL && s->opened && !s->ending) {
@@ -1324,8 +1328,11 @@ static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
   if (mode > HTS_BL_PROFILE_MEMORY && is_mutant("cookies-mode7"))
     return HTS_BL_RESULT_OK;
   if (on_cookie == NULL || mode < HTS_BL_PROFILE_KEEP ||
-      mode > HTS_BL_PROFILE_MEMORY)
+      mode > HTS_BL_PROFILE_MEMORY ||
+      (prof == NULL && is_mutant("cookies-null-refused")))
     return HTS_BL_RESULT_BAD_REQUEST;
+  if (mode != HTS_BL_PROFILE_MEMORY && is_mutant("cookies-keep-unsupported"))
+    return HTS_BL_RESULT_UNSUPPORTED;
   if (runtime_absent() && !is_mutant("cookies-no-runtime"))
     return HTS_BL_RESULT_NO_RUNTIME;
   if (mode == HTS_BL_PROFILE_MEMORY && is_mutant("cookies-nobrowser"))
@@ -1378,16 +1385,17 @@ static int32_t HTS_BL_CALL fake_forget(const char *prof, int32_t mode,
   size_t i;
 
   int32_t ok = is_mutant("forget-bad-result") ? HTS_BL_RESULT_NO_SESSION
-                                                : HTS_BL_RESULT_OK;
+                                              : HTS_BL_RESULT_OK;
 
   (void) wait_ms;
   if (pumping_busy() && !is_mutant("forget-not-busy"))
     return HTS_BL_RESULT_BUSY;
   if (mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY)
     return is_mutant("forget-mode7") ? HTS_BL_RESULT_OK
-                                       : HTS_BL_RESULT_BAD_REQUEST;
+                                     : HTS_BL_RESULT_BAD_REQUEST;
   if ((is_mutant("forget-keep-noop") && mode != HTS_BL_PROFILE_MEMORY) ||
-      (is_mutant("forget-memory-noop") && mode == HTS_BL_PROFILE_MEMORY))
+      (is_mutant("forget-memory-noop") && mode == HTS_BL_PROFILE_MEMORY) ||
+      (prof == NULL && is_mutant("forget-null-noop")))
     return ok;
   p = find_profile(prof, mode, 0);
   if (p == NULL) {
@@ -1422,8 +1430,7 @@ static int32_t HTS_BL_CALL fake_forget(const char *prof, int32_t mode,
       pthread_mutex_lock(&q_lock);
       for (k = 0; k < queue_len && is_mutant("forget-honours-queued-close");
            k++)
-        if (queue[k].id == live[i]->id &&
-            queue[k].mode == HTS_BL_CLOSE_HARVEST)
+        if (queue[k].id == live[i]->id && queue[k].mode == HTS_BL_CLOSE_HARVEST)
           r = HTS_BL_RESULT_DONE_HOST;
       pthread_mutex_unlock(&q_lock);
       if (!live[i]->opened)
