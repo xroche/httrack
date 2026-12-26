@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Δεν είναι διαθέσιμο με αυτόνομες σελίδες.
 HTTrack ignores these project settings:
 Το HTTrack αγνοεί αυτές τις επιλογές της εργασίας:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Η αντιγραφή δεν ξεκίνησε, επειδή το πλαίσιο Κανόνες Αναζήτησης περιέχει λέξεις που το HTTraQt δεν θα περάσει στη μηχανή:\n\n%1\n\nΑφαιρέστε τις και δοκιμάστε ξανά.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Εισαγάγετε έως 1023 byte ψευδωνύμων host. Ένα ελληνικό ή τονισμένο γράμμα καταλαμβάνει δύο byte.

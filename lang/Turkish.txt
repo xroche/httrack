@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Kendi kendine yeten sayfalar kullanılırken kullanılamaz.
 HTTrack ignores these project settings:
 HTTrack, şu proje ayarlarını yok sayıyor:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Yansı başlatılmadı, çünkü Tarama Kuralları kutusunda HTTraQt'nin motora iletmeyeceği sözcükler var:\n\n%1\n\nBunları kaldırıp yeniden deneyin.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+En fazla 1023 bayt sunucu takma adı girin. Aksanlı harfler ve ç, ğ, ş gibi harfler iki bayt yer tutar.

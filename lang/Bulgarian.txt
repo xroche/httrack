@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Не е достъпно при самостоятелни страници.
 HTTrack ignores these project settings:
 HTTrack пренебрегва тези опции на проекта:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Създаването на огледалния сайт не започна, защото кутията Правила за сканиране съдържа думи, които HTTraQt не предава на ядрото на програмата:\n\n%1\n\nПремахнете ги и опитайте отново.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Въведете не повече от 1023 байта псевдоними на хоста. Буква на кирилица или буква с ударение заема два байта.

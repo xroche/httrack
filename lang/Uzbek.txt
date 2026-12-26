@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Mustaqil sahifalar bilan foydalanib bo’lmaydi.
 HTTrack ignores these project settings:
 HTTrack bu loyiha parametrlarini e’tiborga olmaydi:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Ko’zgu yaratish boshlanmadi, chunki Filtrlar maydonida HTTraQt dastur yadrosiga uzatmaydigan so’zlar bor:\n\n%1\n\nUlarni olib tashlang va qayta urinib ko’ring.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Xost taxalluslarini 1023 baytdan oshirmay kiriting. Diakritik belgili harf ikki bayt egallaydi.

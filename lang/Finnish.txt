@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Ei käytettävissä itsenäisten sivujen kanssa.
 HTTrack ignores these project settings:
 HTTrack ohittaa nämä projektin asetukset:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Peilausta ei aloitettu, koska Lukusäännöt-laatikossa on sanoja, joita HTTraQt ei välitä moottorille:\n\n%1\n\nPoista ne ja yritä uudelleen.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Anna enintään 1023 tavua palvelimen aliaksia. Tarkkeellinen kirjain, kuten ä tai ö, vie kaksi tavua.

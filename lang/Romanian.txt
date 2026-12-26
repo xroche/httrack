@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Indisponibil cu pagini de sine stătătoare.
 HTTrack ignores these project settings:
 HTTrack ignoră aceste opţiuni ale proiectului:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Clonarea nu a fost pornită, deoarece caseta Reguli de scanare conţine cuvinte pe care HTTraQt nu le transmite motorului:\n\n%1\n\nEliminaţi-le, apoi încercaţi din nou.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Introduceţi cel mult 1023 de octeţi de alias-uri gazdă. O literă cu diacritice ocupă doi octeţi.

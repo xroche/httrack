@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 啟用獨立網頁時無法使用。
 HTTrack ignores these project settings:
 HTTrack 會忽略專案的以下選項:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+鏡像未啟動, 因為掃描規則框中含有 HTTraQt 不會傳遞給引擎的詞:\n\n%1\n\n請刪除它們, 然後重試.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+主機別名最多輸入 1023 個位元組. 帶重音符號的字母佔兩個位元組, 一個中文字佔三個位元組.

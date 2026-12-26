@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Ni na voljo s samostojnimi stranmi.
 HTTrack ignores these project settings:
 HTTrack prezre te nastavitve projekta:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Zrcaljenje se ni začelo, ker okence Išči pravila vsebuje besede, ki jih HTTraQt ne posreduje jedru programa:\n\n%1\n\nOdstranite jih in poskusite znova.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Vnesite največ 1023 bajtov vzdevkov gostitelja. Črka s strešico ali naglasom zasede dva bajta.

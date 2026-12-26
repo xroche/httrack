@@ -1436,3 +1436,7 @@ Not available with self-contained pages.
 Nicht verfügbar bei eigenständigen Seiten.
 HTTrack ignores these project settings:
 HTTrack ignoriert diese Projekteinstellungen:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Der Kopiervorgang wurde nicht gestartet, weil das Feld Filterregeln Wörter enthält, die HTTraQt nicht an die Engine weitergibt:\n\n%1\n\nEntfernen Sie diese Wörter und versuchen Sie es erneut.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Geben Sie höchstens 1023 Byte an Host-Aliasen ein. Ein Buchstabe mit Akzent oder Umlaut belegt zwei Byte.
