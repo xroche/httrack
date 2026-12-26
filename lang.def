@@ -1194,3 +1194,5 @@ LANG_ENDROLLEDBACK
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 LANG_ENDERROR
 Mirroring operation failed.\nSee log file(s) for the reason.
+LANG_PROFILEIGNORED
+HTTrack ignores these project settings:
