@@ -424,7 +424,7 @@ static int wp_dropped(void) {
 /* A HostAlias rule under the cap is sent whole; one at the cap is reported. */
 static int wp_alias_cap(void) {
   static const char *const bad[] = {"a.com=b.com/p", NULL};
-  static const char bad_prof[] = "HostAlias=a.com=b.com/p\n";
+  static const char bad_prof[] = "HostAlias=a.com=b.com/p (none)\n";
   size_t len;
   int fail = 0;
   char **dropped = NULL, **words;

@@ -916,9 +916,10 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
     /* judge the word the engine will read, -&c1.0V being -%c1.0V */
     wp_clean_in_place(&rule);
     if (alias) {
-      /* a malformed or over-long rule is reported, as a refused scan rule is */
-      if (!hts_host_alias_rule_ok(StringBuff(rule)) ||
-          !wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE))
+      /* report a refused rule, as a refused scan word is; (none) is no rule */
+      if (StringLength(rule) != 0 &&
+          (!hts_host_alias_rule_ok(StringBuff(rule)) ||
+           !wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE)))
         wp_drop(c, StringBuff(rule));
     } else {
       /* a dropped option takes its value, and any bare word after it */
