@@ -796,8 +796,7 @@ char *cookie_find(char *s, const char *cook_name, const char *domain, const char
   return NULL;
 }
 
-/* The next record. Not str*: ASan's strict_string_checks reads the jar's
-   whole tail on each call, which makes a walk quadratic. */
+/* The next record, without str* calls, which strict ASan makes quadratic. */
 char *cookie_nextfield(char *a) {
   while (*a != '\0' && *a != '\n')
     a++;
