@@ -364,6 +364,9 @@ class Handler(BaseHTTPRequestHandler):
             if not https:
                 next_path = self.host_url("https", self.host_name(), next_path)
             self.redirect(next_path)
+        elif path == "/close-window":
+            # The page asks to close its window: the suite's WINDOW close reason.
+            self.send(200, '<p id="ok">CLOSING</p><script>window.close();</script>')
         elif path == "/storage":
             self.storage(query)
         elif path == "/storage/report":
