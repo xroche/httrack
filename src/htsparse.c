@@ -2043,8 +2043,13 @@ static hts_boolean base_check_host(hts_buf link, const char *page_adr,
           a++;
         // a scheme httrack does not fetch, but not the legacy host:port
         if (*a == ':' && strncmp(a + 1, "//", 2) != 0 &&
-            !hts_isdigit((unsigned char) a[1]))
-          return HTS_FALSE;
+            !hts_isdigit((unsigned char) a[1])) {
+          const char *const auth_end = lien + strcspn(lien, "/\\?#");
+          const char *const at = memchr(lien, '@', auth_end - lien);
+
+          // nor the legacy user:pass@host/ form, which a path follows
+          return at != NULL && at + 1 < auth_end && *auth_end == '/';
+        }
       }
       return HTS_TRUE;
     }

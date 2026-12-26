@@ -32,7 +32,8 @@ c3 /t3/ /t3/x.html
 c4 ?q=1 /c4/x.html
 c5 http:/t5/ /t5/x.html
 c6 http:///$hostport/t6/ /t6/x.html
-c7 ///$hostport/t7/ /t7/x.html"
+c7 ///$hostport/t7/ /t7/x.html
+c8 user:pass@$hostport/t/userpass/ /t/userpass/x.html"
 # page directory, base href, then the link its saved copy must hold
 external="e1 ftp:/h.example/ ftp://h.example/x.html
 e2 ftp:h2.example/ ftp://h2.example/x.html"
