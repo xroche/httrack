@@ -84,9 +84,7 @@ Please visit our Website: http://www.httrack.com
 #define HT_add_adr                                                             \
   do {                                                                         \
     if (ps->sink.enabled && ps->html != ps->lastsaved) {                       \
-      sink_add_n(&ps->sink,                                                    \
-                 hts_span_at(served_at(ps->served, r, ps->lastsaved),          \
-                             (size_t) (ps->html - ps->lastsaved)));            \
+      sink_add_page(ps, r, ps->lastsaved, ps->html);                           \
       ps->lastsaved = ps->html;                                                \
     }                                                                          \
   } while (0)
@@ -1857,6 +1855,15 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
   hts_store_release_int(exit_xh, -1);
 }
 
+/* Drop the link, logging WHY. Returns HTS_FALSE, for a caller to return. */
+static hts_boolean link_reject(httrackp *opt, htsmoduleStructExtended *stre,
+                               const char *why, const char *link) {
+  *stre->error_ = 1;
+  hts_log_print(opt, LOG_DEBUG, "link rejected (%s) %s", why,
+                url_nologin(opt, link));
+  return HTS_FALSE;
+}
+
 /* Percent-encode the control bytes of a link in place, as a browser does
    (#982). A byte grows to three, so a link that outgrows the buffer is dropped
    (*stre->error_ set, HTS_FALSE returned) rather than clipped. */
@@ -1865,20 +1872,16 @@ static hts_boolean escape_link_controls(httrackp *opt,
                                         hts_buf link) {
   char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
-  if (escape_control_url(link.p, HTS_BUF(tempo)) <
-      sizeof(tempo) - HTS_LINK_TAIL_ROOM) {
-    hts_buf_cpy(link, tempo);
-    return HTS_TRUE;
-  }
-  *stre->error_ = 1;
-  hts_log_print(opt, LOG_DEBUG, "link rejected (control bytes do not fit) %s",
-                url_nologin(opt, link.p));
-  return HTS_FALSE;
+  if (escape_control_url(link.p, HTS_BUF(tempo)) >=
+      sizeof(tempo) - HTS_LINK_TAIL_ROOM)
+    return link_reject(opt, stre, "control bytes do not fit", link.p);
+  hts_buf_cpy(link, tempo);
+  return HTS_TRUE;
 }
 
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
-   re-escape its query. Sets *stre->error_ and returns HTS_TRUE when the link
-   no longer fits. */
+   re-escape its query. Returns HTS_FALSE, with *stre->error_ set, when the
+   link no longer fits. */
 static hts_boolean decode_link_escapes(htsmoduleStruct *str,
                                        htsmoduleStructExtended *stre,
                                        hts_buf link, hts_buf catbuff) {
@@ -1890,7 +1893,6 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   const char *const charset = page_charset(str, &declared);
   const int hasCharset = charset != NULL;
   char BIGSTK query[HTS_URLMAXSIZE * 2];
-  hts_boolean too_long = HTS_FALSE;
 
   // cut query string
   {
@@ -1909,7 +1911,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
                                    1 | 2)); /* note: '%' is still escaped */
 
   if (!escape_link_controls(opt, stre, link))
-    too_long = HTS_TRUE;
+    return HTS_FALSE;
 
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
@@ -1924,15 +1926,15 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
                     charset, url_nologin(opt, lien), url_nologin(opt, s));
       /* One byte can become three, and a clipped URL names
          another resource, so drop the link instead. */
-      if (strlen(s) < link.size - HTS_LINK_TAIL_ROOM) {
-        hts_buf_cpy(link, s);
-      } else {
+      if (strlen(s) >= link.size - HTS_LINK_TAIL_ROOM) {
         *stre->error_ = 1;
-        too_long = HTS_TRUE;
         hts_log_print(opt, LOG_WARNING,
                       "Link is too long after charset conversion: %s",
                       url_nologin(opt, lien));
+        freet(s);
+        return HTS_FALSE;
       }
+      hts_buf_cpy(link, s);
       freet(s);
     }
   }
@@ -1973,7 +1975,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   // an entity or the charset conversion can yield a raw CR or LF, which would
   // split every line-based record of the URL (cache headers, logs, WARC)
   if (!escape_link_controls(opt, stre, link))
-    too_long = HTS_TRUE;
+    return HTS_FALSE;
 
   // we need to encode query string non-ascii chars,
   // leaving the encoding as-is (unlike the file part)
@@ -1985,14 +1987,10 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
     // the append grows the query too, and clips silently on
     // overflow: drop, or we fetch a query nobody wrote (#982)
     if (used >= cap ||
-        append_escape_check_url(query, hts_buf_at(lien, cap)) >= cap - used) {
-      *stre->error_ = 1;
-      too_long = HTS_TRUE;
-      hts_log_print(opt, LOG_DEBUG, "link rejected (query does not fit) %s",
-                    url_nologin(opt, lien));
-    }
+        append_escape_check_url(query, hts_buf_at(lien, cap)) >= cap - used)
+      return link_reject(opt, stre, "query does not fit", lien);
   }
-  return too_long;
+  return HTS_TRUE;
 }
 
 /* What htsparse() knows about the link at the cursor, reset for each byte. */
@@ -2019,7 +2017,8 @@ typedef struct parse_link {
 } parse_link;
 
 /* Store a base or codebase link, or prefix another link with the base that
-   applies. Returns HTS_TRUE when it drops the link for its length. */
+   applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
+   which a link other than a base only does for its length. */
 static hts_boolean resolve_link_base(htsmoduleStruct *str,
                                      htsmoduleStructExtended *stre,
                                      hts_buf link, const parse_link *lk) {
@@ -2030,7 +2029,6 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   char *const codebase = stre->codebase;
   char *const base = stre->base;
   char *const lien = link.p;
-  hts_boolean too_long = HTS_FALSE;
 
   hts_log_print(opt, LOG_DEBUG, "position link check %s",
                 url_nologin(opt, lien));
@@ -2129,7 +2127,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
       hts_log_print(opt, LOG_DEBUG, "code/codebase link %s base %s",
                     url_nologin(opt, lien), url_nologin(opt, base));
     }
-
+    return !*stre->error_;
   } else {
     char *_base;
 
@@ -2160,9 +2158,9 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
             }
           } else {
             *stre->error_ = 1;
-            too_long = HTS_TRUE;
             hts_log_print(opt, LOG_ERROR, "Link %s too long with base href",
                           url_nologin(opt, lien));
+            return HTS_FALSE;
           }
         } else {
           lien_adrfil baseaf;
@@ -2183,16 +2181,16 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                             url_nologin(opt, lien));
             } else {
               *stre->error_ = 1;
-              too_long = HTS_TRUE;
               hts_log_print(opt, LOG_ERROR, "Link %s too long with base href",
                             url_nologin(opt, lien));
+              return HTS_FALSE;
             }
           }
         }
       }
     }
   }
-  return too_long;
+  return HTS_TRUE;
 }
 
 /* Does the HTTP charset, or else the page's meta, declare ISO-2022-JP? A UTF-8
@@ -2464,6 +2462,21 @@ typedef struct parse_state {
 
   parse_sink sink; /* output HTML */
 } parse_state;
+
+/* Append the page bytes [FROM, TO) as served, never the hidden text. */
+static void sink_add_page(parse_state *const ps, const htsblk *const r,
+                          const char *const from, const char *const to) {
+  sink_add_n(&ps->sink,
+             hts_span_at(served_at(ps->served, r, from), (size_t) (to - from)));
+}
+
+/* Free what a parse holds and put back the hidden text. */
+static void parse_state_release(parse_state *const ps, htsblk *const r) {
+  iso2022jp_show_text(r, &ps->served);
+  TypedArrayFree(ps->sink.buf);
+  TypedArrayFree(ps->script.substs);
+  TypedArrayFree(ps->script.brackets.open);
+}
 
 /* Put the script automaton back in code, outside any ${...}, for a body that
    begins at "body" or later. */
@@ -3737,10 +3750,10 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   }
   // the page picks this span's width, so it goes to the growable output
   if (p_flush > ps->lastsaved) {
-    sink_add_n(&ps->sink, hts_span_at(served_at(ps->served, r, ps->lastsaved),
-                                      htssafe_strnlen_(
-                                          ps->lastsaved,
-                                          (size_t) (p_flush - ps->lastsaved))));
+    sink_add_page(ps, r, ps->lastsaved,
+                  ps->lastsaved +
+                      htssafe_strnlen_(ps->lastsaved,
+                                       (size_t) (p_flush - ps->lastsaved)));
   }
 }
 
@@ -4502,13 +4515,11 @@ static capture_link_status capture_link(parse_state *const ps,
       // commas are forbidden
       if (lk->archivetag_p) {
         if (strchr(lien, ',')) {
-          *pg->stre->error_ = 1;
-          hts_log_print(opt, LOG_DEBUG, "link rejected (multiple-archive) %s",
-                        url_nologin(opt, lien));
+          link_reject(opt, pg->stre, "multiple-archive", lien);
         }
       }
 
-      if (decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff))
+      if (!decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff))
         report_too_long(opt, ps, lk, ptr, written);
 
       // convertir les éventuels \ en des / pour éviter des problèmes de
@@ -4567,7 +4578,7 @@ static capture_link_status capture_link(parse_state *const ps,
         }
       }
       if (!*pg->stre->error_ &&
-          resolve_link_base(pg->str, pg->stre, HTS_BUF(lien), lk))
+          !resolve_link_base(pg->str, pg->stre, HTS_BUF(lien), lk))
         report_too_long(opt, ps, lk, ptr, written);
       // transformer lien quelconque (http, relatif, etc) en une adresse
       // et un chemin+fichier (adr,fil)
@@ -5268,10 +5279,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             ok = 1;
             goto srcset_next;
           case CAPTURE_LINK_FAIL:
-            iso2022jp_show_text(r, &ps->served);
-            TypedArrayFree(ps->sink.buf);
-            TypedArrayFree(ps->script.substs);
-            TypedArrayFree(ps->script.brackets.open);
+            parse_state_release(ps, r);
             hts_engine_of(opt)->in_htsparse = HTS_FALSE;
             return -1;
           case CAPTURE_LINK_DONE:
@@ -5284,10 +5292,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           parse_advance(ps, r, ptr);
         parse_flush(ps, r);
         if (!parse_poll(ps, opt, sback, cache, stre, r, ptr, numero_passe)) {
-          iso2022jp_show_text(r, &ps->served);
-          TypedArrayFree(ps->sink.buf);
-          TypedArrayFree(ps->script.substs);
-          TypedArrayFree(ps->script.brackets.open);
+          parse_state_release(ps, r);
           hts_engine_of(opt)->in_htsparse = HTS_FALSE;
           return -1; // user exit
         }
@@ -5377,9 +5382,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         }
       }
       /* outside the write: mimehtml appends whatever the output mode is */
-      TypedArrayFree(ps->sink.buf);
-      TypedArrayFree(ps->script.substs);
-      TypedArrayFree(ps->script.brackets.open);
+      parse_state_release(ps, r);
       //
       //
       //
