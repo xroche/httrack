@@ -12,7 +12,7 @@ work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 root="$work/root"
 mkdir -p "$root"
-printf '<a href="b.html">b</a>\n' >"$root/index.html"
+printf '<a href="b.html">b</a><a href="c.html">c</a>\n' >"$root/index.html"
 cat >"$root/b.html" <<'HTML'
 <a onclick="location=&quot;p.html&quot;">x</a>
 <a onclick="a.href=&quot;/sub/q.html&quot;">x</a>
@@ -24,18 +24,29 @@ cat >"$root/b.html" <<'HTML'
 <a onclick='a.href="u.html'>x</a>
 <a onclick="x;location=&quot;g.html&quot;">x</a>
 <a onclick="a.href=&quot;e.html" title="&quot;">x</a>
+<a onclick="locationX=&quot;lx.html&quot;">x</a>
+HTML
+# code between two entity-quoted strings stays code
+cat >"$root/c.html" <<'HTML'
+<a onclick="s(&quot;x.href=&quot;+a.b+&quot;;&quot;)">x</a>
+<a onclick="alert(&quot;new location=&quot;+u+&quot;;&quot;)">x</a>
+<a onclick="f(&quot;from&quot;/n+&quot;;&quot;)">x</a>
 HTML
 mkdir -p "$root/sub"
-for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html; do
+for f in p.html sub/q.html l.html o.html m.html v.html d.html u.html g.html e.html lx.html +a.b+ +u+ n; do
     echo '<html>t</html>' >"$root/$f"
 done
 
 # o: an entity that only opens; m: closed by the other quote; v: runs on past
 # the string; d: no handler; u: an unclosed string; g: location glued to ';';
-# e: closed past the value's end
+# e: closed past the value's end; lx: a longer name than location
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --found p.html --found sub/q.html --found l.html \
     --not-found o.html --not-found m.html --not-found v.html \
     --not-found d.html --not-found u.html --not-found g.html --not-found e.html \
+    --not-found lx.html --not-found +a.b+ --not-found +u+ --not-found n \
     --file-matches b.html '^<a onclick="a\.href=&quot;sub/q\.html&quot;">x</a>$' \
+    --file-matches c.html '^<a onclick="s\(&quot;x\.href=&quot;\+a\.b\+&quot;;&quot;\)">x</a>$' \
+    --file-matches c.html '^<a onclick="alert\(&quot;new location=&quot;\+u\+&quot;;&quot;\)">x</a>$' \
+    --file-matches c.html '^<a onclick="f\(&quot;from&quot;/n\+&quot;;&quot;\)">x</a>$' \
     httrack BASEURL/index.html -q -%v0 -r3 '+*'

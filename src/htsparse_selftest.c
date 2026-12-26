@@ -738,6 +738,11 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"x.href=&quot;a.html\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.href=&quot;a.html&#39;\"", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.href=&quot;a.html&quot;;", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* nor in a style attribute, outside url(), nor after a longer name */
+      {"@import &quot;a.css&quot;;", 1, HTS_TRUE, HTS_TRUE, HTS_FALSE, 0, 0},
+      {"x.src=&quot;a.png&quot;;", 1, HTS_TRUE, HTS_TRUE, HTS_FALSE, 0, 0},
+      {"\"locationX=&quot;a&quot;;", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {" locationX='a';", 1, HTS_TRUE, HTS_FALSE, HTS_FALSE, 0, 0},
       /* a name ending in "url" is one identifier token, so neither its
          assignment nor its call carries a link (#1739) */
       {"aurl=\"pic.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
@@ -1250,6 +1255,11 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       /* leading zeros decode as a browser reads them */
       {SCRIPT_JS, "a&#060; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_HANDLER, "a &#060 /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      /* a handler decodes a quote entity, which then opens or closes a string
+       */
+      {SCRIPT_HANDLER, "f(&quot;a&quot;)+x", "cccccccqqqqqqqcccc"},
+      {SCRIPT_HANDLER, "f(&#39;a\"&#39;)", "ccccccqqqqqqqcc"},
+      {SCRIPT_JS, "f(&quot;a&quot;)+x", "cccccccccccccccccc"},
       /* the longest reference read is 62 bytes before its ';' */
       {SCRIPT_JS,
        "a&#000000000000000000000000000000000000000000000000000000000060; "

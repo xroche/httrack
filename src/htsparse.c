@@ -245,6 +245,10 @@ typedef struct {
   const char *body_end; /* '<' ending the last body, page end, or page start */
   int inscript_tag;     /* inside an event handler such as onLoad="..." */
   const char *handler_value_end; /* where that value ends */
+  /* the quote entity being read, as in &quot;, and the quote it stands for */
+  const char *entity_start;
+  const char *entity_last;
+  char entity_quote;
   int inscriptgen;           /* inside generated HTML, as in obj.write("...") */
   const char *scriptgen_end; /* the closing quote of that string */
   hts_boolean css_file;      /* the whole document is a stylesheet */
@@ -392,10 +396,26 @@ static hts_boolean js_template_text_only(const hts_span v) {
   return HTS_TRUE;
 }
 
+/* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
+   NULL, to the entity's length when it is one. */
+static char html_entity_quote(const char *s, int *len) {
+  size_t n;
+  const char c = *s == '&'
+                     ? html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)),
+                                     HTS_FALSE, &n)
+                     : '\0';
+
+  if (c != '"' && c != '\'')
+    return '\0';
+  if (len != NULL)
+    *len = (int) n;
+  return c;
+}
+
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (aut->s->inscript) {
-    const unsigned char c = (unsigned char) **aut->html;
+    unsigned char c = (unsigned char) **aut->html;
     INSCRIPT from = aut->s->inscript_state_pos;
     int next;
     script_brackets *const b = &aut->s->brackets;
@@ -409,6 +429,26 @@ static void hts_automate_lookup(const script_automate *aut) {
     hts_boolean comment_ends = HTS_FALSE;
     hts_boolean code;
 
+    /* An attribute decodes &quot; and &#39; before the script reads them, as
+       the link scanner does, so the entity's last byte is read as its quote. */
+    if (aut->s->entity_last != NULL && *aut->html > aut->s->entity_start &&
+        *aut->html <= aut->s->entity_last) {
+      if (*aut->html < aut->s->entity_last)
+        return;
+      c = (unsigned char) aut->s->entity_quote;
+      aut->s->entity_start = aut->s->entity_last = NULL;
+    } else if (c == '&' && b->entities) {
+      int len;
+      const char q = html_entity_quote(*aut->html, &len);
+
+      aut->s->entity_start = aut->s->entity_last = NULL;
+      if (q != '\0') {
+        aut->s->entity_start = *aut->html;
+        aut->s->entity_last = *aut->html + len - 1;
+        aut->s->entity_quote = q;
+        return;
+      }
+    }
     /* In JavaScript, <!-- comments out the rest of its line, and so does a
        --> at the start of a line. That line opens no regex, template or
        bracket, and it leaves "last" alone. A quote or comment it opens ends
@@ -1124,22 +1164,6 @@ static hts_boolean js_specifier_is_url(const char *s) {
     return HTS_TRUE;
   /* an absolute URL is one too, the way a bare import already takes it */
   return hts_fetched_scheme_len(hts_span_at(s, strnlen(s, 6))) != 0;
-}
-
-/* The quote an HTML entity at "s" stands for, or '\0'. Sets "*len", unless
-   NULL, to the entity's length when it is one. */
-static char html_entity_quote(const char *s, int *len) {
-  size_t n;
-  const char c = *s == '&'
-                     ? html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)),
-                                     HTS_FALSE, &n)
-                     : '\0';
-
-  if (c != '"' && c != '\'')
-    return '\0';
-  if (len != NULL)
-    *len = (int) n;
-  return c;
 }
 
 /* Contract in htsparse.h. */
@@ -2487,6 +2511,7 @@ static void parse_state_release(parse_state *const ps, htsblk *const r) {
    begins at "body" or later. */
 static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
+  ps->script.entity_start = ps->script.entity_last = NULL;
   TypedArraySize(ps->script.substs) = 0;
   script_brackets_reset(&ps->script.brackets, HTS_FALSE);
   ps->script.body = body;
