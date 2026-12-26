@@ -1,0 +1,94 @@
+#!/bin/bash
+#
+# The browser login conformance suite passes the reference fake backend and
+# fails each mutant fake for the defect it carries.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+if [ -z "${BLSUITE_BIN:-}" ]; then
+    skip "BLSUITE_BIN unset, no automake environment"
+fi
+[ -r "$BLSUITE_BIN" ] || fail "$BLSUITE_BIN was not built"
+python=$(find_python)
+[ -n "$python" ] || skip "no Python 3"
+"$python" -c 'import ssl' 2>/dev/null || skip "$python has no ssl module"
+"$BLSUITE_BIN" --probe-tls || skip "built without TLS, the fake cannot reach https"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_blsuite.XXXXXX")
+server=
+cleanup() {
+    set +e
+    test -n "$server" && kill "$server" 2>/dev/null && wait "$server" 2>/dev/null
+    rm -rf "$tmp"
+}
+trap 'set +e; cleanup' EXIT
+
+"$python" "$testdir/browserlogin/blserver.py" --ready-file "$tmp/ready.json" \
+    >"$tmp/server.out" 2>&1 &
+server=$!
+wait_until "test -s '$tmp/ready.json'" "the test server did not start"
+
+# run_suite NAME MUTANT [ARGS...]: one suite run in a fresh scratch HOME.
+run_suite() {
+    local name=$1 mutant=$2 s=$tmp/s-$1
+    shift 2
+    mkdir -p "$s/home" "$s/config" "$s/data" "$s/cache" "$s/state" "$s/tmp"
+    rc=0
+    run_with_timeout 120 env HOME="$s/home" XDG_CONFIG_HOME="$s/config" \
+        XDG_DATA_HOME="$s/data" XDG_CACHE_HOME="$s/cache" \
+        XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \
+        "$BLSUITE_BIN" --ready "$tmp/ready.json" --scratch "$s" "$@" \
+        >"$tmp/$name.out" 2>&1 || rc=$?
+    test "$rc" != 124 || fail_dump "suite run $name wedged" "$tmp/$name.out"
+}
+
+run_suite reference ''
+test "$rc" = 0 || fail_dump "the reference fake failed the suite ($rc)" "$tmp/reference.out"
+grep -q '^PASS summary: 0 failure' "$tmp/reference.out" ||
+    fail_dump "the suite did not reach its summary" "$tmp/reference.out"
+# The fake row allows no skip, so only the two untriggerable-result lines may skip.
+assert_eq 2 "$(count_matching_lines '^SKIP' "$tmp/reference.out")" "reference skips"
+run_suite reference-absent '' --absent-leg
+test "$rc" = 0 || fail_dump "the reference fake failed the absent leg ($rc)" "$tmp/reference-absent.out"
+
+# MUTANT|LEG|the FAIL line it must cause
+mutants='host-only-zero|normal|^FAIL done: host_only: sid
+samesite-unknown|normal|^FAIL done: same_site: sid has -1
+expires-ms|normal|^FAIL done: expires: persist
+end-order|normal|^FAIL done: end order
+done-as-host|normal|^FAIL done: Done: expected DONE_BUTTON, got DONE_HOST
+double-finish|normal|^FAIL done: exactly one on_finished per session: got 2
+window-as-done|normal|^FAIL window: WINDOW: expected DONE_WINDOW, got DONE_BUTTON
+discard-delivers-cookies|normal|^FAIL discard: DISCARDED: [1-9][0-9]* on_cookie
+gone-delivers-cookies|normal|^FAIL browser-gone: BROWSER_GONE: [1-9][0-9]* on_cookie
+close-sync|normal|^FAIL host-close: thread: [1-9][0-9]* callback\(s\) ran off
+no-busy|normal|^FAIL reentrancy: BUSY: cookies\(\) inside a callback
+open-inline-callback|normal|^FAIL reentrancy: open\(\) ran the new session.s on_open before it returned
+runtime-env-ignored|absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1
+unsupported-storage|normal|storage answered UNSUPPORTED outside the fake row
+too-small-truncates|normal|^FAIL too-small: TOO_SMALL: storage\(\) into 4 bytes answered OK
+bad-request-accepts-small|normal|^FAIL bad-request: BAD_REQUEST: open\(\) with a size below
+page-first-only|normal|^FAIL cross-origin: on_page did not report the redirect
+ignores-deletion|normal|^FAIL logout: /logout: cookie\(s\).* domcookie.* survived
+fresh-keeps-cookies|normal|^FAIL fresh: FRESH: the server saw the last session.s sid
+fresh-keeps-storage|normal|^FAIL fresh: FRESH: localStorage marker survived
+memory-writes-disk|normal|^FAIL memory: MEMORY: a login value is on disk
+keep-not-on-disk|normal|^FAIL keep: KEEP control: no login value'
+
+killed=0
+while IFS='|' read -r mutant leg want; do
+    args=()
+    test "$leg" = absent && args=(--absent-leg)
+    run_suite "$mutant" "$mutant" ${args[@]+"${args[@]}"}
+    test "$rc" = 1 || fail_dump "mutant $mutant: suite exit $rc, want 1" "$tmp/$mutant.out"
+    grep -Eq "$want" "$tmp/$mutant.out" ||
+        fail_dump "mutant $mutant failed, but not with: $want" "$tmp/$mutant.out"
+    killed=$((killed + 1))
+done <<<"$mutants"
+
+# Floor the count, so a table that loses rows cannot pass.
+test "$killed" -ge 22 || fail "only $killed mutants ran, want 22"
+ok "the reference passed and all $killed mutants were killed"

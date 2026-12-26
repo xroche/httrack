@@ -134,6 +134,7 @@ TESTS_ENVIRONMENT += STRINGOOM_BIN=$(abs_builddir)/stringoom$(EXEEXT)
 # libtool names this a wrapper script, which is what has to be run.
 TESTS_ENVIRONMENT += MIRRORVERDICT_BIN=$(abs_builddir)/mirrorverdict$(EXEEXT)
 TESTS_ENVIRONMENT += TRANSFERPOLL_BIN=$(abs_builddir)/transferpoll$(EXEEXT)
+TESTS_ENVIRONMENT += BLSUITE_BIN=$(abs_builddir)/blsuite$(EXEEXT)
 # 215_engine-datadir-ospath.test runs the engine from a copy, so it needs the
 # real binary rather than the libtool wrapper script, plus the loader variable
 # libtool picked for this platform.
@@ -234,7 +235,7 @@ libskiptest_la_LIBADD = $(libsendheadrefuse_la_LIBADD)
 
 # realloc stub for 152_engine-string-oom.test; links nothing, so it stays a
 # plain binary rather than a libtool wrapper script.
-check_PROGRAMS = stringoom stderrwrap mirrorverdict transferpoll
+check_PROGRAMS = stringoom stderrwrap mirrorverdict transferpoll blsuite
 stringoom_SOURCES = stringoom.c
 stringoom_CPPFLAGS = -I$(top_srcdir)/src
 
@@ -251,6 +252,14 @@ mirrorverdict_LDADD = $(top_builddir)/src/libhttrack.la $(THREADS_LIBS) \
 transferpoll_SOURCES = transferpoll.c
 transferpoll_CPPFLAGS = $(mirrorverdict_CPPFLAGS)
 transferpoll_LDADD = $(mirrorverdict_LDADD)
+
+# Browser login conformance suite with its built-in fake backend, for
+# 3125_browser-login-conformance.test.
+blsuite_SOURCES = browserlogin/blsuite.c browserlogin/blfake.c \
+	browserlogin/blfake.h browserlogin/blhttp.c browserlogin/blhttp.h
+blsuite_CPPFLAGS = -I$(top_srcdir)/src -I$(srcdir)/browserlogin \
+	@DEFAULT_CFLAGS@ @THREADS_CFLAGS@
+blsuite_LDADD = $(THREADS_LIBS) $(OPENSSL_LIBS) $(SOCKET_LIBS) $(DL_LIBS)
 
 # Body of the PATH shims below.
 stderrwrap_SOURCES = stderrwrap.c
