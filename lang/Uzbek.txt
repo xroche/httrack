@@ -503,7 +503,7 @@ Global tekshiruv rejimi
 These options should be modified only exceptionally
 Как правило, эти настройки изменять не следует
 Activate Debugging Mode (winhttrack.log)
-Tuzatish rejimini yoqmoq (winhttrack.log)
+HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Rewrite links: internal / external
 Havolalarni qayta nomlamoq: ichki/tashqi
 Flow control
@@ -1145,7 +1145,7 @@ Operatsion tizim identifikatori
 Operation
 Amal
 Activate Debugging Mode (httraqt.log)
-Tuzatish rejimini yoqmoq (httraqt.log)
+HTTP sarlavhalarini yozib olmoq (hts-ioinfo.txt)
 Max size of any HTML file
 HTML faylning maksimal hajmi
 Size
@@ -1400,3 +1400,5 @@ Reason
 Sabab
 Project Options
 Loyiha parametrlari
+Record every request and response header, including logins and cookies
+Barcha so’rov va javoblarning sarlavhalarini, jumladan loginlar va cookie fayllarini yozib olmoq

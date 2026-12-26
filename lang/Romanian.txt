@@ -503,7 +503,7 @@ Mod de parcurgere globală
 These options should be modified only exceptionally
 Aceste opţiuni nu se vor modifica decât în cazuri excepţionale.
 Activate Debugging Mode (winhttrack.log)
-Activează modul de depanare
+Înregistrează anteturile HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Rescrie link - uri: interne/externe
 Flow control
@@ -1145,7 +1145,7 @@ Identitatea sistemului de operare
 Operation
 Operaţie
 Activate Debugging Mode (httraqt.log)
-Activează modul de depanare (httraqt.log)
+Înregistrează anteturile HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Dimensiune maximă a oricărui fişier HTML
 Size
@@ -1400,3 +1400,5 @@ Reason
 Motiv
 Project Options
 Opţiunile proiectului
+Record every request and response header, including logins and cookies
+Înregistrează fiecare antet de cerere şi de răspuns, inclusiv autentificările şi cookies-urile

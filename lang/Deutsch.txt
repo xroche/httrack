@@ -503,7 +503,7 @@ Globale Suchmethode
 These options should be modified only exceptionally
 Normalerweise solten diese Einstellungen nicht geändert werden.
 Activate Debugging Mode (winhttrack.log)
-Fehlersuch-Modus aktivieren (winhttrack.log)
+HTTP-Header protokollieren (hts-ioinfo.txt)
 Rewrite links: internal / external
 Adressbezüge anpassen: intern / extern
 Flow control
@@ -1145,7 +1145,7 @@ Betriebssystem-Kennung
 Operation
 Vorgang
 Activate Debugging Mode (httraqt.log)
-Fehlersuch-Modus aktivieren (httraqt.log)
+HTTP-Header protokollieren (hts-ioinfo.txt)
 Max size of any HTML file
 Max. Anzahl Bytes von HTML-Dateien
 Size
@@ -1400,3 +1400,5 @@ Reason
 Grund
 Project Options
 Projektoptionen
+Record every request and response header, including logins and cookies
+Header aller Anfragen und Antworten protokollieren, einschließlich Anmeldedaten und Cookies

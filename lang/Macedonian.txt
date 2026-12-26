@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Вообичаено, овие опции не треба да се менуваат
 Activate Debugging Mode (winhttrack.log)
-Активирај го начин на debug (winhttrack.log)
+Запиши ги HTTP заглавјата (hts-ioinfo.txt)
 Rewrite links: internal / external
 Повторно напиши линкови: внатрешни / надворешни
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Операција
 Activate Debugging Mode (httraqt.log)
-Активирај го начин на debug (httraqt.log)
+Запиши ги HTTP заглавјата (hts-ioinfo.txt)
 Max size of any HTML file
 Максимална големина на HTML датотека
 Size
@@ -1400,3 +1400,5 @@ Reason
 Причина
 Project Options
 Опции на проектот
+Record every request and response header, including logins and cookies
+Запишете ги заглавјата на сите барања и одговори, вклучувајќи ги најавите (login) и колачињата (cookies)

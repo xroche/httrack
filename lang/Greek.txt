@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Αυτές οι επιλογές πρέπει να τροποποιούνται σπάνια
 Activate Debugging Mode (winhttrack.log)
-Ενεργοποίηση κατάστασης αποσφαλμάτωσης (winhttrack.log)
+Καταγραφή κεφαλίδων HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
 Ξαναγράψιμο των links: εσωτερικά/εξωτερικά
 Flow control
@@ -1145,7 +1145,7 @@ Operation system Identity
 Operation
 Κατάσταση
 Activate Debugging Mode (httraqt.log)
-Ενεργοποίηση κατάστασης αποσφαλμάτωσης (httraqt.log)
+Καταγραφή κεφαλίδων HTTP (hts-ioinfo.txt)
 Max size of any HTML file
 Μέγιστο μέγεθος για κάθε HTML
 Size
@@ -1400,3 +1400,5 @@ Reason
 Αιτία
 Project Options
 Επιλογές εργασίας
+Record every request and response header, including logins and cookies
+Καταγραφή κάθε κεφαλίδας αίτησης και απόκρισης, μαζί με τα στοιχεία σύνδεσης και τα cookies
