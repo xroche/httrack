@@ -177,7 +177,7 @@ Caricamento della cache in corso...
 Parsing HTML file (testing links)..
 Analisi file HTML (test dei collegamenti)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pausa (seleziona [Aiuto]/[Pausa] per continuare)
+Pausa (seleziona [Mirror]/[Pausa] per continuare)
 Finishing pending transfers - Select [Cancel] to stop now!
 Sto finendo i trasferimenti rimasti - Premi [Annulla] per terminare adesso!
 scanning
@@ -719,7 +719,7 @@ File
 Preferences
 Opzioni
 Mirror
-Aiuto
+Mirror
 Log
 Log
 Window
@@ -1159,7 +1159,7 @@ Pronto
 waiting
 in attesa
 Paused (select [File]/[Pause transfer] to continue)
-In pausa (seleziona [Aiuto]/[Pausa del trasferimento] per continuare)
+In pausa (seleziona [Mirror]/[Pausa del trasferimento] per continuare)
 Site mirroring in progress [%s, %s]
 Mirror in corso [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
