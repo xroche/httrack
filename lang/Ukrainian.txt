@@ -1159,7 +1159,7 @@ Ready
 waiting
 очікування
 Paused (select [File]/[Pause transfer] to continue)
-Призупинено (щоб продовжити, виберіть [Файл]/[Призупинити завантаження])
+Призупинено (щоб продовжити, виберіть [Дзеркало]/[Призупинити завантаження])
 Site mirroring in progress [%s, %s]
 Створюється дзеркало [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Не вдалося запустити мережу Windows (Winsock), тому створення дзеркала неможливе.
 Site size limit
 Макс. розмір сайту
+Failed links
+Невдалі лінки
+URL
+URL
+Reason
+Причина
+Project Options
+Настроювання проекту

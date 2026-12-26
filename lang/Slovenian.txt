@@ -1159,7 +1159,7 @@ Pripravljeno
 waiting
 čakanje
 Paused (select [File]/[Pause transfer] to continue)
-Pavza (za nadaljevanje izberite [Datoteka]/[Pavza med prenosom])
+Pavza (za nadaljevanje izberite [Zrcaljena stran]/[Pavza med prenosom])
 Site mirroring in progress [%s, %s]
 Zrcaljenje strani poteka [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Omrežja Windows (Winsock) ni bilo mogoče zagnati, zato zrcaljenje ne more teči.
 Site size limit
 Največja velikost strani
+Failed links
+Neuspele povezave
+URL
+URL
+Reason
+Razlog
+Project Options
+Možnosti projekta

@@ -1159,7 +1159,7 @@ Valmis
 waiting
 ootel
 Paused (select [File]/[Pause transfer] to continue)
-Paus (jätkamiseks vali [Fail]/[Peata ülekanne])
+Paus (jätkamiseks vali [Saidikopeerimine]/[Peata ülekanne])
 Site mirroring in progress [%s, %s]
 Saidi kopeerimine [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windowsi võrgundust (Winsock) ei õnnestunud käivitada, seega kopeerimine ei saa toimuda.
 Site size limit
 Saidi maksimaalne suurus
+Failed links
+Ebaõnnestunud lingid
+URL
+URL
+Reason
+Põhjus
+Project Options
+Projekti seaded

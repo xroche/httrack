@@ -1159,7 +1159,7 @@ Fertig
 waiting
 wartet
 Paused (select [File]/[Pause transfer] to continue)
-Angehalten (fortfahren mit [Datei]/[Übertragung anhalten])
+Angehalten (fortfahren mit [Site-Kopie]/[Übertragung anhalten])
 Site mirroring in progress [%s, %s]
 Spiegelung der Website läuft [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Das Windows-Netzwerk (Winsock) konnte nicht gestartet werden, daher kann der Kopiervorgang nicht ausgeführt werden.
 Site size limit
 Max. Größe der Website
+Failed links
+Fehlgeschlagene Verknüpfungen
+URL
+URL
+Reason
+Grund
+Project Options
+Projektoptionen

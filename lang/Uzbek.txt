@@ -1159,7 +1159,7 @@ Tayyor
 waiting
 kutilmoqda
 Paused (select [File]/[Pause transfer] to continue)
-To’xtatib turildi (davom etish uchun [Fayl]/[Приостановить закачку]ni tanlang)
+To’xtatib turildi (davom etish uchun [Ko’zgu]/[Приостановить закачку]ni tanlang)
 Site mirroring in progress [%s, %s]
 Ko’zgu yaratilmoqda [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1392,3 +1392,11 @@ Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows tarmoq tizimini (Winsock) ishga tushirib bo’lmadi, shuning uchun ko’zgu yaratib bo’lmaydi.
 Site size limit
 Saytning maksimal hajmi
+Failed links
+Muvaffaqiyatsiz havolalar
+URL
+URL
+Reason
+Sabab
+Project Options
+Loyiha parametrlari
