@@ -147,7 +147,7 @@ n=${#headers[@]}
 [ "$n" -ge 10 ] || fail "only $n headers to sweep, the list cannot be right"
 # The count alone cannot see a Makefile.am reformat the awk mis-parses: a set that
 # lost these and stayed above the floor would sweep, and pass, without them.
-for h in htsglobal.h httrack-library.h htssafe.h htsbasenet.h htsopt.h; do
+for h in htsglobal.h httrack-library.h htsbasenet.h htsopt.h; do
     [ -f "$tmp/include/httrack/$h" ] || fail "$h is not in the set to sweep"
 done
 

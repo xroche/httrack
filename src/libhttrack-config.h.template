@@ -67,6 +67,9 @@
 /* The compiler supports visibility attributes: 1 or 0. */
 #define HAVE_VISIBILITY 1
 
+/* HAVE_VISIBILITY under the prefixed name the installed headers read. */
+#define HTS_HAVE_VISIBILITY 1
+
 /* Build the -#crash test hooks. */
 /* #undef HTS_CRASH_TEST */
 
@@ -112,9 +115,6 @@
 
 /* setuid() exists, so the engine can refuse to run as root. */
 #define SETUID 1
-
-/* The size of long long, in bytes. */
-#define SIZEOF_LONG_LONG 8
 
 /* POSIX threads are available. */
 #define THREADS 1

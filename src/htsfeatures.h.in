@@ -60,17 +60,8 @@ Please visit our Website: http://www.httrack.com
 #undef in_port_t
 #undef sa_family_t
 
-/* setuid() available; its absence defines HTS_DO_NOT_USE_UID (htsglobal.h). */
-#undef SETUID
-
-/* dlopen() available; drives HTS_DLOPEN (htsglobal.h). */
-#undef DLLIB
-
-/* strnlen() available; picks htssafe.h's own implementation when absent. */
-#undef HAVE_STRNLEN
-
 /* 1 when the compiler honours visibility attributes, which then marks
    HTSEXT_API and EXTERNAL_FUNCTION default-visible on a non-GNU compiler. */
-#undef HAVE_VISIBILITY
+#undef HTS_HAVE_VISIBILITY
 
 #endif

@@ -94,6 +94,13 @@ Please visit our Website: http://www.httrack.com
 #endif
 #endif
 
+/* Start a fresh message in opt->state.HTbuff, which the query2 hook is later
+   asked about. The _END forms expand to nothing. */
+#define HT_REQUEST_START opt->state.HTbuff[0] = '\0';
+#define HT_REQUEST_END
+#define HTT_REQUEST_START opt->state.HTbuff[0] = '\0';
+#define HTT_REQUEST_END
+
 /* Set the error hts_errmsg() returns; aborts when msg does not fit. */
 static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);

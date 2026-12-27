@@ -34,6 +34,7 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	server-root/abslogin/index.html \
 	fixtures/cache-golden/hts-cache/new.zip \
 	install-manifest.txt \
+	3157_installed-header-macros.txt \
 	2423_export-list.txt \
 	tag-read-cases.txt \
 	tag-read-attrwalk.txt \

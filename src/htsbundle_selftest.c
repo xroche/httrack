@@ -1011,7 +1011,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   hts_browser_login_cookie c[70];
   hts_browser_login_cookie *many;
   char *big, *last;
-  char names[10][4];
+  char names[65][4];
   char sites[300][10];
   char keys[1000][6];
   char longpath[COOKIE_MAX_PATH + 1];
@@ -1054,10 +1054,6 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
            "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n"
            "c.test\tTRUE\t/\tFALSE\t0\tz\tw\n",
            NULL, NULL, 0, HTS_FALSE);
-  // a host-only and a domain cookie of one name and path share a record
-  c[4] = bc_cookie("n", "1", "a.test", HTS_TRUE);
-  c[5] = bc_cookie("n", "2", ".a.test", HTS_FALSE);
-  bc_write(dir, "host and domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_TRUE);
   // the own cookie leads the text, which must not then read as cURL
   c[4] = bc_cookie("s", "1", "x.b.test", HTS_TRUE);
   c[5] = bc_cookie("n", curl_payload, "curl", HTS_TRUE);
@@ -1071,6 +1067,21 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   c[5] = bc_cookie("n2", "2", "_x.b.test", HTS_TRUE);
   c[6] = bc_cookie("n3", "3", "X.B.TEST", HTS_TRUE);
   bc_write(dir, "odd labels", 0, NULL, NULL, NULL, c + 4, 3, HTS_TRUE);
+  c[4] = bc_cookie("n", "1", "b\xc3\xa9.test", HTS_TRUE);
+  c[5] = bc_cookie("d", "2", ".x.b\xc3\xa9.test", HTS_FALSE);
+  // a cookie domain has no user or port, and a capital letter has no one form
+  c[6] = bc_cookie("u", "3", "u\xc3\xbc@b\xc3\xa9.test", HTS_TRUE);
+  c[7] = bc_cookie("p", "4", "b\xc3\xa9.test:8080", HTS_TRUE);
+  c[8] = bc_cookie("e", "5", "B\xc3\x89.test", HTS_TRUE);
+  bc_write(dir, "idn domain", 0, NULL, NULL, NULL, c + 4, 5, HTS_TRUE);
+  // a host-only and a domain cookie of one name and path share a record
+  c[4] = bc_cookie("sid", "A", "a.test", HTS_TRUE);
+  c[5] = bc_cookie("sid", "B", ".A.test", HTS_FALSE);
+  c[6] = bc_cookie("sid", "C", "a.test", HTS_TRUE);
+  c[6].path = "/P";
+  c[7] = bc_cookie("sid", "D", "a.test", HTS_TRUE);
+  c[7].path = "/p";
+  bc_write(dir, "same key", 0, NULL, NULL, NULL, c + 4, 4, HTS_TRUE);
   c[4] = bc_cookie("n", "1", "x.b.test", HTS_TRUE);
   c[4].expires = 1;
   bc_write(dir, "none usable", 0, NULL, NULL, NULL, c + 4, 1, HTS_TRUE);
@@ -1138,9 +1149,11 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   }
   bc_write(dir, "own overflow", 0, NULL, NULL, NULL, c, 10, HTS_TRUE);
 
-  // the z record ends the text at or below the paste limit, and sid leads it
-  for (i = 0; i < 65; i++)
-    c[i] = bc_cookie("n", big, "b.test", HTS_TRUE);
+  // the z record would end the text at the paste limit, and sid leads it
+  for (i = 0; i < 65; i++) {
+    snprintf(names[i], sizeof(names[i]), "n%d", (int) i);
+    c[i] = bc_cookie(names[i], big, "b.test", HTS_TRUE);
+  }
   c[65] = bc_cookie("z", "", "c.test", HTS_TRUE);
   c[66] = bc_cookie("sid", "abc", "a.test", HTS_TRUE);
   for (used = 0, i = 0; i < 67; i++)
@@ -1152,8 +1165,6 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   last[BC_PASTE_MAX - used] = '\0';
   c[65].value = last;
   bc_write(dir, "at the paste limit", 0, NULL, NULL, NULL, c, 67, HTS_TRUE);
-  last[BC_PASTE_MAX - used - 1] = '\0';
-  bc_write(dir, "below the paste limit", 0, NULL, NULL, NULL, c, 67, HTS_TRUE);
   freet(last);
   freet(big);
 

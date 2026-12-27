@@ -485,6 +485,8 @@ AC_SUBST([PKGCONFIG_RPATH_LDFLAG])
 
 ### Check for -fvisibility=hidden support
 gl_VISIBILITY
+AC_DEFINE_UNQUOTED([HTS_HAVE_VISIBILITY], [$HAVE_VISIBILITY],
+  [HAVE_VISIBILITY under the prefixed name the installed headers read])
 AM_CFLAGS="$AM_CFLAGS $CFLAG_VISIBILITY"
 AC_SUBST([AM_CFLAGS])
 
@@ -493,11 +495,6 @@ dnl htshelp.c prints this, so a bug report names the build it came from. The
 dnl hand-written Makefile.in that used to supply it went away with autoconf.
 AC_DEFINE_UNQUOTED([HTS_PLATFORM_NAME], ["$host"],
 	[Canonical host triplet, printed by --help])
-
-### Probe long long size for 64-bit integer support. SIZEOF_LONG is not probed:
-### it varies by architecture and would break Multi-Arch co-installation of
-### libhttrack-dev (Debian #1133728). md5.h uses <stdint.h> instead.
-AC_CHECK_SIZEOF(long long)
 
 ### check for in_addr_t
 AC_CHECK_TYPE(in_addr_t,

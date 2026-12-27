@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include "htsnet.h"
+#include "htsinternal.h"
 #include "htsckd.h"
 
 #include <stdio.h>

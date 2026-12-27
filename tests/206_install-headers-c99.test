@@ -86,7 +86,7 @@ declared=$(declared_header_count)
 [ "$declared" -ge 10 ] || fail "read only $declared headers out of DevIncludes_DATA, the parse is wrong"
 [ "${#headers[@]}" -eq "$declared" ] ||
     fail "${#headers[@]} headers installed, DevIncludes_DATA declares $declared"
-for h in htssafe.h htsnet.h htsopt.h; do
+for h in htsnet.h htsopt.h; do
     [ -f "$tmp/include/httrack/$h" ] || fail "$h was not installed"
 done
 
@@ -112,10 +112,14 @@ echo "compiled ${#headers[@]} headers x ${#stds[@]} std x 2 bytecode modes = $co
 [ "$count" -eq $((${#headers[@]} * ${#stds[@]} * 2)) ] || fail "the compile loop skipped units"
 [ "$bad" -eq 0 ] || fail "installed headers do not compile in strict-ISO mode"
 
+# htssafe.h is not installed, but WinHTTrack includes it from the source tree.
 # A macro body is only compiled where it expands, so the include-only loop above
 # never reaches the __typeof__ in htsbuff_must_be_array_ or HTS_IS_CHAR_BUFFER.
+[ -n "${abs_top_srcdir:-}" ] || fail "abs_top_srcdir unset under automake"
+src_argv=("${cpp_argv[@]}" -I"$abs_top_srcdir/src" -I"$abs_top_builddir")
+cxx_src_argv=("${base_cpp_argv[@]}" -I"$abs_top_srcdir/src" -I"$abs_top_builddir")
 cat >"$tmp/tu.c" <<'EOF'
-#include <httrack/htssafe.h>
+#include "htssafe.h"
 void f(void);
 void f(void) {
   char a[8];
@@ -126,7 +130,7 @@ void f(void) {
 EOF
 for std in "${stds[@]}"; do
     for mode in -UHTS_INTERNAL_BYTECODE -DHTS_INTERNAL_BYTECODE; do
-        if ! "${cc_argv[@]}" "${cpp_argv[@]}" "-std=$std" "$mode" -fsyntax-only "$tmp/tu.c" 2>"$tmp/cc.log"; then
+        if ! "${cc_argv[@]}" "${src_argv[@]}" "-std=$std" "$mode" -fsyntax-only "$tmp/tu.c" 2>"$tmp/cc.log"; then
             echo "htssafe.h macros do not expand under -std=$std ($mode):" >&2
             head -5 "$tmp/cc.log" >&2
             bad=1
@@ -135,13 +139,12 @@ for std in "${stds[@]}"; do
 done
 [ "$bad" -eq 0 ] || fail "htssafe.h macros do not compile in strict-ISO mode"
 
-# The String and SOCaddr macros wrap static functions that only an expansion
-# reaches. The C++ leg below compiles this unit too.
+# The String macros wrap static functions that only an expansion reaches. The
+# C++ leg below compiles this unit too.
 cat >"$tmp/macros.c" <<'EOF'
 #include <httrack/htsstrings.h>
-#include <httrack/htsnet.h>
-void g(String *a, String *b, SOCaddr *x, const SOCaddr *y);
-void g(String *a, String *b, SOCaddr *x, const SOCaddr *y) {
+void g(String *a, String *b);
+void g(String *a, String *b) {
   StringInit(*b);
   StringRoomTotal(*a, 8);
   StringRoom(*a, 8);
@@ -156,22 +159,39 @@ void g(String *a, String *b, SOCaddr *x, const SOCaddr *y) {
   StringRightRW(*a, 1) = StringRight(*b, 1);
   StringSetBuffer(*b, StringAcquire(a));
   StringFree(*b);
-  SOCaddr_copy_SOCaddr(*x, *y);
 }
 EOF
 for std in "${stds[@]}"; do
     if ! "${cc_argv[@]}" "${cpp_argv[@]}" "-std=$std" -Wall -Wextra -Werror -fsyntax-only "$tmp/macros.c" 2>"$tmp/cc.log"; then
-        echo "String and SOCaddr macros do not expand under -std=$std:" >&2
+        echo "String macros do not expand under -std=$std:" >&2
         head -5 "$tmp/cc.log" >&2
         bad=1
     fi
 done
-[ "$bad" -eq 0 ] || fail "String and SOCaddr macros do not compile in strict-ISO mode"
+[ "$bad" -eq 0 ] || fail "String macros do not compile in strict-ISO mode"
+
+# The SOCaddr macros wrap static functions too. htsinternal.h is not installed,
+# so this unit reads it from the source tree, as WinHTTrack does.
+cat >"$tmp/socaddr.c" <<'EOF'
+#include "htsinternal.h"
+void h(SOCaddr *x, const SOCaddr *y);
+void h(SOCaddr *x, const SOCaddr *y) {
+  SOCaddr_copy_SOCaddr(*x, *y);
+}
+EOF
+for std in "${stds[@]}"; do
+    if ! "${cc_argv[@]}" "${src_argv[@]}" "-std=$std" -Wall -Wextra -Werror -fsyntax-only "$tmp/socaddr.c" 2>"$tmp/cc.log"; then
+        echo "SOCaddr macros do not expand under -std=$std:" >&2
+        head -5 "$tmp/cc.log" >&2
+        bad=1
+    fi
+done
+[ "$bad" -eq 0 ] || fail "SOCaddr macros do not compile in strict-ISO mode"
 
 # Strict-ISO mode is the only one that selects htssafe_strnlen_'s byte loop, and
 # -fsyntax-only never runs a byte of it: differential it against memchr.
 cat >"$tmp/strnlen.c" <<'EOF'
-#include <httrack/htssafe.h>
+#include "htssafe.h"
 #include <string.h>
 int main(void) {
   static const char alpha[2] = {'\0', 'a'};
@@ -203,7 +223,7 @@ EOF
 # loop, or a mutated loop reads as a lost fallback instead. Needs no runnable
 # binary, so it stays outside the gate below.
 for std in "${stds[@]}"; do
-    pp=$("${cc_argv[@]}" "${cpp_argv[@]}" "-std=$std" -E "$tmp/strnlen.c") ||
+    pp=$("${cc_argv[@]}" "${src_argv[@]}" "-std=$std" -E "$tmp/strnlen.c") ||
         fail "cannot preprocess the htssafe_strnlen_ probe under -std=$std"
     if grep -q 'return strnlen' <<<"$pp"; then
         fail "-std=$std left htssafe_strnlen_ on libc, the differential proves nothing"
@@ -216,7 +236,7 @@ if ! ("${cc_argv[@]}" "${cpp_argv[@]}" -o "$tmp/tu" "$tmp/tu.c" 2>/dev/null && "
     echo "cannot run a binary built in $tmp, skipping the htssafe_strnlen_ differential" >&2
 else
     for std in "${stds[@]}"; do
-        "${cc_argv[@]}" "${cpp_argv[@]}" "-std=$std" -o "$tmp/strnlen" "$tmp/strnlen.c" 2>"$tmp/cc.log" || {
+        "${cc_argv[@]}" "${src_argv[@]}" "-std=$std" -o "$tmp/strnlen" "$tmp/strnlen.c" 2>"$tmp/cc.log" || {
             head -5 "$tmp/cc.log" >&2
             fail "the htssafe_strnlen_ probe does not build under -std=$std"
         }
@@ -287,11 +307,16 @@ else
     done
     cp "$tmp/macros.c" "$tmp/tu.cpp"
     for std in ${cxx_stds[@]+"${cxx_stds[@]}"}; do
-        cxx_compile "String and SOCaddr macros do not expand as C++ under -std=$std" \
+        cxx_compile "String macros do not expand as C++ under -std=$std" \
             "${base_cpp_argv[@]}" -Wall -Wextra -Werror "-std=$std"
     done
+    cp "$tmp/socaddr.c" "$tmp/tu.cpp"
+    for std in ${cxx_stds[@]+"${cxx_stds[@]}"}; do
+        cxx_compile "SOCaddr macros do not expand as C++ under -std=$std" \
+            "${cxx_src_argv[@]}" -Wall -Wextra -Werror "-std=$std"
+    done
     echo "compiled ${#headers[@]} headers x ${#cxx_stds[@]} C++ std x 2 bytecode modes x $exc_modes exception modes = $cxx_count units with $cxx" >&2
-    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + ${#cxx_stds[@]})) ] ||
+    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + 2 * ${#cxx_stds[@]})) ] ||
         fail "the C++ compile loop skipped units"
 fi
 [ "$bad" -eq 0 ] || fail "installed headers do not compile as C++"
