@@ -1289,6 +1289,7 @@ class Handler(SimpleHTTPRequestHandler):
             "rmiss.js": "miss.php",
             "g4.js": "p4.html",
             "q.js": "p4.html",
+            "h4.html": "p4.html",
         }
         if rest in ("", "index.html"):
             self.send_html(
@@ -1336,13 +1337,16 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest == "onto.html":
             self.send_html(
                 '<script src="onto.js"></script>'
-                '<script>f("g4.js"); f("q.js");</script>'
+                '<script>f("g4.js"); f("q.js"); f("h4.html");</script>'
                 '<a href="onto2.html">2</a>'
             )
         elif rest == "onto.js":
             self.send_raw(b'f("./miss.php"); f("./rmiss.js");\n', "text/javascript")
         elif rest == "onto2.html":
-            self.send_html('<a href="miss.php">m</a><a href="p4.html">p</a>')
+            self.send_html(
+                '<a href="miss.php">m</a><a href="p4.html">p</a>'
+                '<a href="rmiss.js">r</a>'
+            )
         elif rest == "p4.html":
             self.send_html("page 4")
         elif rest == "n1.html":

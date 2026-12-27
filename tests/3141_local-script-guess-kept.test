@@ -151,7 +151,8 @@ crawl --server-log-count 'JSMORE-GET m\.js$' 1 --not-found 'jsmore/always.gif' \
 HTTRACK_DEBUG_INMEM_MAX=100000 crawl --file-bytes 'jsmore/big.html' 300057 \
     --file-matches 'jsmore/bigm.html' 'f\("big\.json"\)' \
     --file-matches 'jsmore/bigl.html' 'href="big\.html"' \
-    --server-log-count 'JSMORE-GET big\.json$' 1 httrack 'BASEURL/jsmore/bigm.html'
+    --server-log-count 'JSMORE-GET big\.json$' 1 \
+    --log-found 'Page too large to hold in memory.*big\.json' httrack 'BASEURL/jsmore/bigm.html'
 
 # other naming modes keep a miss's text and save no page for it
 crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
@@ -170,9 +171,9 @@ crawl --file-matches 'jsguess/index' 'f\("lib/ok"\)' \
 
 # a guess that redirects onto an earlier miss's URL is kept, on the update too
 onto=(--file-matches 'jsmore/onto.js' 'f\("\./miss\.php"\); f\("\./rmiss\.js"\)'
-    --file-matches 'jsmore/onto.html' 'f\("g4\.js"\); f\("q\.js"\)')
+    --file-matches 'jsmore/onto.html' 'f\("g4\.js"\); f\("q\.js"\); f\("h4\.html"\)')
 twice=()
-for m in miss.php rmiss.js q.js p4.html; do
+for m in miss.php rmiss.js q.js h4.html p4.html; do
     onto+=(--first-pass-log-count "JSMORE-GET ${m//./\\.}\$" 1)
     twice+=(--server-log-count "JSMORE-GET ${m//./\\.}\$" 2)
 done
