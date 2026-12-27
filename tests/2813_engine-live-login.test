@@ -28,6 +28,7 @@ no domain: BAD_VALUE
 null domain: BAD_VALUE
 control domain: BAD_VALUE
 bad path: BAD_VALUE
+empty path: OK
 long domain: BAD_VALUE
 long idn domain: BAD_VALUE
 comment domain: BAD_VALUE
@@ -43,7 +44,7 @@ no opt: NOT_LIVE
 no cookie: BAD_VALUE
 cookies off: NOT_LIVE
 longer size: OK
-after refusals: records=1
+after refusals: records=2
 status at start: done=0 ok=1 error=
 reload none: OK
 status after reload none: done=1 ok=0 error=no login bundle to reload
@@ -54,23 +55,26 @@ cookie then reload: OK
 reload after the cookie: OK
 status after reload: done=2 ok=1 error=
 reloaded: example.test TRUE /app FALSE 0 SID=v2 -
+reloaded: a.test TRUE / FALSE 0 A=x -
 reloaded: .live.test TRUE / FALSE 0 B=b2 -
 agent in the slot after the reload: UA1
 agent after: UA2
 reload then cookie: OK
 cookie after the reload: OK
 cookie last: example.test TRUE /app FALSE 0 SID=v2 -
+cookie last: a.test TRUE / FALSE 0 A=x -
 cookie last: live.test TRUE / FALSE 0 B=user -
 agent last: UA4
 broken reload: OK
 status after the broken reload: done=4 ok=0 error=live.hts, line 6: a cookie line holds a control byte
 kept: example.test TRUE /app FALSE 0 SID=v2 -
+kept: a.test TRUE / FALSE 0 A=x -
 kept: live.test TRUE / FALSE 0 B=user -
 agent kept: UA4
-thread: records=102
+thread: records=103
 late cookie: OK
 late reload: OK
 status after the end: done=5 ok=0 error=the mirror ended first
-after the end: records=102
+after the end: records=103
 livelogin self-test OK'
 [ "$out" = "$want" ] || fail "livelogin: $(diff <(echo "$want") <(echo "$out") || true)"

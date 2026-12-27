@@ -705,6 +705,8 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     bad = good;
     bad.path = "app";
     live_print_result("bad path", hts_add_cookie(opt, &bad));
+    bad.path = "";
+    live_print_result("empty path", hts_add_cookie(opt, &bad));
     // cookies.txt holds 255 bytes of path or of dotted domain
     memset(longfield, 'x', COOKIE_MAX_DOMAIN - 8);
     memcpy(longfield + COOKIE_MAX_DOMAIN - 8, ".a.test", 8);
@@ -1029,6 +1031,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   c[1].path = NULL;
   c[2] = bc_cookie("s", "2", ".sso.b.test", HTS_FALSE);
   c[3] = bc_cookie("t", "3", "login.b.test", HTS_TRUE);
+  c[3].path = "";
   c[4] = bc_cookie("d", "4", "x-y.b.test", HTS_TRUE);
   c[5] = bc_cookie("u", "5", "u_v.b.test", HTS_TRUE);
   bc_write(dir, "records", 0, NULL, NULL, NULL, c, 6, HTS_TRUE);
