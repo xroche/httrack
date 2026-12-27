@@ -1139,11 +1139,13 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 /* The fields of hts_cookie a caller must give, up to expires. */
 #define HTS_COOKIE_MIN (offsetof(hts_cookie, expires) + sizeof(int64_t))
 
-/* Can these fields enter the jar? domain and path are not NULL. */
+/* Can these fields enter the jar and load back from cookies.txt? domain and
+   path are not NULL. */
 static hts_boolean cookie_usable(const char *name, const char *value,
                                  const char *domain, const char *path) {
   return name != NULL && value != NULL && name[0] != '\0' && path[0] == '/' &&
-         strchr(name, ';') == NULL && strchr(value, ';') == NULL &&
+         strlen(path) < COOKIE_MAX_PATH && strchr(name, ';') == NULL &&
+         strchr(value, ';') == NULL &&
          !hts_span_has_control(hts_span_of(name), "") &&
          !hts_span_has_control(hts_span_of(value), "") &&
          !hts_span_has_control(hts_span_of(domain), "") &&

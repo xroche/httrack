@@ -979,6 +979,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   char *big, *last;
   char names[10][4];
   char sites[300][10];
+  char longpath[COOKIE_MAX_PATH + 1];
   size_t i, used;
 
   (void) opt;
@@ -1072,6 +1073,16 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   c[4] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
   c[5] = bc_cookie("n", big, "a.test", HTS_TRUE);
   bc_write(dir, "oversized", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  // the longest path cookies.txt loads back
+  longpath[0] = '/';
+  memset(longpath + 1, 'p', COOKIE_MAX_PATH - 1);
+  longpath[COOKIE_MAX_PATH] = '\0';
+  longpath[COOKIE_MAX_PATH - 1] = '\0';
+  c[5] = bc_cookie("n", "1", "a.test", HTS_TRUE);
+  c[5].path = longpath;
+  bc_write(dir, "longest path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  longpath[COOKIE_MAX_PATH - 1] = 'p';
+  bc_write(dir, "too long path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
 
   // the jar has no room for the start URL's site, which refuses the call
   big[4000] = '\0';

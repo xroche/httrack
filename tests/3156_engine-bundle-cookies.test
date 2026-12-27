@@ -132,6 +132,8 @@ expired: cookies=1 dropped=1
 epoch expiry: cookies=1 dropped=1
 expired own: cookies=1 dropped=1
 oversized: cookies=1 dropped=1
+longest path: cookies=2 dropped=0
+too long path: cookies=1 dropped=1
 == own overflow
 refused: line 8 of the paste: the cookie jar did not store a cookie
 == at the paste limit
