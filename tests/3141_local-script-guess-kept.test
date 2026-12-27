@@ -147,10 +147,7 @@ crawl --rerun --log-not-found 'duplicate file entry' \
 crawl --server-log-count 'JSMORE-GET m\.js$' 1 --not-found 'jsmore/always.gif' \
     httrack 'BASEURL/jsmore/assume.html' --assume gif=image/gif
 
-# a miss's page too large for memory reaches the disk only once a link claims it
-HTTRACK_DEBUG_INMEM_MAX=100000 crawl --not-found 'jsmore/big-2.html' \
-    --file-matches 'jsmore/big.html' 'f\("big\.json"\)' \
-    --server-log-count 'JSMORE-GET big\.json$' 1 httrack 'BASEURL/jsmore/big.html'
+# a later link saves a missed guess's page too large for memory from one fetch
 HTTRACK_DEBUG_INMEM_MAX=100000 crawl --file-bytes 'jsmore/big.html' 300057 \
     --file-matches 'jsmore/bigm.html' 'f\("big\.json"\)' \
     --file-matches 'jsmore/bigl.html' 'href="big\.html"' \

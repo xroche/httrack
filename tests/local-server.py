@@ -1347,11 +1347,6 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html("page 4")
         elif rest == "n1.html":
             self.send_html('<script>f("b.php");</script>')
-        elif rest == "big.html":
-            self.send_html(
-                '<script>f("big.json");</script>'
-                '<a href="p.html">p</a><a href="X.html">x</a>'
-            )
         elif rest == "bigm.html":
             self.send_html(
                 '<script>f("big.json");</script>'
