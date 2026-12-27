@@ -857,16 +857,45 @@ static hts_browser_login_cookie bc_cookie(const char *name, const char *value,
   return c;
 }
 
+/* Call hts_bundle_write(args) and print the result, plus each bundle line's
+   first 60 bytes when show is set. */
+static void bc_run(const hts_bundle_args *args, const char *label,
+                   hts_boolean show) {
+  hts_paste_result res;
+
+  memset(&res, 0, sizeof(res));
+  res.size = sizeof(res);
+  printf(show ? "== %s\n" : "%s: ", label);
+  if (!hts_bundle_write(args, &res)) {
+    printf("refused: %s\n", res.error);
+  } else {
+    char path[HTS_URLMAXSIZE * 2];
+    char *file;
+    const char *p;
+    size_t col = 0;
+
+    printf("cookies=%d dropped=%d\n", res.cookies, res.dropped);
+    snprintf(path, sizeof(path), "%s/%s.hts", args->folder, res.name);
+    file = readfile2_utf8(path, NULL);
+    assertf(file != NULL);
+    for (p = file; show && *p != '\0'; p++) {
+      col = *p == '\n' ? 0 : col + 1;
+      if (*p != '\r' && col <= 60)
+        putchar(*p);
+    }
+    freet(file);
+  }
+}
+
 /* Write the n cookies to dir for url (www.a.test when NULL) and print the
-   result, plus each bundle line's first 60 bytes when show is set. A cookie of
-   size 0 is a NULL entry, and size 0 means sizeof(hts_bundle_args). */
+   result as bc_run does. A cookie of size 0 is a NULL entry, and size 0 means
+   sizeof(hts_bundle_args). */
 static void bc_write(const char *dir, const char *label, size_t size,
                      const char *url, const char *paste, const char *hosts,
                      const hts_browser_login_cookie *cookies, size_t n,
                      hts_boolean show) {
   const hts_browser_login_cookie *ptrs[300];
   hts_bundle_args args;
-  hts_paste_result res;
   size_t i;
 
   assertf(n <= sizeof(ptrs) / sizeof(ptrs[0]));
@@ -880,28 +909,7 @@ static void bc_write(const char *dir, const char *label, size_t size,
   args.hosts = hosts;
   args.cookies = cookies != NULL ? ptrs : NULL;
   args.ncookies = n;
-  memset(&res, 0, sizeof(res));
-  res.size = sizeof(res);
-  printf(show ? "== %s\n" : "%s: ", label);
-  if (!hts_bundle_write(&args, &res)) {
-    printf("refused: %s\n", res.error);
-  } else {
-    char path[HTS_URLMAXSIZE * 2];
-    char *file;
-    const char *p;
-    size_t col = 0;
-
-    printf("cookies=%d dropped=%d\n", res.cookies, res.dropped);
-    snprintf(path, sizeof(path), "%s/%s.hts", dir, res.name);
-    file = readfile2_utf8(path, NULL);
-    assertf(file != NULL);
-    for (p = file; show && *p != '\0'; p++) {
-      col = *p == '\n' ? 0 : col + 1;
-      if (*p != '\r' && col <= 60)
-        putchar(*p);
-    }
-    freet(file);
-  }
+  bc_run(&args, label, show);
 }
 
 /* The length of c's cookies.txt record, which the bundle writes for it. */
@@ -943,11 +951,9 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
       {"null domain", "n", "1", NULL, "/", -1},
       {"empty name", "", "1", "x.b.test", "/", -1},
       {"dot domain", "n", "1", ".", "/", -1},
-      {"two dots", "n", "1", "..x.b.test", "/", -1},
       {"inner dots", "n", "1", "x..b.test", "/", -1},
       {"trailing dot", "n", "1", "x.b.test.", "/", -1},
       {"public suffix", "n", "1", ".co.uk", "/", -1},
-      {"underscore label", "n", "1", "_x.b.test", "/", -1},
       {"relative path", "n", "1", "x.b.test", "x/", -1},
       {"control path", "n", "1", "x.b.test", "/\001", -1},
       {"control name", "n\001", "1", "x.b.test", "/", -1},
@@ -964,6 +970,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
       {"semicolon value", "n", "1;2", "x.b.test", "/", -1},
       {"bad expiry", "n", "1", "x.b.test", "/", -2},
       {"expired", "n", "1", "x.b.test", "/", 1},
+      {"epoch expiry", "n", "1", "x.b.test", "/", 0},
       {"expired own", "n", "1", "a.test", "/", 1},
   };
   const char *const dir = argv[0];
@@ -1013,11 +1020,34 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   c[5] = bc_cookie("n", curl_payload, "curl", HTS_TRUE);
   bc_write(dir, "curl host", 0, "https://curl/", NULL, NULL, c + 4, 2,
            HTS_TRUE);
-  bc_write(dir, "address", 0, "http://192.0.2.1/", NULL, NULL, c + 4, 2,
+  c[6] = bc_cookie("a", "2", "192.0.2.1", HTS_TRUE);
+  c[7] = bc_cookie("o", "3", "10.0.2.1", HTS_TRUE);
+  bc_write(dir, "address", 0, "http://192.0.2.1/", NULL, NULL, c + 4, 4,
            HTS_TRUE);
+  c[4] = bc_cookie("n1", "1", "..x.b.test", HTS_TRUE);
+  c[5] = bc_cookie("n2", "2", "_x.b.test", HTS_TRUE);
+  c[6] = bc_cookie("n3", "3", "X.B.TEST", HTS_TRUE);
+  bc_write(dir, "odd labels", 0, NULL, NULL, NULL, c + 4, 3, HTS_TRUE);
   c[4] = bc_cookie("n", "1", "x.b.test", HTS_TRUE);
   c[4].expires = 1;
   bc_write(dir, "none usable", 0, NULL, NULL, NULL, c + 4, 1, HTS_TRUE);
+  {
+    const hts_browser_login_cookie *const one[] = {&c[4]};
+    hts_bundle_args args;
+
+    memset(&args, 0, sizeof(args));
+    args.size = sizeof(args);
+    args.folder = dir;
+    args.url = "https://www.a.test/";
+    args.cookies = one;
+    args.ncookies = 1;
+    args.flags = HTS_PASTE_KEEP_EMPTY;
+    bc_run(&args, "none usable, keep empty", HTS_TRUE);
+    args.url = NULL;
+    args.flags = 0;
+    c[4].expires = -1;
+    bc_run(&args, "no url", HTS_TRUE);
+  }
 
   // a cookie the bundle cannot keep is skipped and counted
   for (i = 0; i < sizeof(skips) / sizeof(skips[0]); i++) {

@@ -77,13 +77,30 @@ cookies=1 dropped=1
 cookies
 curl${T}FALSE${T}/${T}FALSE${T}0${T}n${T}' https://evil.test/ -H 'Authorizatio
 == address
-cookies=1 dropped=1
+cookies=3 dropped=1
 # HTTrack bundle 1
 scope 192.0.2.1
 scope b.test
+scope 10.0.2.1
 cookies
+192.0.2.1${T}FALSE${T}/${T}FALSE${T}0${T}a${T}2
 x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}s${T}1
+10.0.2.1${T}FALSE${T}/${T}FALSE${T}0${T}o${T}3
+== odd labels
+cookies=3 dropped=0
+# HTTrack bundle 1
+scope a.test
+scope b.test
+cookies
+x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n1${T}1
+_x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}2
+x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}3
 == none usable
+refused: no cookie can go into a bundle
+== none usable, keep empty
+cookies=0 dropped=1
+# HTTrack bundle 1
+== no url
 refused: no cookie can go into a bundle
 curl domain: cookies=1 dropped=1
 curl name: cookies=1 dropped=1
@@ -93,11 +110,9 @@ null value: cookies=1 dropped=1
 null domain: cookies=1 dropped=1
 empty name: cookies=1 dropped=1
 dot domain: cookies=1 dropped=1
-two dots: cookies=2 dropped=0
 inner dots: cookies=1 dropped=1
 trailing dot: cookies=1 dropped=1
 public suffix: cookies=1 dropped=1
-underscore label: cookies=2 dropped=0
 relative path: cookies=1 dropped=1
 control path: cookies=1 dropped=1
 control name: cookies=1 dropped=1
@@ -113,6 +128,7 @@ semicolon name: cookies=1 dropped=1
 semicolon value: cookies=1 dropped=1
 bad expiry: cookies=1 dropped=1
 expired: cookies=1 dropped=1
+epoch expiry: cookies=1 dropped=1
 expired own: cookies=1 dropped=1
 oversized: cookies=1 dropped=1
 == own overflow

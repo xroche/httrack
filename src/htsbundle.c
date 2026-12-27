@@ -2516,7 +2516,7 @@ paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
       !cookie_usable(c->name, c->value, *domain, c->path))
     return PASTE_COOKIE_DROP;
   // the loader skips an expired cookie
-  if (c->expires > 0 && c->expires <= (int64_t) time(NULL))
+  if (c->expires >= 0 && c->expires <= (int64_t) time(NULL))
     return PASTE_COOKIE_DROP;
   if (own != NULL && paste_cookie_site(*domain, site) && strcmp(site, own) == 0)
     return PASTE_COOKIE_OWN;
