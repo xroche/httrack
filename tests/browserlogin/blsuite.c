@@ -596,7 +596,8 @@ out:
 }
 
 /* GET of PATH on the server. Returns the body of a 200 (the caller frees it),
-   or NULL. Every control path is safe to repeat. */
+   or NULL. Retrying is safe: /reset and /expire are idempotent, and the
+   reply of /state?reset=1 is discarded. */
 static char *srv_get(const char *path) {
   char *body = NULL;
   int attempt;
@@ -2314,7 +2315,7 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   }
 }
 
-/* The server's /log array, or NULL after a FAIL saying it could not be read. */
+/* Returns the /log array, or records a FAIL and returns NULL. */
 static jnode *server_log(void) {
   jnode *log = server_json("/log");
 
@@ -3920,6 +3921,7 @@ static void case_redirects(void) {
       {.origin = "http_bl", .redirect_only = 1}, {.origin = "https_bl"}};
   jnode *log;
   size_t i;
+  int seen = 0;
   int32_t r;
 
   set_case("cross-origin");
@@ -3942,10 +3944,13 @@ static void case_redirects(void) {
     const char *h = jstr(e, "host");
     const jnode *ck = jget(e, "cookies");
 
-    if (h != NULL && strncmp(h, other, strlen(other)) == 0)
+    if (h != NULL && strncmp(h, other, strlen(other)) == 0) {
+      seen++;
       check(ck != NULL && ck->count == 0,
             "a cookie of localhost reached the other origin %s", h);
+    }
   }
+  check(log == NULL || seen > 0, "the server logged no request to %s", other);
   jfree(log);
   api->forget("bl-xo", HTS_BL_PROFILE_MEMORY, 2000);
 
