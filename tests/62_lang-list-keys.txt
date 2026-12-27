@@ -1,0 +1,16 @@
+# English msgids of the option lists: the GUIs map each line to an option
+# value, so every translation must keep the same number of lines. 62 checks it.
+File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
+Show all\nHide debug\nHide infos\nHide debug and infos
+Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
+Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
+Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
+Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
+Never\nIf unknown (except /)\nIf unknown
+no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
+normal\nextended\ndebug
+Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
+Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
+No, guess it from the address\nYes (default)\nYes, also during updates
+IPv4 and IPv6\nIPv4 only\nIPv6 only
+System default\nUse it where the system offers it\nDo not use it
