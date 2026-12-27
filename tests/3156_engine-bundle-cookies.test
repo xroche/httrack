@@ -88,12 +88,11 @@ cookies
 x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}s${T}1
 10.0.2.1${T}FALSE${T}/${T}FALSE${T}0${T}o${T}3
 == odd labels
-cookies=3 dropped=0
+cookies=2 dropped=1
 # HTTrack bundle 1
 scope a.test
 scope b.test
 cookies
-x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n1${T}1
 _x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}2
 x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}3
 == none usable

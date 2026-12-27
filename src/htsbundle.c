@@ -2533,7 +2533,7 @@ paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
     return PASTE_COOKIE_DROP;
   *domain = c->domain[0] == '.' ? c->domain + 1 : c->domain;
   // the host check keeps a TAB, CR, LF or ',' out of the domain
-  if (!paste_cookie_host(*domain) ||
+  if (!paste_cookie_host(*domain) || (*domain)[0] == '.' ||
       hts_span_last(hts_span_of(*domain)) == '.' || c->expires < -1 ||
       !cookie_usable(c->name, c->value, *domain, c->path, c->host_only != 0))
     return PASTE_COOKIE_DROP;
