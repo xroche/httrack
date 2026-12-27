@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A root-relative link in a .js file loaded from pages at two depths stays
-# root-relative, when it and the script are each saved under their URL path.
+# root-relative when it is saved under its URL path, in the default layout.
 
 set -euo pipefail
 
@@ -15,32 +15,44 @@ cleanup() {
 cleanup_push cleanup
 
 root="$tmpdir/root"
-mkdir -p "$root/js" "$root/img" "$root/deep/a"
+mkdir -p "$root/js" "$root/img" "$root/css" "$root/deep/a"
 local_server_start --root "$root"
 require_httrack
 
 cat >"$root/index.html" <<'EOF'
 <!DOCTYPE html><html><head><title>t</title>
-<script src="/js/shared.js"></script></head><body>
+<script src="/js/shared.js"></script>
+<script src="/js/busted.js?v=3"></script></head><body>
 <a href="/deep/a/page.html">deep</a> <a href="/cross.html">cross</a>
 </body></html>
 EOF
 
-# Controls: an inline script and an attribute are rewritten as before.
+# Controls: an inline script, an attribute and a stylesheet are rewritten as
+# before.
 cat >"$root/deep/a/page.html" <<'EOF'
 <!DOCTYPE html><html><head><title>d</title>
 <script src="/js/shared.js"></script>
+<link rel="stylesheet" href="/css/s.css">
 <script>var i = new Image(); i.src = "/img/inline.png";</script>
 </head><body><img src="/img/attr.png"></body></html>
 EOF
 
-# The relative link, the one saved with a query hash and the one saved with
-# .html added are rewritten as before.
-cat >"$root/js/shared.js" <<'EOF'
+# The first link is kept. The relative one, the one saved with a query hash,
+# the one saved with .html added and the protocol-relative one are rewritten
+# as before.
+cat >"$root/js/shared.js" <<EOF
 var x = new Image(); x.src = "/img/x.png";
 var r = new Image(); r.src = "img/rel.png";
 var q = new Image(); q.src = "/img/q.png?v=1";
 var h = new Image(); h.src = "/note.l1";
+var p = new Image(); p.src = "//127.0.0.1:${SRV_PORT}/img/pr.png";
+EOF
+# A script saved under a hashed name still keeps its links.
+cat >"$root/js/busted.js" <<'EOF'
+var b = new Image(); b.src = "/img/b.png";
+EOF
+cat >"$root/css/s.css" <<'EOF'
+body { background: url("/img/css.png"); }
 EOF
 
 # Another host's script takes its page's host for a root-relative link.
@@ -53,7 +65,7 @@ cat >"$root/js/cdn.js" <<'EOF'
 var c = new Image(); c.src = "/img/c.png";
 EOF
 
-for f in x inline attr rel q c; do
+for f in x inline attr rel q c pr b css; do
     printf 'png %s\n' "$f" >"$root/img/$f.png"
 done
 printf '<html><body>note</body></html>\n' >"$root/note.l1"
@@ -72,7 +84,7 @@ expect() {
     grep -qE "$2" "$1" || fail "$1 lacks $2: $(<"$1")"
 }
 
-for f in x inline attr rel c; do
+for f in x inline attr rel c pr b css; do
     test -s "$host/img/$f.png" || fail "img/$f.png was not mirrored"
 done
 expect "$host/js/shared.js" 'x\.src = "/img/x\.png"'
@@ -82,3 +94,19 @@ expect "$host/js/shared.js" 'h\.src = "note\.l1\.html"'
 expect "$host/deep/a/page.html" 'i\.src = "\.\./\.\./img/inline\.png"'
 expect "$host/deep/a/page.html" 'src="\.\./\.\./img/attr\.png"'
 expect "$cdn" 'c\.src = "img/c\.png"'
+expect "$host/js/shared.js" 'p\.src = "img/pr\.png"'
+expect "$host/js/busted30f4.js" 'b\.src = "/img/b\.png"'
+expect "$host/css/s.css" 'url\("\.\./img/css\.png"\)'
+
+# A layout with one folder per type, which the link cannot name, and a
+# single-file mirror both rewrite it as before.
+out1="$tmpdir/out1"
+local_crawl --log "$tmpdir/crawl1.log" -O "$out1" -q -%v0 -r4 -n \
+    -N '%t%p/%n.%t' "${BASEURL}/index.html" ||
+    fail "typed-folder crawl failed: $(<"$tmpdir/crawl1.log")"
+expect "$out1/js/js/shared.js" 'x\.src = "\.\./png/img/x\.png"'
+out2="$tmpdir/out2"
+local_crawl --log "$tmpdir/crawl2.log" -O "$out2" -q -%v0 -r4 -n --single-file \
+    "${BASEURL}/index.html" ||
+    fail "single-file crawl failed: $(<"$tmpdir/crawl2.log")"
+expect "$out2/127.0.0.1_${SRV_PORT}/js/shared.js" 'x\.src = "img/x\.png"'

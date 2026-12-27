@@ -4257,31 +4257,39 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   }
 }
 
-/* Length of the mirror root that SAVE holds FIL under, or -1 when SAVE is not
-   that root followed by FIL. */
-static long saved_root_len(const char *const save, const char *const fil) {
-  if (fil[0] != '/' || !hts_span_ends_with(hts_span_of(save), hts_span_of(fil)))
-    return -1;
-  return (long) (strlen(save) - strlen(fil));
+/* Is SAVE the mirror's host folder followed by FIL, as the default -N0 layout
+   saves an unrenamed file? */
+static hts_boolean saved_at_url_path(httrackp *const opt,
+                                     const char *const save,
+                                     const char *const fil) {
+  const hts_span base = hts_span_of(StringBuff(opt->path_html_utf8));
+  const hts_span file = hts_span_of(fil);
+  hts_span host = hts_span_of(save);
+
+  if (opt->savename_type != 0 || hts_span_first(file) != '/' ||
+      !hts_span_starts_with(host, base) || !hts_span_ends_with(host, file))
+    return HTS_FALSE;
+  host = hts_span_skip(host, base.len);
+  host.len -= file.len;
+  if (hts_span_first(host) == '/')
+    host = hts_span_skip(host, 1);
+  return host.len != 0 && hts_span_find(host, '/') == host.len;
 }
 
-/* Should a root-relative link in a .js file stay root-relative? Only when the
-   link and the script share a host and a mirror root, each saved as its URL
-   path, so the link works from every page that loads the script. */
+/* Should a root-relative link in an external .js file stay root-relative? It
+   does when the link is on the script's host and saved at its URL path, so it
+   works from every page that loads the script. */
 static hts_boolean js_keeps_root_link(const parse_state *const ps,
                                       httrackp *const opt, const int ptr,
                                       const char *const lien,
                                       const lien_adrfilsave *const afs) {
-  const lien_url *const script = heap_at(opt, ptr);
-  long root;
-
   if (!ps->script.inscript_locked || ps->script.css_file ||
-      ps->script.inscript_tag || ps->script.inscriptgen || opt->single_file ||
-      lien[0] != '/' || lien[1] == '/' || strcmp(afs->af.adr, script->adr) != 0)
+      ps->script.inscriptgen || opt->single_file)
     return HTS_FALSE;
-  root = saved_root_len(afs->save, afs->af.fil);
-  return root >= 0 && root == saved_root_len(script->sav, script->fil) &&
-         strncmp(afs->save, script->sav, (size_t) root) == 0;
+  // "//host/x" is protocol-relative, not root-relative
+  return lien[0] == '/' && lien[1] != '/' &&
+         strcmp(afs->af.adr, heap_at(opt, ptr)->adr) == 0 &&
+         saved_at_url_path(opt, afs->save, afs->af.fil);
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -4491,13 +4499,17 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
   } else if (opt->urlmode == HTS_URLMODE_RELATIVE) {
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
+    const hts_boolean keep_root = js_keeps_root_link(ps, opt, ptr, lien, afs);
+    hts_boolean built;
+
     tempo[0] = '\0';
     // compute the relative link, or keep a shared script's root link
-
-    if (js_keeps_root_link(ps, opt, ptr, lien, afs)
-            ? hts_span_copy(hts_span_of(afs->af.fil), HTS_SIZED(tempo))
-            : lienrelatif(HTS_BUF(tempo), afs->save,
-                          heap_relative_sav(opt, ptr, from_parent)) == 0) {
+    if (keep_root)
+      built = hts_buf_put_span(HTS_BUF(tempo), hts_span_of(afs->af.fil));
+    else
+      built = lienrelatif(HTS_BUF(tempo), afs->save,
+                          heap_relative_sav(opt, ptr, from_parent)) == 0;
+    if (built) {
       clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
@@ -4509,8 +4521,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         if (lk->escape_parens)
           escape_url_parens(HTS_BUF(tempo));
       }
-      hts_log_print(opt, LOG_DEBUG,
-                    "relative link at %s build with %s and %s: %s",
+      hts_log_print(opt, LOG_DEBUG, "%s link at %s build with %s and %s: %s",
+                    keep_root ? "root" : "relative",
                     adr_nologin(opt, afs->af.adr), afs->save,
                     heap_relative_sav(opt, ptr, from_parent), tempo);
 
