@@ -352,9 +352,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // anything else gets a "moved" page at the source's name
                     get_it = 0;
                     // recorded now, so the moved page's link finds the target
-                    if (named &&
-                        hash_read(hash, target.save, NULL,
-                                  HASH_STRUCT_FILENAME) < 0 &&
+                    if (named && !hash_savename_taken(hash, target.save) &&
                         hts_record_link(opt, target.af.adr, target.af.fil,
                                         target.save, "", "", NULL))
                       inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
@@ -415,8 +413,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 // Same-file alias: the reserved name is the invalidated source,
                 // so record anyway.
                 if (same_savefile ||
-                    hash_read(hash, savedmoved.save, NULL,
-                              HASH_STRUCT_FILENAME) < 0) { // not taken yet
+                    !hash_savename_taken(hash, savedmoved.save)) {
                   // record the link under the same save name
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,

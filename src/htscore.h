@@ -285,7 +285,7 @@ struct hash_struct {
   /* guessed and final address+path -> its hts_guess_miss (owned copy) */
   coucal guess_misses;
   /* save names of failed guesses, which the collision walk treats as taken */
-  coucal guess_saves;
+  coucal guess_miss_saves;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;
   /* effective urlhack sub-flags: www.==host / // collapse / query-arg sort */

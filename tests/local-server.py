@@ -1159,14 +1159,16 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest == "lib/xhtml.json":
             self.send_raw(b"<html/>\n", "application/xhtml+xml")
         elif rest == "hit.js":
-            self.send_raw(b'var n = f("/jsguess/lib/ok.js");\n', "text/javascript")
+            self.send_raw(b'var n = f("/jsguess/lib/hit2.js");\n', "text/javascript")
         elif rest in ("guess.js", "guess.bin"):
             kind = (
                 "text/javascript" if rest == "guess.js" else "application/octet-stream"
             )
             self.send_raw(self.JSGUESS_SCRIPT, kind)
         # once.js and gone.js succeed from their second request on
-        elif rest == "lib/ok.js" or (rest in ("lib/once.js", "lib/gone.js") and again):
+        elif rest in ("lib/ok.js", "lib/hit2.js") or (
+            rest in ("lib/once.js", "lib/gone.js") and again
+        ):
             self.send_raw(b"var ok = 1;\n", "text/javascript")
         elif rest == "lib/data.json":
             self.send_raw(b'{"ok": 1}\n', "application/json")
@@ -1262,6 +1264,66 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", "/jsreuse/known/page.html")
             self.send_header("Content-Length", "0")
             self.end_headers()
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A guess's fetch on an update, and at download time ----------------
+    jsmore_seen = set()
+
+    def route_jsmore(self):
+        rest = urlsplit(self.path).path[len("/jsmore/") :]
+        sys.stderr.write("JSMORE-GET %s\n" % rest)
+        sys.stderr.flush()
+        again = rest in Handler.jsmore_seen
+        Handler.jsmore_seen.add(rest)
+        redirects = {
+            "always.gif": "m.js",
+            "g2.js": "p.html",
+            "h.js": "gone.js",
+        }
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script>var a = "m.js"; f("late.js");</script>\n'
+                '<a href="two.html">2</a>\n'
+            )
+        elif rest == "assume.html":
+            self.send_html('<script>var a = "m.js";</script><a href="three.html">3</a>')
+        elif rest == "two.html":
+            self.send_html('<img src="go.gif">')
+        elif rest == "three.html":
+            self.send_html('<img src="always.gif">')
+        elif rest == "go.gif":
+            if again:
+                self.send_response(302)
+                self.send_header("Location", "/jsmore/m.js")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send_raw(b"GIF89a", "image/gif")
+        elif redirects.get(rest) is not None:
+            self.send_response(302)
+            self.send_header("Location", "/jsmore/" + redirects[rest])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest == "late.js" and again:
+            self.send_raw(b"var late = 1;\n", "text/javascript")
+        elif rest == "known.html":
+            self.send_html(
+                '<a href="g2.js"></a><a href="p2.html"></a><a href="h.js"></a>'
+            )
+        elif rest == "p2.html":
+            self.send_html('<script>f("g2.js"); f("h.js");</script>')
+        elif rest == "p.html":
+            self.send_html("page")
+        elif rest == "case.html":
+            self.send_html(
+                '<script>f("x.js");</script><a href="X.html">X</a>'
+                '<a href="case2.html">2</a>'
+            )
+        elif rest == "case2.html":
+            self.send_html('<script src="x.js"></script>')
+        elif rest == "X.html":
+            self.send_html("real X")
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
@@ -7379,6 +7441,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsreuse/"):
             self.route_jsreuse()
+            return True
+        if path.startswith("/jsmore/"):
+            self.route_jsmore()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()
