@@ -13,6 +13,7 @@
 #       [--rerun-args 'ARGS'] \
 #       --errors N --errors-content N --files N --found PATH ... --directory PATH ... \
 #       --log-found REGEX ... --log-not-found REGEX ... \
+#       --server-log-count REGEX N ... \
 #       --stdout-found REGEX ... --stdout-not-found REGEX ... \
 #       --file-matches PATH REGEX ... --file-not-matches PATH REGEX ... \
 #       --files-identical PATH PATH ... \
@@ -25,6 +26,7 @@
 # --errors counts every "Error:" log line; --errors-content drops transient
 # network failures (codes -2..-6) that flake on busy loopback under -c8.
 # --log-found/--log-not-found grep (ERE) the crawl's hts-log.txt.
+# --server-log-count REGEX N: N lines of the server's stderr match REGEX (ERE).
 # --stdout-found/--stdout-not-found grep (ERE) what the first pass printed on
 # stdout and stderr, which run_pass captures together.
 # --max/--min-mirror-bytes bound the mirrored content bytes (host root).
@@ -252,7 +254,7 @@ while test "$pos" -lt "$nargs"; do
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
-    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --file-mtime | --files-identical)
+    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --file-mtime | --files-identical | --server-log-count)
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}" "${args[$((pos + 2))]}")
         pos=$((pos + 2))
         ;;
@@ -727,6 +729,12 @@ while test "$i" -lt "${#audit[@]}"; do
             result "not found"
             exit 1
         fi
+        ;;
+    --server-log-count)
+        i=$((i + 1))
+        n=$(grep -acE "${audit[$i]}" "$SRV_LOG" || true)
+        assert_equals "checking server log lines matching ${audit[$i]}" "${audit[$((i + 1))]}" "$n"
+        i=$((i + 1))
         ;;
     --log-found)
         i=$((i + 1))

@@ -1116,12 +1116,16 @@ class Handler(SimpleHTTPRequestHandler):
         b'var j = f("/jsguess/lib/moved.js");\n'
         b'var k = f("/jsguess/lib/moved.js");\n'
         b'var l = f("/jsguess/lib/moved.js");\n'
+        b'var m = f("/jsguess/lib/jsfail5.js");\n'
     )
 
     jsguess_seen = set()
 
     def route_jsguess(self):
         rest = urlsplit(self.path).path[len("/jsguess/") :]
+        # logged on arrival, so a test can count the requests
+        sys.stderr.write("JSGUESS-GET %s\n" % rest)
+        sys.stderr.flush()
         # a second request for these would succeed
         again = rest in Handler.jsguess_seen
         Handler.jsguess_seen.add(rest)
@@ -1142,6 +1146,12 @@ class Handler(SimpleHTTPRequestHandler):
                 "</script>\n"
                 '<script type="text/x-template">'
                 '<img src="/jsguess/lib/tmissing.png"></script>\n'
+                '<script>var php = f("/jsguess/lib/app.php");</script>\n'
+                '<script>var flt = f("/jsguess/lib/filtered.js");</script>\n'
+                '<a href="#" onclick="f(\'/jsguess/lib/click.js\')">c</a>\n'
+                '<style>.a{background:url("/jsguess/lib/cssmissing.png")}\n'
+                'p{b:image-set("/jsguess/lib/cssset.png",'
+                '"/jsguess/lib/cssset2.png")}</style>\n'
             )
         elif rest in ("guess.js", "guess.bin"):
             kind = (
@@ -1158,12 +1168,14 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(b"<html>server error</html>\n", "text/html", status=500)
         elif rest == "lib/jsfail.js":
             self.send_raw(b"throw 404;\n", "text/javascript", status=404)
+        elif rest == "lib/jsfail5.js":
+            self.send_raw(b"throw 500;\n", "text/javascript", status=500)
         elif rest == "lib/moved.js":
             self.send_response(302)
             self.send_header("Location", "/jsguess/lib/gone.js")
             self.send_header("Content-Length", "0")
             self.end_headers()
-        elif rest in ("conf/config.json", "lib/spa.js", "lib/seen.json"):
+        elif rest in ("conf/config.json", "lib/spa.js", "lib/seen.json", "lib/app.php"):
             # an app server answering every path with its page
             self.send_raw(b"<html><body>app</body></html>\n", "text/html")
         else:

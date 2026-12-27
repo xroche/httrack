@@ -3,10 +3,11 @@
 # A script string the -%P scan guessed, or a module specifier, keeps its text
 # when it was new to the run and its fetch failed or answered a page for a
 # non-page (guess.js must equal guess.bin), and no error page is kept for it.
-# A missed guess is fetched once, keyed on the URL before any redirect
-# (lib/once.js, lib/moved.js), and an update keeps the same text.
-# Controls written as before: a success (also under -L0 and -N), a type change
-# to another non-page (pic.jpg as webp), a URL markup met first (seen.*), and
+# Handlers count as script. A missed guess is fetched once, keyed on the URL
+# before any redirect (lib/once.js, lib/moved.js), and an update keeps the
+# same text. Controls written as before: a success (also under -L0 and -N), a
+# type change to another non-page (pic.jpg as webp), a page for a dynamic
+# name (app.php), a filtered guess, a URL markup met first (seen.*), CSS, and
 # non-JS script bodies (ld+json, x-template).
 
 set -euo pipefail
@@ -23,12 +24,17 @@ both_runs=(
     --not-found 'jsguess/conf/config.html' --not-found 'jsguess/lib/spa.html'
     --not-found 'jsguess/lib/chunk.html' --not-found 'jsguess/lib/once.html'
     --not-found 'jsguess/lib/jsfail.js' --not-found 'jsguess/lib/gone.html'
-    --not-found 'jsguess/lib/gone.js'
+    --not-found 'jsguess/lib/gone.js' --not-found 'jsguess/lib/jsfail5.js'
+    --not-found 'jsguess/lib/click.html'
+    --file-matches 'jsguess/index.html' "f\\('/jsguess/lib/click\\.js'\\)"
     --file-matches 'jsguess/index.html' 'f\("lib/seen\.html"\)'
     --file-matches 'jsguess/index.html' 'f\("lib/seen-2\.html"\)'
 )
 
-crawl --errors 4 "${both_runs[@]}" \
+crawl --errors 7 "${both_runs[@]}" \
+    --server-log-count 'JSGUESS-GET lib/once\.js$' 1 \
+    --server-log-count 'JSGUESS-GET lib/moved\.js$' 1 \
+    --server-log-count 'JSGUESS-GET lib/gone\.js$' 1 \
     --found 'jsguess/gone.html' \
     --file-matches 'jsguess/index.html' 'href="gone\.html"' \
     --found 'jsguess/lib/ok.js' --found 'jsguess/lib/pic.webp' \
@@ -37,7 +43,12 @@ crawl --errors 4 "${both_runs[@]}" \
     --file-matches 'jsguess/index.html' 'f\("lib/pic\.webp"\)' \
     --file-matches 'jsguess/index.html' '"lib/ldmissing\.html"' \
     --file-matches 'jsguess/index.html' 'src="lib/tmissing\.html"' \
-    httrack 'BASEURL/jsguess/index.html'
+    --file-matches 'jsguess/index.html' 'f\("lib/app\.html"\)' \
+    --file-matches 'jsguess/index.html' 'url\("lib/cssmissing\.html"\)' \
+    --file-matches 'jsguess/index.html' 'set\("lib/cssset\.html","lib/cssset2\.html"\)' \
+    --file-matches 'jsguess/index.html' \
+    'f\("http://127\.0\.0\.1:[0-9]+/jsguess/lib/filtered\.js"\)' \
+    httrack 'BASEURL/jsguess/index.html' '-*/lib/filtered.js'
 
 crawl --rerun "${both_runs[@]}" httrack 'BASEURL/jsguess/index.html'
 
