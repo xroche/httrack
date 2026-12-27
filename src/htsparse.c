@@ -4311,8 +4311,9 @@ static hts_boolean script_guess_kept(httrackp *const opt,
 
   if (prior_miss != NULL)
     return script_guess_missed(opt, guess->fil, &prior_miss->reply);
-  // keep a redirect onto an earlier miss, whose page may stay unsaved
-  if (hash_guess_miss(hash, afs->af.adr, afs->af.fil) != NULL)
+  // keep a redirect onto an earlier miss while no link saves its page
+  if (hash_guess_miss(hash, afs->af.adr, afs->af.fil) != NULL &&
+      !hts_savename_claimed(opt, afs->save))
     return HTS_TRUE;
   miss.reply = *waited;
   if (!script_guess_missed(opt, guess->fil, &miss.reply))

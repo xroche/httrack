@@ -185,3 +185,7 @@ crawl "${onto[@]}" --log-not-found 'duplicate file entry' \
     --found 'jsmore/miss.html' --found 'jsmore/p4.html' \
     --file-matches 'jsmore/onto2.html' 'href="miss\.html">m</a><a href="p4\.html"' \
     httrack 'BASEURL/jsmore/onto.html'
+# once a link records the target, a guess landing there is a hit again
+crawl --log-not-found 'duplicate file entry' --found 'jsmore/p4.html' \
+    --file-matches 'jsmore/ontolink.html' 'f\("g4\.js"\);.*f\("p4\.html"\)' \
+    httrack 'BASEURL/jsmore/ontolink.html'

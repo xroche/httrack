@@ -1340,6 +1340,11 @@ class Handler(SimpleHTTPRequestHandler):
                 '<script>f("g4.js"); f("q.js"); f("h4.html");</script>'
                 '<a href="onto2.html">2</a>'
             )
+        elif rest == "ontolink.html":
+            self.send_html(
+                '<script>f("g4.js");</script><a href="p4.html">x</a>'
+                '<script>f("h4.html");</script>'
+            )
         elif rest == "onto.js":
             self.send_raw(b'f("./miss.php"); f("./rmiss.js");\n', "text/javascript")
         elif rest == "onto2.html":
