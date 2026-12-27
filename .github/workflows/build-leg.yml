@@ -136,6 +136,9 @@ jobs:
       # ran to the job's 6h default.
       # Doubled on self-hosted runners, which share a busy host.
       - name: Test
+        env:
+          # Test compiles never hit the cache and would evict the build's entries.
+          CCACHE_DISABLE: 1
         timeout-minutes: ${{ runner.environment == 'self-hosted' && 40 || 20 }}
         run: |
           make check -j"$CHECK_JOBS"

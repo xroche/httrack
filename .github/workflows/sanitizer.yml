@@ -119,6 +119,8 @@ jobs:
 
       - name: Test
         env:
+          # Test compiles never hit the cache and would evict the build's entries.
+          CCACHE_DISABLE: 1
           PATTERNS: ${{ inputs.tests }}
           MIN_PASS: ${{ inputs.min_pass }}
         timeout-minutes: ${{ runner.environment == 'self-hosted' && 60 || 30 }}
