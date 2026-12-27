@@ -87,11 +87,12 @@ int hash_savename_next(hash_struct *hash, char kind, const char *name);
 /* Record that the collision walk from NAME reached suffix N. */
 void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
                             int n);
-/* Did a script string guess of ADR/FIL already prove wrong in this run? */
-hts_boolean hash_guess_missed(hash_struct *hash, const char *adr,
-                              const char *fil);
-/* Record that a script string guess of ADR/FIL proved wrong. */
-void hash_guess_missed_set(hash_struct *hash, const char *adr, const char *fil);
+/* The script string guess that proved wrong in this run with ADR/FIL as its
+   guessed or final URL, or NULL. The table owns it. */
+HTS_CHECK_RESULT const struct hts_guess_miss *
+hash_guess_miss(hash_struct *hash, const char *adr, const char *fil);
+/* Record MISS under its guessed and its final URL. */
+void hash_guess_miss_add(hash_struct *hash, const struct hts_guess_miss *miss);
 #endif
 
 #endif

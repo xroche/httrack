@@ -1126,7 +1126,6 @@ class Handler(SimpleHTTPRequestHandler):
         # logged on arrival, so a test can count the requests
         sys.stderr.write("JSGUESS-GET %s\n" % rest)
         sys.stderr.flush()
-        # a second request for these would succeed
         again = rest in Handler.jsguess_seen
         Handler.jsguess_seen.add(rest)
         if rest in ("", "index.html"):
@@ -1135,6 +1134,7 @@ class Handler(SimpleHTTPRequestHandler):
                 '<a href="guess.bin">reference copy</a>\n'
                 '<script>var ok = f("/jsguess/lib/ok.js");</script>\n'
                 '<script>var da = f("/jsguess/lib/data.json");</script>\n'
+                '<script>var xh = f("/jsguess/lib/xhtml.json");</script>\n'
                 '<script>var pic = f("/jsguess/lib/pic.jpg");</script>\n'
                 '<a href="/jsguess/gone.html">gone</a>\n'
                 '<a href="/jsguess/lib/seen.js">seen</a>\n'
@@ -1153,11 +1153,16 @@ class Handler(SimpleHTTPRequestHandler):
                 'p{b:image-set("/jsguess/lib/cssset.png",'
                 '"/jsguess/lib/cssset2.png")}</style>\n'
             )
+        elif rest == "mimef.html":
+            self.send_html('<script>var xh = f("/jsguess/lib/xhtml.json");</script>')
+        elif rest == "lib/xhtml.json":
+            self.send_raw(b"<html/>\n", "application/xhtml+xml")
         elif rest in ("guess.js", "guess.bin"):
             kind = (
                 "text/javascript" if rest == "guess.js" else "application/octet-stream"
             )
             self.send_raw(self.JSGUESS_SCRIPT, kind)
+        # once.js and gone.js succeed from their second request on
         elif rest == "lib/ok.js" or (rest in ("lib/once.js", "lib/gone.js") and again):
             self.send_raw(b"var ok = 1;\n", "text/javascript")
         elif rest == "lib/data.json":
@@ -1178,6 +1183,40 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest in ("conf/config.json", "lib/spa.js", "lib/seen.json", "lib/app.php"):
             # an app server answering every path with its page
             self.send_raw(b"<html><body>app</body></html>\n", "text/html")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A missed guess leaves its fetch for a later markup link -------------
+    def route_jsorphan(self):
+        rest = urlsplit(self.path).path[len("/jsorphan/") :]
+        sys.stderr.write("JSORPHAN-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<img src="real.png">\n'
+                '<script>var a = "alias.png";</script>\n'
+                '<script>f("lib/x.js");</script>\n'
+                '<script>f("lib/y.js");</script>\n'
+                '<script src="lib/y.js"></script>\n'
+                '<script>f("lib/r.js");</script>\n'
+                '<a href="p2.html">p</a>\n'
+            )
+        elif rest == "p2.html":
+            self.send_html(
+                '<script src="lib/x.js"></script>\n<a href="lib/page.html">p</a>\n'
+            )
+        elif rest == "real.png":
+            self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
+        elif rest in ("alias.png", "lib/r.js"):
+            # Apache types a redirect as text/html
+            target = "/jsorphan/real.png" if rest == "alias.png" else "page.html"
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest == "lib/page.html":
+            self.send_html("page")
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
@@ -7289,6 +7328,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsguess/"):
             self.route_jsguess()
+            return True
+        if path.startswith("/jsorphan/"):
+            self.route_jsorphan()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

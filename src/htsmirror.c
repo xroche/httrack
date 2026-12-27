@@ -1583,7 +1583,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
            * download MUST NOT clean silently this entry! (Petr Gajdusek) */
           back[b].early_add = 1;
 
-          delayed_reply_set(reply, &delayed_back.r);
           hts_log_print(opt, LOG_DEBUG,
                         "Type immediately loaded from cache: %s",
                         delayed_back.r.contenttype);

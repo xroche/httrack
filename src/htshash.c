@@ -313,6 +313,11 @@ static int key_former_adrfil_equals(void *arg,
   return key_adrfil_equals_generic(arg, a, b, 1);
 }
 
+static void guess_miss_free(coucal_opaque arg, coucal_value value) {
+  (void) arg;
+  freet(value.ptr);
+}
+
 void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->sav = coucal_new(0);
   hash->adrfil = coucal_new(0);
@@ -349,6 +354,7 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   coucal_set_name(hash->savename_next, "hash->savename_next");
   hash->guess_misses = coucal_new(0);
   hts_set_hash_handler(hash->guess_misses, opt);
+  coucal_value_set_value_handler(hash->guess_misses, guess_miss_free, NULL);
   coucal_set_name(hash->guess_misses, "hash->guess_misses");
   hash->ban_rules = coucal_new(0);
   hts_set_hash_handler(hash->ban_rules, opt);
@@ -513,23 +519,36 @@ void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
 }
 
 /* see htshash.h */
-hts_boolean hash_guess_missed(hash_struct *hash, const char *adr,
-                              const char *fil) {
+const hts_guess_miss *hash_guess_miss(hash_struct *hash, const char *adr,
+                                      const char *fil) {
   char BIGSTK key[HTS_URLMAXSIZE * 4];
+  void *miss = NULL;
 
-  return coucal_exists(hash->guess_misses,
-                       url_key_folded(hash, adr, fil, HTS_BUF(key)))
-             ? HTS_TRUE
-             : HTS_FALSE;
+  if (!coucal_read_pvoid(hash->guess_misses,
+                         url_key_folded(hash, adr, fil, HTS_BUF(key)), &miss))
+    return NULL;
+  return (const hts_guess_miss *) miss;
+}
+
+static void guess_miss_write(hash_struct *hash, const lien_adrfil *url,
+                             const hts_guess_miss *miss) {
+  char BIGSTK key[HTS_URLMAXSIZE * 4];
+  hts_guess_miss *const copy = malloct(sizeof(*copy));
+
+  assertf(copy != NULL);
+  *copy = *miss;
+  coucal_write_pvoid(hash->guess_misses,
+                     url_key_folded(hash, url->adr, url->fil, HTS_BUF(key)),
+                     copy);
 }
 
 /* see htshash.h */
-void hash_guess_missed_set(hash_struct *hash, const char *adr,
-                           const char *fil) {
-  char BIGSTK key[HTS_URLMAXSIZE * 4];
-
-  coucal_write(hash->guess_misses, url_key_folded(hash, adr, fil, HTS_BUF(key)),
-               0);
+void hash_guess_miss_add(hash_struct *hash, const hts_guess_miss *miss) {
+  guess_miss_write(hash, &miss->guess, miss);
+  // a redirect target is a second key
+  if (strcmp(miss->guess.adr, miss->afs.af.adr) != 0 ||
+      strcmp(miss->guess.fil, miss->afs.af.fil) != 0)
+    guess_miss_write(hash, &miss->afs.af, miss);
 }
 
 void hash_write_probe(hash_struct *hash, size_t lpos) {

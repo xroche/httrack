@@ -1,14 +1,7 @@
 #!/bin/bash
 #
-# A script string the -%P scan guessed, or a module specifier, keeps its text
-# when it was new to the run and its fetch failed or answered a page for a
-# non-page (guess.js must equal guess.bin), and no error page is kept for it.
-# Handlers count as script. A missed guess is fetched once, keyed on the URL
-# before any redirect (lib/once.js, lib/moved.js), and an update keeps the
-# same text. Controls written as before: a success (also under -L0 and -N), a
-# type change to another non-page (pic.jpg as webp), a page for a dynamic
-# name (app.php), a filtered guess, a URL markup met first (seen.*), CSS, and
-# non-JS script bodies (ld+json, x-template).
+# A script string guess that fails or answers a page for a non-page keeps its
+# text, costs one request and keeps no error page. The controls stay as before.
 
 set -euo pipefail
 
@@ -29,6 +22,7 @@ both_runs=(
     --file-matches 'jsguess/index.html' "f\\('/jsguess/lib/click\\.js'\\)"
     --file-matches 'jsguess/index.html' 'f\("lib/seen\.html"\)'
     --file-matches 'jsguess/index.html' 'f\("lib/seen-2\.html"\)'
+    --file-matches 'jsguess/index.html' 'f\("/jsguess/lib/xhtml\.json"\)'
 )
 
 crawl --errors 7 "${both_runs[@]}" \
@@ -50,7 +44,39 @@ crawl --errors 7 "${both_runs[@]}" \
     'f\("http://127\.0\.0\.1:[0-9]+/jsguess/lib/filtered\.js"\)' \
     httrack 'BASEURL/jsguess/index.html' '-*/lib/filtered.js'
 
-crawl --rerun "${both_runs[@]}" httrack 'BASEURL/jsguess/index.html'
+# the update asks nothing for a miss; the redirect itself is not cached
+missed=(missing.js fails.js spa.js chunk.js once.js jsfail.js jsfail5.js
+    gone.js xhtml.json click.js)
+once=(--server-log-count 'JSGUESS-GET conf/config\.json$' 1)
+for m in "${missed[@]}"; do
+    once+=(--server-log-count "JSGUESS-GET lib/${m//./\\.}\$" 1)
+done
+crawl --rerun "${both_runs[@]}" "${once[@]}" httrack 'BASEURL/jsguess/index.html'
+
+# a guess refused for its reply type is written as before
+crawl --file-matches 'jsguess/mimef.html' \
+    'f\("http://127\.0\.0\.1:[0-9]+/jsguess/lib/xhtml\.json"\)' \
+    httrack 'BASEURL/jsguess/mimef.html' '-mime:application/xhtml+xml'
+
+# with no wait for the type, the update writes what the first run wrote
+for opt in -%N0 'js=text/javascript'; do
+    test "$opt" = -%N0 || opt="--assume=$opt"
+    crawl --rerun --found 'jsguess/lib/missing.js' --found 'jsguess/lib/ok.js' \
+        httrack 'BASEURL/jsguess/index.html' "$opt"
+done
+
+# a markup link to a missed guess takes its one fetch, as before
+crawl --log-not-found 'duplicate file entry' \
+    --server-log-count 'JSORPHAN-GET lib/x\.js$' 1 \
+    --server-log-count 'JSORPHAN-GET lib/y\.js$' 1 \
+    --server-log-count 'JSORPHAN-GET lib/page\.html$' 1 \
+    --found 'jsorphan/lib/x.html' --found 'jsorphan/lib/y.html' \
+    --file-matches 'jsorphan/p2.html' 'src="lib/x\.html"' \
+    --file-matches 'jsorphan/index.html' 'src="lib/y\.html"' \
+    --file-matches 'jsorphan/index.html' 'f\("lib/x\.js"\)' \
+    --file-matches 'jsorphan/index.html' 'f\("lib/r\.js"\)' \
+    --file-matches 'jsorphan/index.html' 'var a = "real\.png"' \
+    httrack 'BASEURL/jsorphan/index.html'
 
 crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
     --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/PIC\.WEB"\)' \
