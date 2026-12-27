@@ -18,6 +18,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -39,7 +40,6 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <sys/time.h>
-#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -4214,7 +4214,7 @@ static void case_configure(void) {
     char tail[32];
   } big;
 
-  hts_browser_login_test_config small;
+  hts_browser_login_test_config undersized;
   sess s;
   char url[600], ua[600];
   int stale;
@@ -4222,9 +4222,9 @@ static void case_configure(void) {
   hts_browser_login_id id;
 
   set_case("configure");
-  memset(&small, 0, sizeof(small));
-  small.size = (uint32_t) HTS_BL_TEST_CONFIG_SIZE_1 - 1;
-  r = tapi->configure(&small);
+  memset(&undersized, 0, sizeof(undersized));
+  undersized.size = (uint32_t) HTS_BL_TEST_CONFIG_SIZE_1 - 1;
+  r = tapi->configure(&undersized);
   check(r == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: configure() with a size below ABI 1 answered %s",
         result_name(r));

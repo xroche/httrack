@@ -218,6 +218,8 @@ check() {
             "$root/$name" >"$tmp/expect"
         for f in "$site"/w*; do
             f=${f##*/}
+            # an unclosed string is no generated HTML, so its root link stays
+            case $name/$f in w22.js/w22.gif | w48.js/w48.gif) continue ;; esac
             sed "s|/$f|$f|g" "$tmp/expect" >"$tmp/expect.new"
             mv "$tmp/expect.new" "$tmp/expect"
         done
