@@ -4266,6 +4266,7 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
   const hts_span saved = hts_span_of(save);
   hts_span host, path;
 
+  // under -N0 the prefix always matches, so this only guards the skip
   return opt->savename_type == 0 && hts_span_starts_with(saved, base) &&
          hts_span_split(hts_span_skip(saved, base.len), '/', &host, &path) &&
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
