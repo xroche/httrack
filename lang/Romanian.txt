@@ -49,7 +49,7 @@ Anulare
 Add this rule
 Adaugă această regulă de filtrare
 Please enter one or several keyword(s) for the rule
-Introduceşi unul sau mai multe cuvinte cheie pentru regula de filtrare
+Introduceţi unul sau mai multe cuvinte cheie pentru regula de filtrare
 Add Scan Rule
 Adaugă o regulă de scanare
 Criterion
@@ -61,7 +61,7 @@ Adaugă
 Scan Rules
 Reguli de scanare
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Folosiţi ? sau *pentru a exclude sau include URL-uri sau linkuri.\r\nPuteţi pune mai multe adrese pe aceeaşi linie.\r\nFolosiţi spaţiile ca separatori. \r\nExemplu +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Folosiţi * pentru a exclude sau include URL-uri sau linkuri.\r\nPuteţi pune mai multe adrese pe aceeaşi linie.\r\nFolosiţi spaţiile ca separatori. \r\nExemplu +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Exclude link(uri)
 Include link(s)
@@ -173,15 +173,15 @@ Analizez link-urile din pagină
 Purging files..
 Curăţire fişiere
 Loading cache in progress..
-Încarcare cache în desfăşurare...
+Încărcare cache în desfăşurare...
 Parsing HTML file (testing links)..
 Testarea link-urilor de pe pagină
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pauză - selectati 'Suspendare download' din meniul 'Clonare' pentru a continua download-ul
+Pauză - selectaţi 'Suspendă transfer' din meniul 'Clonare' pentru a continua download-ul
 Finishing pending transfers - Select [Cancel] to stop now!
-Terminare transferuri curente - Selectaţi [Cancel] pentru a opri acum
+Terminare transferuri curente - Selectaţi [Anulează] pentru a opri acum
 scanning
-scanare in progres
+scanare în progres
 Waiting for scheduled time..
 Aştept timpul programat pentru a continua...
 Transferring data..
@@ -189,15 +189,15 @@ Transfer de date..
 Connecting to provider
 Mă conectez la furnizor
 [%d seconds] to go before start of operation
-Mai sunt (%d seconds) înainte de începerea operaţiei
+Mai sunt (%d secunde) înainte de începerea operaţiei
 Site mirroring in progress [%s, %s bytes]
 Clonare sit în desfăşurare [%s %s octeţi]
 Site mirroring finished!
 Clonare site terminată!
 A problem occurred during the mirroring operation\n
-A survenit o eroare în timpul operaţiei de clonare
+A survenit o eroare în timpul operaţiei de clonare\n
 \nDuring:\n
-\nDurează:\n
+\nÎn timpul:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nVezi jurnalul (log-ul)  dacă este necesar. \n\nClick TERMINARE pentru a ieşi din WinHTTrack Website Copier.\n\nVă mulţumim că folosiţi WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
@@ -207,7 +207,7 @@ Operaţia de clonare terminată. \nClick Ieşire pentru a părăsi WinHTTrack. \
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Operaţia de clonare a fost oprită înainte de sfârşit.\nFişierele deja descărcate sunt păstrate.\nVezi fişierele jurnal dacă este necesar.\n\nVă mulţumim că folosiţi WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nSfat:Click [Vizualizează fişierul jurnal] pentru a vedea mesajele de avertizare sau eroare.
+\n\nSfat:Click [Vezi fişierul jurnal] pentru a vedea mesajele de avertizare sau eroare.
 Do you really want to quit WinHTTrack Website Copier?
 Chiar doriţi să părăsiţi WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -219,9 +219,9 @@ Chiar doriţi să părăsiţi WinHTTrack Website Copier?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Modul de testare a link-urilor - \n\nIntroduceţi adresa (adresele) cu linkuri pentru testat.
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Modul de actualizare - \n\nVerificaţi adresa (adresele) în caseta URL, verificaţi opţiunile necesare, apoi daţi click pe "Next".
+- Modul de actualizare - \n\nVerificaţi adresa (adresele) în caseta URL, verificaţi opţiunile necesare, apoi daţi click pe "Următor".
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Modul de recuperare (operaţie întreruptă) - \n\nVerificaţi adresa (adresele) în caseta URL, verificaţi opţiunile necesare, apoi daţi click pe "Next".
+- Modul de recuperare (operaţie întreruptă) - \n\nVerificaţi adresa (adresele) în caseta URL, verificaţi opţiunile necesare, apoi daţi click pe "Următor".
 Log files Path
 Calea fişierelor jurnal
 Path
@@ -265,7 +265,7 @@ Click pentru a continua
 Click to define options
 Click pentru a defini opţiunile
 Click to add a URL
-Click pentru a asăuga o adresă URL
+Click pentru a adăuga o adresă URL
 Load URL(s) from text file
 Încarcă adresă(e) URL din fişierul text
 WinHTTrack preferences (*.opt)|*.opt||
@@ -275,13 +275,13 @@ Fişier text cu lista de adrese (*.txt)|*.txt||
 File not found!
 Nu s-a găsit fişierul!
 Do you really want to change the project name/path?
-Chiar doriţi să schimbaşi numele/calea proiectului?
+Chiar doriţi să schimbaţi numele/calea proiectului?
 Load user-default options?
 Încarc configuraţia personalizată implicită?
 Save user-default options?
 Salvez configuraţia personalizată implicită?
 Reset all default options?
-Reşetez toate opţiunile implicite?
+Resetez toate opţiunile implicite?
 Welcome to WinHTTrack!
 Bine aţi venit în WinHTTrack!
 Action:
@@ -365,7 +365,7 @@ Foloseşte un cache pentru actualizări şi reîncercări
 Do not update zero size or user-erased files
 Nu actualiza fişierele de mărime 0 sau fişierele şterse de utilizator
 Create a Start Page
-Crează o Pagină de Start
+Creează o Pagină de Start
 Create a word database of all html pages
 Creează o bază de date semantică a tuturor paginilor html
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
@@ -399,7 +399,7 @@ Anulează toate link- urile de la gazdă dacă transferul e prea lent
 Maximum number of retries on non-fatal errors
 Numărul maxim de încercări în cazul erorilor nefatale
 Maximum size for any single HTML file
-Mărimea maximă pentru un orice fişier HTML
+Mărimea maximă pentru orice fişier HTML
 Maximum size for any single non-HTML file
 Mărimea maximă pentru orice fişier non HTML
 Maximum amount of bytes to retrieve from the Web
@@ -433,7 +433,7 @@ Click pentru continuare
 Click to cancel changes
 Click pentru anularea schimbărilor
 Follow local robots rules on sites
-Urmează regulile locale a roboţilor de pe site
+Urmează regulile locale ale roboţilor de pe site
 Links to non-localised external pages will produce error pages
 Link-urile spre pagini externe nelocalizate vor produce pagini de erori
 Do not erase obsolete files after update
@@ -445,13 +445,13 @@ Verificaţi tipul documentului când acesta este necunoscut?
 Parse java applets to retrieve included files that must be downloaded?
 Analizez appleturile java pentru a recupera fişierele incluse ce trebuie descărcate?
 Store all files in cache instead of HTML only
-Stochează toate fişierele în cache, nu numai în HTML
+Stochează toate fişierele în cache, nu numai cele HTML
 Log file type (if generated)
-Tipul fisierului jurnal (dacă s-a generat)
+Tipul fişierului jurnal (dacă s-a generat)
 Maximum mirroring depth from root address
 Adâncime maximă de clonare, plecând de la adresa rădăcină
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Adresă maximă de clonare pentru adresele externe/interzise (0= nici una, implicit)
+Adâncime maximă de clonare pentru adresele externe/interzise (0= nici una, implicit)
 Create a debugging file
 Creează un fişier de depanare
 Use non-standard requests to get round some server bugs
@@ -459,13 +459,13 @@ Use non-standard requests to get round some server bugs
 Use old HTTP/1.0 requests (limits engine power!)
 Foloseşte vechile cereri HTTP/1.0 (limitează puterea!)
 Attempt to limit retransfers through several tricks (file size test..)
-Încearcă să limitezi retransferurile prin folosirea unor trucuri (file size test...)
+Încearcă să limitezi retransferurile prin folosirea unor trucuri (testarea mărimii fişierului...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Încearcă să limiteze numărul de linkuri sărind peste URL-urile similare (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Scrie linkurile externe fără login/password
 Write internal links without query string
-Scrie link- urile interne fără  sirul de interogare (query string)
+Scrie link- urile interne fără  şirul de interogare (query string)
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Scoate fişierele non-HTML apropiate (şi din link- uri), ex arhive sau imagini.
 Test all links (even forbidden ones)
@@ -581,7 +581,7 @@ Numărul maxim de conexiuni/secundă
 Maximum number of links
 Numărul maxim de link-uri
 Pause after downloading..
-Pauză după descarcarea...
+Pauză după descărcarea...
 Hide passwords
 Ascunde parole
 Hide query strings
@@ -597,7 +597,7 @@ Controlul fluxului
 Limits
 Limite
 Browser ID
-Identifică HTTrack Web Copier ca:
+Identitate browser
 Scan Rules
 Reguli de scanare:
 Spider
@@ -625,13 +625,13 @@ Click pentru pornire!
 No saved password for this connection!
 Nici o parolă salvată pentru această conexiune!
 Can not get remote connection settings
-Nu pot obţine şetările conexiunii la distanţă
+Nu pot obţine setările conexiunii la distanţă
 Select a connection provider
 Alege un furnizor de conexiune
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Ajustaţi parametrii conexiunii dacă este necesar, \napoi apăsaţi FINISH pentru a începe clonarea sit-ului
+Ajustaţi parametrii conexiunii dacă este necesar, \napoi apăsaţi TERMINARE pentru a începe clonarea sit-ului
 Save settings only, do not launch download now.
 Salvează setările dar nu porni descărcarea acum.
 On hold
@@ -645,7 +645,7 @@ Conectează la furnizorul de internet (RAS)
 Connect to this provider
 Conectează la acest furnizor de internet
 Disconnect when finished
-Deconectează şa terminare
+Deconectează la terminare
 Disconnect modem on completion
 Deconectează modemul la terminare
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
@@ -731,7 +731,7 @@ Ieşire
 Load default options
 Încarcă opţiunile implicite
 Save default options
-Salvează optiunile implicite
+Salvează opţiunile implicite
 Reset to default options
 Resetează la opţiunile implicite
 Load options...
@@ -807,7 +807,7 @@ Categoria proiectului:
 C:\\My Web Sites
 C:\\Siturile Mele
 Type a new project name, \r\nor select existing project to update/resume
-Introduceţi numele unui proiect nou,\r\nsau selectaţi un proiect existent pentru actiualizare/continuare
+Introduceţi numele unui proiect nou,\r\nsau selectaţi un proiect existent pentru actualizare/continuare
 New project
 Proiect nou
 Insert URL
@@ -837,7 +837,7 @@ Alege limba de aici...
 Catch URL!
 Capturează această adresă URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Setaţi proprietăţile temporar serverului proxy a browserului vostru cu următoarele valori (Copy/Paste Adresa Proxy şi Portul).\nApoi daţi click pe butonul Trimite din formular, sau faceţi click pe un link specific, pe care doriţi sa îl capturaţi.
+Setaţi temporar proprietăţile serverului proxy al browserului vostru cu următoarele valori (Copy/Paste Adresa Proxy şi Portul).\nApoi daţi click pe butonul Trimite din formular, sau faceţi click pe un link specific, pe care doriţi să îl capturaţi.
 This will send the desired link from your browser to WinHTTrack.
 Aceasta va trimite link-ul dorit, din browser către WinHTTrack.
 ABORT
@@ -851,7 +851,7 @@ Nu găsesc fişierele de Ajutor!
 Unable to save parameters!
 Nu pot să salvez parametrii!
 Please drag only one folder at a time
-Vă rog trageţi numai un fişier o dată
+Vă rog trageţi numai un dosar o dată
 Please drag only folders, not files
 Trageţi numai dosare, nu fişiere
 Please drag folders only
@@ -893,15 +893,15 @@ Freeze Window
 More information:
 Mai multe informaţii:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Bine aţi venit la WinHTTrack Website Copier!\n\nClick pe butonul Next pentru\n\n- a începe un proiect nou\n-  sau a continua o descărcare parţială
+Bine aţi venit la WinHTTrack Website Copier!\n\nClick pe butonul Următor pentru\n\n- a începe un proiect nou\n-  sau a continua o descărcare parţială
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Nume de fişier cu extensie:\nNume de fişiere ce conţin:\nAcest nume de fişier:\nNume de directoare ce conţin:\nAcest nume de director:\nLinkurile din acest domeniu:\nLinkurile din acest domeniu care conţin:\nLink-urile de la această gazdă:\nLink-urile care conţin:\nAcest link:\nTOATE LINK-URILE
+Nume de fişier cu extensie:\nNume de fişiere ce conţin:\nAcest nume de fişier:\nNume de directoare ce conţin:\nAcest nume de director:\nLinkurile din acest domeniu:\nLinkurile din domeniile care conţin:\nLink-urile de la această gazdă:\nLink-urile care conţin:\nAcest link:\nTOATE LINK-URILE
 Show all\nHide debug\nHide infos\nHide debug and infos
 Arată tot\nAscunde informaţiile de depanare\nAscunde informaţiile generale\nAscunde şi informaţiile de depanare şi cele generale
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Structura site-ului (implicit)\nHtml în web/,       imagini/alte fişiere din web/images/\nHtml în web/html,   imagini/altele în web/images\nHtml în web/,       imagini/altele în web/\nHtml în web/,       imagini/altele în web/xxx, unde xxx este extensia fişierului\nHtml în web/html,   imagini/altele în web/xxx\nStructura-site, fără www.domain.xxx/\nHtml în site_name/, imagini/alte fişiere în site_name/images/\nHtml în site_name/html, imagini/altele  în site_name/images\nHtml în site_name/, imagini/altele în site_name/\nHtml în site_name/, imagini/altele în site_name/xxx\nHtml în site_name/html, imagini/alte în site_name/xxx\nToate fişierele în web/, cu nume aleatoare (gadget !)\nToate fişierele în site_name/, cu nume aleatoare (gadget !)\nStructură personalizată (definită de utilizator )..
+Structura site-ului (implicit)\nHtml în web/,       imagini/alte fişiere în web/images/\nHtml în web/html,   imagini/altele în web/images\nHtml în web/,       imagini/altele în web/\nHtml în web/,       imagini/altele în web/xxx, unde xxx este extensia fişierului\nHtml în web/html,   imagini/altele în web/xxx\nStructura-site, fără www.domain.xxx/\nHtml în site_name/, imagini/alte fişiere în site_name/images/\nHtml în site_name/html, imagini/altele  în site_name/images\nHtml în site_name/, imagini/altele în site_name/\nHtml în site_name/, imagini/altele în site_name/xxx\nHtml în site_name/html, imagini/altele în site_name/xxx\nToate fişierele în web/, cu nume aleatoare (gadget !)\nToate fişierele în site_name/, cu nume aleatoare (gadget !)\nStructură personalizată (definită de utilizator )..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
-Doar scanează\nStochează fişiere\nStochează fişiere non HTML\nStochează toate fişierele (implicit)\nStochează întâi fişierele html
+Doar scanează\nStochează fişiere HTML\nStochează fişiere non HTML\nStochează toate fişierele (implicit)\nStochează întâi fişierele html
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Rămâi în acelaşi director\nCoborâre permisă\nUrcare permisă\nUrcare şi coborâre permisă
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
@@ -913,7 +913,7 @@ Fără regulile robots.txt\nrobots.txt exceptând filtrele\n urmează regulile d
 normal\nextended\ndebug
 normal\nextins\ndepanare
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Descarcă site(-uri) web\nDescărcare interactivă site(-uri) web\nDescarcă fişiere individuale\nDescarcă toate şite-urile din pagini  (clonări multiple)\nTestează linkurile din pagini (testează semnele de carte)\n* Continuă o descărcare întreruptă \n* Actualizează o descărcare existentă
+Descarcă site(-uri) web\nDescărcare interactivă site(-uri) web\nDescarcă fişiere individuale\nDescarcă toate site-urile din pagini  (clonări multiple)\nTestează linkurile din pagini (testează semnele de carte)\n* Continuă o descărcare întreruptă \n* Actualizează o descărcare existentă
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Adresă URI relativă / Adresă URL absolută (implicit)\nAdresă URL absolută / Adresă URL absolută\nAdresă URI absolută / Adresă URL absolută \n Adresă URL originală / Adresă URL originală
 Open Source offline browser
@@ -933,7 +933,7 @@ URL- uri
 Warning
 Avertisment
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-Browserul dumneavoastră nu suportă javascript. Pentru rezultate mai bune, vă rugăm sa folosiţi un browser ce suportă javascript.
+Browserul dumneavoastră nu suportă javascript. Pentru rezultate mai bune, vă rugăm să folosiţi un browser ce suportă javascript.
 Thank you
 Vă mulţumim
 You can now close this window
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Indisponibil cu pagini de sine stătătoare.
 HTTrack ignores these project settings:
 HTTrack ignoră aceste opţiuni ale proiectului:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Clonarea nu a fost pornită, deoarece caseta Reguli de scanare conţine cuvinte pe care HTTraQt nu le transmite motorului:\n\n%1\n\nEliminaţi-le, apoi încercaţi din nou.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Introduceţi cel mult 1023 de octeţi de alias-uri gazdă. O literă cu diacritice ocupă doi octeţi.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Browserul nu a returnat cookies, aşa că nu s-a salvat nimic. O autentificare anterioară a proiectului rămâne.

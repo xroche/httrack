@@ -3485,6 +3485,110 @@ static int st_cookie_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("cookie-sized", fail);
 }
 
+/* Write n blank lines, then last, to path. */
+static void cookie_write_long(const char *path, int n, const char *last) {
+  FILE *fp = FOPEN(path, "wb");
+  int i;
+
+  assertf(fp != NULL);
+  for (i = 0; i < n; i++)
+    fputc('\n', fp);
+  fputs(last, fp);
+  assertf(fclose(fp) == 0);
+}
+
+/* CPU seconds used so far, because clock() is wall time on Windows. */
+static double cookie_cpu_seconds(void) {
+#ifdef _WIN32
+  FILETIME created, ended, kernel, user;
+  ULARGE_INTEGER k, u;
+
+  if (!GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user))
+    return 0;
+  k.LowPart = kernel.dwLowDateTime;
+  k.HighPart = kernel.dwHighDateTime;
+  u.LowPart = user.dwLowDateTime;
+  u.HighPart = user.dwHighDateTime;
+  return (double) (k.QuadPart + u.QuadPart) / 1e7;
+#else
+  struct rusage ru;
+
+  if (getrusage(RUSAGE_SELF, &ru) != 0)
+    return 0;
+  return (double) (ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) +
+         (double) (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec) / 1e6;
+#endif
+}
+
+/* Least CPU time over three loads of path into a copy of base. */
+static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
+                              const char *dir, int *ret) {
+  double best = -1;
+  int i;
+
+  for (i = 0; i < 3; i++) {
+    double dt;
+
+    *jar = *base;
+    dt = cookie_cpu_seconds();
+    *ret = cookie_load(NULL, jar, dir, "cookies.txt");
+    dt = cookie_cpu_seconds() - dt;
+    if (best < 0 || dt < best)
+      best = dt;
+  }
+  return best;
+}
+
+/* A long cookies.txt loads in time linear in its lines, whatever the jar
+   already holds, and with the same result. */
+static int st_cookielong(httrackp *opt, int argc, char **argv) {
+  static t_cookie empty, full, jar;
+  char dir[HTS_URLMAXSIZE * 2];
+  char file[HTS_URLMAXSIZE * 2];
+  char name[32], value[201];
+  double t_empty, t_full;
+  size_t one;
+  int ret, i, err = 0;
+
+  assertf(sprintfbuff(dir, "%s/", argv[0]));
+  assertf(sprintfbuff(file, "%scookies.txt", dir));
+  empty.max_len = sizeof(empty.data);
+  full.max_len = sizeof(full.data);
+  memset(value, 'v', sizeof(value) - 1);
+  value[sizeof(value) - 1] = '\0';
+  // about 28000 bytes, so a per-line strlen of the jar dominates the load
+  for (i = 0; strlen(full.data) < 28000; i++) {
+    assertf(sprintfbuff(name, "c%d", i));
+    assertf(cookie_add(&full, name, value, "example.com", "/") == 0);
+  }
+
+  cookie_write_long(file, 2000000,
+                    "example.org\tFALSE\t/\tFALSE\t0\tlast\tz\n");
+  t_empty = cookie_load_cpu(&jar, &empty, dir, &ret);
+  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
+                                  jar.data + strlen(jar.data) - 8);
+  one = strlen(jar.data);
+  t_full = cookie_load_cpu(&jar, &full, dir, &ret);
+  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
+                      strlen(jar.data) != strlen(full.data) + one);
+  // a quadratic load is about 10 times slower; the slack covers Windows ticks
+  if (t_full > 4 * t_empty + 0.05) {
+    fprintf(stderr,
+            "cookielong: %.3fs with a full jar, %.3fs with an empty one\n",
+            t_full, t_empty);
+    err = 1;
+  }
+
+  // a jar already at its limit stops before the first line
+  cookie_write_long(file, 10, "");
+  full.max_len = strlen(full.data);
+  jar = full;
+  ST_FAIL_IF(err, cookie_load(NULL, &jar, dir, "cookies.txt") != 1 ||
+                      strcmp(jar.data, full.data) != 0);
+  (void) UNLINK(file);
+  return st_verdict("cookielong", err);
+}
+
 const struct selftest_entry selftests_cookie[] = {
     {"cookie-sized", "",
      "cookie_get() and bauth_prefix() stay inside the buffer they are given",
@@ -3500,6 +3604,9 @@ const struct selftest_entry selftests_cookie[] = {
     {"cookieimport", "<dir>",
      "load a jar (and Windows IE cookies) from a long+non-ASCII folder",
      st_cookieimport},
+    {"cookielong", "<dir>",
+     "a long cookies.txt loads in linear time, with the same result",
+     st_cookielong},
     {"cookiehttponly", "<dir>",
      "a #HttpOnly_ jar line loads, other comments do not", st_cookiehttponly},
     {"cookiequote", "[Set-Cookie header]",

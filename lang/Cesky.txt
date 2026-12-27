@@ -61,7 +61,7 @@ Přidat
 Scan Rules
 Filtry
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Používej zástupných znaků (wildcards) pro přidání nebo odebrání URL nebo odkazů. \nMůžeš použít několik zástupných znaků na jediném řádku. \nPoužívej mezery jako oddělovače. \n\nNapříklad: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi */
+Používej zástupných znaků (wildcards) pro přidání nebo odebrání URL nebo odkazů. \nMůžeš použít několik zástupných znaků na jediném řádku. \nPoužívej mezery jako oddělovače. \n\nNapříklad: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Vyloučit odkaz(y)
 Include link(s)
@@ -207,7 +207,7 @@ Stahování skončeno.\nKlikni na Konec pro ukončení programu WinHTTrack.\nZob
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Stahování bylo zastaveno před dokončením.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobraz protokoly.\n\nDíky za použití programu WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nTip: Klikni [Zobraz protokoly] pro zobrazení upozornění a chyb
+\n\nTip: Klikni [Zobrazit protokoly] pro zobrazení upozornění a chyb
 Do you really want to quit WinHTTrack Website Copier?
 Opravdu ukončit WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -349,7 +349,7 @@ Chyby:
 In progress:
 Zpracovává se:
 Get non-HTML files linked from a page, even on other sites
-Následuj externí odkazy
+Stáhnout ne-HTML soubory odkazované ze stránky, i na jiných webech
 Test all links in pages
 Vyzkoušej všechny odkazy na stránce
 Try to ferret out all links
@@ -391,11 +391,11 @@ Maximální počet souběžných spojení
 File timeout
 Doba čekání pro soubory
 Cancel all links from host if timeout occurs
-Zruš všechny odkazy pokud je překročena doba čekání
+Zruš všechny odkazy ze serveru pokud je překročena doba čekání
 Minimum admissible transfer rate
 Minimální přípustná přenosová rychlost
 Cancel all links from host if too slow
-Zruš všechny odkazy pokud je přenos příliš pomalý
+Zruš všechny odkazy ze serveru pokud je přenos příliš pomalý
 Maximum number of retries on non-fatal errors
 Maximální počet opakování při nepodstatných chybách
 Maximum size for any single HTML file
@@ -435,7 +435,7 @@ Klikni pro zrušení změn
 Follow local robots rules on sites
 Aplikuj lokální pravidla robotů na stránkách
 Links to non-localised external pages will produce error pages
-Odkazy na nelokalizované externí stránky zapřičiní vytvoření stránek s chybami
+Odkazy na nelokalizované externí stránky zapříčiní vytvoření stránek s chybami
 Do not erase obsolete files after update
 Nesmazat starší soubory po jejich aktualizaci
 Accept cookies?
@@ -445,7 +445,7 @@ Prověřit typ dokumentu pokud je neznámý?
 Parse java applets to retrieve included files that must be downloaded?
 Analyzovat java aplety kvůli nalezení nutných souborů pro stažení
 Store all files in cache instead of HTML only
-Uložení všech souborů do cache místo jen do HTML
+Uložení všech souborů do cache místo jen HTML
 Log file type (if generated)
 Typ protokolu (pokud je vytvořen)
 Maximum mirroring depth from root address
@@ -457,7 +457,7 @@ Vytvoření souboru pro ladění
 Use non-standard requests to get round some server bugs
 Použít nestandardních požadavků pro předejití chyb serveru
 Use old HTTP/1.0 requests (limits engine power!)
-Použít starší verze HTTP/1.0 požadavků (omezuje výkonost stroje)
+Použít starší verze HTTP/1.0 požadavků (omezuje výkonnost stroje)
 Attempt to limit retransfers through several tricks (file size test..)
 Pokus k zamezení opětovného přenosu pomocí různých způsobů (test velikosti souboru,..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
@@ -465,13 +465,13 @@ Pokus o omezení počtu odkazů přeskakováním podobných URL (www.foo.com==fo
 Write external links without login/password
 Zápis externích odkazů bez přihlášení/hesla
 Write internal links without query string
-Zápis interních odkazů bez ověření řetězce
+Zápis interních odkazů bez řetězce dotazu
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Stáhnout soubory patřící k odkazu v ne-HTML formátu, např. externí .ZIP nebo obrázky
 Test all links (even forbidden ones)
 Kontrola platnosti všech odkazů (včetně externích)
 Try to catch all URLs (even in unknown tags/code)
-Pokus o získání všech URL (včetně těch v neznámých znacích nebo kódech)
+Pokus o získání všech URL (včetně těch v neznámých značkách nebo kódech)
 Get HTML files first!
 Stáhnout nejprve HTML soubory!
 Structure type (how links are saved)
@@ -501,7 +501,7 @@ Mód pro cestování
 Global travel mode
 Globální mód pro cestování
 These options should be modified only exceptionally
-Tyto parametry by měli být změněny pouze vyjímečně
+Tyto parametry by měly být změněny pouze výjimečně
 Activate Debugging Mode (winhttrack.log)
 Zaznamenávat hlavičky HTTP (hts-ioinfo.txt)
 Rewrite links: internal / external
@@ -553,7 +553,7 @@ Maximální čas
 Save prefs
 Uložit nastavení
 Max transfer rate
-Maximální přenososvá rychlost
+Maximální přenosová rychlost
 Follow robots.txt
 Řiď se podle robots.txt
 No external pages
@@ -585,7 +585,7 @@ Přerušit po stažení
 Hide passwords
 Skrýt heslo
 Hide query strings
-Skrýt ověřovací znaky
+Skrýt řetězce dotazu
 Links
 Odkazy
 Build
@@ -743,11 +743,11 @@ Volba jazyka
 Contents...
 Obsah (Anglicky)
 About WinHTTrack...
-O programu WiHTTrack Website Copier
+O programu WinHTTrack Website Copier
 New project\tCtrl+N
 Nový projekt\tCtrl+N
 &Open...\tCtrl+O
-&Oteřít..\tCtrl+O
+&Otevřít..\tCtrl+O
 &Save\tCtrl+S
 &Uložit\tCtrl+S
 Save &As...
@@ -759,9 +759,9 @@ Uložit &jako..
 User-defined structure
 Uživatelsky-definovaná struktura
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tNázev souboru bez přípony (např. obr)\r\n%N\tNázev souboru včetně přípony (např. obr.gif)\r\n%t\tPouze přípona (např. gif)\r\n%p\tCesta [bez posledního /] (např. /obrázky)\r\n%h\tWeb adresa (např. www.kdesi.com)\r\n%M\tMD5 URL (128 bitů, 32 ascii bajtů)\r\n%Q\tMD5 ověřovací řetězec (128 bitů, 32 ascii bajtů)\r\n%q\tMD5 malý ověřovací řetězec (16 bitů, 4 ascii bajtů)\r\n\r\n%s?\tZkratka (např. %sN)
+%n\tNázev souboru bez přípony (např. obr)\r\n%N\tNázev souboru včetně přípony (např. obr.gif)\r\n%t\tPouze přípona (např. gif)\r\n%p\tCesta [bez posledního /] (např. /obrázky)\r\n%h\tWeb adresa (např. www.kdesi.com)\r\n%M\tMD5 URL (128 bitů, 32 ascii bajtů)\r\n%Q\tMD5 řetězec dotazu (128 bitů, 32 ascii bajtů)\r\n%q\tMD5 malý řetězec dotazu (16 bitů, 4 ascii bajtů)\r\n\r\n%s?\tZkratka (např. %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
-Příklad:\t%h%p/%n%q.%t\n->\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
+Příklad:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
 Nastavení proxy
 Proxy address:
@@ -787,7 +787,7 @@ Napiš název projektu
 Enter saving path here
 Vlož cestu pro uložení
 Select existing project to update
-Zvolt existující projekt pro aktualizaci
+Zvol existující projekt pro aktualizaci
 Click here to select path
 Klikni pro výběr cesty
 Select or create a new category name, to sort your mirrors in categories
@@ -821,7 +821,7 @@ Přihlášení
 Password
 Heslo
 Forms or complex links:
-Formuláře nebo souhrné odkazy:
+Formuláře nebo složité odkazy:
 Capture URL...
 Získat URL..
 Enter URL address(es) here
@@ -859,7 +859,7 @@ Prosím uchopuj pouze adresáře
 Select user-defined structure?
 Vybrat uživatelsky-definovanou strukturu?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Prosím zajisti, že uživatelsky-definovaný řetězec je správný, jinak budou názvy souborů špatně pojmenovány!
+Prosím zajisti, že uživatelsky-definovaný řetězec je správný,\njinak budou názvy souborů špatně pojmenovány!
 Do you really want to use a user-defined structure?
 Opravdu chceš použít uživatelsky-definovanou strukturu?
 Too manu URLs, cannot handle so many links!!
@@ -873,7 +873,7 @@ Přidat tuto URL adresu?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Upozornění: hlavní proces ještě nereaguje, nemožné přidat URL adresu(y)..
 Type/MIME associations
-Type/MIME přidružení
+Typ/MIME přidružení
 File types:
 Typy souborů:
 MIME identity:
@@ -895,7 +895,7 @@ Další informace:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
 Vítej v programu WinHTTrack!\n\nKlikni na tlačítko Další pro\n\n- vytvoření nového projektu\n  nebo \n- návrat k částečně staženému projektu
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Názvy souborů s příponami:\nNázvy souborů obsahující:\n Tento název souboru:\nJména adresářů obsahující:\nTento název adresáře:\nOdkazy v této doméně:\nOdkazy v doménách obsahující:\nOdkazy z tohoto počítače:\nOdkazy obsahující:\nTento odkaz:\nVŠECHNY ODKAZY
+Názvy souborů s příponami:\nNázvy souborů obsahující:\nTento název souboru:\nJména adresářů obsahující:\nTento název adresáře:\nOdkazy v této doméně:\nOdkazy v doménách obsahující:\nOdkazy z tohoto počítače:\nOdkazy obsahující:\nTento odkaz:\nVŠECHNY ODKAZY
 Show all\nHide debug\nHide infos\nHide debug and infos
 Zobraz vše\nSkryj ladění\nSkryj informace\nSkryj ladění a informace
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Není k dispozici se samostatnými stránkami.
 HTTrack ignores these project settings:
 HTTrack ignoruje tato nastavení projektu:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Stahování nebylo spuštěno, protože pole Filtry obsahuje slova, která HTTraQt nepředá jádru programu:\n\n%1\n\nOdstraň je a zkus to znovu.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Zadej nejvýše 1023 bajtů aliasů hostitele. Písmeno s diakritikou zabírá dva bajty.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Prohlížeč nevrátil žádné cookies, takže se nic neuložilo. Dřívější přihlášení projektu zůstává.

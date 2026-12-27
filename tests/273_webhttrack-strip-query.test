@@ -14,7 +14,7 @@ distdir=$(cd "${distdir}" && pwd)
 htsserver_require
 
 printf '[the project key stays bound to the field] ..\t'
-grep -q "do:copy:StripQuery:stripquery" "${distdir}/html/server/step2.html" ||
+grep -qxF "\${do:copy:StripQuery:stripquery}" "${distdir}/html/server/step2.html" ||
     fail "step2.html does not restore StripQuery"
 echo OK
 
@@ -27,7 +27,7 @@ htsserver_start --home "${work}"
 htsserver_python - "${HTS_URL}" "${work}/emitted" <<'PY' || fail "the Strip query keys field is not wired (see above)"
 import shlex, sys
 
-from webtestlib import Session, textarea
+from webtestlib import Session, textarea, textarea_label
 
 s, emitted = Session(sys.argv[1]), sys.argv[2]
 # Scoped rules, because the engine applies the last one matching an address: a
@@ -36,12 +36,12 @@ RULES = ["shop.example.com/*=sid,utm_source",
          "www.example.org/*=ref"]
 RULE = "\r\n".join(RULES)
 
-# The tag, because a single-line input renders the name too; the label text,
-# because an unknown ${LANG_*} renders empty.
+# The whole line above the box, because an unknown ${LANG_*} renders empty and
+# a colon added by the template shows "::".
 page = s.get("option8.html?sid=" + s.sid)
-for want in ('<textarea name="stripquery"', "Strip query keys (e.g. sid,ref):"):
-    if want not in page:
-        sys.exit("option8.html does not render %r" % want)
+label = textarea_label(page, "stripquery")
+if label != "Strip query keys (e.g. sid,ref):":
+    sys.exit("option8.html labels the stripquery box %r" % label)
 
 page = s.post("step4.html", [("stripquery", RULE)])
 cmd = textarea(page, "command")
@@ -68,9 +68,9 @@ if [l.strip() for l in back.split("\n") if l.strip()] != RULES:
 # A '<' comes back as an entity: raw, it would close the box early and put the
 # rest of the page inside a rule.
 s.post("step4.html", [("stripquery", "a<b=sid")])
-page = s.get("option8.html?sid=" + s.sid)
-if "a&lt;b=sid" not in page:
-    sys.exit("option8.html does not escape a rule holding '<'")
+back = textarea(s.get("option8.html?sid=" + s.sid), "stripquery")
+if back != "a&lt;b=sid":
+    sys.exit("option8.html renders %r back, wanted the '<' escaped" % back)
 
 
 def emitted_rules(value):
@@ -105,11 +105,15 @@ open(emitted, "w").write("\n".join(w for e in emit for w in shlex.split(e))
 page = s.post("step4.html", [("stripquery", 'a%b"c=sid'),
                              ("urls", 'http://x.example/"y')])
 ini, cmd = textarea(page, "winprofile"), textarea(page, "command")
-for where, text, want in [("winprofile", ini, 'StripQuery=a%%b"c=sid'),
-                          ("command", cmd, '--strip-query "a%b\\"c=sid"'),
-                          ("command", cmd, "http://x.example/%22y")]:
-    if want not in text:
-        sys.exit("%s lacks %r:\n%s" % (where, want, text))
+lines = [l.strip() for l in cmd.split("\n")]
+# Whole lines, and the URL as a whole word of the httrack line.
+for where, items, want in [
+        ("winprofile", [l.strip() for l in ini.split("\n")],
+         'StripQuery=a%%b"c=sid'),
+        ("command", lines, '--strip-query "a%b\\"c=sid"'),
+        ("command", cmd.split(), "http://x.example/%22y")]:
+    if want not in items:
+        sys.exit("%s lacks %r:\n%s" % (where, want, items))
 PY
 echo OK
 

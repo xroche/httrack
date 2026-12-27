@@ -1127,13 +1127,14 @@ for hts_c in "$srcdir"/fuzz/*.dict "$srcdir"/fuzz/*.options; do
 done
 AC_SUBST([FUZZ_AUX_LIST])
 
-# The parser differential's corpus needs the same list, two levels deep at most.
+# The parser differential's corpus needs the same list, three levels deep at most.
 # A whitespace-holding name is refused here, where the file can be named,
 # because make dist would otherwise split the entry and blame distdir-am.
 AC_MSG_CHECKING([for parser corpus files])
 PARSER_CORPUS_LIST=
 hts_nparser=0
-for hts_p in "$srcdir"/tools/parser-corpus/* "$srcdir"/tools/parser-corpus/*/*; do
+for hts_p in "$srcdir"/tools/parser-corpus/* "$srcdir"/tools/parser-corpus/*/* \
+	"$srcdir"/tools/parser-corpus/*/*/*; do
 	test -f "$hts_p" || continue
 	case $hts_p in
 	*[[[:space:]]]*) AC_MSG_ERROR([corpus filename contains whitespace: $hts_p]) ;;

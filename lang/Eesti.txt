@@ -37,7 +37,7 @@ Kas kustutada see projekt?
 Delete empty project %s?
 Kas kustutada tühi projekt %s?
 Action not yet implemented
-Tegevus ei ole veel lõpetatud
+Tegevus ei ole veel realiseeritud
 Error deleting this project
 Viga selle projekti kustutamisel
 Select a rule for the filter
@@ -179,7 +179,7 @@ HTML faili analüüsimine (linkide testimine)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Paus - Jätkamiseks vali [Saidikopeerimine]/[Peata ülekanne]
 Finishing pending transfers - Select [Cancel] to stop now!
-Pooleliolevate ülekannete lõpetamine - Kliki [Cancel], et lõpetada kohe!
+Pooleliolevate ülekannete lõpetamine - Kliki [Loobu], et lõpetada kohe!
 scanning
 skaneerimine
 Waiting for scheduled time..
@@ -207,7 +207,7 @@ Kopeerimisoperatsioon on lõpetatud.\nKliki Välju, et sulgeda WinHTTrack.\nVaat
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Kopeerimisoperatsioon peatati enne lõppu.\nJuba tiritud failid säilitatakse.\nVajadusel vaata logifaili.\n\nTänan WinHTTrack'i kasutamise eest!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nVihje: Hoiatuste ja veateadete nägemiseks kliki [Vaata logifaili]
+\n\nVihje: Hoiatuste ja veateadete nägemiseks kliki [Vaata logifaile]
 Do you really want to quit WinHTTrack Website Copier?
 Kas sa tõesti tahad lõpetada WinHTTrack Website Copier'i kasutamise?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -219,9 +219,9 @@ Kas sa tõesti tahad lõpetada WinHTTrack Website Copier'i kasutamise?
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Linkide testimine -\n\nSisesta testitavaid linke sisaldava(te) leh(ted)e aadress(id) URL-i kasti
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Uuendamine -\n\nKontrolli aadressi URL-i kastis ja parameetreid kui tarvis, seejärel kliki nuppu 'NEXT'
+- Uuendamine -\n\nKontrolli aadressi URL-i kastis ja parameetreid kui tarvis, seejärel kliki nuppu 'Edasi'
 - Resume Mode (Interrupted Operation) -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
-- Jätkamine (katkestamise järel) -\n\nKontrolli aadressi URL-i kastis ja parameetreid kui tarvis, seejärel kliki nuppu 'NEXT'
+- Jätkamine (katkestamise järel) -\n\nKontrolli aadressi URL-i kastis ja parameetreid kui tarvis, seejärel kliki nuppu 'Edasi'
 Log files Path
 Logifailide asukoht
 Path
@@ -271,7 +271,7 @@ Laadi URL(-id) tekstifailist
 WinHTTrack preferences (*.opt)|*.opt||
 WinHTTrack'i häälestus (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
-Addressinimekirja tekstifail (*.txt)|*.txt||
+Aadressinimekirja tekstifail (*.txt)|*.txt||
 File not found!
 Faili ei leia!
 Do you really want to change the project name/path?
@@ -349,7 +349,7 @@ Vigu:
 In progress:
 Tegevus:
 Get non-HTML files linked from a page, even on other sites
-Järgi välislinke
+Tiri leheküljel lingitud mitte-HTML failid ka teistelt saitidelt
 Test all links in pages
 Testi kõik lingid lehekülgedel
 Try to ferret out all links
@@ -445,7 +445,7 @@ Kas kontrollida dokumendi tüüpi, kui on tundmatu?
 Parse java applets to retrieve included files that must be downloaded?
 Kas analüüsida java aplette vajalike lisafailide väljaotsimiseks?
 Store all files in cache instead of HTML only
-Säilitada kõik failid cache'is, mitte ainult HTML-i kujul
+Säilitada kõik failid cache'is, mitte ainult HTML-failid
 Log file type (if generated)
 Logifaili tüüp (kui on genereeritud)
 Maximum mirroring depth from root address
@@ -759,7 +759,7 @@ Si&rvi saite...
 User-defined structure
 Kasutaja-defineeritud struktuur
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tFaili nimi ilma laiendita (nt: image)\r\n%N\tFaili nimi koos laiendiga (nt: image.gif)\r\n%t\tFaili laiend ainult (nt: gif)\r\n%p\tAsukoht [ilma /-ta lõpus] (nt: /someimages)\r\n%h\tHosti nimi (nt: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tDOS-i lühinimi (nt: %sN)
+%n\tFaili nimi ilma laiendita (nt: image)\r\n%N\tFaili nimi koos laiendiga (nt: image.gif)\r\n%t\tFaili laiend ainult (nt: gif)\r\n%p\tAsukoht [ilma /-ta lõpus] (nt: /someimages)\r\n%h\tHosti nimi (nt: www.someweb.com)\r\n%M\tURL-i MD5 (128 bitti, 32 ASCII-baiti)\r\n%Q\tPäringustringi MD5 (128 bitti, 32 ASCII-baiti)\r\n%q\tPäringustringi lühike MD5 (16 bitti, 4 ASCII-baiti)\r\n\r\n%s?\tDOS-i lühinimi (nt: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Näidis:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
@@ -893,7 +893,7 @@ Fikseeri aken
 More information:
 Täiendav informatsioon:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Tere tulemast WinHTTrack Website Copier'i!\n\nPalun kliki NEXT-nuppu, et\n\n- alustada uut projekti või\n- jätkata pooleliolevat tirimist
+Tere tulemast WinHTTrack Website Copier'i!\n\nPalun kliki Edasi-nuppu, et\n\n- alustada uut projekti või\n- jätkata pooleliolevat tirimist
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Failinimed laiendiga:\nFailinimed, mis sisaldavad:\nSee failinimi:\nKaustanimed, mis sisaldavad:\nSee kaustanimi:\nLingid selles domeenis:\nLingid domeenides, mis sisaldavad:\nLingid sellest hostist:\nLingid, mis sisaldavad:\nSee link:\nKÕIK LINGID
 Show all\nHide debug\nHide infos\nHide debug and infos
@@ -905,7 +905,7 @@ Skaneeri ainult\nSalvesta HTML-failid\nSalvesta mitte-HTML failid\nSalvesta kõi
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Jää samasse kausta\nVõib minna alla (vaikimisi)\nVõib minna üles\nVõib minna nii üles kui alla
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Jää samale aadressile (vaikimisi)\nJää samasse domeeni\nJää samasse üladomeeni\n Mine igale poole veebis
+Jää samale aadressile (vaikimisi)\nJää samasse domeeni\nJää samasse üladomeeni\nMine igale poole veebis
 Never\nIf unknown (except /)\nIf unknown
 Mitte kunagi\nKui on tundmatu (v.a. /)\nKui on tundmatu
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Pole saadaval iseseisvate lehtedega.
 HTTrack ignores these project settings:
 HTTrack eirab neid projekti seadeid:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Kopeerimist ei alustatud, sest Filtrite kastis on sõnu, mida HTTraQt mootorile edasi ei anna:\n\n%1\n\nEemalda need ja proovi uuesti.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Sisesta kuni 1023 baiti hosti aliaseid. Täpitäht või rõhumärgiga täht võtab kaks baiti.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Brauser ei tagastanud ühtegi küpsist, seega midagi ei salvestatud. Projekti varasem sisselogimine jääb alles.

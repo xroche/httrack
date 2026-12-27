@@ -14,7 +14,7 @@ distdir=$(cd "${distdir}" && pwd)
 htsserver_require
 
 printf '[project reload maps the key back] ..\t'
-grep -q "do:copy:HostAlias:hostalias" "${distdir}/html/server/step2.html" ||
+grep -qxF "\${do:copy:HostAlias:hostalias}" "${distdir}/html/server/step2.html" ||
     fail "step2.html does not restore HostAlias"
 echo OK
 
@@ -27,7 +27,7 @@ htsserver_start --home "${work}"
 htsserver_python - "${HTS_URL}" "${work}/emitted" <<'PY' || fail "the Host aliases field is not wired (see above)"
 import shlex, sys
 
-from webtestlib import Session, textarea
+from webtestlib import Session, textarea, textarea_label
 
 s, emitted = Session(sys.argv[1]), sys.argv[2]
 # two rules, because one flag carries one rule: a browser posts the textarea
@@ -36,11 +36,12 @@ RULES = ["www2.example.com,m.example.com=example.com",
          "legacy.example.org=https://example.org"]
 RULE = "\r\n".join(RULES)
 
-# An unknown ${LANG_*} renders empty, so assert the label text, not its absence.
+# The whole line, because an unknown ${LANG_*} renders empty and a colon added
+# by the template shows "::".
 page = s.get("option8.html?sid=" + s.sid)
-for want in ('name="hostalias"', "Host aliases (alias=host):"):
-    if want not in page:
-        sys.exit("option8.html does not render %r" % want)
+label = textarea_label(page, "hostalias")
+if label != "Host aliases (alias=host):":
+    sys.exit("option8.html labels the hostalias box %r" % label)
 
 page = s.post("step4.html", [("hostalias", RULE)])
 cmd = textarea(page, "command")
@@ -53,17 +54,17 @@ for rule in RULES:
                  % (rule, cmd))
 # One ini line holds both rules with a percent-encoded separator, which
 # unescapeini() turns back into a line break when the project is reopened.
-ini = [l for l in textarea(page, "winprofile").split("\n")
+want = "HostAlias=" + "%0d%0a".join(RULES)
+ini = [l.strip() for l in textarea(page, "winprofile").split("\n")
        if l.startswith("HostAlias=")]
-if not ini or not all(rule in ini[0] for rule in RULES):
-    sys.exit("winprofile.ini does not carry both rules\n%s" % ini)
+if ini != [want]:
+    sys.exit("winprofile.ini reads %s, wanted [%r]" % (ini, want))
 
 # Reopening the page must show both rules back, one per line: a name the state
 # never writes renders an empty box and the project loses them on every reload.
 back = textarea(s.get("option8.html?sid=" + s.sid), "hostalias")
-for rule in RULES:
-    if rule not in back:
-        sys.exit("option8.html does not render %r back\n%s" % (rule, back))
+if [l.strip() for l in back.split("\n") if l.strip()] != RULES:
+    sys.exit("option8.html renders %r back, wanted the two rules" % back)
 
 def emitted_rules(value):
     """The rules the template emits for a box holding VALUE."""

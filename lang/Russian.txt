@@ -61,7 +61,7 @@ Add
 Scan Rules
 Фильтры
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Используя маски вы можете исключить/включить сразу несколько адресов или ссылок.\nКак разделитель фильтров используйте запятые или пробелы.\nПример: +*.zip -www.*.com,-www.*.edu/cgi-bin/*.cgi
+Используя маски вы можете исключить/включить сразу несколько адресов или ссылок.\nКак разделитель фильтров используйте пробелы.\nПример: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Исключить
 Include link(s)
@@ -89,7 +89,7 @@ cgi-bin\r\nОтловит адреса, содержащие каталог 'cgi
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nОтловит такие линки, как www.someweb.com, private.someweb.com и т.п.
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
-someweb\r\nОтловит адреса типа www.someweb.com, www.someweb.edu, private.someweb.otherweb.com и т.д.\r\n
+someweb\r\nОтловит адреса типа www.someweb.com, www.someweb.edu, private.someweb.otherweb.com и т.д.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nОтловит адреса, такие как www.someweb.com/... (но не такие, как private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
@@ -179,7 +179,7 @@ Parsing HTML file (testing links)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Остановлено (для продолжения выберите [Зеркало]/[Приостановить закачку])
 Finishing pending transfers - Select [Cancel] to stop now!
-Завершаются отложенные закачки — чтобы прервать, нажмите Cancel!
+Завершаются отложенные закачки — чтобы прервать, нажмите [Отмена]!
 scanning
 сканируем
 Waiting for scheduled time..
@@ -197,17 +197,17 @@ Site mirroring finished!
 A problem occurred during the mirroring operation\n
 В процессе закачки произошла ошибка\n
 \nDuring:\n
-В течение:\n
+\nВ течение:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-В случае необходимости, смотри лог файл.\n\nДля выхода из WinHTTrack нажмите кнопку OK.\n\nСпасибо за использование WinHTTrack!
+\nВ случае необходимости, смотри лог файл.\n\nДля выхода из WinHTTrack нажмите кнопку Выход.\n\nСпасибо за использование WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Создание зеркала завершено.\nДля выхода из программы нажмите кнопку OK.\nДля проверки успешности закачки посмотрите лог файл(ы).\n\nСпасибо за использование WinHTTrack!
+Создание зеркала завершено.\nДля выхода из программы нажмите кнопку Выход.\nДля проверки успешности закачки посмотрите лог файл(ы).\n\nСпасибо за использование WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ОШИБКА! * *\r\nТекущее зеркало — пусто. Если это было обновление, предыдущая версия зеркала восстановлена.\r\nПричина: первая страница(ы) или не найдена, или были проблемы с соединением.\r\n=> Убедитесь, что вебсайт все еще существует, и/или проверьте установки прокси-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Создание зеркала остановлено до завершения.\nУже закачанные файлы сохранены.\nПри необходимости посмотрите лог файл(ы).\n\nСпасибо за использование WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\nПодсказка: Для просмотра сообщений об ошибках и предупреждений нажмите [Просмотр лог файла]
+\n\nПодсказка: Для просмотра сообщений об ошибках и предупреждений нажмите [Просмотр лог файлов]
 Do you really want to quit WinHTTrack Website Copier?
 Вы действительно хотите выйти из WinHTTrack?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -227,7 +227,7 @@ Log files Path
 Path
 Путь
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Режим создания зеркал из списка-\n\nВ поле URL введите адрес(а) страниц(ы) с линками для создания зеркала.
+- Режим создания зеркал из списка -\n\nВ поле URL введите адрес(а) страниц(ы) с линками для создания зеркала.
 New project / Import?
 Новый проект / импортировать?
 Choose criterion
@@ -389,7 +389,7 @@ Setup URL rewriting rules for internal links (downloaded ones) and external link
 Max simultaneous connections
 Максимальное число соединений
 File timeout
-Максимальное время не активности закачки
+Максимальное время неактивности закачки
 Cancel all links from host if timeout occurs
 В случае превышения времени ожидания отменить все линки с данного хоста
 Minimum admissible transfer rate
@@ -397,7 +397,7 @@ Minimum admissible transfer rate
 Cancel all links from host if too slow
 В случае, если хост слишком медленный, отменить все линки с данного хоста
 Maximum number of retries on non-fatal errors
-Максимальное число повторных попыток, в случае не фатальных ошибок.
+Максимальное число повторных попыток, в случае нефатальных ошибок.
 Maximum size for any single HTML file
 Максимальный размер любого html-файла
 Maximum size for any single non-HTML file
@@ -443,19 +443,19 @@ Accept cookies?
 Check document type when unknown?
 Проверять тип документа, в случае когда он не известен?
 Parse java applets to retrieve included files that must be downloaded?
-Анализировать ява-апплеты с целью определения включаемые файлов?
+Анализировать ява-апплеты с целью определения включаемых файлов?
 Store all files in cache instead of HTML only
 Принудительно сохранять все файлы в кэше, а не только файлы HTML
 Log file type (if generated)
-Тип log фала
+Тип log файла
 Maximum mirroring depth from root address
 Макс. глубина создания зеркала от начального адреса
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Максимальная глубина закачки для внешних/запрещенных адресов (0, т.е., нет ограничений, это значение по умолчанию)
+Максимальная глубина закачки для внешних/запрещенных адресов (0, т.е., не закачивать, это значение по умолчанию)
 Create a debugging file
 Создать файл с отладочной информацией
 Use non-standard requests to get round some server bugs
-Попытаться обойти ошибки некоторых серверов, используя не стандартные запросы
+Попытаться обойти ошибки некоторых серверов, используя нестандартные запросы
 Use old HTTP/1.0 requests (limits engine power!)
 Использовать старый протокол HTTP/1.0 (ограничит возможности программы!)
 Attempt to limit retransfers through several tricks (file size test..)
@@ -507,7 +507,7 @@ Activate Debugging Mode (winhttrack.log)
 Rewrite links: internal / external
 Переименовать линки: внутренние/внешние
 Flow control
-Контроль направления сканирования
+Управление закачкой
 Limits
 Ограничения
 Identity
@@ -573,7 +573,7 @@ Tolerant requests (for servers)
 Update hack (limit re-transfers)
 Update hack (ограничение повторных закачек)
 URL hacks (join similar URLs)
-Хак URL (объеденить аналогичные URLs)
+Хак URL (объединить аналогичные URLs)
 Force old HTTP/1.0 requests (no 1.1)
 Использовать старый протокол HTTP/1.0 (не 1.1)
 Max connections / seconds
@@ -603,7 +603,7 @@ Scan Rules
 Spider
 Качалка
 Log, Index, Cache
-Лог, Индекс. Кэш
+Лог, Индекс, Кэш
 Proxy
 Прокси
 MIME Types
@@ -613,7 +613,7 @@ Do you really want to quit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
 Не соединяться с провайдером (соединение уже установлено)
 Do not use remote access connection
-Не использовать удаленной соединения
+Не использовать удаленное соединение
 Schedule the mirroring operation
 Закачка по расписанию
 Quit WinHTTrack Website Copier
@@ -709,11 +709,11 @@ About WinHTTrack Website Copier
 Check program updates...
 Проверить наличие обновлений программы...
 &Toolbar
-Панель инструментов
+&Панель инструментов
 &Status Bar
-Панель состояния
+Панель &состояния
 S&plit
-Разделить
+&Разделить
 File
 Файл
 Preferences
@@ -859,7 +859,7 @@ Please drag folders only
 Select user-defined structure?
 Выбрать заданную вами структуру?
 Please ensure that the user-defined-string is correct,\notherwise filenames will be bogus!
-Проверьте, что определенная вами структура правильна, в противном случае, имена файлов будут непредсказуемы
+Проверьте, что определенная вами структура правильна,\nв противном случае, имена файлов будут непредсказуемы
 Do you really want to use a user-defined structure?
 Вы действительно хотите выбрать заданную структуру?
 Too manu URLs, cannot handle so many links!!
@@ -873,15 +873,15 @@ Add this URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Внимание: программа не отвечает на запросы, невозможно добавить URL'ы...
 Type/MIME associations
-Соответсвие типу файлов (Type/MIME)
+Соответствие типу файлов (Type/MIME)
 File types:
 Типы файлов:
 MIME identity:
-MIME identity
+Тип MIME:
 Select or modify your file type(s) here
 Выбрать или изменить типы файлов
 Select or modify your MIME type(s) here
-Выбрать или изменить типы файлов
+Выбрать или изменить типы MIME
 Go up
 Вверх
 Go down
@@ -895,7 +895,7 @@ More information:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
 Добро пожаловать в программу WinHTTrack Website Copier!\n\nПожалуйста нажмите кнопку ДАЛЕЕ для того, чтобы\n\n- начать новый проект\n- или возобновить частичную закачку
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Имена файлов с раширением:\nИмена файлов, содержащие:\nЭтот файл:\nИмена фолдеров содержат:\nЭтот фолдер:\nЛинки из этого домена:\nЛинки из доменов, содержащие:\nЛинки из этого хоста:\nЛинки содержащие:\nЭтот линк:\nВСЕ ЛИНКИ
+Имена файлов с расширением:\nИмена файлов, содержащие:\nЭтот файл:\nИмена фолдеров содержат:\nЭтот фолдер:\nЛинки из этого домена:\nЛинки из доменов, содержащие:\nЛинки из этого хоста:\nЛинки содержащие:\nЭтот линк:\nВСЕ ЛИНКИ
 Show all\nHide debug\nHide infos\nHide debug and infos
 Показать все\nСпрятать отладку\nСпрятать инфо\nСпрятать отладку и инфо
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -903,7 +903,7 @@ Site-structure (default)\nHtml in web/,       images/other files in web/images/\
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Только сканировать\nСохранять html файлы\nСохранять не html файлы\nСохранять все файлы (по умолчанию)\nСохранять вначале html файлы
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-Оставаться в тойже директории\nМожно двигаться вниз (по умолчанию)\nМожно двигаться вверх\nМожно двигаться вверх и вниз
+Оставаться в той же директории\nМожно двигаться вниз (по умолчанию)\nМожно двигаться вверх\nМожно двигаться вверх и вниз
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Оставаться на том же адресе (по умолчанию)\nОставаться на том же домене\nОставаться на том же домене верхнего уровня\nИдти куда угодно
 Never\nIf unknown (except /)\nIf unknown
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Недоступно, если включены самостоятельные страницы.
 HTTrack ignores these project settings:
 HTTrack игнорирует эти настройки проекта:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Создание зеркала не запущено, потому что в поле «Фильтры» есть слова, которые HTTraQt не передаст движку:\n\n%1\n\nУдалите их и попробуйте снова.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Введите не более 1023 байт псевдонимов хоста. Буква кириллицы или буква с диакритическим знаком занимает два байта.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Браузер не вернул cookies, поэтому ничего не сохранено. Прежние данные входа проекта сохраняются.

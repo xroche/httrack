@@ -61,7 +61,7 @@ Ajouter
 Scan Rules
 Règles de filtrage
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Utilisez les jokers pour définir des critères d'exclusion ou d'inclusion portant sur plusieurs URLs ou liens.\nVous pouvez regrouper les mots-clés sur une même ligne en les séparant par des espaces.\nExemple: +*.zip -www.*.com,-www.*.edu/cgi-bin/*.cgi
+Utilisez les jokers pour définir des critères d'exclusion ou d'inclusion portant sur plusieurs URLs ou liens.\nVous pouvez regrouper les mots-clés sur une même ligne en les séparant par des espaces.\nExemple: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Liens à exclure..
 Include link(s)
@@ -173,7 +173,7 @@ Analyse des liens de la page...
 Purging files..
 Effacement des fichiers qui ne sont plus répertoriés...
 Loading cache in progress..
-Chargement du cache enc cours..
+Chargement du cache en cours..
 Parsing HTML file (testing links)..
 Test des liens de la page
 Pause - Toggle [Mirror]/[Pause download] to resume operation
@@ -197,17 +197,17 @@ Copie du site terminée!
 A problem occurred during the mirroring operation\n
 Incident durant la copie du site\n
 \nDuring:\n
-Durant:\n
+\nDurant:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Voyez le fichier journal au besoin\n\nCliquez sur TERMINER pour quitter WinHTTrack\n\nMerci d'utiliser WinHTTrack!
+\nVoyez le fichier journal au besoin\n\nCliquez sur TERMINER pour quitter WinHTTrack\n\nMerci d'utiliser WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-la copie du site est terminée\nCliquez sur OK pour quitter WinHTTrack\nConsultez au besoin les fichiers journaux pour vérifier que tout s'est bien passé\n\nMerci d'utiliser WinHTTrack!
+la copie du site est terminée\nCliquez sur Quitter pour quitter WinHTTrack\nConsultez au besoin les fichiers journaux pour vérifier que tout s'est bien passé\n\nMerci d'utiliser WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * ERREUR DE COPIE! * *\r\nHTTrack a détecté que la copie courante était vide. Si il s'agissait d'une mise à jour, l'ancienne copie a été restaurée.\r\nRaison: soit la (les) première(s) page(s) n'ont pu être téléchargées, soit un problème de connexion est survenu.\r\n=> Vérifiez que le site existe toujours, et/ou vérifiez les réglages du proxy! <=
+* * ERREUR DE COPIE! * *\r\nHTTrack a détecté que la copie courante était vide. S'il s'agissait d'une mise à jour, l'ancienne copie a été restaurée.\r\nRaison: soit la (les) première(s) page(s) n'ont pu être téléchargées, soit un problème de connexion est survenu.\r\n=> Vérifiez que le site existe toujours, et/ou vérifiez les réglages du proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 La copie du site a été arrêtée avant la fin.\nLes fichiers déjà téléchargés sont conservés.\nConsultez au besoin les fichiers journaux.\n\nMerci d'utiliser WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\nConseil: sélectionnez la commande 'Voir le fichier journal' pour visionner les messages d'erreur et d'avertissement
+\n\nConseil: sélectionnez la commande 'Voir le fichier journal' pour visionner les messages d'erreur et d'avertissement
 Do you really want to quit WinHTTrack Website Copier?
 Voulez-vous vraiment quitter WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -289,7 +289,7 @@ Action:
 Max Depth
 Profondeur maximale:
 Maximum external depth:
-Profondeur exterieure:
+Profondeur extérieure:
 Filters (refuse/accept links) :
 Règles de filtrage (inclure/exclure des liens) :
 Paths
@@ -375,9 +375,9 @@ Créer des fichiers journaux pour les messages d'erreur et d'avertissement
 Generate DOS 8-3 filenames ONLY
 Ne créer QUE des noms de fichiers au format court 8-3
 Generate ISO9660 filenames ONLY for CDROM medias
-Ne créer QUE des noms de fichiers au format ISO9660 poru les médias type CDROM
+Ne créer QUE des noms de fichiers au format ISO9660 pour les médias type CDROM
 Do not create HTML error pages
-Ne pas créer les fichiers journaux d'erreur HTML
+Ne pas créer les pages d'erreur HTML
 Select file types to be saved to disk
 Sélection des types de fichier à aspirer
 Select parsing direction
@@ -419,11 +419,11 @@ Identifiants du Navigateur Internet
 Comment to be placed in each HTML file
 Commentaire de page placé dans chaque fichier HTML
 Languages accepted by the browser
-Langues acceptée par le navigateur
+Langues acceptées par le navigateur
 Additional HTTP headers to be sent in each requests
 En-têtes HTTP additionnels à envoyer dans chaque requête
 HTTP referer to be sent for initial URLs
-Champ HTTP referer a envoyer pour les URL initiales
+Champ HTTP referer à envoyer pour les URL initiales
 Back to starting page
 Retour à la page de démarrage
 Save current preferences as default values
@@ -451,7 +451,7 @@ Type du fichier journal (s'il est créé)
 Maximum mirroring depth from root address
 Profondeur maximale de la copie locale du site (mesurée à partir de l'adresse de départ)
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Profondeur maximale de la copie pour les adresse externes/interdites (0, soit aucune, par défaut)
+Profondeur maximale de la copie pour les adresses externes/interdites (0, soit aucune, par défaut)
 Create a debugging file
 Créer un fichier de débogage
 Use non-standard requests to get round some server bugs
@@ -517,7 +517,7 @@ En-tête HTML
 Languages
 Langues
 Additional HTTP Headers
-En têtes HTTP additionnels
+En-têtes HTTP additionnels
 Default referer URL
 Champ referer par défaut
 N# connections
@@ -575,7 +575,7 @@ Mise à jour forcée (limite les retransferts)
 URL hacks (join similar URLs)
 Fusion des liens (fusionner les liens similaires)
 Force old HTTP/1.0 requests (no 1.1)
-Anciennes requêtes HTTP/1.0 (PAS de requêtes HTTP/ 1.1)
+Anciennes requêtes HTTP/1.0 (PAS de requêtes HTTP/1.1)
 Max connections / seconds
 Nb. max connexions / secondes
 Maximum number of links
@@ -611,7 +611,7 @@ Types MIME
 Do you really want to quit WinHTTrack Website Copier?
 Voulez-vous vraiment quitter WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
-Pas de connexion à un fournisseur d'accès (déja connecté)
+Pas de connexion à un fournisseur d'accès (déjà connecté)
 Do not use remote access connection
 Ne pas utiliser l'accès à distance
 Schedule the mirroring operation
@@ -709,11 +709,11 @@ A propos...
 Check program updates...
 Rechercher les mises à jour de WinHTTrack...
 &Toolbar
-Barre d'outils
+Barre d'&outils
 &Status Bar
-Barre d'état
+&Barre d'état
 S&plit
-Fractionner
+&Fractionner
 File
 Fichier
 Preferences
@@ -843,7 +843,7 @@ Cela enverra le lien concerné de votre navigateur vers WinHTTrack
 ABORT
 ANNULER
 Copy/Paste the temporary proxy parameters here
-Copier/collez les réglages temporaires du proxy ici
+Copiez/collez les réglages temporaires du proxy ici
 Cancel
 Annuler
 Unable to find Help files!
@@ -949,7 +949,7 @@ Visiter le site de HTTrack
 Go To HTTrack Forum
 Visiter le forum de HTTrack
 View License
-Lire la license
+Lire la licence
 Beware: you local browser might be unable to browse files with embedded filenames
 Attention: il se pourrait que votre navigateur soit incapable de lire les fichiers contenant des espaces
 Recreated HTTrack internal cached resources
@@ -957,7 +957,7 @@ Cache des ressources interne recréé
 Could not create internal cached resources
 Impossible de créer le cache des ressources interne
 Could not get the system external storage directory
-Impossible de localuser le système de stockage externe
+Impossible de localiser le système de stockage externe
 Could not write to:
 Impossible d'écrire dans:
 Read-only media (SDCARD)
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Indisponible avec des pages autonomes.
 HTTrack ignores these project settings:
 HTTrack ignore ces options du projet:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+La copie n'a pas été lancée, car la zone Règles de filtrage contient des mots que HTTraQt ne transmet pas au moteur:\n\n%1\n\nSupprimez-les, puis réessayez.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Saisissez au plus 1023 octets d'alias d'hôtes. Une lettre accentuée occupe deux octets.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Le navigateur n'a renvoyé aucun cookie, rien n'a donc été enregistré. Une connexion enregistrée auparavant pour ce projet est conservée.

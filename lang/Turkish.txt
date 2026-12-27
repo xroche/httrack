@@ -67,7 +67,7 @@ Bağlantıları Alma
 Include link(s)
 Bağlantıları Al
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-İpucu: Bir sitedeki tüm GIF dosyalarını almak için, +www.siteniz.com/*.gif benzeri bir şey kullanabilirsiniz. \n(+*.gif / -*.gif ile sitedeki GIF dosyalarının alınıp alınmayacağını belirtebilirsiniz)
+İpucu: Bir sitedeki tüm GIF dosyalarını almak için, +www.siteniz.com/*.gif benzeri bir şey kullanabilirsiniz. \n(+*.gif / -*.gif ile tüm sitelerdeki GIF dosyalarının alınıp alınmayacağını belirtebilirsiniz)
 Save prefs
 Ayarları kaydet
 Matching links will be excluded:
@@ -177,9 +177,9 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 HTML dosyası ayrıştırılıyor (bağlantılar kontrol ediliyor)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Duraklat - İşleme devam etmek için [Yansı]/[İndirmeyi duraklat]'a geçin
+Duraklat - İşleme devam etmek için [Yansı]/[Aktarımı duraklat]'a geçin
 Finishing pending transfers - Select [Cancel] to stop now!
-Bekleyen aktarımlar sonlandırılıyor - Durdurmak için [İptal]'i seçin!
+Bekleyen aktarımlar sonlandırılıyor - Durdurmak için [Vazgeç]'i seçin!
 scanning
 taranıyor
 Waiting for scheduled time..
@@ -201,7 +201,7 @@ Yansı işlemi sırasında bir hata oluştu\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nGerekirse kayıt dosyasına bakabilirsiniz.\n\nWinHTTrack Website Copier'dan çıkmak için BİTİR'e tıklayın.\n\nWinHTTrack kullandığınız için teşekkürler!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Yansı işlemi tamamlandı.\nWinHTTrack'dan çıkmak için Çıkış'a tıklayın.\nHer şeyin düzgün yapıldığından emin olmak için kayıt dosyasına bakabilirsiniz.\n\nWinHTTrack kullandığınız için teşekkürler!
+Yansı işlemi tamamlandı.\nWinHTTrack'tan çıkmak için Çıkış'a tıklayın.\nHer şeyin düzgün yapıldığından emin olmak için kayıt dosyasına bakabilirsiniz.\n\nWinHTTrack kullandığınız için teşekkürler!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * YANSI İŞLEMİ HATASI! * *\r\nHTTrack, mevcut yansının boş olduğunu tespit etti. Eğer bu bir güncelleme ise, önceki yansı geri alındı.\r\nNedeni: Başlangıç sayfa(lar)ı bulunamadı veya bir bağlantı sorunu oluştu.\r\n=> Web sitesinin hâlâ var olup olmadığını ve/veya vekil sunucu ayarlarınızı kontrol edin! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
@@ -245,7 +245,7 @@ Vekil Sunucu Bağlantı Noktası (Port)
 Define proxy settings
 Vekil sunucu ayarlarını tanımlayın
 Use standard HTTP proxy as FTP proxy
-FTP vekil sunucusu için varsayılan HTTP sunucusunu kullan
+FTP vekil sunucusu için varsayılan HTTP vekil sunucusunu kullan
 Path
 Konum
 Select Path
@@ -349,7 +349,7 @@ Hatalar:
 In progress:
 İlerleme:
 Get non-HTML files linked from a page, even on other sites
-Harici bağlantıları izle
+Bir sayfadan bağlantı verilen HTML dışı dosyaları, başka sitelerde olsalar bile al
 Test all links in pages
 Sayfalardaki tüm bağlantıları test et
 Try to ferret out all links
@@ -463,7 +463,7 @@ Attempt to limit retransfers through several tricks (file size test..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Benzer URL'leri atlayarak bağlantı sayısını sınırlamaya çalış (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
-Harici bağlantıları kullanıcı adı/parola istemeden yaz
+Harici bağlantıları kullanıcı adı/parola olmadan yaz
 Write internal links without query string
 Sorgu dizesi olmadan dahili bağlantıları yaz
 Get non-HTML files related to a link, eg external .ZIP or pictures
@@ -543,9 +543,9 @@ Yeniden Denemeler
 Size limit
 Boyut sınırı
 Max size of any HTML file (B)
-Herhangi bir HTML dosyasının maksimum boyutu (B)
+HTML dosyasının maks. boyutu (B)
 Max size of any non-HTML file
-HTML olmayan herhangi bir dosyanın maksimum boyutu
+HTML olmayan dosyanın maks. boyutu
 Max site size
 Maksimum site boyutu
 Max time
@@ -637,7 +637,7 @@ Yalnızca ayarları kaydet, şimdi indirme işlemini başlatma.
 On hold
 Beklemede
 Transfer scheduled for: (hh/mm/ss)
-Aktarım zamanı: (ss/dd/yy)
+Aktarım zamanı: (ss/dd/sn)
 Start
 Başlat
 Connect to provider (RAS)
@@ -767,7 +767,7 @@ Vekil sunucu ayarları
 Proxy address:
 Vekil sunucu adresi:
 Proxy port:
-Vekil sunucu bağlantı noktası (Port):
+Bağlantı noktası (Port):
 Authentication (only if needed)
 Kimlik Doğrulama (yalnızca gerekirse)
 Login
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 Kendi kendine yeten sayfalar kullanılırken kullanılamaz.
 HTTrack ignores these project settings:
 HTTrack, şu proje ayarlarını yok sayıyor:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Yansı başlatılmadı, çünkü Tarama Kuralları kutusunda HTTraQt'nin motora iletmeyeceği sözcükler var:\n\n%1\n\nBunları kaldırıp yeniden deneyin.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+En fazla 1023 bayt sunucu takma adı girin. Aksanlı harfler ve ç, ğ, ş gibi harfler iki bayt yer tutar.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Tarayıcı hiç çerez döndürmedi, bu yüzden hiçbir şey kaydedilmedi. Projenin önceki oturum açma bilgileri korunur.

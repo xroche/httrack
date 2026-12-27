@@ -67,7 +67,7 @@ Excluir enlaces
 Include link(s)
 Aceptar enlaces
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Consejo: Si desea aceptar todos los ficheros GIF de un sitio, utilice algo similar a +www.monweb.com/*.gif\n(+*.gif / -*.gif autorizará TODOS los ficheros GIF en TODOS los sitios)
+Consejo: Si desea aceptar todos los ficheros GIF de un sitio, utilice algo similar a +www.monweb.com/*.gif\n(+*.gif / -*.gif autorizará/prohibirá TODOS los ficheros GIF en TODOS los sitios)
 Save prefs
 Guardar preferencias
 Matching links will be excluded:
@@ -177,7 +177,7 @@ Ejecutando la carga del caché..
 Parsing HTML file (testing links)..
 Recorriendo fichero HTML (comprobando enlaces)
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-En pausa (escoja [Fichero]/[Interrumpir transferencias] para continuar
+En pausa (escoja [Copia del sitio]/[Poner en pausa] para continuar)
 Finishing pending transfers - Select [Cancel] to stop now!
 Finalizando transferencias pendientes - Seleccione [Cancelar] para terminar ahora
 scanning
@@ -199,15 +199,15 @@ Ha ocurrido un problema durante el volcado\n
 \nDuring:\n
 \nDurante:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-Ver el fichero de auditoría si es necesario.\n\nPulse OK para salir de WinHTTrack Website Copier.\n\n¡Gracias por usar WinHTTrack!
+\nVer el fichero de auditoría si es necesario.\n\nPulse FINALIZAR para salir de WinHTTrack Website Copier.\n\n¡Gracias por usar WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-El volcado ha finalizado.\nPulse OK para salir de WinHTTrack\n\nConsulte los ficheros de auditoría para verificar que todo ha salido bien\n\n¡Gracias por utilizar WinHTTrack!
+El volcado ha finalizado.\nPulse Salir para salir de WinHTTrack\n\nConsulte los ficheros de auditoría para verificar que todo ha salido bien\n\n¡Gracias por utilizar WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * ¡ERROR DE VOLCADO! * *\r\nHTTrack ha detectado que el volcado actual está vacío. Si se trataba de una actualización, el volcado anterior ha sido recuperado.\r\nRazón: no se ha(n) encontrado la(s) primera(s) página(s), o ha habido un problema de conexión.\r\n=> Asegúrese de que el sitio web existe aún, y/o compruebe los ajustes de su proxy! <=
+* * ¡ERROR DE VOLCADO! * *\r\nHTTrack ha detectado que el volcado actual está vacío. Si se trataba de una actualización, el volcado anterior ha sido recuperado.\r\nRazón: no se ha(n) encontrado la(s) primera(s) página(s), o ha habido un problema de conexión.\r\n=> ¡Asegúrese de que el sitio web existe aún, y/o compruebe los ajustes de su proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 El volcado se ha detenido antes del final.\nSe conservan los ficheros ya descargados.\nConsulte los ficheros de auditoría si es necesario.\n\n¡Gracias por usar WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
-\n\nConsejo: Pulse [Ver ficheros auditoría] para ver los errores y mensajes
+\n\nConsejo: Pulse [Ver fichero de auditoría] para ver los errores y mensajes
 Do you really want to quit WinHTTrack Website Copier?
 ¿Desea realmente salir de WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -229,7 +229,7 @@ Ruta
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
 Modo de volcado de enlaces; rellene las direcciones de las páginas que contengan los enlaces a volcar en la lista de URLs.
 New project / Import?
-Nuevo proyecto / importar ?
+¿Nuevo proyecto / importar?
 Choose criterion
 Escoja una acción
 Maximum link scanning depth
@@ -271,7 +271,7 @@ Cargar URL(s) desde fichero de texto
 WinHTTrack preferences (*.opt)|*.opt||
 Preferencias de WinHTTrack (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
-Fichero de texto de Lista de Direcciones (*txt)|*.txt||
+Fichero de texto de Lista de Direcciones (*.txt)|*.txt||
 File not found!
 ¡Fichero no encontrado!
 Do you really want to change the project name/path?
@@ -283,7 +283,7 @@ Save user-default options?
 Reset all default options?
 ¿Pasar todas las opciones a sus valores por defecto?
 Welcome to WinHTTrack!
-Bienvenido a WinHTTrack Website Copier!
+¡Bienvenido a WinHTTrack Website Copier!
 Action:
 Acción
 Max Depth
@@ -405,7 +405,7 @@ Tamaño máximo para un fichero
 Maximum amount of bytes to retrieve from the Web
 Tamaño total máximo para el volcado
 Make a pause after downloading this amount of bytes
-Hacer una pausa antes de descargar esta cantidad de bytes
+Hacer una pausa después de descargar esta cantidad de bytes
 Maximum duration time for the mirroring operation
 Tiempo total máximo para el volcado
 Maximum transfer rate
@@ -451,7 +451,7 @@ Tipo de fichero de auditoría generado
 Maximum mirroring depth from root address
 Profundidad máxima de volcado desde las primeras direcciones
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Maximum mirroring depth for external/fodbidden addresses (0, that is, none, is the default)
+Profundidad máxima de volcado para direcciones externas/prohibidas (0, es decir, ninguna, es el valor por defecto)
 Create a debugging file
 Crear un fichero de depuración
 Use non-standard requests to get round some server bugs
@@ -465,7 +465,7 @@ Intentar limitar el número de enlaces descartando URLs similares (www.foo.com==
 Write external links without login/password
 Grabar enlaces externos sin login/password
 Write internal links without query string
-Grabar enlaces externos sin cadena de petición
+Grabar enlaces internos sin cadena de petición
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Capturar los ficheros no html próximos (ej: ficheros ZIP situados en el exterior)
 Test all links (even forbidden ones)
@@ -623,7 +623,7 @@ Volver a la primera página
 Click to start!
 Haga click para comenzar
 No saved password for this connection!
-¿No hay palabra clave guardada para esta conexión!
+¡No hay palabra clave guardada para esta conexión!
 Can not get remote connection settings
 Imposible obtener los parámetros de conexión
 Select a connection provider
@@ -709,11 +709,11 @@ Acerca de...
 Check program updates...
 Buscar actualizaciones de WinHTTrack...
 &Toolbar
-Barra de herramientas
+&Barra de herramientas
 &Status Bar
-Barra de estado
+Barra de &estado
 S&plit
-Dividir
+&Dividir
 File
 Ficheros
 Preferences
@@ -741,7 +741,7 @@ Guardar opciones como...
 Language preference...
 Preferencias de idioma
 Contents...
-Indice..
+Índice..
 About WinHTTrack...
 Acerca de WinHTTrack Website Copier
 New project\tCtrl+N
@@ -755,11 +755,11 @@ Guardar &como...
 &Delete...
 &Borrar...
 &Browse sites...
-&Explorer sites...
+&Explorar sitios...
 User-defined structure
 Estructura local de ficheros
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tNombre de fichero sin ext. (ej: image)\r\n%N\tNombre de fichero con extensión (ej: image.gif)\r\n%t\tExtensión (ex: gif)\r\n%p\tRuta [sin / al final] (ej: /someimages)\r\n%h\tNombre del servidor (ej: www.someweb.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tVersión corta DOS (ej: %sN)\r\n
+%n\tNombre de fichero sin ext. (ej: image)\r\n%N\tNombre de fichero con extensión (ej: image.gif)\r\n%t\tExtensión (ej: gif)\r\n%p\tRuta [sin / al final] (ej: /someimages)\r\n%h\tNombre del servidor (ej: www.someweb.com)\r\n%M\tURL MD5 (128 bits, 32 ascii bytes)\r\n%Q\tquery string MD5 (128 bits, 32 ascii bytes)\r\n%q\tsmall query string MD5 (16 bits, 4 ascii bytes)\r\n\r\n%s?\tVersión corta DOS (ej: %sN)\r\n
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Ejemplo:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif\r\n
 Proxy settings
@@ -791,7 +791,7 @@ Seleccione aquí un proyecto existente para actualizarlo
 Click here to select path
 Haga click aquí para seleccionar la ruta
 Select or create a new category name, to sort your mirrors in categories
-Seleccionar o crear un nuevo nombre de categoría, o clasificar los volcados en categorías
+Seleccionar o crear un nuevo nombre de categoría, para clasificar los volcados en categorías
 HTTrack Project Wizard...
 Asistente para proyectos de HTTrack
 New project name:
@@ -831,7 +831,7 @@ Escriba el nombre de usuario del lugar
 Enter site password
 Escriba la palabra clave de acceso al lugar
 Use this capture tool for links that can only be accessed through forms or javascript code
-Use esta herramienta para capturar enlaves que solamente puedan ser accedidos a través de formularios o enlaces javascript
+Use esta herramienta para capturar enlaces que solamente puedan ser accedidos a través de formularios o enlaces javascript
 Choose language according to preference
 Seleccione aquí su idioma
 Catch URL!
@@ -863,7 +863,7 @@ Asegúrese de que la cadena de usuario es correcta\n¡Si no lo es, los nombres d
 Do you really want to use a user-defined structure?
 ¿Desea realmente seleccionar la estructura definible por el usuario?
 Too manu URLs, cannot handle so many links!!
-Demasiadas URLs. ¡es imposible manejar tantos enlaces!
+Demasiadas URLs. ¡Es imposible manejar tantos enlaces!
 Not enough memory, fatal internal error..
 Memoria insuficiente; error interno crítico.
 Unknown operation!
@@ -877,7 +877,7 @@ Asociaciones de tipo/MIME
 File types:
 Tipos de fichero:
 MIME identity:
-MIME identity
+Identidad MIME:
 Select or modify your file type(s) here
 Seleccione o modifique sus tipos de fichero aquí
 Select or modify your MIME type(s) here
@@ -893,27 +893,27 @@ Congelar la ventana
 More information:
 Más informaciones
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-¡Bienvenido al WinHTTrack Website Copier!\n\nPor favor, pulse el botón AVANZAR para\n\niniciar un nuevo proyecto o volver a un proyecto parcialmente realizado.
+¡Bienvenido al WinHTTrack Website Copier!\n\nPor favor, pulse el botón SIGUIENTE para\n\niniciar un nuevo proyecto o volver a un proyecto parcialmente realizado.
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Nombres de fichero con extensión:\nNombres de fichero conteniendo:\nNombre de este fichero:\nNombres de carpeta conteniendo:\nNombre de esta carpeta:\nEnlaces de este domínio:\nEnlaces en domínios conteniendo:\nEnlaces de este servidor:\nEnlaces conteniendo:\nEste enlace:\nTODOS LOS ENLACES
+Nombres de fichero con extensión:\nNombres de fichero conteniendo:\nNombre de este fichero:\nNombres de carpeta conteniendo:\nNombre de esta carpeta:\nEnlaces de este dominio:\nEnlaces en dominios conteniendo:\nEnlaces de este servidor:\nEnlaces conteniendo:\nEste enlace:\nTODOS LOS ENLACES
 Show all\nHide debug\nHide infos\nHide debug and infos
-Mostrar todo\nOcultar errores\nOcultar informaciones\nOcultar errores e informaciones
+Mostrar todo\nOcultar depuración\nOcultar informaciones\nOcultar depuración e informaciones
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
 Estructura del sitio (por defecto)\nHtml en la web/,       imágenes/otros archivos en la web/images/\nHtml en la web/html,   imágenes/otros en la web/images\nHtml en la web/,       imágenes/otros en la web/\nHtml en la web/,       imágenes/otros en la web/xxx, donde xxx es la extensión del fichero\nHtml en la web/html,   imágenes/otros en la web/xxx\nEstructura del sitio, sin www.domain.xxx/\nHtml en site_name/, imágenes/otros en site_name/images/\nHtml en site_name/html, imágenes/otros en site_name/images\nHtml en site_name/, imágenes/otros en site_name/\nHtml en site_name/, imágenes/otros en site_name/xxx\nHtml en site_name/html, imágenes/otros en site_name/xxx\nTodos los ficheros en la web/, con nombres aleatorios (gadget !)\nTodos los ficheros en site_name/, con nombres aleatorios (gadget !)\nEstructura definida por el usuario..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
-Solamente analizar\nAlmacenar ficheroos html\nAlmacenar ficheros, no html\nAlmacenar todos los ficheros (por omisión)\nAlmacenar ficheros html primero
+Solamente analizar\nAlmacenar ficheros html\nAlmacenar ficheros, no html\nAlmacenar todos los ficheros (por omisión)\nAlmacenar ficheros html primero
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Permanecer en el mismo directorio\nPermite ir hacia abajo (por omisión)\nPermite ir hacia arriba\nPermite ir hacia arriba & hacia abajo
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Permanecer en la misma dirección (por omisión)\nPermanecer en el mismo domínio\nPermanecer en el mismo domínio de nivel superior\nIr a todos los lugares de la Web
+Permanecer en la misma dirección (por omisión)\nPermanecer en el mismo dominio\nPermanecer en el mismo dominio de nivel superior\nIr a todos los lugares de la Web
 Never\nIf unknown (except /)\nIf unknown
 Nunca\nSi es desconocido (excepto /)\nSi es desconocido
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 ninguna regla para robots.txt\nexcepto asistente robots.txt\nseguir reglas robots.txt
 normal\nextended\ndebug
-normal\nextendido\ncorregir
+normal\nextendido\ndepuración
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-Copiar sitio(s) de la Web\nCopiar sitio(s) interactivos de la Web (preguntas)\nRecibir ficheros específicos\nCopiar todas las páginas del sitio (copia múltiple)\nComprobar enlaces en las páginas (probar marcadores)\n* Continuar proyecto interrumpido\n* Actualizar proyecto existente
+Copiar sitio(s) de la Web\nCopiar sitio(s) interactivos de la Web (preguntas)\nRecibir ficheros específicos\nCopiar todos los sitios de las páginas (copia múltiple)\nComprobar enlaces en las páginas (probar marcadores)\n* Continuar proyecto interrumpido\n* Actualizar proyecto existente
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 URI relativa / URL absoluta (por omisión)\nURL Absoluta / URL absoluta\nURI absoluta / URL absoluta\nURL original / URL original
 Open Source offline browser
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 No disponible con páginas autónomas.
 HTTrack ignores these project settings:
 HTTrack ignora estas opciones del proyecto:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+El volcado no se ha iniciado, porque el cuadro Filtros contiene palabras que HTTraQt no pasa al motor:\n\n%1\n\nElimínelas y vuelva a intentarlo.
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+Introduzca como máximo 1023 bytes de alias de host. Una letra acentuada ocupa dos bytes.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+El navegador no devolvió ninguna cookie, así que no se guardó nada. Se mantiene el inicio de sesión anterior del proyecto.

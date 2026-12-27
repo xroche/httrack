@@ -1007,6 +1007,7 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"// import(", HTS_TRUE},
       {"/* import(", HTS_TRUE},
   };
+
   /* "new URL(" before the string, then what follows it */
   static const struct {
     const char *before;

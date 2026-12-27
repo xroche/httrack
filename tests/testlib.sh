@@ -616,7 +616,7 @@ expect_ok() {
 # or the failing input redirection still reports a missing file.
 install_lock_read_pid() { # install_lock_read_pid LOCKFILE
     INSTALL_LOCK_PID=
-    read -r INSTALL_LOCK_PID 2>/dev/null <"$1" || true
+    read -r INSTALL_LOCK_PID 2>/dev/null <"$1" || INSTALL_LOCK_PID=
 }
 
 # Create the lock naming $1 as its owner, or fail because it exists. noclobber
@@ -638,20 +638,37 @@ install_lock_release() {
     rm -f "${INSTALL_LOCK}"
 }
 
-# Return non-zero with a reason, never deleting another holder's lock, because
-# rm and mv name a path, not the file read. Clear an abandoned lock by hand.
+# Remove the lock if it still names $1, a dead pid, and succeed if this call did.
+# Race-free: only the mkdir winner removes, and noclobber means a lock that exists never changes.
+install_lock_take_over() { # install_lock_take_over DEADPID
+    local rc=1
+    mkdir "${INSTALL_LOCK}.takeover" 2>/dev/null || return 1
+    install_lock_read_pid "${INSTALL_LOCK}"
+    if test "${INSTALL_LOCK_PID}" = "$1" && ! kill -0 "$1" 2>/dev/null; then
+        rm -f "${INSTALL_LOCK}" && rc=0
+    fi
+    rmdir "${INSTALL_LOCK}.takeover"
+    return "${rc}"
+}
+
+# Return non-zero with a reason. A lock naming a dead pid is taken over, and one
+# that stays empty or keeps a stuck takeover directory is reported.
 install_lock_acquire() {
     local held_by=- since=$SECONDS
     until install_lock_stamp "$$"; do
         install_lock_read_pid "${INSTALL_LOCK}"
+        if test -n "${INSTALL_LOCK_PID}" && ! kill -0 "${INSTALL_LOCK_PID}" 2>/dev/null &&
+            install_lock_take_over "${INSTALL_LOCK_PID}"; then
+            continue
+        fi
         if test "${INSTALL_LOCK_PID}" != "${held_by}"; then
             held_by=${INSTALL_LOCK_PID}
             since=$SECONDS
         fi
         if test "$((SECONDS - since))" -ge "${INSTALL_LOCK_STALE}" &&
             { test -z "${held_by}" || ! kill -0 "${held_by}" 2>/dev/null; }; then
-            echo "install lock: ${INSTALL_LOCK} names ${held_by:-nobody}, which is gone;" \
-                "a killed holder left it behind, so remove it to run staged installs again" >&2
+            echo "install lock: ${INSTALL_LOCK} names ${held_by:-nobody}, which is gone," \
+                "and could not be taken over; remove it and ${INSTALL_LOCK}.takeover" >&2
             return 1
         fi
         if test "$((SECONDS - since))" -ge "${INSTALL_LOCK_TIMEOUT}"; then

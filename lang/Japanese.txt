@@ -31,13 +31,13 @@ Hide password
 Save project
 プロジェクトを保存
 Close current project?
-現在のプロジェクトを保存しますか?
+現在のプロジェクトを閉じますか?
 Delete this project?
 このプロジェクトを削除しますか?
 Delete empty project %s?
 空白のプロジェクト%s を削除しますか?
 Action not yet implemented
-機能はまた実装されていません
+機能はまだ実装されていません
 Error deleting this project
 このプロジェクトの削除に失敗しました
 Select a rule for the filter
@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 リンクを含める
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tipp: 全てのGIFファイルを含めるためには、+www.someweb.com/*.gifのように書きます。 \n(+*.gif / -*.gif で全てのサイトの全てのGIFを 含み/排除し ます。)
+ヒント: 全てのGIFファイルを含めるためには、+www.someweb.com/*.gifのように書きます。 \n(+*.gif / -*.gif で全てのサイトの全てのGIFを 含み/排除し ます。)
 Save prefs
 設定の保存
 Matching links will be excluded:
@@ -85,7 +85,7 @@ bigfile.mov\r\n は 'bigfile.mov' にマッチしますが、 'bigfile2.mov' に
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi\r\n は部分文字列 'cgi' を持つ /cgi-bin/somecgi.cgi のようなフォルダにマッチするリンクを見つけます。
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
-cgi-bin\r\nFindet Links zu Ordnern namens 'cgi-bin'という完全な文字列をにマッチするフォルダ名をもつリンクを見つけます(しかし、'cgi-bin-2'のようなものは除く)。
+cgi-bin\r\n'cgi-bin'という完全な文字列にマッチするフォルダ名をもつリンクを見つけます(しかし、'cgi-bin-2'のようなものは除く)。
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
 someweb.com\r\nwww.someweb.comやprivate.someweb.comといった部分文字列にマッチするリンクを見つけます。
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
@@ -93,7 +93,7 @@ someweb\r\nwww.someweb.comやwww.someweb.edu, private.someweb.otherweb.comなど
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
 www.someweb.com\r\nwww.someweb.com/...のような完全な文字列にマッチするリンクを見つけます(しかし、private.someweb.com/...のようなものは除く)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nFindet Links wie www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
+someweb\r\nwww.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html などのような部分文字列にマッチするリンクを見つけます。
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
 www.test.com/test/someweb.html\r\n 'www.test.com/test/someweb.html'というファイルのみを見つけます。 完全なパス (URLとサイト内パス)の両方を入力しなければならないことに注意してください。
 All links will match
@@ -171,7 +171,7 @@ Receiving files..
 Parsing HTML file..
 HTML ファイルの解析中...
 Purging files..
-ファイルの解析中...
+ファイルの消去中...
 Loading cache in progress..
 キャッシュを読み込んでいます..
 Parsing HTML file (testing links)..
@@ -179,7 +179,7 @@ HTML ファイルの解析中 (リンクのテスト)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 中断 -  メニューの[ミラー]/[転送を中断]をクリックすると再開します
 Finishing pending transfers - Select [Cancel] to stop now!
-中断された転送の終了 - [キャンセル]ですぐに停止!
+進行中の転送の終了 - [キャンセル]ですぐに停止!
 scanning
 スキャン中
 Waiting for scheduled time..
@@ -207,7 +207,7 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 コピー（ミラー）は終了前に停止しました。\nダウンロード済みのファイルは保持されます。\n必要ならログファイルをご覧ください。\n\nWinHTTrack をご利用いただきありがとうございました!
 \n\nTip: Click [View log file] to see warning or error messages
-\r\n\n\nTipp: [ログを見る] をクリックすると警告とエラーを見ることができます。
+\r\n\n\nヒント: [ログファイルを見る] をクリックすると警告とエラーを見ることができます。
 Do you really want to quit WinHTTrack Website Copier?
 WinHTTrack Website Copier を本当に終了しますか?
 - Mirroring Mode -\n\nEnter address(es) in URL box
@@ -215,7 +215,7 @@ WinHTTrack Website Copier を本当に終了しますか?
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
 - インタラクティブなウィザードモード -\n\nアドレスを URL入力欄に入力してください
 - File Download Mode -\n\nEnter file address(es) in URL box
-- ファイルダウンロードモード -\n\nDatei-Adresse(n) in das URL-Feld eingeben
+- ファイルダウンロードモード -\n\nファイルのアドレスを URL入力欄に入力してください
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - リンクテストモード -\n\nリンクと共にWebアドレスをURL記入欄に入力してください。
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
@@ -249,11 +249,11 @@ Use standard HTTP proxy as FTP proxy
 Path
 パス
 Select Path
-選択されたパス
+パスの選択
 Path
 パス
 Select Path
-選択されたパス
+パスの選択
 Quit WinHTTrack Website Copier
 WinHTTrackを終了
 About WinHTTrack
@@ -349,7 +349,7 @@ Errors:
 In progress:
 進行中:
 Get non-HTML files linked from a page, even on other sites
-外部リンクの追跡
+他のサイトにあるものも含め、ページからリンクされた非HTMLファイルを取得する
 Test all links in pages
 ページの全てのリンクのテスト
 Try to ferret out all links
@@ -447,13 +447,13 @@ Parse java applets to retrieve included files that must be downloaded?
 Store all files in cache instead of HTML only
 HTMLファイルだけではなく、全てのキャッシュ内のファイルを保存する
 Log file type (if generated)
-ファイルの種類のログ (新規作成された場合)
+ログファイルの種類 (新規作成された場合)
 Maximum mirroring depth from root address
 ルートアドレスからの最大のコピー（ミラー）階層
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
 外部/禁止されたアドレスへの最大コピー（ミラー）階層 (既定は0, コピーをこころみない)
 Create a debugging file
-デバッグファイルの作成n
+デバッグファイルの作成
 Use non-standard requests to get round some server bugs
 いくつかのサーバのバグを回避するために標準でないリクエストを使用する
 Use old HTTP/1.0 requests (limits engine power!)
@@ -555,7 +555,7 @@ Save prefs
 Max transfer rate
 最大転送レート
 Follow robots.txt
-robots.txt を追跡する
+robots.txt に従う
 No external pages
 外部ページなし
 Do not purge old files
@@ -569,7 +569,7 @@ JAVAファイルを解析する
 Store ALL files in cache
 全てのファイルをキャッシュに保存
 Tolerant requests (for servers)
-サーバの許容リクエスト数
+寛容なリクエスト (サーバ向け)
 Update hack (limit re-transfers)
 更新のトリック (再転送制限)
 URL hacks (join similar URLs)
@@ -745,13 +745,13 @@ Contents...
 About WinHTTrack...
 WinHTTrackについて...
 New project\tCtrl+N
-&新規プロジェクト\tAlt+N
+&新規プロジェクト\tCtrl+N
 &Open...\tCtrl+O
-&開く...\tAlt+O
+&開く...\tCtrl+O
 &Save\tCtrl+S
-&保存\tAlt+S
+&保存\tCtrl+S
 Save &As...
-名前を付けて保存 &名前...
+&名前を付けて保存...
 &Delete...
 &削除...
 &Browse sites...
@@ -823,7 +823,7 @@ Password
 Forms or complex links:
 フォームまたは複雑なリンク:
 Capture URL...
-URLを取得しています...
+URLを取得...
 Enter URL address(es) here
 URLをここに入力してください
 Enter site login
@@ -837,7 +837,7 @@ Choose language according to preference
 Catch URL!
 URLの取得!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-現在のブラウザのプロキシ設定を次の値に入力してください (プロキシのアドレスとポートをコピー/ペーストします）\n次にKlicken Sie dann im Browser auf den Schalter Submit/Absenden o. . des Formulars oder auf die spezielle Verkn・fung, die Sie laden wollen.
+現在のブラウザのプロキシ設定を次の値に入力してください (プロキシのアドレスとポートをコピー/ペーストします）\n次にブラウザのページでフォームの送信 (SUBMIT) ボタンをクリックするか、取得したい特定のリンクをクリックしてください。
 This will send the desired link from your browser to WinHTTrack.
 これによって望ましいリンクをブラウザから WinHTTrack に送ります。
 ABORT
@@ -881,7 +881,7 @@ MIME識別
 Select or modify your file type(s) here
 ここであなたのファイルの種類を選択または修正してください
 Select or modify your MIME type(s) here
-ここであたなたのMIMEの種類を選択または修正してください
+ここであなたのMIMEの種類を選択または修正してください
 Go up
 上へ
 Go down
@@ -899,7 +899,7 @@ File names with extension:\nFile names containing:\nThis file name:\nFolder name
 Show all\nHide debug\nHide infos\nHide debug and infos
 全てを表示\nデバッグを隠す\n情報を隠す\nデバッグと情報を隠す
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-サイトそのままの再現(既定)\nHtmlファイルをフォルダweb/, 画像ほかのファイルをweb/images/\nHtmlファイルをフォルダweb/html, ウェブの画像ほかのファイルをweb/images\nHtmlファイルをweb/, 画像ほかのファイルをweb/\nHtmlファイルをweb/, 画像ほかのファイルをweb/xxx, xxxはファイルの拡張子ごと\nHtmlファイルをweb/html, 画像ほかのファイルをweb/xxx\nwww.domain.xxx/なしでサイトの再現\nHtmlファイルをsite_name/, 画像ほかのファイルをsite_name/images/\nHtmlファイルをsite_name/html, 画像ほかをsite_name/images\nHtmlファイルをsite_name/, 画像ほかをsite_name/\nHtmlファイルを site_name/に, f画像そのほかを site_name/xxxに\nHtmlファイルを site_name/htmlに, 画像その他を site_name/xxxに\n全てのファイルを web/にランダムな名前を付けて(ガジェット!)\n全てのファイルを フォルダsite_name/にランダムな名前を付けて(ガジェット!)\nユーザ定義のフォルダ...
+サイトそのままの再現(既定)\nHtmlファイルをフォルダweb/, 画像ほかのファイルをweb/images/\nHtmlファイルをフォルダweb/html, ウェブの画像ほかのファイルをweb/images\nHtmlファイルをweb/, 画像ほかのファイルをweb/\nHtmlファイルをweb/, 画像ほかのファイルをweb/xxx, xxxはファイルの拡張子ごと\nHtmlファイルをweb/html, 画像ほかのファイルをweb/xxx\nwww.domain.xxx/なしでサイトの再現\nHtmlファイルをsite_name/, 画像ほかのファイルをsite_name/images/\nHtmlファイルをsite_name/html, 画像ほかをsite_name/images\nHtmlファイルをsite_name/, 画像ほかをsite_name/\nHtmlファイルを site_name/に, 画像そのほかを site_name/xxxに\nHtmlファイルを site_name/htmlに, 画像その他を site_name/xxxに\n全てのファイルを web/にランダムな名前を付けて(ガジェット!)\n全てのファイルを フォルダsite_name/にランダムな名前を付けて(ガジェット!)\nユーザ定義のフォルダ...
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 スキャンのみ\nHTMLファイルの保存\n非HTMLファイルの保存\n全てのファイルの保存 (既定)\n最初にHTMLファイルを保存
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
@@ -907,13 +907,13 @@ Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & d
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 同一アドレスにとどまる (既定)\n同一ドメインにとどまる\nトップレベルのドメインにとどまる\nWebのどこへでも行く
 Never\nIf unknown (except /)\nIf unknown
-拒否\n未知の場合 (/を除く)\n未知の場合
+チェックしない\n未知の場合 (/を除く)\n未知の場合
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
-robots.txt が無視される場合のルール\nウィザードを除き、robots.txtのルールに従う\nrobots.txtのルールに従う
+robots.txtのルールに従わない\nウィザードを除き、robots.txtのルールに従う\nrobots.txtのルールに従う
 normal\nextended\ndebug
 既定\n拡張\nデバッグ
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
-ウェブサイトの自動ダウンロード\nウェブサイトの質問付きダウンロード\n分割ファイルの取得\nページ中全てのサイトのダウンロード (複数サイトのコピー(ミラー))\nページのリンクのテスト\n* 中断されたダウンロードの継続\n* 既存のダウンロードの更新
+ウェブサイトの自動ダウンロード\nウェブサイトの質問付きダウンロード\n個別ファイルの取得\nページ中全てのサイトのダウンロード (複数サイトのコピー(ミラー))\nページのリンクのテスト\n* 中断されたダウンロードの継続\n* 既存のダウンロードの更新
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 相対URI(URI一部記述) / 絶対URL(URLフル記述)(既定)\n絶対URL / 絶対URL\n絶対URI / 絶対URL\nオリジナルのURL / オリジナルのURL
 Open Source offline browser
@@ -1436,3 +1436,9 @@ Not available with self-contained pages.
 単独で開けるページを使う場合は使用できません。
 HTTrack ignores these project settings:
 HTTrack はプロジェクトの次のオプションを無視します:
+The mirror was not started, because the Scan Rules box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+ミラーは開始されませんでした。スキャンルール入力欄に、HTTraQt がエンジンに渡さない語が含まれています:\n\n%1\n\nそれらを削除してから、もう一度試してください。
+Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
+ホストの別名は 1023 バイト以内で入力してください。アクセント付きの文字は 2 バイト、日本語の文字は 3 バイトになります。
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+ブラウザからクッキーが返されなかったため、何も保存されませんでした。このプロジェクトの以前のログイン情報はそのまま残ります。

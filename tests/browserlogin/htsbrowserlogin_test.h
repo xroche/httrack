@@ -14,8 +14,7 @@ extern "C" {
 /* Exported only by a backend built with HTS_BROWSER_LOGIN_TEST defined. */
 #define HTS_BROWSER_LOGIN_TEST_ENTRY "hts_browser_login_get_test"
 
-/* An appended result code: this engine cannot do the test call. */
-#define HTS_BL_RESULT_UNSUPPORTED 19
+/* HTS_BL_RESULT_UNSUPPORTED (htsbrowserlogin.h) also answers a test call this engine cannot do. */
 
 #define HTS_BL_EV_OPEN 0
 #define HTS_BL_EV_NAV_START 1        /* url = the main-frame target */

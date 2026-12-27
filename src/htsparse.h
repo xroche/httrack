@@ -225,9 +225,8 @@ typedef struct hts_js_link {
   comment automaton is what keeps the dirty scan out of a line or block
   comment, so this is never asked there.
 */
-HTS_CHECK_RESULT hts_boolean hts_js_quote_is_module_relative(const char *quote,
-                                                             const char *after,
-                                                             const char *buffer);
+HTS_CHECK_RESULT hts_boolean hts_js_quote_is_module_relative(
+    const char *quote, const char *after, const char *buffer);
 
 /* What the parser does with the value of a known attribute. */
 typedef enum hts_attr_kind {
