@@ -1486,7 +1486,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           hts_log_print(opt, LOG_DEBUG,
                         "Direct type lookup in cache (-%%D1): %s",
                         back.r.contenttype);
-          delayed_reply_set(reply, &back.r);
 
           /* Recompute filename with MIME type */
           afs->save[0] = '\0';
@@ -1504,7 +1503,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
       }
 
       /* Check if the file was recorded already (necessary for redirects) */
-      if (hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME) >= 0) {
+      if (hash_savename_taken(hash, afs->save)) {
         if (loops == 0) { /* Should not happend */
           hts_log_print(
               opt, LOG_ERROR,

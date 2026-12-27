@@ -356,6 +356,10 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hts_set_hash_handler(hash->guess_misses, opt);
   coucal_value_set_value_handler(hash->guess_misses, guess_miss_free, NULL);
   coucal_set_name(hash->guess_misses, "hash->guess_misses");
+  /* keys are lowercased copies, as hash->sav compares names */
+  hash->guess_saves = coucal_new(0);
+  hts_set_hash_handler(hash->guess_saves, opt);
+  coucal_set_name(hash->guess_saves, "hash->guess_saves");
   hash->ban_rules = coucal_new(0);
   hts_set_hash_handler(hash->ban_rules, opt);
   coucal_set_name(hash->ban_rules, "hash->ban_rules");
@@ -408,6 +412,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->probes);
     coucal_delete(&hash->savename_next);
     coucal_delete(&hash->guess_misses);
+    coucal_delete(&hash->guess_saves);
     coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
     freet(hash->host_alias);
@@ -440,6 +445,21 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
   eq = hash_url_equals_in(&hash, adra, fila, adrb, filb);
   hash_free(&hash);
   return eq;
+}
+
+/* see htshash.h */
+hts_boolean hash_savename_taken(const hash_struct *hash, const char *save) {
+  return hash_read(hash, save, NULL, HASH_STRUCT_FILENAME) >= 0 ||
+         hash_savename_held_by_miss(hash, save);
+}
+
+/* see htshash.h */
+hts_boolean hash_savename_held_by_miss(const hash_struct *hash,
+                                       const char *save) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
+
+  convtolower(HTS_BUF(key), save);
+  return coucal_exists(hash->guess_saves, key) != 0;
 }
 
 hts_boolean hts_savename_claimed(const httrackp *opt, const char *save) {
@@ -544,6 +564,10 @@ static void guess_miss_write(hash_struct *hash, const lien_adrfil *url,
 
 /* see htshash.h */
 void hash_guess_miss_add(hash_struct *hash, const hts_guess_miss *miss) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
+
+  convtolower(HTS_BUF(key), miss->afs.save);
+  coucal_write(hash->guess_saves, key, 1);
   guess_miss_write(hash, &miss->guess, miss);
   // a redirect target is a second key
   if (strcmp(miss->guess.adr, miss->afs.af.adr) != 0 ||

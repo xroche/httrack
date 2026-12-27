@@ -154,11 +154,18 @@ struct lien_adrfilsave {
   char save[HTS_URLMAXSIZE * 2]; /**< local save path (with directory) */
 };
 
+/** hts_wait_delayed() stores here the last reply it read, which may be an
+    unfollowed 3xx. */
+typedef struct hts_delayed_reply {
+  int statuscode;                      /**< 0 when no reply was read */
+  char contenttype[HTS_MIMETYPE_SIZE]; /**< its MIME type, or empty */
+} hts_delayed_reply;
+
 /** A script string guess whose fetch proved it wrong, and where it landed. */
 typedef struct hts_guess_miss {
-  lien_adrfil guess;   /**< the URL as guessed, before any redirect */
-  lien_adrfilsave afs; /**< the URL fetched last, and its save name */
-  lien_adrfil former;  /**< the first redirected URL, or empty */
+  lien_adrfil guess;       /**< the URL as guessed, before any redirect */
+  lien_adrfilsave afs;     /**< the URL fetched last, and its save name */
+  hts_delayed_reply reply; /**< the reply that proved it wrong */
 } hts_guess_miss;
 
 /** Per-slot connect-fallback bookkeeping (parallel to struct_back.lnk).
@@ -277,6 +284,8 @@ struct hash_struct {
   coucal savename_next;
   /* guessed and final address+path -> its hts_guess_miss (owned copy) */
   coucal guess_misses;
+  /* save names of failed guesses, which the collision walk treats as taken */
+  coucal guess_saves;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;
   /* effective urlhack sub-flags: www.==host / // collapse / query-arg sort */

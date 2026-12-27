@@ -3870,7 +3870,8 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
 }
 
 /* Did the guess FIL fail? It did when REPLY is an error, or when REPLY is a
-   page and FIL names a known non-page. A redirect to a known URL is a hit. */
+   page and FIL names a known non-page.
+   A redirect it did not follow is a hit. */
 static hts_boolean script_guess_missed(httrackp *const opt,
                                        const char *const fil,
                                        const hts_delayed_reply *const reply) {
@@ -3878,6 +3879,45 @@ static hts_boolean script_guess_missed(httrackp *const opt,
          (!HTTP_IS_REDIRECT(reply->statuscode) && ishtml(opt, fil) == 0 &&
           (hts_streq_ci(reply->contenttype, "text/html") ||
            hts_streq_ci(reply->contenttype, "application/xhtml+xml")));
+}
+
+/* Judge the script guess GUESS, named AFS after any wait that read REPLY.
+   PRIOR_MISS is an earlier failed guess of the same URL, or NULL. Records a new
+   miss. Should the string keep its text? */
+static hts_boolean script_guess_kept(
+    httrackp *const opt, cache_back *const cache, hash_struct *const hash,
+    const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
+    const lien_adrfilsave *const afs, hts_delayed_reply *const reply) {
+  hts_guess_miss BIGSTK miss;
+
+  if (prior_miss != NULL)
+    return script_guess_missed(opt, guess->fil, &prior_miss->reply);
+  // an update does not fetch, so read the reply from the cache, but the wait
+  // never follows a redirect to a taken name
+  if (opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD &&
+      !is_userknowntype(opt, guess->fil) &&
+      (reply->statuscode == 0 || (HTTP_IS_REDIRECT(reply->statuscode) &&
+                                  !hash_savename_taken(hash, afs->save)))) {
+    const htsblk cached = cache_read_including_broken(
+        opt, cache, afs->af.adr, afs->af.fil, hts_buf_none(), hts_buf_none());
+
+    if (cached.statuscode != -1) {
+      reply->statuscode = cached.statuscode;
+      strcpybuff(reply->contenttype, cached.contenttype);
+    }
+  }
+  if (!script_guess_missed(opt, guess->fil, reply))
+    return HTS_FALSE;
+  miss.guess = *guess;
+  miss.afs = *afs;
+  miss.reply = *reply;
+  hash_guess_miss_add(hash, &miss);
+  hts_log_print(opt, LOG_INFO,
+                "script string kept as is, as its guess did not hold "
+                "(status %d, type %s): %s%s",
+                reply->statuscode, reply->contenttype,
+                adr_nologin(opt, guess->adr), guess->fil);
+  return HTS_TRUE;
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -4801,15 +4841,15 @@ static capture_link_status capture_link(parse_state *const ps,
         // heap_sav(opt, ptr): simplifier les ../ et autres joyeusetés
         int r_sv = 0;
         hts_delayed_reply reply;
-        // only a URL new to the run can be a guess to judge, or a failed one
-        const hts_boolean new_url = forbidden_url != 1 &&
-                                    !link_role_is_base(lk->p_type) &&
-                                    hash_read(pg->hash, afs.af.adr, afs.af.fil,
-                                              HASH_STRUCT_ADR_PATH) < 0;
+        // a link the run does not hold yet, and may fetch
+        const hts_boolean new_url =
+            forbidden_url != 1 && hash_read(pg->hash, afs.af.adr, afs.af.fil,
+                                            HASH_STRUCT_ADR_PATH) < 0;
         const hts_boolean new_guess = new_url && lk->script_guess;
         // a guess of this URL failed earlier in the run
-        const hts_guess_miss *const missed =
-            new_url ? hash_guess_miss(pg->hash, afs.af.adr, afs.af.fil) : NULL;
+        const hts_guess_miss *const prior_miss =
+            new_guess ? hash_guess_miss(pg->hash, afs.af.adr, afs.af.fil)
+                      : NULL;
         lien_adrfil guess; // the URL as guessed, before any redirect
         // write the string back unchanged, because its guess failed
         hts_boolean keep_text = HTS_FALSE;
@@ -4822,20 +4862,12 @@ static capture_link_status capture_link(parse_state *const ps,
         if (new_guess) {
           strcpybuff(guess.adr, afs.af.adr);
           strcpybuff(guess.fil, afs.af.fil);
-          keep_text = missed != NULL &&
-                      hts_streq_ci(missed->guess.adr, guess.adr) &&
-                      strcmp(missed->guess.fil, guess.fil) == 0;
         }
 
         //
         afs.save[0] = '\0';
         former.adr[0] = '\0';
         former.fil[0] = '\0';
-        // any other link takes what the failed guess fetched, as on master
-        if (missed != NULL && !keep_text) {
-          afs = missed->afs;
-          former = missed->former;
-        }
         //
 
         // nom du chemin à sauver si on doit le calculer
@@ -4844,7 +4876,7 @@ static capture_link_status capture_link(parse_state *const ps,
         // dans ce cas on aura une référence directe au lieu des traditionnels
         // moved en cascade (impossible à reproduire à priori en local, lorsque
         // des fichiers gif sont impliqués par exemple)
-        if (!link_role_is_base(lk->p_type) && missed == NULL) {
+        if (!link_role_is_base(lk->p_type)) {
           if (forbidden_url != 1) {
             char BIGSTK last_adr[HTS_URLMAXSIZE * 2];
 
@@ -4936,36 +4968,10 @@ static capture_link_status capture_link(parse_state *const ps,
             hts_mirror_process_user_interaction(pg->str, pg->stre);
           }
         }
-        // an update takes the reply from the cache, as it does not wait
-        if (new_guess && missed == NULL &&
-            opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD &&
-            !is_userknowntype(opt, guess.fil) &&
-            (reply.statuscode == 0 || HTTP_IS_REDIRECT(reply.statuscode))) {
-          const htsblk cached = cache_read_including_broken(
-              opt, pg->cache, afs.af.adr, afs.af.fil, hts_buf_none(),
-              hts_buf_none());
-
-          if (cached.statuscode != -1) {
-            reply.statuscode = cached.statuscode;
-            strcpybuff(reply.contenttype, cached.contenttype);
-          }
-        }
-        /* a wrong guess in code costs its request, never its text */
-        if (new_guess && missed == NULL && r_sv != -1 && forbidden_url != 1 &&
-            script_guess_missed(opt, guess.fil, &reply)) {
-          hts_guess_miss BIGSTK miss;
-
-          miss.guess = guess;
-          miss.afs = afs;
-          miss.former = former;
-          hash_guess_miss_add(pg->hash, &miss);
-          keep_text = HTS_TRUE;
-          hts_log_print(opt, LOG_INFO,
-                        "script string kept as is, as its guess did not hold "
-                        "(status %d, type %s): %s%s",
-                        reply.statuscode, reply.contenttype,
-                        adr_nologin(opt, guess.adr), guess.fil);
-        }
+        if (new_guess && r_sv != -1 &&
+            (prior_miss != NULL || forbidden_url != 1))
+          keep_text = script_guess_kept(opt, pg->cache, pg->hash, prior_miss,
+                                        &guess, &afs, &reply);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */

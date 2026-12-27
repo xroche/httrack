@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# A script string guess that fails or answers a page for a non-page keeps its
-# text, costs one request and keeps no error page. The controls stay as before.
+# A failed script guess keeps its text and costs one request, with no error page saved.
 
 set -euo pipefail
 
@@ -32,6 +31,7 @@ crawl --errors 7 "${both_runs[@]}" \
     --found 'jsguess/gone.html' \
     --file-matches 'jsguess/index.html' 'href="gone\.html"' \
     --found 'jsguess/lib/ok.js' --found 'jsguess/lib/pic.webp' \
+    --file-matches 'jsguess/hit.js' 'f\("lib/ok\.js"\)' \
     --file-matches 'jsguess/index.html' 'f\("lib/ok\.js"\)' \
     --file-matches 'jsguess/index.html' 'f\("lib/data\.json"\)' \
     --file-matches 'jsguess/index.html' 'f\("lib/pic\.webp"\)' \
@@ -44,7 +44,7 @@ crawl --errors 7 "${both_runs[@]}" \
     'f\("http://127\.0\.0\.1:[0-9]+/jsguess/lib/filtered\.js"\)' \
     httrack 'BASEURL/jsguess/index.html' '-*/lib/filtered.js'
 
-# the update asks nothing for a miss; the redirect itself is not cached
+# the update asks no miss again, only the uncached redirect
 missed=(missing.js fails.js spa.js chunk.js once.js jsfail.js jsfail5.js
     gone.js xhtml.json click.js)
 once=(--server-log-count 'JSGUESS-GET conf/config\.json$' 1)
@@ -53,7 +53,7 @@ for m in "${missed[@]}"; do
 done
 crawl --rerun "${both_runs[@]}" "${once[@]}" httrack 'BASEURL/jsguess/index.html'
 
-# a guess refused for its reply type is written as before
+# a guess the -mime filter refuses becomes an absolute URL
 crawl --file-matches 'jsguess/mimef.html' \
     'f\("http://127\.0\.0\.1:[0-9]+/jsguess/lib/xhtml\.json"\)' \
     httrack 'BASEURL/jsguess/mimef.html' '-mime:application/xhtml+xml'
@@ -65,7 +65,7 @@ for opt in -%N0 'js=text/javascript'; do
         httrack 'BASEURL/jsguess/index.html' "$opt"
 done
 
-# a markup link to a missed guess takes its one fetch, as before
+# a markup link to a missed guess reuses its fetch
 crawl --log-not-found 'duplicate file entry' \
     --server-log-count 'JSORPHAN-GET lib/x\.js$' 1 \
     --server-log-count 'JSORPHAN-GET lib/y\.js$' 1 \
@@ -78,12 +78,37 @@ crawl --log-not-found 'duplicate file entry' \
     --file-matches 'jsorphan/index.html' 'var a = "real\.png"' \
     httrack 'BASEURL/jsorphan/index.html'
 
+# a miss holds its save name, and a guess of its final URL or another spelling is kept
+reuse_once=()
+for m in x.js k.js s.json b.js m.js c.php; do
+    reuse_once+=(--server-log-count "JSREUSE-GET ${m//./\\.}\$" 1)
+done
+crawl "${reuse_once[@]}" --log-not-found 'duplicate file entry' \
+    --file-matches 'jsreuse/index.html' 'f\("x\.js"\); f\("k\.js"\); f\("s\.json"\)' \
+    --file-matches 'jsreuse/index.html' 'f\("a\.js"\)' \
+    --file-matches 'jsreuse/index.html' 'f\("b\.js"\)' \
+    --file-matches 'jsreuse/index.html' 'f\("m\.js"\); f\("/jsreuse//m\.js"\)' \
+    --file-matches 'jsreuse/index.html' 'href="x-2\.html".*href="k-2\.html".*href="s-2\.html"' \
+    --file-matches 'jsreuse/p2.html' 'src="x\.html".*src="k\.html".*href="s\.html"' \
+    --file-matches 'jsreuse/x.html' 'not found' --file-matches 'jsreuse/x-2.html' 'real x' \
+    --file-matches 'jsreuse/s.html' 'real s\.json' --file-matches 'jsreuse/s-2.html' 'real s\.html' \
+    --not-found 'jsreuse/b.html' --not-found 'jsreuse/m.html' \
+    --file-matches 'jsreuse/index.html' 'f\("c\.png"\); f\("c\.html"\)' \
+    --file-matches 'jsreuse/c.html' 'real c\.php' \
+    httrack 'BASEURL/jsreuse/index.html'
+
+# an update judges a redirect to a known page as the first run did
+crawl --rerun --file-matches 'jsreuse/known/p2.html' 'f\("page\.html"\)' \
+    httrack 'BASEURL/jsreuse/known/index.html'
+
 crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
     --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/PIC\.WEB"\)' \
     --found 'JSGUESS/LIB/DATA.JSO' \
+    --file-matches 'JSGUESS/INDEX.HTM' 'f\("/jsguess/lib/xhtml\.json"\)' \
     httrack 'BASEURL/jsguess/index.html' -L0
 
 crawl --file-matches 'jsguess/index' 'f\("lib/ok"\)' \
     --file-matches 'jsguess/index' 'f\("lib/data"\)' \
     --found 'jsguess/lib/ok' \
+    --file-matches 'jsguess/index' 'f\("/jsguess/lib/xhtml\.json"\)' \
     httrack 'BASEURL/jsguess/index.html' -N '%h%p/%n'

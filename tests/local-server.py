@@ -1103,7 +1103,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     # --- A wrong guess in a script keeps its text ----------------------------
     # Every quoted string of guess.js is a guess that fails or changes type,
-    # so its mirrored copy must equal guess.bin, the same bytes left unscanned.
+    # so its mirrored copy must equal guess.bin.
     JSGUESS_SCRIPT = (
         b'var a = f("/jsguess/lib/missing.js");\n'
         b'var b = f("/jsguess/lib/fails.js");\n'
@@ -1131,6 +1131,7 @@ class Handler(SimpleHTTPRequestHandler):
         if rest in ("", "index.html"):
             self.send_html(
                 '<script src="guess.js"></script>\n'
+                '<script src="hit.js"></script>\n'
                 '<a href="guess.bin">reference copy</a>\n'
                 '<script>var ok = f("/jsguess/lib/ok.js");</script>\n'
                 '<script>var da = f("/jsguess/lib/data.json");</script>\n'
@@ -1157,6 +1158,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<script>var xh = f("/jsguess/lib/xhtml.json");</script>')
         elif rest == "lib/xhtml.json":
             self.send_raw(b"<html/>\n", "application/xhtml+xml")
+        elif rest == "hit.js":
+            self.send_raw(b'var n = f("/jsguess/lib/ok.js");\n', "text/javascript")
         elif rest in ("guess.js", "guess.bin"):
             kind = (
                 "text/javascript" if rest == "guess.js" else "application/octet-stream"
@@ -1217,6 +1220,48 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
         elif rest == "lib/page.html":
             self.send_html("page")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A missed guess holds its save name, and its final URL --------------
+    def route_jsreuse(self):
+        rest = urlsplit(self.path).path[len("/jsreuse/") :]
+        sys.stderr.write("JSREUSE-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script>f("x.js"); f("k.js"); f("s.json");</script>\n'
+                '<script>f("a.js");</script>\n<script>f("b.js");</script>\n'
+                '<script>f("m.js"); f("/jsreuse//m.js");</script>\n'
+                '<script>f("c.png"); f("c.php");</script>\n'
+                '<a href="x.html">x</a><a href="k.html">k</a>'
+                '<a href="s.html">s</a>\n<a href="p2.html">p2</a>\n'
+            )
+        elif rest == "p2.html":
+            self.send_html(
+                '<script src="x.js"></script><img src="k.js">'
+                '<a href="s.json">s</a>\n'
+            )
+        elif rest in ("x.html", "k.html", "s.html", "s.json", "c.php"):
+            self.send_html("real " + rest)
+        elif rest in ("a.js", "c.png"):
+            self.send_response(302)
+            target = "b.js" if rest == "a.js" else "c.php"
+            self.send_header("Location", "/jsreuse/" + target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        # an update must judge this guess as the first run did
+        elif rest == "known/index.html":
+            self.send_html('<a href="page.html">p</a><a href="p2.html">q</a>')
+        elif rest == "known/p2.html":
+            self.send_html('<script>f("lib/old.js")</script>')
+        elif rest == "known/page.html":
+            self.send_html("page")
+        elif rest == "known/lib/old.js":
+            self.send_response(302)
+            self.send_header("Location", "/jsreuse/known/page.html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
@@ -7331,6 +7376,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsorphan/"):
             self.route_jsorphan()
+            return True
+        if path.startswith("/jsreuse/"):
+            self.route_jsreuse()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

@@ -80,12 +80,6 @@ typedef enum hts_next_file {
 hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                                             htsmoduleStructExtended *stre);
 
-/* hts_wait_delayed() stores here the last reply it read, after any redirect. */
-typedef struct hts_delayed_reply {
-  int statuscode;                      /* 0 when no reply was read */
-  char contenttype[HTS_MIMETYPE_SIZE]; /* its MIME type, or empty */
-} hts_delayed_reply;
-
 /*
   Wait for (adr, fil, save) to be started, that is,
   to be ready for naming, having its header MIME type
