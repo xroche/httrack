@@ -1569,6 +1569,24 @@ static int saw_nav_done(hts_browser_login_id id, const char *path) {
   return found;
 }
 
+/* Names the NAV_DONE that saw_nav_done() accepted, for a failure message. */
+static void nav_done_text(hts_browser_login_id id, const char *path, char *out,
+                          size_t size) {
+  size_t i;
+
+  snprintf(out, size, "no NAV_DONE of %s", path);
+  lock();
+  for (i = 0; i < event_count; i++)
+    if (events[i].kind == K_TRACE && events[i].code == HTS_BL_EV_NAV_DONE &&
+        (events[i].status < 300 || events[i].status > 399) &&
+        events[i].id == id && url_path_is(events[i].text, path)) {
+      snprintf(out, size, "NAV_DONE %s status %d", events[i].text,
+               (int) events[i].status);
+      break;
+    }
+  unlock();
+}
+
 static int saw_trace(hts_browser_login_id id, int32_t ev) {
   size_t i;
   int found = 0;
@@ -2306,6 +2324,46 @@ static void check_log_header(const char *key, const char *value, int how) {
   jfree(log);
 }
 
+/* How many requests has the server logged so far? */
+static size_t log_length(void) {
+  jnode *log = server_json("/log");
+  size_t n = log != NULL ? log->count : 0;
+
+  jfree(log);
+  return n;
+}
+
+/* Says whether the first /protected request logged from index FROM on carried
+   the sid cookie. */
+static const char *protected_sid_after(size_t from) {
+  jnode *log = server_json("/log");
+  const char *verdict = "was never sent";
+  size_t i, k;
+
+  for (i = from; log != NULL && i < log->count; i++) {
+    const char *path = jstr(log->items[i], "path");
+    const jnode *ck = jget(log->items[i], "cookies");
+
+    if (path == NULL || strncmp(path, "/protected", 10) != 0 ||
+        (path[10] != '\0' && path[10] != '?'))
+      continue;
+    verdict = "carried no sid";
+    for (k = 0; ck != NULL && k < ck->count; k++)
+      if (ck->items[k]->str != NULL && strcmp(ck->items[k]->str, "sid") == 0)
+        verdict = "carried sid";
+    break;
+  }
+  jfree(log);
+  return verdict;
+}
+
+/* Returns the server's login count, or -1 when /state has none. */
+static int logins_of(const jnode *st) {
+  const jnode *n = jget(st, "logins");
+
+  return n != NULL && n->type == J_NUM ? (int) n->num : -1;
+}
+
 /* --- cases --- */
 
 /* Returns 0 when the tables are unusable, so the run stops. */
@@ -3008,12 +3066,11 @@ static int live_count_of(size_t from, size_t to) {
 
 static void case_two_sessions(void) {
   static const char *const names[] = {"A", "B", "C", "D"};
-  char login[600], prot[600];
+  char login[600], prot[600], a_nav[700];
   jnode *st;
-  const jnode *logins;
   int32_t r;
   hts_browser_login_id id;
-  size_t i;
+  size_t i, log_mark;
 
   set_case("two-sessions");
   server_reset();
@@ -3027,6 +3084,8 @@ static void case_two_sessions(void) {
       !check(wait_nav(&two[0], "/protected"),
              "session A never loaded /protected"))
     goto out;
+  nav_done_text(two[0].id, "/protected", a_nav, sizeof(a_nav));
+  log_mark = log_length();
   /* B shares A's profile, so it reaches /protected without a login. */
   id = open_plain(&two[1], HTS_BL_PROFILE_MEMORY, "bl-two", prot, &r);
   if (!check(id != 0,
@@ -3036,10 +3095,11 @@ static void case_two_sessions(void) {
     goto out;
   check(wait_nav(&two[1], "/protected"), "session B never loaded /protected");
   st = server_json("/state");
-  logins = jget(st, "logins");
-  check(logins != NULL && logins->type == J_NUM && logins->num == 1,
-        "session B logged in again, so it did not share session A's "
-        "profile");
+  check(logins_of(st) == 1,
+        "session B logged in again, so it did not share session A's profile "
+        "(%d login(s); the first /protected after A's wait %s; that wait ended "
+        "on %s)",
+        logins_of(st), protected_sid_after(log_mark), a_nav);
   jfree(st);
   id = open_plain(&two[2], HTS_BL_PROFILE_MEMORY, "bl-two-other", NULL, &r);
   if (id != 0)
@@ -3927,7 +3987,7 @@ static void case_logout(void) {
   char url[600], host[256], sid1[128] = "";
   const cookie_rec *c;
   jnode *st;
-  const jnode *issued, *logins;
+  const jnode *issued;
   size_t i;
   int32_t r;
 
@@ -3977,11 +4037,11 @@ static void case_logout(void) {
         "the session after /expire: expected DONE_BUTTON, got %s",
         result_name(r));
   st = server_json("/state");
-  logins = jget(st, "logins");
   issued = jget(last_issued(st), "cookies");
   c = find_cookie(s.id, "sid");
-  check(logins != NULL && logins->type == J_NUM && logins->num == 2,
-        "the session after /expire did not log in again");
+  check(logins_of(st) == 2,
+        "the session after /expire did not log in again (%d login(s), want 2)",
+        logins_of(st));
   check(c != NULL && jstr(issued, "sid") != NULL &&
             strcmp(c->value, jstr(issued, "sid")) == 0 &&
             strcmp(c->value, sid1) != 0,
@@ -4056,7 +4116,7 @@ static void case_default_profile(void) {
   jar_list j;
   char url[600];
   jnode *st;
-  const jnode *logins;
+  size_t log_mark;
   int32_t r;
 
   set_case("default-profile");
@@ -4068,16 +4128,18 @@ static void case_default_profile(void) {
   check(r == HTS_BL_RESULT_DONE_BUTTON,
         "a session with a NULL profile: expected DONE_BUTTON, got %s",
         result_name(r));
+  log_mark = log_length();
   r = session(&s, &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY, .url = url},
               NULL);
   check(r == HTS_BL_RESULT_DONE_BUTTON,
         "a second session with a NULL profile: expected DONE_BUTTON, got %s",
         result_name(r));
   st = server_json("/state");
-  logins = jget(st, "logins");
-  check(logins != NULL && logins->type == J_NUM && logins->num == 1,
+  check(logins_of(st) == 1,
         "the second session with a NULL profile logged in again, so the "
-        "default profile is not shared");
+        "default profile is not shared (%d login(s); the first /protected "
+        "after the first session %s)",
+        logins_of(st), protected_sid_after(log_mark));
   jfree(st);
   r = jar_of(NULL, HTS_BL_PROFILE_MEMORY, &j);
   check(r == HTS_BL_RESULT_OK && jar_has(&j, "sid", NULL),
