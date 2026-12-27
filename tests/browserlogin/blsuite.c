@@ -1524,7 +1524,7 @@ static int32_t configure_sized(const char *done, const char *lang, int absent,
   return r;
 }
 
-/* Small enough to fit, bars included, on a 768 px tall runner screen. */
+/* This size fits a 768 px tall runner screen, bars included. */
 static int32_t configure(const char *done, const char *lang, int absent) {
   return configure_sized(done, lang, absent, 640, 400);
 }
