@@ -25,7 +25,16 @@ replaced: example.test TRUE /app FALSE 0 SID=v2 -
 null name: BAD_VALUE
 tab: BAD_VALUE
 no domain: BAD_VALUE
+null domain: BAD_VALUE
+control domain: BAD_VALUE
 bad path: BAD_VALUE
+long domain: BAD_VALUE
+long idn domain: BAD_VALUE
+comment domain: BAD_VALUE
+dot domain: BAD_VALUE
+two dots domain: BAD_VALUE
+one colon literal: BAD_VALUE
+long path: BAD_VALUE
 empty name: BAD_VALUE
 semicolon: BAD_VALUE
 control byte: BAD_VALUE

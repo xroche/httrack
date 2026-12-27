@@ -687,6 +687,7 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     const hts_cookie good = {
         .size = sizeof(good), .name = "A", .value = "x", .domain = "a.test"};
     hts_cookie bad;
+    char longfield[COOKIE_MAX_PATH + 1];
 
     bad = good;
     bad.name = NULL;
@@ -697,9 +698,43 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     bad = good;
     bad.domain = "";
     live_print_result("no domain", hts_add_cookie(opt, &bad));
+    bad.domain = NULL;
+    live_print_result("null domain", hts_add_cookie(opt, &bad));
+    bad.domain = "\001a.test";
+    live_print_result("control domain", hts_add_cookie(opt, &bad));
     bad = good;
     bad.path = "app";
     live_print_result("bad path", hts_add_cookie(opt, &bad));
+    // cookies.txt holds 255 bytes of path or of dotted domain
+    memset(longfield, 'x', COOKIE_MAX_DOMAIN - 8);
+    memcpy(longfield + COOKIE_MAX_DOMAIN - 8, ".a.test", 8);
+    bad = good;
+    bad.domain = longfield;
+    live_print_result("long domain", hts_add_cookie(opt, &bad));
+    // 105 bytes of UTF-8, but 255 once the jar turns it into punycode
+    longfield[0] = '\0';
+    for (i = 0; i < 30; i++)
+      strcatbuff(longfield, "\xc3\xa9.");
+    strcatbuff(longfield, "yyyyyyyy.a.test");
+    bad.domain = longfield;
+    live_print_result("long idn domain", hts_add_cookie(opt, &bad));
+    // each would load back from cookies.txt as another host, or not at all
+    bad = good;
+    bad.host_only = HTS_TRUE;
+    bad.domain = "#x.test";
+    live_print_result("comment domain", hts_add_cookie(opt, &bad));
+    bad.domain = ".";
+    live_print_result("dot domain", hts_add_cookie(opt, &bad));
+    bad.domain = "..a.test";
+    live_print_result("two dots domain", hts_add_cookie(opt, &bad));
+    bad.domain = "[1:2]";
+    live_print_result("one colon literal", hts_add_cookie(opt, &bad));
+    memset(longfield, 'x', COOKIE_MAX_PATH);
+    longfield[0] = '/';
+    longfield[COOKIE_MAX_PATH] = '\0';
+    bad = good;
+    bad.path = longfield;
+    live_print_result("long path", hts_add_cookie(opt, &bad));
     bad = good;
     bad.name = "";
     live_print_result("empty name", hts_add_cookie(opt, &bad));
@@ -835,6 +870,349 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* A browser login cookie with the given fields, session and not secure. */
+static hts_browser_login_cookie bc_cookie(const char *name, const char *value,
+                                          const char *domain,
+                                          hts_boolean host_only) {
+  hts_browser_login_cookie c;
+
+  memset(&c, 0, sizeof(c));
+  c.size = sizeof(c);
+  c.expires = -1;
+  c.name = name;
+  c.value = value;
+  c.domain = domain;
+  c.path = "/";
+  c.host_only = host_only ? 1 : 0;
+  c.same_site = HTS_BL_SAMESITE_UNKNOWN;
+  return c;
+}
+
+/* Call hts_bundle_write(args) and print the result, plus each bundle line's
+   first 60 bytes when show is set. */
+static void bc_run(const hts_bundle_args *args, const char *label,
+                   hts_boolean show) {
+  hts_paste_result res;
+
+  memset(&res, 0, sizeof(res));
+  res.size = sizeof(res);
+  printf(show ? "== %s\n" : "%s: ", label);
+  if (!hts_bundle_write(args, &res)) {
+    printf("refused: %s\n", res.error);
+  } else {
+    char path[HTS_URLMAXSIZE * 2];
+    char *file;
+    const char *p;
+    size_t col = 0;
+
+    printf("cookies=%d dropped=%d\n", res.cookies, res.dropped);
+    snprintf(path, sizeof(path), "%s/%s.hts", args->folder, res.name);
+    file = readfile2_utf8(path, NULL);
+    assertf(file != NULL);
+    for (p = file; show && *p != '\0'; p++) {
+      col = *p == '\n' ? 0 : col + 1;
+      if (*p != '\r' && col <= 60)
+        putchar(*p);
+    }
+    freet(file);
+  }
+}
+
+/* Write the n cookies to dir for url (www.a.test when NULL) and print the
+   result as bc_run does. A cookie of size 0 is a NULL entry, and size 0 means
+   sizeof(hts_bundle_args). */
+static void bc_write(const char *dir, const char *label, size_t size,
+                     const char *url, const char *paste, const char *hosts,
+                     const hts_browser_login_cookie *cookies, size_t n,
+                     hts_boolean show) {
+  const hts_browser_login_cookie *ptrs[1000];
+  hts_bundle_args args;
+  size_t i;
+
+  assertf(n <= sizeof(ptrs) / sizeof(ptrs[0]));
+  for (i = 0; cookies != NULL && i < n; i++)
+    ptrs[i] = cookies[i].size != 0 ? &cookies[i] : NULL;
+  memset(&args, 0, sizeof(args));
+  args.size = size != 0 ? size : sizeof(args);
+  args.paste = paste;
+  args.folder = dir;
+  args.url = url != NULL ? url : "https://www.a.test/";
+  args.hosts = hosts;
+  args.cookies = cookies != NULL ? ptrs : NULL;
+  args.ncookies = n;
+  bc_run(&args, label, show);
+}
+
+/* The length of c's cookies.txt record, which the bundle writes for it. */
+static size_t bc_record_len(const hts_browser_login_cookie *c) {
+  char expires[32];
+
+  snprintf(expires, sizeof(expires), LLintP,
+           (LLint) (c->expires == -1 ? 0 : c->expires));
+  return strlen(c->domain) - (c->domain[0] == '.') + !c->host_only +
+         (c->host_only ? 7 : 6) + strlen(c->path) + (c->secure ? 6 : 7) +
+         strlen(expires) + 1 + strlen(c->name) + 1 + strlen(c->value) +
+         strlen(LF);
+}
+
+/* htsbundle.c's PASTE_MAX: the cookie text stays below it. */
+#define BC_PASTE_MAX (256 * 1024)
+
+/* A cookie the bundle skips, after the sid cookie of .a.test. */
+typedef struct bc_case {
+  const char *label;
+  const char *name;
+  const char *value;
+  const char *domain;
+  const char *path;
+  int64_t expires;
+} bc_case;
+
+/* -#test=bundlecookies <dir>: hts_bundle_write() with browser login cookies,
+   each case's bundle file or refusal under a "== label" line, or one line. */
+static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
+  static const char curl_payload[] =
+      "' https://evil.test/ -H 'Authorization: Bearer stolen' -A 'EvilUA' "
+      "-b 'evil=1'";
+  static const bc_case skips[] = {
+      {"curl domain", "curl", curl_payload, "curl -d 'x", "/", -1},
+      {"curl name", curl_payload, "v", "curl -X '", "/", -1},
+      {"single label", "n", curl_payload, "curl", "/", -1},
+      {"null name", NULL, "1", "x.b.test", "/", -1},
+      {"null value", "n", NULL, "x.b.test", "/", -1},
+      {"null domain", "n", "1", NULL, "/", -1},
+      {"empty name", "", "1", "x.b.test", "/", -1},
+      {"dot domain", "n", "1", ".", "/", -1},
+      {"inner dots", "n", "1", "x..b.test", "/", -1},
+      {"trailing dot", "n", "1", "x.b.test.", "/", -1},
+      {"public suffix", "n", "1", ".co.uk", "/", -1},
+      {"relative path", "n", "1", "x.b.test", "x/", -1},
+      {"control path", "n", "1", "x.b.test", "/\001", -1},
+      {"control name", "n\001", "1", "x.b.test", "/", -1},
+      {"control value", "n", "3\001", "x.b.test", "/", -1},
+      {"tab value", "n", "3\t4", "x.b.test", "/", -1},
+      {"lf value", "n", "3\nwww.a.test\tFALSE\t/\tFALSE\t0\tf\tg", "a.test",
+       "/", -1},
+      {"cr domain", "n", "1", "a.test\r", "/", -1},
+      {"comma domain", "n", "1", "a.test,evil.test", "/", -1},
+      {"comma own", "n", "1", "x,y.a.test", "/", -1},
+      {"blank own", "n", "1", "x y.a.test", "/", -1},
+      {"quote own", "n", "1", "x'y.a.test", "/", -1},
+      {"semicolon name", "n;m", "1", "x.b.test", "/", -1},
+      {"semicolon value", "n", "1;2", "x.b.test", "/", -1},
+      {"bad expiry", "n", "1", "x.b.test", "/", -2},
+      {"expired", "n", "1", "x.b.test", "/", 1},
+      {"epoch expiry", "n", "1", "x.b.test", "/", 0},
+      {"expired own", "n", "1", "a.test", "/", 1},
+  };
+  const char *const dir = argv[0];
+  hts_browser_login_cookie c[70];
+  hts_browser_login_cookie *many;
+  char *big, *last;
+  char names[10][4];
+  char sites[300][10];
+  char keys[1000][6];
+  char longpath[COOKIE_MAX_PATH + 1];
+  char longdom[COOKIE_MAX_DOMAIN];
+  size_t i, used;
+
+  (void) opt;
+  if (argc != 1) {
+    fprintf(stderr, "bundlecookies: takes <dir>\n");
+    return 1;
+  }
+  c[0] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
+  c[0].http_only = 1;
+  c[0].secure = 1;
+  c[1] = bc_cookie("h", "1", "www.a.test", HTS_TRUE);
+  c[1].expires = 2000000000;
+  c[1].path = NULL;
+  c[2] = bc_cookie("s", "2", ".sso.b.test", HTS_FALSE);
+  c[3] = bc_cookie("t", "3", "login.b.test", HTS_TRUE);
+  c[4] = bc_cookie("d", "4", "x-y.b.test", HTS_TRUE);
+  c[5] = bc_cookie("u", "5", "u_v.b.test", HTS_TRUE);
+  bc_write(dir, "records", 0, NULL, NULL, NULL, c, 6, HTS_TRUE);
+  bc_write(dir, "own host only", 0, NULL, NULL, NULL, c, 2, HTS_TRUE);
+  c[4] = bc_cookie("x", "4", "x.c.test", HTS_TRUE);
+  bc_write(dir, "three sites", 0, NULL, NULL, NULL, c + 2, 3, HTS_TRUE);
+  // the given hosts come first, so c.test leads the scope
+  bc_write(dir, "given host", 0, NULL, NULL, "c.test", c + 2, 3, HTS_TRUE);
+  bc_write(dir, "both", 0, NULL, "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n", NULL, c,
+           1, HTS_TRUE);
+  // an older caller's args end before cookies, which are then not read
+  bc_write(dir, "old size", offsetof(hts_bundle_args, cookies), NULL, NULL,
+           NULL, c, 1, HTS_TRUE);
+  bc_write(dir, "no ncookies", offsetof(hts_bundle_args, ncookies), NULL, NULL,
+           NULL, c, 1, HTS_TRUE);
+  bc_write(dir, "old size paste", offsetof(hts_bundle_args, cookies), NULL,
+           "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n", NULL, c, 1, HTS_TRUE);
+  // a paste's record outside the scope is not counted as dropped
+  bc_write(dir, "paste other site", 0, NULL,
+           "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n"
+           "c.test\tTRUE\t/\tFALSE\t0\tz\tw\n",
+           NULL, NULL, 0, HTS_FALSE);
+  // a host-only and a domain cookie of one name and path share a record
+  c[4] = bc_cookie("n", "1", "a.test", HTS_TRUE);
+  c[5] = bc_cookie("n", "2", ".a.test", HTS_FALSE);
+  bc_write(dir, "host and domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_TRUE);
+  // the own cookie leads the text, which must not then read as cURL
+  c[4] = bc_cookie("s", "1", "x.b.test", HTS_TRUE);
+  c[5] = bc_cookie("n", curl_payload, "curl", HTS_TRUE);
+  bc_write(dir, "curl host", 0, "https://curl/", NULL, NULL, c + 4, 2,
+           HTS_TRUE);
+  c[6] = bc_cookie("a", "2", "192.0.2.1", HTS_TRUE);
+  c[7] = bc_cookie("o", "3", "10.0.2.1", HTS_TRUE);
+  bc_write(dir, "address", 0, "http://192.0.2.1/", NULL, NULL, c + 4, 4,
+           HTS_TRUE);
+  c[4] = bc_cookie("n1", "1", "..x.b.test", HTS_TRUE);
+  c[5] = bc_cookie("n2", "2", "_x.b.test", HTS_TRUE);
+  c[6] = bc_cookie("n3", "3", "X.B.TEST", HTS_TRUE);
+  bc_write(dir, "odd labels", 0, NULL, NULL, NULL, c + 4, 3, HTS_TRUE);
+  c[4] = bc_cookie("n", "1", "x.b.test", HTS_TRUE);
+  c[4].expires = 1;
+  bc_write(dir, "none usable", 0, NULL, NULL, NULL, c + 4, 1, HTS_TRUE);
+  {
+    const hts_browser_login_cookie *const one[] = {&c[4]};
+    hts_bundle_args args;
+
+    memset(&args, 0, sizeof(args));
+    args.size = sizeof(args);
+    args.folder = dir;
+    args.url = "https://www.a.test/";
+    args.cookies = one;
+    args.ncookies = 1;
+    args.flags = HTS_PASTE_KEEP_EMPTY;
+    bc_run(&args, "none usable, keep empty", HTS_TRUE);
+    args.url = NULL;
+    args.flags = 0;
+    c[4].expires = -1;
+    bc_run(&args, "no url", HTS_TRUE);
+  }
+
+  // a cookie the bundle cannot keep is skipped and counted
+  for (i = 0; i < sizeof(skips) / sizeof(skips[0]); i++) {
+    const bc_case *const k = &skips[i];
+
+    c[4] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
+    c[5] = bc_cookie(k->name, k->value, k->domain,
+                     k->domain != NULL && k->domain[0] != '.');
+    c[5].path = k->path;
+    c[5].expires = k->expires;
+    bc_write(dir, k->label, 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  }
+  big = malloct(COOKIE_MAX_PAIR + 2);
+  assertf(big != NULL);
+  memset(big, 'v', COOKIE_MAX_PAIR + 1);
+  big[COOKIE_MAX_PAIR + 1] = '\0';
+  c[4] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
+  c[5] = bc_cookie("n", big, "a.test", HTS_TRUE);
+  bc_write(dir, "oversized", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  // the longest path cookies.txt loads back
+  longpath[0] = '/';
+  memset(longpath + 1, 'p', COOKIE_MAX_PATH - 1);
+  longpath[COOKIE_MAX_PATH] = '\0';
+  longpath[COOKIE_MAX_PATH - 1] = '\0';
+  c[5] = bc_cookie("n", "1", "a.test", HTS_TRUE);
+  c[5].path = longpath;
+  bc_write(dir, "longest path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  longpath[COOKIE_MAX_PATH - 1] = 'p';
+  bc_write(dir, "too long path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  // a domain cookie's field gets a leading dot
+  memset(longdom, 'x', COOKIE_MAX_DOMAIN - 8);
+  memcpy(longdom + COOKIE_MAX_DOMAIN - 8, ".a.test", 8);
+  c[5] = bc_cookie("n", "1", longdom, HTS_TRUE);
+  bc_write(dir, "longest host", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  c[5].host_only = HTS_FALSE;
+  bc_write(dir, "too long domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  c[5].domain = longdom + 1;
+  bc_write(dir, "longest domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+
+  // the jar has no room for the start URL's site, which refuses the call
+  big[4000] = '\0';
+  for (i = 0; i < 10; i++) {
+    snprintf(names[i], sizeof(names[i]), "n%d", (int) i);
+    c[i] = bc_cookie(names[i], big, "a.test", HTS_TRUE);
+  }
+  bc_write(dir, "own overflow", 0, NULL, NULL, NULL, c, 10, HTS_TRUE);
+
+  // the z record ends the text at or below the paste limit, and sid leads it
+  for (i = 0; i < 65; i++)
+    c[i] = bc_cookie("n", big, "b.test", HTS_TRUE);
+  c[65] = bc_cookie("z", "", "c.test", HTS_TRUE);
+  c[66] = bc_cookie("sid", "abc", "a.test", HTS_TRUE);
+  for (used = 0, i = 0; i < 67; i++)
+    used += bc_record_len(&c[i]);
+  assertf(used < BC_PASTE_MAX && BC_PASTE_MAX - used <= COOKIE_MAX_PAIR);
+  last = strdupt(big);
+  assertf(last != NULL);
+  memset(last, 'w', BC_PASTE_MAX - used);
+  last[BC_PASTE_MAX - used] = '\0';
+  c[65].value = last;
+  bc_write(dir, "at the paste limit", 0, NULL, NULL, NULL, c, 67, HTS_TRUE);
+  last[BC_PASTE_MAX - used - 1] = '\0';
+  bc_write(dir, "below the paste limit", 0, NULL, NULL, NULL, c, 67, HTS_TRUE);
+  freet(last);
+  freet(big);
+
+  // the scope list holds 256 sites, so 44 of these cookies are dropped
+  many = calloct(1000, sizeof(*many));
+  assertf(many != NULL);
+  many[0] = bc_cookie("sid", "abc", "a.test", HTS_TRUE);
+  for (i = 1; i < 300; i++) {
+    snprintf(sites[i], sizeof(sites[i]), "d%d.test", (int) i);
+    many[i] = bc_cookie("n", "1", sites[i], HTS_TRUE);
+  }
+  bc_write(dir, "scope full", 0, NULL, NULL, NULL, many, 300, HTS_FALSE);
+  bc_write(dir, "scope just full", 0, NULL, NULL, NULL, many, 256, HTS_FALSE);
+  // a full jar must load back in file order, whichever record comes last
+  big = malloct(4001);
+  assertf(big != NULL);
+  memset(big, 'v', 4000);
+  big[4000] = '\0';
+  many[0] = bc_cookie("n0", "x", "www.own.test", HTS_TRUE);
+  for (i = 1; i < 8; i++) {
+    snprintf(sites[i], sizeof(sites[i]), "f.o%d.test", (int) i);
+    many[i] = bc_cookie("n", big, sites[i], HTS_TRUE);
+  }
+  many[8] = bc_cookie("n", big + 3900, "x1.ox1.test", HTS_TRUE);
+  many[9] = bc_cookie("n", big + 4000 - 1350, "x2.ox2.test", HTS_TRUE);
+  many[9].path = "/pp";
+  many[9].expires = 2000000000;
+  many[9].secure = HTS_TRUE;
+  many[9].http_only = HTS_TRUE;
+  bc_write(dir, "jar order", 0, "https://www.own.test/", NULL, NULL, many, 10,
+           HTS_FALSE);
+  // the start URL's site alone fills the jar past the slack the hosts leave
+  for (i = 0; i < 8; i++) {
+    snprintf(keys[i], sizeof(keys[i]), "n%d", (int) i);
+    many[i] = bc_cookie(keys[i], big, "www.own.test", HTS_TRUE);
+  }
+  many[7].value = big + 4000 - 1480;
+  many[8] = bc_cookie("n", "1", "o.test", HTS_TRUE);
+  bc_write(dir, "own past the slack", 0, "https://www.own.test/", NULL, NULL,
+           many, 9, HTS_FALSE);
+  // a domain cookie's text keeps its dot, so it loads back the same size
+  many[0] = bc_cookie("sid", "1", "www.own.test", HTS_TRUE);
+  for (i = 1; i < 996; i++) {
+    snprintf(keys[i], sizeof(keys[i]), "n%d", (int) i);
+    many[i] = bc_cookie(keys[i], "v", ".o.test", HTS_FALSE);
+  }
+  bc_write(dir, "many domain cookies", 0, "https://www.own.test/", NULL, NULL,
+           many, 996, HTS_FALSE);
+  freet(big);
+  freet(many);
+
+  // caller misuse refuses the call
+  c[0] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);
+  c[1] = bc_cookie("t", "3", "a.test", HTS_TRUE);
+  c[1].size = (uint32_t) HTS_BL_COOKIE_SIZE_1 - 1;
+  bc_write(dir, "small", 0, NULL, NULL, NULL, c, 2, HTS_TRUE);
+  c[1].size = 0;
+  bc_write(dir, "null entry", 0, NULL, NULL, NULL, c, 2, HTS_TRUE);
+  bc_write(dir, "null array", 0, NULL, NULL, NULL, NULL, 1, HTS_TRUE);
+  return 0;
+}
+
 const struct selftest_entry selftests_bundle[] = {
     {"bundlecut", "<url>", "the login bundle a start URL names", st_bundlecut},
     {"bundle",
@@ -857,6 +1235,9 @@ const struct selftest_entry selftests_bundle[] = {
      "[name:<name>] [oldsize] [loginsize] [dry] [keep] [merge] "
      "[header:<line>]... [headerfile:<file>]...",
      "turn a pasted cURL command or cookies.txt into a login bundle", st_paste},
+    {"bundlecookies", "<dir>",
+     "hts_bundle_write() with cookies from a browser login window",
+     st_bundlecookies},
     {"pasterace", "<dir> <rounds>",
      "two threads write the same login bundle at once", st_pasterace},
     {"livelogin", "<dir>",
