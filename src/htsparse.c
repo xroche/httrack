@@ -3852,8 +3852,8 @@ static hts_boolean ref_may_decode(const hts_span ref, const char c,
   // the decoder reads a named no-break space as a space
   if (c == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  // markup decodes, as the tags around it need it
-  return !after_high || html_space(c) || strchr("\"&'/<=>", c) != NULL;
+  // markup decodes, as the tags and comment ends around it need it
+  return !after_high || html_space(c) || strchr("\"&'-/<=>", c) != NULL;
 }
 
 /* Decode the value of f into f->doc as a browser decodes an attribute value,

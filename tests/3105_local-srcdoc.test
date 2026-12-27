@@ -193,6 +193,7 @@ twin undeclared html 'a\xe9&#xE9;b.png?q=&#xE9;'
 kept markup-hi '<iframe srcdoc="<img src=@F><img alt=é&#x3E; src=@N><p title=&quot;é&quot;><p>é&#x3C;img src=@G><img xé&#x3D; src=@N>"></iframe>'
 kept markup-hi2 '<iframe srcdoc="<p title=&#x27;é&#x27;><img src=@F><img alt=é&#x20;&#x73;rc=@G>"></iframe>'
 kept markup-hi3 '<iframe srcdoc="<img xé&#x2F;src=@F>"></iframe>'
+kept comment-hi '<iframe srcdoc="<!--é&#x2D;&#x2D;><img src=@F><!-- -->"></iframe><!--é--><img src=@G>'
 page amp-hi '<iframe srcdoc="<a href=&quot;amp-hi-é&#x26;amp;f.html&quot;>t</a>"></iframe>'
 printf 'target\n' >"$tmp/amp-hi-é&f.html"
 checks+=(--found "amp-hi-é&f.html")
