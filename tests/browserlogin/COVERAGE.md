@@ -10,7 +10,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | open() with a size below SIZE_1: BAD_REQUEST | bad-request | `bad-request-accepts-small` |
 | open() or run() with an unknown profile_mode: BAD_REQUEST | bad-request | `mode7-ok`, `mode-neg-ok` |
 | open() with no on_finished: BAD_REQUEST | bad-request | `null-finished-ok` |
-| A refused open() or run() calls no callback, BUSY included, at any later time | bad-request, reentrancy, forget-live, force-absent, runtime-absent | `failed-open-finishes`, `busy-calls-finished`, `trace-busy-finishes`, `r4-busy-finish-late`, `r4-absent-finish-late` |
+| A refused open() or run() calls no callback, BUSY included, during the call or at any later time | bad-request, big-request, reentrancy, forget-live, force-absent, runtime-absent | `failed-open-finishes`, `busy-calls-finished`, `trace-busy-finishes`, `r4-busy-finish-late`, `r4-absent-finish-late`, `r5-busy-run-anyway`, `r5-refused-onopen`, `r5-refused-info`, `r5-refused-cookie-late`, `r5-refused-help-late` |
 | A request larger than SIZE_1 is accepted | big-request | `request-size-exact` |
 | A NULL url opens a blank page | big-request | `blank-refused` |
 | open() copies the request, its strings and its texts table | request | `request-not-copied`, `texts-refused` |

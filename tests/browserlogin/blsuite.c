@@ -820,6 +820,17 @@ static void say_at(int line, blsuite_verdict verdict, const char *fmt, ...) {
 
 /* Starts case NAME, after reporting the lines of the last one. */
 static void set_case(const char *name) {
+  int ev, ck;
+
+  lock();
+  ev = events_dropped;
+  ck = cookies_dropped;
+  events_dropped = cookies_dropped = 0;
+  unlock();
+  /* The case that filled a log fails, not the cases after it. */
+  check(ev == 0 && ck == 0,
+        "the suite's logs overflowed: %d event(s) and %d cookie(s) dropped", ev,
+        ck);
   flush_reports();
   report_lock();
   copy(cur_case, sizeof(cur_case), name);
@@ -909,6 +920,14 @@ static void record(int kind, hts_browser_login_id id, int32_t code,
   unlock();
 }
 
+/* Empties the logs, so one case filling them cannot starve the next. */
+static void log_clear(void) {
+  lock();
+  event_count = 0;
+  cookie_count = 0;
+  unlock();
+}
+
 struct helper;
 
 /* One session as the suite sees it. The helper thread reads id and finished,
@@ -932,37 +951,39 @@ typedef struct sess {
   int unconfigured;      /* opened after configure(NULL): no trace, no UA */
   int crash_expected;    /* renderer-crash on_info may come */
   hts_browser_login_id wrong_finish_id; /* on_finished came with this id */
-  int refused; /* its open() or run() was refused: no callback may come */
+  int refused;   /* its open() or run() was refused: no callback may come */
+  int callbacks; /* how many callbacks named it */
   void (*on_open_hook)(struct sess *);
   void (*on_finished_hook)(struct sess *);
   struct helper *helper;
 } sess;
 
+/* A refused open() or run() has no session, so no callback may name it. */
+static void cb_count(sess *s, const char *cb) {
+  int refused;
+
+  lock();
+  refused = s->refused;
+  s->callbacks++;
+  unlock();
+  check(!refused, "%s came for an open() or run() that was refused", cb);
+}
+
 /* Every callback with a session enters and leaves through these two. */
-static void cb_enter(sess *s) {
+static void cb_enter(sess *s, const char *cb) {
+  cb_count(s, cb);
   if (s->in_callback++ > 0)
     s->overlapped = 1;
 }
 
 static void cb_leave(sess *s) { s->in_callback--; }
 
-/* A refused open() or run() has no session, so no callback may name it. */
-static void check_not_refused(sess *s, const char *cb) {
-  int refused;
-
-  lock();
-  refused = s->refused;
-  unlock();
-  check(!refused, "%s came for an open() or run() that was refused", cb);
-}
-
 static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
   sess *s = ctx;
   size_t i;
   int ended_early;
 
-  check_not_refused(s, "on_open");
-  cb_enter(s);
+  cb_enter(s, "on_open");
   record(K_OPEN, id, 0, 0, NULL, NULL);
   lock();
   for (i = 0; i < used_count; i++)
@@ -987,14 +1008,14 @@ static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
 }
 
 static void HTS_BL_CALL cb_help(void *ctx, hts_browser_login_id id) {
-  (void) ctx;
+  cb_count(ctx, "on_help");
   record(K_HELP, id, 0, 0, NULL, NULL);
 }
 
 static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
                                  const hts_browser_login_cookie *const *c,
                                  size_t n) {
-  (void) ctx;
+  cb_count(ctx, "on_clear");
   (void) c;
   record(K_CLEAR, id, (int32_t) n, 0, NULL, NULL);
 }
@@ -1002,8 +1023,7 @@ static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
 static void HTS_BL_CALL cb_info(void *ctx, const char *key, const char *value) {
   sess *s = ctx;
 
-  check_not_refused(s, "on_info");
-  cb_enter(s);
+  cb_enter(s, "on_info");
   s->early |= !s->opened;
   record(K_INFO, s->id, 0, 0, key, value);
   cb_leave(s);
@@ -1013,8 +1033,7 @@ static int32_t HTS_BL_CALL cb_page(void *ctx, const char *site) {
   sess *s = ctx;
   int32_t more;
 
-  check_not_refused(s, "on_page");
-  cb_enter(s);
+  cb_enter(s, "on_page");
   s->early |= !s->opened;
   record(K_PAGE, s->id, 0, 0, site, NULL);
   if (s->close_on_page && s->pages_taken == 0)
@@ -1057,7 +1076,7 @@ static int32_t HTS_BL_CALL cb_cookie(void *ctx,
   sess *s = ctx;
   int32_t more;
 
-  cb_enter(s);
+  cb_enter(s, "on_cookie");
   s->early |= !s->opened;
   record(K_COOKIE, s->id, 0, 0, c->name, c->value);
   log_cookie(s->id, c);
@@ -1071,8 +1090,7 @@ static void HTS_BL_CALL cb_finished(void *ctx, hts_browser_login_id id,
                                     int32_t result) {
   sess *s = ctx;
 
-  check_not_refused(s, "on_finished");
-  cb_enter(s);
+  cb_enter(s, "on_finished");
   s->early |= !s->opened;
   record(K_FINISHED, id, result, 0, NULL, NULL);
   lock();
@@ -1109,48 +1127,53 @@ static void request_init(hts_browser_login_request *req, sess *s, int32_t mode,
 /* A sess that a refused open() or run() may name forever, so never on the
    stack: each call gives a zeroed one of its own. */
 static sess *refusable(void) {
-  static sess pool[32];
+  static sess pool[64];
   static size_t used;
-  sess *s = &pool[used < 31 ? used++ : 31];
+  sess *s = &pool[used < 63 ? used++ : 63];
 
   memset(s, 0, sizeof(*s));
   return s;
 }
 
-/* Marks a refused call's sess, and checks no on_finished came inline. */
-static void refused_call(sess *s, const char *call, int32_t r) {
-  int finished;
+static int callbacks_of(sess *s) {
+  int n;
+
+  lock();
+  n = s->callbacks;
+  unlock();
+  return n;
+}
+
+/* Marks S refused: it had BEFORE callbacks when the refused call began. */
+static void refused_call(sess *s, const char *call, int32_t r, int before) {
+  int n;
 
   lock();
   s->refused = 1;
-  finished = s->finished;
+  n = s->callbacks - before;
   unlock();
-  check(finished == 0, "%s refused %s called on_finished", call,
-        result_name(r));
+  check(n == 0, "%s refused %s made %d callback(s)", call, result_name(r), n);
 }
 
 static hts_browser_login_id open_req(const hts_browser_login_request *req,
                                      int32_t *result) {
+  int before = callbacks_of(req->ctx);
   hts_browser_login_id id = api->open(req, result);
 
   if (id == 0)
     refused_call(req->ctx, "an open()",
-                 result != NULL ? *result : HTS_BL_RESULT_NONE);
+                 result != NULL ? *result : HTS_BL_RESULT_NONE, before);
   return id;
 }
 
-/* A run() that never opened, answering a refusal, had no session. */
+/* A run() answering a refusal had no session, so it called nothing. */
 static int32_t run_req(const hts_browser_login_request *req) {
+  int before = callbacks_of(req->ctx);
   int32_t r = api->run(req);
-  sess *s = req->ctx;
-  int opened;
 
-  lock();
-  opened = s->opened;
-  unlock();
-  if (!opened && (r == HTS_BL_RESULT_BAD_REQUEST ||
-                  r == HTS_BL_RESULT_NO_RUNTIME || r == HTS_BL_RESULT_BUSY))
-    refused_call(s, "a run()", r);
+  if (r == HTS_BL_RESULT_BAD_REQUEST || r == HTS_BL_RESULT_NO_RUNTIME ||
+      r == HTS_BL_RESULT_BUSY)
+    refused_call(req->ctx, "a run()", r, before);
   return r;
 }
 
@@ -1200,7 +1223,8 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
     tb->self_close_on_open = 1;
     request_init(&req, tb, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
     th.busy[0] = run_req(&req);
-    th.busy[1] = api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, tb);
+    th.busy[1] =
+        api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
     th.busy[2] = api->forget("bl-re-other", HTS_BL_PROFILE_MEMORY, 0);
     th.busy[3] = tapi->configure(&config);
     th.busy[4] = tapi->screenshot(id, "unused.png");
@@ -2131,7 +2155,8 @@ static void case_bad_request(void) {
   x->self_close_on_open = 1;
   check(run_req(&req) == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: run() with profile_mode -1 was accepted");
-  check(api->cookies("bl-bad", 7, cb_cookie, x) == HTS_BL_RESULT_BAD_REQUEST,
+  check(api->cookies("bl-bad", 7, cb_cookie, refusable()) ==
+            HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: cookies() with profile_mode 7 was accepted");
   check(api->cookies("bl-bad", HTS_BL_PROFILE_MEMORY, NULL, NULL) ==
             HTS_BL_RESULT_BAD_REQUEST,
@@ -4057,7 +4082,7 @@ static void refused_absent(const char *why) {
   r = run_req(&req);
   check(r == HTS_BL_RESULT_NO_RUNTIME, "%s: run() answered %s, want NO_RUNTIME",
         why, result_name(r));
-  r = api->cookies("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, s);
+  r = api->cookies("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
   check(r == HTS_BL_RESULT_NO_RUNTIME,
         "%s: cookies() answered %s, want NO_RUNTIME", why, result_name(r));
   /* A late callback of the refused calls would come while the host pumps. */
@@ -4288,31 +4313,21 @@ int blsuite_run(const hts_browser_login_api *api_table,
       case_absent_env();
     }
   } else {
-    case_setup();
-    case_bad_request();
-    case_done();
-    case_window();
-    case_host_close();
-    case_browser_gone();
-    case_crash();
-    case_reentrancy();
-    case_forget_live();
-    case_two_sessions();
-    case_queued_close();
-    case_memory();
-    case_keep();
-    case_fresh();
-    case_redirects();
-    case_logout();
-    case_expired();
-    case_default_profile();
-    case_request();
-    case_window_size();
-    case_configure();
-    case_absent_forced();
-    case_accept_language();
-    case_screenshot();
-    untriggerable();
+    static void (*const cases[])(void) = {
+        case_setup,         case_bad_request,     case_done,
+        case_window,        case_host_close,      case_browser_gone,
+        case_crash,         case_reentrancy,      case_forget_live,
+        case_two_sessions,  case_queued_close,    case_memory,
+        case_keep,          case_fresh,           case_redirects,
+        case_logout,        case_expired,         case_default_profile,
+        case_request,       case_window_size,     case_configure,
+        case_absent_forced, case_accept_language, case_screenshot,
+        untriggerable};
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+      cases[i]();
+      log_clear();
+    }
     if (mem_left.needles[0] != NULL) {
       set_case("memory");
       memory_scan(&mem_left, "at the end of the run");

@@ -109,7 +109,7 @@ configure-lang-bad|normal|accept-language|^FAIL accept-language: configure\(\) a
 configure-not-busy|normal|reentrancy,two-sessions|^FAIL reentrancy: BUSY: test configure\(\) inside a callback answered OK
 cookie-any-host|normal|cross-origin|^FAIL cross-origin: a cookie of localhost reached the other origin
 cookie-budget-ignored|normal|takes-no-more|^FAIL takes-no-more: on_cookie answered
-cookie-flood|normal|accept-language,configure,default-profile,done,expire,expired,fresh,host-close,http-to-https,keep,log,memory,renderer-crash,request,screenshot,window,window-size|^FAIL done: cookie sid came
+cookie-flood|normal|default-profile,done,expire,host-close,http-to-https,memory,renderer-crash,takes-no-more,window|^FAIL done: cookie sid came
 cookie-path|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: cookie jsvisible: path
 cookie-size|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: cookie sid: size
 cookie-value|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: cookie strict: value tampered, the server set
@@ -129,7 +129,7 @@ domain-others|normal|done,expire,host-close,http-to-https,keep,memory,renderer-c
 double-finish-discard|normal|big-request,discard,early-close,end-no-pump,forget-live,forget-live-keep,fresh,keep,memory,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: exactly one on_finished per session: got
 expires-hour|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: expires: persist has
 expires-session-zero|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: expires: domcookie has
-failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: an open\(\) refused BAD_REQUEST called on_finished
+failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: an open\(\) refused BAD_REQUEST made 1 callback
 final-url-empty|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_info: final-url is
 final-url-first|normal|expired,http-to-https,window|^FAIL window: on_info: final-url is
 flags-flip|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: flags: persist has http_only
@@ -266,7 +266,7 @@ cookies-keep-unsupported|normal|default-profile,fresh,keep|^FAIL keep: cookies a
 cookies-empty-refused|normal|default-profile,memory|^FAIL memory: MEMORY: another MEMORY name shares the login: cookies\(\) answered BAD_REQUEST with
 done-prefix-exact|normal|done|^FAIL done: Done: expected DONE_BUTTON, got DISCARDED
 cookies-keep-stripped|normal|keep|^FAIL keep: host_only: persist has host_only
-busy-calls-finished|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: a run\(\) refused BUSY called on_finished
+busy-calls-finished|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: a run\(\) refused BUSY made 1 callback
 forget-null-keep-noop|normal|default-profile|^FAIL default-profile: forget\(NULL\) of KEEP left the default
 open-shared-keep-refused|normal|keep|^FAIL keep: KEEP: open\(\) of a second session on a live KEEP folder answered BUSY, want a session
 run-refused-none|normal|force-absent|^FAIL force-absent: NO_RUNTIME under force_absent: run\(\) answered NONE, want NO_RUNTIME
@@ -284,9 +284,14 @@ cookies-env-absent-ok|absent|runtime-absent|^FAIL runtime-absent: runtime absent
 r4-busy-finish-late|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: on_finished came for an open\(\) or run\(\) that was refused
 r4-absent-finish-late|normal|force-absent|^FAIL force-absent: on_finished came for an open\(\) or run\(\) that was refused
 r4-absent-finish-late|absent|runtime-absent|^FAIL runtime-absent: on_finished came for an open\(\) or run\(\) that was refused
-trace-busy-finishes|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: an open\(\) refused BUSY called on_finished
+trace-busy-finishes|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: an open\(\) refused BUSY made 1 callback
 r4-busy-trace-open-only|normal|reentrancy|^FAIL reentrancy: BUSY: run\(\) inside on_trace of a navigation answered
-page-budget-first-only|normal|takes-no-more|^FAIL takes-no-more: on_page answered 0 at the second page'
+page-budget-first-only|normal|takes-no-more|^FAIL takes-no-more: on_page answered 0 at the second page
+r5-busy-run-anyway|normal|reentrancy|^FAIL reentrancy: a run\(\) refused BUSY made
+r5-refused-onopen|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL bad-request: an open\(\) refused BAD_REQUEST made 1 callback
+r5-refused-info|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL force-absent: a run\(\) refused NO_RUNTIME made 1 callback
+r5-refused-cookie-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_cookie came for an open\(\) or run\(\) that was refused
+r5-refused-help-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_help came for an open\(\) or run\(\) that was refused'
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
@@ -359,12 +364,12 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 212 || fail "only $killed mutant runs failed, want 212"
+test "$killed" -ge 217 || fail "only $killed mutant runs failed, want 217"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
     wc -l | tr -d " ")
-test "$sites" -ge 245 || fail "the mutants fired only $sites checks, want 245"
+test "$sites" -ge 244 || fail "the mutants fired only $sites checks, want 244"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
@@ -375,5 +380,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 205 || fail "COVERAGE.md names only $listed mutants, want 205"
+test "$listed" -ge 210 || fail "COVERAGE.md names only $listed mutants, want 210"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

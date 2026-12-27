@@ -965,12 +965,47 @@ static void enqueue(hts_browser_login_id id, int32_t mode) {
   pthread_mutex_unlock(&q_lock);
 }
 
+static hts_browser_login_request late_rq;
+static int late_rq_armed;
+
+/* Mutants call back a refused open() or run(), inline or at the next pump. */
+static void refused_calls_back(const hts_browser_login_request *req) {
+  if (req == NULL)
+    return;
+  if (is_mutant("r5-refused-onopen") && req->on_open != NULL)
+    req->on_open(req->ctx, 0);
+  if (is_mutant("r5-refused-info") && req->on_info != NULL)
+    req->on_info(req->ctx, "user-agent", "blfake/1");
+  if ((is_mutant("r5-refused-cookie-late") && req->on_cookie != NULL) ||
+      (is_mutant("r5-refused-help-late") && req->on_help != NULL)) {
+    late_rq = *req;
+    late_rq_armed = 1;
+  }
+}
+
 /* One turn of the "host loop". */
 static void pump_once(void) {
   size_t i, n, pending;
   int busy = 0;
 
   pthread_mutex_lock(&big_lock);
+  if (late_rq_armed) {
+    hts_browser_login_cookie c;
+
+    late_rq_armed = 0;
+    memset(&c, 0, sizeof(c));
+    c.size = sizeof(c);
+    c.name = "sid";
+    c.value = "v";
+    c.domain = "localhost";
+    c.path = "/";
+    cb_depth++;
+    if (is_mutant("r5-refused-cookie-late"))
+      (void) late_rq.on_cookie(late_rq.ctx, &c);
+    else
+      late_rq.on_help(late_rq.ctx, 0);
+    cb_depth--;
+  }
   if (late_fin_fn != NULL) {
     hts_browser_login_finished_fn f = late_fin_fn;
 
@@ -1181,6 +1216,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
       (req->texts != NULL && is_mutant("texts-refused")) ||
       mode < HTS_BL_PROFILE_KEEP || mode > HTS_BL_PROFILE_MEMORY) {
     *result = HTS_BL_RESULT_BAD_REQUEST;
+    refused_calls_back(req);
     if (req != NULL && req->on_finished != NULL &&
         is_mutant("failed-open-finishes"))
       req->on_finished(req->ctx, 0, *result);
@@ -1191,6 +1227,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
       (in_end > 0 && is_mutant("open-busy-in-end-callback")) ||
       (in_forget > 0 && is_mutant("open-busy-any-forget"))) {
     *result = HTS_BL_RESULT_BUSY;
+    refused_calls_back(req);
     if (is_mutant("busy-calls-finished") ||
         (is_mutant("trace-busy-finishes") && in_trace > 0))
       req->on_finished(req->ctx, 0, *result);
@@ -1205,6 +1242,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   if (runtime_absent()) {
     *result = is_mutant("absent-nobrowser") ? HTS_BL_RESULT_NO_BROWSER
                                             : HTS_BL_RESULT_NO_RUNTIME;
+    refused_calls_back(req);
     if (is_mutant("failed-open-finishes"))
       req->on_finished(req->ctx, 0, *result);
     if (is_mutant("r4-absent-finish-late"))
@@ -1214,6 +1252,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   p = find_profile(req->profile, mode, 0);
   if (p != NULL && p->forgetting && !is_mutant("open-during-forget")) {
     *result = HTS_BL_RESULT_BUSY;
+    refused_calls_back(req);
     if (is_mutant("r4-busy-finish-late"))
       post_finish(req, *result);
     return 0;
@@ -1313,8 +1352,10 @@ static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
   int32_t result;
   hts_browser_login_id id;
   session *s;
+  int busy = pumping_busy();
 
-  if (pumping_busy() && !is_mutant("run-not-busy")) {
+  if (busy && !is_mutant("run-not-busy") && !is_mutant("r5-busy-run-anyway")) {
+    refused_calls_back(req);
     if (is_mutant("busy-calls-finished"))
       req->on_finished(req->ctx, 0, HTS_BL_RESULT_BUSY);
     if (is_mutant("r4-busy-finish-late"))
@@ -1349,6 +1390,8 @@ static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
   pumping--;
   if (is_mutant("run-result") && result == HTS_BL_RESULT_DONE_BUTTON)
     result = HTS_BL_RESULT_DONE_HOST;
+  if (busy && is_mutant("r5-busy-run-anyway"))
+    result = HTS_BL_RESULT_BUSY;
   return result;
 }
 
