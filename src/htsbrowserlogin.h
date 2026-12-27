@@ -167,7 +167,8 @@ typedef void(HTS_BL_CALL *hts_browser_login_finished_fn)(void *ctx, hts_browser_
 typedef struct hts_browser_login_request {
   uint32_t size;        /* ABI 1 size: through on_finished */
   int32_t profile_mode; /* HTS_BL_PROFILE_* */
-  void *parent;         /* native parent window, or NULL */
+  void *parent;         /* native parent window, or NULL. It must be a live window when open()
+                           or run() is called */
   const char *url;      /* first page, or NULL for a blank one */
   const char *profile;  /* KEEP and FRESH: a folder. MEMORY: a name. NULL: the backend's own,
                            ONE shared default per backend, so two NULL sessions share cookies */
