@@ -207,7 +207,7 @@ jobs:
           $prefix = "$env:RUNNER_TEMP\httrack-prefix"
           & tools/windows-install.ps1 -Prefix $prefix -Platform ${{ matrix.platform }}
           foreach ($f in @("bin\libhttrack.dll", "bin\httrack.exe", "lib\libhttrack.lib",
-                           "include\httrack\httrack-library.h", "include\httrack\htssafe.h", "include\openssl\ssl.h",
+                           "include\httrack\httrack-library.h", "include\httrack\htsglobal.h", "include\openssl\ssl.h",
                            "share\httrack\lang.def", "share\httrack\lang.indexes",
                            "share\httrack\lang\English.txt", "share\httrack\templates\index-body.html",
                            "share\doc\httrack\html\index.html", "share\doc\httrack\license.txt",
