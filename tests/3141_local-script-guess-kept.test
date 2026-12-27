@@ -130,7 +130,7 @@ crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
     --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/PIC\.WEB"\)' \
     --found 'JSGUESS/LIB/DATA.JSO' \
     --file-matches 'JSGUESS/INDEX.HTM' 'f\("/jsguess/lib/xhtml\.json"\)' \
-    --not-found 'JSGUESS/LIB/XHTML.HTM' --not-found 'JSGUESS/LIB/XHTML.XHT' \
+    --not-found 'JSGUESS/LIB/XHTML.JSO' \
     httrack 'BASEURL/jsguess/index.html' -L0
 
 crawl --file-matches 'jsguess/index' 'f\("lib/ok"\)' \
