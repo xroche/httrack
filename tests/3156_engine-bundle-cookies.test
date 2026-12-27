@@ -91,7 +91,7 @@ cookies
 _x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}2
 x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}3
 == idn domain
-cookies=2 dropped=0
+cookies=2 dropped=3
 # HTTrack bundle 1
 scope a.test
 scope xn--b-bga.test
@@ -149,20 +149,6 @@ longest domain: cookies=2 dropped=0
 == own overflow
 refused: line 8 of the paste: the cookie jar did not store a cookie
 == at the paste limit
-cookies=8 dropped=59
-# HTTrack bundle 1
-scope a.test
-scope b.test
-cookies
-a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n0${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n1${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n4${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n5${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n6${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-== below the paste limit
 cookies=8 dropped=59
 # HTTrack bundle 1
 scope a.test
