@@ -364,8 +364,7 @@ jobs:
             -DevCmdArguments "-arch=$arch -host_arch=x64"
           $src = (Get-Location).Path
           Set-Location $env:RUNNER_TEMP
-          cl /nologo /W3 /WX /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE `
-            /I "$src\src" /I "$src\tests\browserlogin" `
+          cl /nologo /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I "$src\src" `
             "$src\tests\browserlogin\blsuite_main.c" "$src\tests\browserlogin\blsuite.c" `
             /Fe"blsuite.exe"
           if ($LASTEXITCODE -ne 0) { throw "the browser login suite does not build with MSVC" }
