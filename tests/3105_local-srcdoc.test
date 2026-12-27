@@ -73,6 +73,8 @@ files+=(--file-matches space.html '^<iframe srcdoc="<a href=&quot;space-f%20b\.h
 # a bare value, and references with no quote in them
 kept bare '<iframe srcdoc=&lt;img&#32;src=@F&gt;></iframe>'
 kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
+# an '&' that starts no reference
+kept amp-lone '<iframe srcdoc="<p>a & b &c <img src=@F>"></iframe>'
 # a script and a handler of the decoded document, read as on a page
 kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
 kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'

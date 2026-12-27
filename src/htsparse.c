@@ -3842,30 +3842,28 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* May REF, read as U8 in UTF-8, be decoded? Only an ASCII one, not a named
-   nbsp (a space): a link reads any other one as it reads it on a page. */
-static hts_boolean ref_may_decode(const hts_span ref, const char *const u8) {
+/* Is REF, which decodes to C ('\0' unless ASCII), decoded in a srcdoc? Only
+   ASCII is, other than a named no-break space; the rest stays as written. */
+static hts_boolean ref_may_decode(const hts_span ref, const char c) {
   // the decoder reads a named no-break space as a space
-  if (u8[0] == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
+  if (c == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  return (unsigned char) u8[0] < 0x80;
+  return c != '\0';
 }
 
 /* Decode the value of f into f->doc as a browser decodes an attribute value,
    noting where each reference was. Returns HTS_FALSE when memory runs out. */
-static hts_boolean srcdoc_decode(srcdoc_frame *const f,
-                                 const char *const charset) {
+static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
   const hts_span v = f->value;
   size_t i = 0;
 
   while (i < v.len) {
     const char *const amp = memchr(v.p + i, '&', v.len - i);
     const size_t plain = amp != NULL ? (size_t) (amp - v.p) - i : v.len - i;
-    char out[HTML_REF_MAX], u8[HTML_REF_MAX];
-    size_t n, u8_n;
+    size_t n;
 
     // room for the plain bytes, a decoded reference and the NUL
-    if (!TypedArrayReserve(f->doc, plain + HTML_REF_MAX + 1))
+    if (!TypedArrayReserve(f->doc, plain + 2))
       return HTS_FALSE;
     TypedArrayAppend(f->doc, v.p + i, plain);
     i += plain;
@@ -3873,21 +3871,15 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f,
       break;
     const hts_span ref_at =
         hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX));
-    const hts_boolean bare = v.len - i <= HTML_REF_MAX;
+    const char c = html_ref_char(ref_at, v.len - i <= HTML_REF_MAX, &n);
 
-    n = html_ref_decode1(ref_at, bare, charset, HTS_BUF(out));
-    // n again, unless its UTF-8 read failed
-    u8_n = html_ref_decode1(ref_at, bare, NULL, HTS_BUF(u8));
-    // a reference kept is read as on a page
-    if (n != 0 && u8_n == n && ref_may_decode(ref_at, u8)) {
-      const srcdoc_ref ref = {.dec = TypedArraySize(f->doc),
-                              .dec_len = strlen(out),
-                              .enc = i,
-                              .enc_len = n};
+    if (ref_may_decode(ref_at, c)) {
+      const srcdoc_ref ref = {
+          .dec = TypedArraySize(f->doc), .dec_len = 1, .enc = i, .enc_len = n};
 
       if (!TypedArrayPush(f->refs, ref))
         return HTS_FALSE;
-      TypedArrayAppend(f->doc, out, ref.dec_len);
+      TypedArrayAppend(f->doc, &c, 1);
       i += n;
     } else { // a bare '&', or a reference kept
       TypedArrayAppend(f->doc, v.p + i, 1);
@@ -3931,7 +3923,7 @@ static hts_boolean srcdoc_enter(parse_state *const ps, htsblk *const r,
       TypedArraySize(ps->frames) >= SRCDOC_MAX_DEPTH ||
       !TypedArrayReserve(ps->frames, 1))
     return HTS_FALSE;
-  if (!srcdoc_decode(&f, r->charset[0] != '\0' ? r->charset : NULL) ||
+  if (!srcdoc_decode(&f) ||
       (ps->served != NULL &&
        !srcdoc_served_twin(&f, served_at(ps->served, r, at->value.p)))) {
     srcdoc_frame_free(&f);
