@@ -97,12 +97,16 @@ static struct {
 static size_t ended_next;
 static int cb_depth, pumping, in_api, in_trace, in_available, in_on_open,
     in_end, in_forget;
+static int32_t trace_ev; /* the innermost on_trace's event */
 static pthread_t gui_thread, main_thread;
 /* Profile keys forget() saw, for the mutant open-after-forget-busy. */
 static char forgotten[64][1024];
 static size_t forgotten_count;
 /* A cookie cookies() hands over late, for the mutant cookies-after-return. */
 static hts_browser_login_cookie_fn late_fn;
+static hts_browser_login_finished_fn late_fin_fn;
+static void *late_fin_ctx;
+static int32_t late_fin_result;
 static void *late_ctx;
 static ck late_ck;
 static profile *profiles;
@@ -134,6 +138,7 @@ static void trace(hts_browser_login_id id, int32_t ev, const char *url,
     status = 0;
   cb_depth++;
   in_trace++;
+  trace_ev = ev;
   cfg.on_trace(cfg.trace_ctx, id, ev, url, status, detail);
   in_trace--;
   cb_depth--;
@@ -672,7 +677,8 @@ static void end_session(session *s, int32_t result) {
     if (is_mutant("page-twice"))
       s->req.on_page(s->req.ctx, s->sites[k]);
     cb_depth--;
-    if (!more && !is_mutant("page-budget-ignored"))
+    if (!more && !is_mutant("page-budget-ignored") &&
+        !(is_mutant("page-budget-first-only") && k > 0))
       break;
   }
   if (s->req.on_info != NULL &&
@@ -965,6 +971,14 @@ static void pump_once(void) {
   int busy = 0;
 
   pthread_mutex_lock(&big_lock);
+  if (late_fin_fn != NULL) {
+    hts_browser_login_finished_fn f = late_fin_fn;
+
+    late_fin_fn = NULL;
+    cb_depth++;
+    f(late_fin_ctx, 0, late_fin_result);
+    cb_depth--;
+  }
   if (late_fn != NULL) {
     hts_browser_login_cookie c;
     char dom[300];
@@ -1132,6 +1146,13 @@ static void fresh_wipe(profile *p) {
   save(p);
 }
 
+/* Mutants call a refused call's on_finished at the next pump. */
+static void post_finish(const hts_browser_login_request *req, int32_t r) {
+  late_fin_fn = req->on_finished;
+  late_fin_ctx = req->ctx;
+  late_fin_result = r;
+}
+
 static hts_browser_login_id open_session(const hts_browser_login_request *req,
                                          int32_t *result) {
   int32_t dummy;
@@ -1170,8 +1191,11 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
       (in_end > 0 && is_mutant("open-busy-in-end-callback")) ||
       (in_forget > 0 && is_mutant("open-busy-any-forget"))) {
     *result = HTS_BL_RESULT_BUSY;
-    if (is_mutant("busy-calls-finished"))
+    if (is_mutant("busy-calls-finished") ||
+        (is_mutant("trace-busy-finishes") && in_trace > 0))
       req->on_finished(req->ctx, 0, *result);
+    if (is_mutant("r4-busy-finish-late"))
+      post_finish(req, *result);
     return 0;
   }
   if (req->url == NULL && is_mutant("blank-refused")) {
@@ -1183,11 +1207,15 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
                                             : HTS_BL_RESULT_NO_RUNTIME;
     if (is_mutant("failed-open-finishes"))
       req->on_finished(req->ctx, 0, *result);
+    if (is_mutant("r4-absent-finish-late"))
+      post_finish(req, *result);
     return 0;
   }
   p = find_profile(req->profile, mode, 0);
   if (p != NULL && p->forgetting && !is_mutant("open-during-forget")) {
     *result = HTS_BL_RESULT_BUSY;
+    if (is_mutant("r4-busy-finish-late"))
+      post_finish(req, *result);
     return 0;
   }
   for (i = 0; i < live_count && (is_mutant("open-shared-profile-refused") ||
@@ -1271,6 +1299,9 @@ fake_open(const hts_browser_login_request *req, int32_t *result) {
 }
 
 static int pumping_busy(void) {
+  if (is_mutant("r4-busy-trace-open-only") && in_trace > 0 &&
+      trace_ev != HTS_BL_EV_OPEN)
+    return cb_depth - in_trace > 0 || pumping > 0;
   if (is_mutant("busy-not-in-trace"))
     return cb_depth - in_trace > 0 || pumping > 0;
   if (is_mutant("busy-only-on-open"))
@@ -1286,6 +1317,8 @@ static int32_t HTS_BL_CALL fake_run(const hts_browser_login_request *req) {
   if (pumping_busy() && !is_mutant("run-not-busy")) {
     if (is_mutant("busy-calls-finished"))
       req->on_finished(req->ctx, 0, HTS_BL_RESULT_BUSY);
+    if (is_mutant("r4-busy-finish-late"))
+      post_finish(req, HTS_BL_RESULT_BUSY);
     return HTS_BL_RESULT_BUSY;
   }
   id = open_session(req, &result);

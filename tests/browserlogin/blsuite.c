@@ -31,6 +31,9 @@
 #else
 #include <arpa/inet.h>
 #include <dirent.h>
+#ifdef __APPLE__
+#include <libproc.h>
+#endif
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
@@ -248,7 +251,7 @@ typedef struct jnode {
   int type;
   double num;
   char *str;
-  size_t count;
+  size_t count, cap;
   char **keys;          /* objects only */
   struct jnode **items; /* array items or object values */
 } jnode;
@@ -283,10 +286,14 @@ static int hex_digit(char c) {
 }
 
 static char *jstring(const char **pp) {
-  const char *p = *pp + 1;
-  char *out = malloc(strlen(p) + 1);
+  const char *p = *pp + 1, *q = p;
+  char *out;
   size_t len = 0;
 
+  /* Sized to this string alone, which decoding only shortens. */
+  while (*q != '\0' && *q != '"')
+    q += q[0] == '\\' && q[1] != '\0' ? 2 : 1;
+  out = malloc((size_t) (q - p) + 1);
   if (out == NULL)
     return NULL;
   while (*p != '"') {
@@ -345,19 +352,25 @@ bad:
 }
 
 static int jpush(jnode *node, char *key, jnode *item) {
-  jnode **items = realloc(node->items, (node->count + 1) * sizeof(*items));
+  /* The array doubles, since a long /log has thousands of items. */
+  if (node->count == node->cap) {
+    size_t cap = node->cap > 0 ? node->cap * 2 : 8;
+    jnode **items = realloc(node->items, cap * sizeof(*items));
 
-  if (items == NULL)
-    return 0;
-  node->items = items;
-  if (node->type == J_OBJ) {
-    char **keys = realloc(node->keys, (node->count + 1) * sizeof(*keys));
-
-    if (keys == NULL)
+    if (items == NULL)
       return 0;
-    node->keys = keys;
-    node->keys[node->count] = key;
+    node->items = items;
+    if (node->type == J_OBJ) {
+      char **keys = realloc(node->keys, cap * sizeof(*keys));
+
+      if (keys == NULL)
+        return 0;
+      node->keys = keys;
+    }
+    node->cap = cap;
   }
+  if (node->type == J_OBJ)
+    node->keys[node->count] = key;
   node->items[node->count++] = item;
   return 1;
 }
@@ -509,11 +522,11 @@ static char *srv_get(const char *path) {
 
       if (cap >= (size_t) 64 << 20)
         goto out;
-      grown = realloc(data, cap + 65536);
+      grown = realloc(data, cap > 0 ? cap * 2 : 65536);
       if (grown == NULL)
         goto out;
       data = grown;
-      cap += 65536;
+      cap = cap > 0 ? cap * 2 : 65536;
     }
     n = (int) recv(fd, data + len, (int) (cap - len - 1), 0);
     if (n <= 0)
@@ -682,6 +695,7 @@ static struct {
   int probe_armed; /* try open() from the next on_trace */
   int probed, probe_result;
   int busy_armed;       /* try each pumping call from the next session trace */
+  int busy_not_open;    /* ... other than an OPEN one */
   int32_t busy[5];      /* run, cookies, forget, configure, screenshot */
   const char *crash_on; /* crash_renderer() at NAV_DONE of this path */
   int32_t crash_result; /* the helper reads it, so under the lock */
@@ -918,6 +932,7 @@ typedef struct sess {
   int unconfigured;      /* opened after configure(NULL): no trace, no UA */
   int crash_expected;    /* renderer-crash on_info may come */
   hts_browser_login_id wrong_finish_id; /* on_finished came with this id */
+  int refused; /* its open() or run() was refused: no callback may come */
   void (*on_open_hook)(struct sess *);
   void (*on_finished_hook)(struct sess *);
   struct helper *helper;
@@ -931,11 +946,22 @@ static void cb_enter(sess *s) {
 
 static void cb_leave(sess *s) { s->in_callback--; }
 
+/* A refused open() or run() has no session, so no callback may name it. */
+static void check_not_refused(sess *s, const char *cb) {
+  int refused;
+
+  lock();
+  refused = s->refused;
+  unlock();
+  check(!refused, "%s came for an open() or run() that was refused", cb);
+}
+
 static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
   sess *s = ctx;
   size_t i;
   int ended_early;
 
+  check_not_refused(s, "on_open");
   cb_enter(s);
   record(K_OPEN, id, 0, 0, NULL, NULL);
   lock();
@@ -976,6 +1002,7 @@ static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
 static void HTS_BL_CALL cb_info(void *ctx, const char *key, const char *value) {
   sess *s = ctx;
 
+  check_not_refused(s, "on_info");
   cb_enter(s);
   s->early |= !s->opened;
   record(K_INFO, s->id, 0, 0, key, value);
@@ -986,6 +1013,7 @@ static int32_t HTS_BL_CALL cb_page(void *ctx, const char *site) {
   sess *s = ctx;
   int32_t more;
 
+  check_not_refused(s, "on_page");
   cb_enter(s);
   s->early |= !s->opened;
   record(K_PAGE, s->id, 0, 0, site, NULL);
@@ -1043,6 +1071,7 @@ static void HTS_BL_CALL cb_finished(void *ctx, hts_browser_login_id id,
                                     int32_t result) {
   sess *s = ctx;
 
+  check_not_refused(s, "on_finished");
   cb_enter(s);
   s->early |= !s->opened;
   record(K_FINISHED, id, result, 0, NULL, NULL);
@@ -1077,6 +1106,54 @@ static void request_init(hts_browser_login_request *req, sess *s, int32_t mode,
   s->url = url;
 }
 
+/* A sess that a refused open() or run() may name forever, so never on the
+   stack: each call gives a zeroed one of its own. */
+static sess *refusable(void) {
+  static sess pool[32];
+  static size_t used;
+  sess *s = &pool[used < 31 ? used++ : 31];
+
+  memset(s, 0, sizeof(*s));
+  return s;
+}
+
+/* Marks a refused call's sess, and checks no on_finished came inline. */
+static void refused_call(sess *s, const char *call, int32_t r) {
+  int finished;
+
+  lock();
+  s->refused = 1;
+  finished = s->finished;
+  unlock();
+  check(finished == 0, "%s refused %s called on_finished", call,
+        result_name(r));
+}
+
+static hts_browser_login_id open_req(const hts_browser_login_request *req,
+                                     int32_t *result) {
+  hts_browser_login_id id = api->open(req, result);
+
+  if (id == 0)
+    refused_call(req->ctx, "an open()",
+                 result != NULL ? *result : HTS_BL_RESULT_NONE);
+  return id;
+}
+
+/* A run() that never opened, answering a refusal, had no session. */
+static int32_t run_req(const hts_browser_login_request *req) {
+  int32_t r = api->run(req);
+  sess *s = req->ctx;
+  int opened;
+
+  lock();
+  opened = s->opened;
+  unlock();
+  if (!opened && (r == HTS_BL_RESULT_BAD_REQUEST ||
+                  r == HTS_BL_RESULT_NO_RUNTIME || r == HTS_BL_RESULT_BUSY))
+    refused_call(s, "a run()", r);
+  return r;
+}
+
 /* The most consecutive navigation traces of one session the suite logs, so a
    looping session cannot fill the log. */
 #define MAX_NAV_TRACES 512
@@ -1105,28 +1182,25 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
     record(K_TRACE, id, ev, status, url, detail);
   if (th.probe_armed && !th.probed) {
     hts_browser_login_request req;
-    static sess probe;
     int32_t r = HTS_BL_RESULT_NONE;
     hts_browser_login_id nid;
 
     th.probed = 1;
-    memset(&probe, 0, sizeof(probe));
-    request_init(&req, &probe, HTS_BL_PROFILE_MEMORY, "bl-probe", NULL);
-    nid = api->open(&req, &r);
+    request_init(&req, refusable(), HTS_BL_PROFILE_MEMORY, "bl-probe", NULL);
+    nid = open_req(&req, &r);
     th.probe_result = nid == 0 ? r : -1;
     if (nid != 0)
       api->close(nid, HTS_BL_CLOSE_DISCARD);
   }
-  if (th.busy_armed && id != 0) {
+  if (th.busy_armed && id != 0 && (!th.busy_not_open || ev != HTS_BL_EV_OPEN)) {
     hts_browser_login_request req;
-    static sess tb;
+    sess *tb = refusable();
 
     th.busy_armed = 0;
-    memset(&tb, 0, sizeof(tb));
-    tb.self_close_on_open = 1;
-    request_init(&req, &tb, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
-    th.busy[0] = api->run(&req);
-    th.busy[1] = api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, &tb);
+    tb->self_close_on_open = 1;
+    request_init(&req, tb, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
+    th.busy[0] = run_req(&req);
+    th.busy[1] = api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, tb);
     th.busy[2] = api->forget("bl-re-other", HTS_BL_PROFILE_MEMORY, 0);
     th.busy[3] = tapi->configure(&config);
     th.busy[4] = tapi->screenshot(id, "unused.png");
@@ -1264,6 +1338,16 @@ static int kill_children(void) {
   }
   if (snap != INVALID_HANDLE_VALUE)
     CloseHandle(snap);
+#elif defined(__APPLE__)
+  /* Pid 0 is never a child, so the zeroed tail ends the list. */
+  pid_t kids[512];
+  size_t i;
+
+  memset(kids, 0, sizeof(kids));
+  if (proc_listchildpids(getpid(), kids, (int) sizeof(kids)) > 0)
+    for (i = 0; i < sizeof(kids) / sizeof(kids[0]); i++)
+      if (kids[i] > 0)
+        killed += kill(kids[i], SIGKILL) == 0 ? 1 : 0;
 #else
   /* Linux /proc; elsewhere nothing is found, so a row that kills must not run
      there. */
@@ -1725,7 +1809,7 @@ static hts_browser_login_id open_plain(sess *s, int32_t mode,
   memset(s, 0, sizeof(*s));
   request_init(&req, s, mode, profile, url);
   *result = HTS_BL_RESULT_NONE;
-  id = api->open(&req, result);
+  id = open_req(&req, result);
   lock();
   s->id = id;
   unlock();
@@ -2002,8 +2086,7 @@ static void case_bad_request(void) {
     char tail[32];
   } big;
 
-  static sess s;
-  sess b;
+  sess b, *x;
   bl_thread t;
   char ver[16], big_ver[HTS_BL_VERSION_MAX];
   int32_t r = HTS_BL_RESULT_NONE;
@@ -2013,16 +2096,17 @@ static void case_bad_request(void) {
 
   set_case("bad-request");
   configure(NULL, NULL, 0);
-  memset(&s, 0, sizeof(s));
-  request_init(&req, &s, HTS_BL_PROFILE_MEMORY, "bl-bad", NULL);
+  /* Each call gets its own sess, so a wrongly accepted one names no other. */
+  request_init(&req, refusable(), HTS_BL_PROFILE_MEMORY, "bl-bad", NULL);
   req.size = HTS_BL_REQUEST_SIZE_1 - 1;
-  id = api->open(&req, &r);
+  id = open_req(&req, &r);
   if (id != 0)
     api->close(id, HTS_BL_CLOSE_DISCARD);
   check(id == 0 && r == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: open() with a size below ABI 1 answered id %s, %s",
         id != 0 ? "non-zero" : "0", result_name(r));
-  id = api->open(&req, NULL);
+  req.ctx = refusable();
+  id = open_req(&req, NULL);
   if (id != 0)
     api->close(id, HTS_BL_CLOSE_DISCARD);
   check(id == 0,
@@ -2030,21 +2114,24 @@ static void case_bad_request(void) {
   req.size = sizeof(req);
   req.on_finished = NULL;
   r = HTS_BL_RESULT_NONE;
-  id = api->open(&req, &r);
+  req.ctx = refusable();
+  id = open_req(&req, &r);
   if (id != 0)
     api->close(id, HTS_BL_CLOSE_DISCARD);
   check(id == 0 && r == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: open() with no on_finished answered %s", result_name(r));
   req.on_finished = cb_finished;
   req.profile_mode = 7;
-  s.self_close_on_open = 1;
-  check(api->run(&req) == HTS_BL_RESULT_BAD_REQUEST,
+  req.ctx = x = refusable();
+  x->self_close_on_open = 1;
+  check(run_req(&req) == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: run() with profile_mode 7 was accepted");
   req.profile_mode = -1;
-  check(api->run(&req) == HTS_BL_RESULT_BAD_REQUEST,
+  req.ctx = x = refusable();
+  x->self_close_on_open = 1;
+  check(run_req(&req) == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: run() with profile_mode -1 was accepted");
-  check(s.finished == 0, "a refused open() or run() called on_finished");
-  check(api->cookies("bl-bad", 7, cb_cookie, &s) == HTS_BL_RESULT_BAD_REQUEST,
+  check(api->cookies("bl-bad", 7, cb_cookie, x) == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: cookies() with profile_mode 7 was accepted");
   check(api->cookies("bl-bad", HTS_BL_PROFILE_MEMORY, NULL, NULL) ==
             HTS_BL_RESULT_BAD_REQUEST,
@@ -2346,7 +2433,7 @@ static void case_crash(void) {
 
 /* Reentrancy: the BUSY column of the spec's reentrancy table, from inside
    on_open. */
-static sess re_a, re_b, re_x;
+static sess re_a, re_b;
 static int re_b_opened_inside_open;
 
 static void re_b_finished(sess *s) {
@@ -2356,6 +2443,7 @@ static void re_b_finished(sess *s) {
 
 static void re_a_open(sess *s) {
   hts_browser_login_request req;
+  sess *x;
   int32_t r;
   char ver[HTS_BL_VERSION_MAX], folder[1100];
   hts_browser_login_id bid;
@@ -2368,14 +2456,12 @@ static void re_a_open(sess *s) {
   check(r == HTS_BL_RESULT_BUSY,
         "BUSY: forget() inside a callback was not refused (%s)",
         result_name(r));
-  memset(&re_x, 0, sizeof(re_x));
-  re_x.self_close_on_open = 1;
-  request_init(&req, &re_x, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
-  r = api->run(&req);
+  x = refusable();
+  x->self_close_on_open = 1;
+  request_init(&req, x, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
+  r = run_req(&req);
   check(r == HTS_BL_RESULT_BUSY, "BUSY: run() inside a callback answered %s",
         result_name(r));
-  check(r != HTS_BL_RESULT_BUSY || re_x.finished == 0,
-        "a run() refused BUSY called on_finished");
   r = tapi->configure(&config);
   check(r == HTS_BL_RESULT_BUSY,
         "BUSY: test configure() inside a callback answered %s", result_name(r));
@@ -2399,7 +2485,7 @@ static void re_a_open(sess *s) {
   request_init(&req, &re_b, HTS_BL_PROFILE_MEMORY, "bl-re-b", NULL);
   th.probed = 0;
   th.probe_armed = 1;
-  bid = api->open(&req, &r);
+  bid = open_req(&req, &r);
   th.probe_armed = 0;
   re_b_opened_inside_open = re_b.opened;
   if (!check(bid != 0, "open() inside a callback answered %s", result_name(r)))
@@ -2408,31 +2494,51 @@ static void re_a_open(sess *s) {
 
 /* Every pumping call answers BUSY inside on_trace too. The session is a plain
    open(), so no pumping call of the suite's own is on the stack. */
-static void trace_busy(void) {
+static int busy_probed(void *arg) {
+  int armed;
+
+  (void) arg;
+  lock();
+  armed = th.busy_armed;
+  unlock();
+  return !armed;
+}
+
+/* NOT_OPEN probes a trace other than OPEN, such as a navigation's. */
+static void trace_busy(int not_open) {
   static const char *const calls[] = {"run", "cookies", "forget",
                                       "test configure", "test screenshot"};
-  static sess s;
+  static sess ts[2];
+  sess *s = &ts[not_open != 0];
+  char url[600];
   int32_t r;
   size_t i;
 
+  url_of(url, sizeof(url), "https_bl", "/");
   for (i = 0; i < 5; i++)
     th.busy[i] = HTS_BL_RESULT_NONE;
+  lock();
+  th.busy_not_open = not_open;
   th.busy_armed = 1;
-  if (open_plain(&s, HTS_BL_PROFILE_MEMORY, "bl-re-trace", NULL, &r) == 0) {
+  unlock();
+  if (open_plain(s, HTS_BL_PROFILE_MEMORY, "bl-re-trace", not_open ? url : NULL,
+                 &r) == 0) {
     th.busy_armed = 0;
     fail("open() answered %s", result_name(r));
     return;
   }
-  host_loop(host_ctx, sess_opened, &s, eng->session_ms);
+  host_loop(host_ctx, not_open ? busy_probed : sess_opened, s, eng->session_ms);
+  lock();
   th.busy_armed = 0;
-  finish_open_session(&s);
-  check_session(&s, s.result);
+  unlock();
+  finish_open_session(s);
+  check_session(s, s->result);
   for (i = 0; i < 5; i++) {
     if (i == 4 && unsupported("screenshot", th.busy[i]))
       continue;
     check(th.busy[i] == HTS_BL_RESULT_BUSY,
-          "BUSY: %s() inside on_trace answered %s", calls[i],
-          result_name(th.busy[i]));
+          "BUSY: %s() inside on_trace%s answered %s", calls[i],
+          not_open ? " of a navigation" : "", result_name(th.busy[i]));
   }
   api->forget("bl-re-trace", HTS_BL_PROFILE_MEMORY, 2000);
 }
@@ -2465,7 +2571,8 @@ static void case_reentrancy(void) {
   else
     note("the backend traced nothing inside open(): the on_trace BUSY row "
          "was not exercised");
-  trace_busy();
+  trace_busy(0);
+  trace_busy(1);
   api->forget("bl-re", HTS_BL_PROFILE_MEMORY, 2000);
   api->forget("bl-re-b", HTS_BL_PROFILE_MEMORY, 2000);
   api->forget("bl-probe", HTS_BL_PROFILE_MEMORY, 2000);
@@ -2473,7 +2580,7 @@ static void case_reentrancy(void) {
 
 /* forget() ends the profile's live sessions as DISCARDED before it returns.
    Meanwhile open() of that profile answers BUSY, and of another one opens. */
-static sess fl_s, fl_late, fl_other;
+static sess fl_s, fl_other, *fl_late;
 static int32_t fl_late_result, fl_other_result;
 static hts_browser_login_id fl_late_id, fl_other_id;
 static const char *fl_profile;
@@ -2483,16 +2590,16 @@ static void fl_finished(sess *s) {
   hts_browser_login_request req;
 
   (void) s;
-  memset(&fl_late, 0, sizeof(fl_late));
-  request_init(&req, &fl_late, fl_mode, fl_profile, NULL);
+  fl_late = refusable();
+  request_init(&req, fl_late, fl_mode, fl_profile, NULL);
   fl_late_result = HTS_BL_RESULT_NONE;
-  fl_late_id = api->open(&req, &fl_late_result);
+  fl_late_id = open_req(&req, &fl_late_result);
   if (fl_late_id != 0)
     api->close(fl_late_id, HTS_BL_CLOSE_DISCARD);
   memset(&fl_other, 0, sizeof(fl_other));
   request_init(&req, &fl_other, HTS_BL_PROFILE_MEMORY, "bl-forget-other", NULL);
   fl_other_result = HTS_BL_RESULT_NONE;
-  fl_other_id = api->open(&req, &fl_other_result);
+  fl_other_id = open_req(&req, &fl_other_result);
   lock();
   fl_other.id = fl_other_id;
   unlock();
@@ -2543,8 +2650,6 @@ static void forget_live(int32_t mode, const char *profile) {
   check(fl_late_id == 0 && fl_late_result == HTS_BL_RESULT_BUSY,
         "open() of a profile during its forget() answered %s, want BUSY",
         fl_late_id != 0 ? "a session" : result_name(fl_late_result));
-  check(fl_late_id != 0 || fl_late.finished == 0,
-        "an open() refused BUSY called on_finished");
   check(fl_other_id != 0,
         "open() of another profile during a forget() answered %s, want a "
         "session",
@@ -2559,8 +2664,8 @@ static void forget_live(int32_t mode, const char *profile) {
   finish_open_session(&fl_s);
   check_session(&fl_s, fl_s.result);
   if (fl_late_id != 0) {
-    fl_late.id = fl_late_id;
-    finish_open_session(&fl_late);
+    fl_late->id = fl_late_id;
+    finish_open_session(fl_late);
   }
   if (fl_other_id != 0) {
     finish_open_session(&fl_other);
@@ -2609,7 +2714,7 @@ static void two_c_finished(sess *s) {
           result_name(r));
   memset(&two_late, 0, sizeof(two_late));
   request_init(&req, &two_late, HTS_BL_PROFILE_MEMORY, "bl-two-late", NULL);
-  two_late_id = api->open(&req, &r);
+  two_late_id = open_req(&req, &r);
   check(two_late_id != 0, "open() inside on_finished answered %s",
         result_name(r));
   lock();
@@ -3298,7 +3403,7 @@ static void keep_shared(const char *keep) {
 static void case_keep(void) {
   leftovers l;
   jar_list j;
-  sess d;
+  static sess d; /* open() may refuse it */
   char keep[1100], folder[1100], canary[1200], host[256];
   const char *control[2] = {NULL, NULL};
   const char *persist;
@@ -3579,6 +3684,22 @@ static void case_redirects(void) {
   check(s.cookies_taken == 2,
         "on_cookie answered 0 at the second cookie and still got %d call(s)",
         s.cookies_taken);
+  /* So does a 0 after the first page: this way crosses three sites. */
+  url_of(url, sizeof(url), "http_bl", "/to-https?next=/xorigin");
+  url_of(done, sizeof(done), "https_bl", "/xorigin/home");
+  configure(done, NULL, 0);
+  r = session(&s,
+              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
+                               .profile = "bl-budget",
+                               .url = url,
+                               .page_budget = 2},
+              NULL);
+  check(r == HTS_BL_RESULT_DONE_BUTTON, "expected DONE_BUTTON, got %s",
+        result_name(r));
+  if (eng->reports_redirect_sites)
+    check(s.pages_taken == 2,
+          "on_page answered 0 at the second page and still got %d call(s)",
+          s.pages_taken);
   api->forget("bl-budget", HTS_BL_PROFILE_MEMORY, 2000);
 }
 
@@ -3845,11 +3966,16 @@ static void case_window_size(void) {
 }
 
 static int server_saw_login(void *arg) {
-  jnode *st = server_json("/state");
-  const jnode *n = jget(jget(st, "hits"), "/login");
-  int seen = n != NULL && n->type == J_NUM && n->num > 0;
+  jnode *st;
+  const jnode *n;
+  int seen;
 
   (void) arg;
+  /* The server logs each poll, and check_log_header() parses the whole log. */
+  sleep_ms(20);
+  st = server_json("/state");
+  n = jget(jget(st, "hits"), "/login");
+  seen = n != NULL && n->type == J_NUM && n->num > 0;
   jfree(st);
   return seen;
 }
@@ -3923,24 +4049,24 @@ static void case_configure(void) {
 /* run() and cookies() answer NO_RUNTIME like open(), and call nothing. */
 static void refused_absent(const char *why) {
   hts_browser_login_request req;
-  sess s;
+  sess *s = refusable();
   int32_t r;
 
-  memset(&s, 0, sizeof(s));
-  s.self_close_on_open = 1;
-  request_init(&req, &s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
-  r = api->run(&req);
+  s->self_close_on_open = 1;
+  request_init(&req, s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
+  r = run_req(&req);
   check(r == HTS_BL_RESULT_NO_RUNTIME, "%s: run() answered %s, want NO_RUNTIME",
         why, result_name(r));
-  r = api->cookies("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, &s);
+  r = api->cookies("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, s);
   check(r == HTS_BL_RESULT_NO_RUNTIME,
         "%s: cookies() answered %s, want NO_RUNTIME", why, result_name(r));
-  check(s.finished == 0, "%s: a refused run() called on_finished", why);
+  /* A late callback of the refused calls would come while the host pumps. */
+  pump_for(300);
 }
 
 static void case_absent_forced(void) {
   hts_browser_login_request req;
-  sess s;
+  sess *s = refusable();
   int32_t r = HTS_BL_RESULT_NONE;
   hts_browser_login_id id;
 
@@ -3949,19 +4075,17 @@ static void case_absent_forced(void) {
     return;
   check(api->available(NULL, 0) == 0,
         "NO_RUNTIME: available() answered 1 under force_absent");
-  memset(&s, 0, sizeof(s));
-  request_init(&req, &s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
-  id = api->open(&req, &r);
+  request_init(&req, s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
+  id = open_req(&req, &r);
   if (id != 0)
     api->close(id, HTS_BL_CLOSE_DISCARD);
   check(id == 0 && r == HTS_BL_RESULT_NO_RUNTIME,
         "NO_RUNTIME: open() under force_absent answered %s", result_name(r));
-  check(s.finished == 0, "a refused open() called on_finished");
   if (id == 0)
     refused_absent("NO_RUNTIME under force_absent");
   if (id != 0) {
-    s.id = id;
-    finish_open_session(&s);
+    s->id = id;
+    finish_open_session(s);
   }
   configure(NULL, NULL, 0);
   check(api->available(NULL, 0) == 1,
@@ -3970,19 +4094,18 @@ static void case_absent_forced(void) {
 
 static void case_absent_env(void) {
   hts_browser_login_request req;
-  sess s;
+  sess *s = refusable();
   int32_t r = HTS_BL_RESULT_NONE;
   int avail;
   hts_browser_login_id id;
 
   set_case("runtime-absent");
   avail = api->available(NULL, 0);
-  memset(&s, 0, sizeof(s));
-  request_init(&req, &s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
-  id = api->open(&req, &r);
+  request_init(&req, s, HTS_BL_PROFILE_MEMORY, "bl-absent", NULL);
+  id = open_req(&req, &r);
   if (id != 0) {
-    s.id = id;
-    finish_open_session(&s);
+    s->id = id;
+    finish_open_session(s);
   }
   if (avail == 1 && eng->absent_may_be_available)
     check(id == 0 && r == HTS_BL_RESULT_NO_BROWSER,

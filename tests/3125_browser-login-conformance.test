@@ -90,7 +90,7 @@ keep-not-on-disk|normal|keep|^FAIL keep: KEEP control: the sid value is not on d
 memory-writes-disk|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open:
 no-busy|normal|reentrancy,two-sessions|^FAIL reentrancy: BUSY: cookies\(\) inside a callback was not refused \(OK\)
 open-inline-callback|normal|reentrancy,screenshot|^FAIL reentrancy: open\(\) ran the new
-page-first-only|normal|cross-origin,http-to-https|^FAIL cross-origin: on_page did not report the
+page-first-only|normal|cross-origin,http-to-https,takes-no-more|^FAIL cross-origin: on_page did not report the
 samesite-unknown|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: same_site: sid has
 too-small-truncates|normal|too-small|^FAIL too-small: TOO_SMALL: storage\(\) into
 unsupported-storage|normal|keep,memory,reentrancy,too-small|^FAIL reentrancy: storage answered UNSUPPORTED outside the fake row of allowed skips
@@ -109,7 +109,7 @@ configure-lang-bad|normal|accept-language|^FAIL accept-language: configure\(\) a
 configure-not-busy|normal|reentrancy,two-sessions|^FAIL reentrancy: BUSY: test configure\(\) inside a callback answered OK
 cookie-any-host|normal|cross-origin|^FAIL cross-origin: a cookie of localhost reached the other origin
 cookie-budget-ignored|normal|takes-no-more|^FAIL takes-no-more: on_cookie answered
-cookie-flood|normal|accept-language,configure,default-profile,done,expire,fresh,host-close,http-to-https,keep,log,memory,renderer-crash,request,screenshot,window,window-size|^FAIL done: cookie sid came
+cookie-flood|normal|accept-language,configure,default-profile,done,expire,expired,fresh,host-close,http-to-https,keep,log,memory,renderer-crash,request,screenshot,window,window-size|^FAIL done: cookie sid came
 cookie-path|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: cookie jsvisible: path
 cookie-size|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: cookie sid: size
 cookie-value|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: cookie strict: value tampered, the server set
@@ -129,8 +129,8 @@ domain-others|normal|done,expire,host-close,http-to-https,keep,memory,renderer-c
 double-finish-discard|normal|big-request,discard,early-close,end-no-pump,forget-live,forget-live-keep,fresh,keep,memory,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: exactly one on_finished per session: got
 expires-hour|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: expires: persist has
 expires-session-zero|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: expires: domcookie has
-failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: a refused open\(\) or run\(\) called on_finished
-final-url-empty|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_info: final-url is
+failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: an open\(\) refused BAD_REQUEST called on_finished
+final-url-empty|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_info: final-url is
 final-url-first|normal|expired,http-to-https,window|^FAIL window: on_info: final-url is
 flags-flip|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: flags: persist has http_only
 force-absent-ignored|normal|force-absent|^FAIL force-absent: NO_RUNTIME: available\(\) answered
@@ -170,9 +170,9 @@ open-during-forget|normal|forget-live,forget-live-keep|^FAIL forget-live: open\(
 open-in-callback-refused|normal|forget-live,forget-live-keep,reentrancy,two-sessions|^FAIL reentrancy: open\(\) inside a callback answered BUSY
 open-needs-run|normal|configure,forget-live,forget-live-keep,memory,queued-close,reentrancy,request,two-sessions|^FAIL reentrancy: BUSY: run\(\) inside on_trace answered NONE
 page-budget-ignored|normal|takes-no-more|^FAIL takes-no-more: on_page answered
-page-extra|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported
+page-extra|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported
 page-reversed|normal|cross-origin,http-to-https|^FAIL cross-origin: on_page order:
-page-twice|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported
+page-twice|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported
 partial-harvest|normal|host-close,renderer-crash,window|^FAIL window: cookie persist was not reported
 request-size-exact|normal|big-request|^FAIL big-request: a request
 result-none|normal|big-request,discard,early-close,end-no-pump,forget-live,forget-live-keep,fresh,keep,memory,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: a request
@@ -224,7 +224,7 @@ crash-ended-ok|normal|host-close,two-sessions|^FAIL host-close: NO_SESSION: cras
 deferred-liar|normal|default-profile,keep|^FAIL keep: KEEP: after forget\(\) answered DEFERRED, open\(\) answered a session on the old folder, want BUSY until it is gone
 early-close-lost|normal|early-close,keep|^FAIL early-close: close\(\) before on_open: the session ended never, on_open came, want DISCARDED after on_open
 extra-cookie|normal|done,expire,host-close,http-to-https,renderer-crash,takes-no-more,window|^FAIL done: cookie bogus was not set by the login
-final-url-only-done-button|normal|browser-gone,close-unknown-mode,configure,discard,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,renderer-crash,screenshot,two-sessions,window|^FAIL window: on_info: final-url is
+final-url-only-done-button|normal|browser-gone,close-unknown-mode,configure,discard,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,reentrancy,renderer-crash,screenshot,two-sessions,window|^FAIL window: on_info: final-url is
 forget-all-memory|normal|fresh,memory|^FAIL memory: MEMORY: forget\(\) of bl-mem dropped the login of bl-mem-keep \(got\)
 forget-first-session-only|normal|two-sessions|^FAIL two-sessions: forget\(\) of a profile with two live sessions: session B ended never, want DISCARDED
 forget-harvests|normal|forget-live,forget-live-keep,queued-close,two-sessions|^FAIL forget-live: forget\(\) returned before its live session ended as DISCARDED \(finished
@@ -235,14 +235,14 @@ forget-memory-only-sid|normal|memory|^FAIL memory: MEMORY: forget\(\) left
 fresh-wipes-memory|normal|fresh|^FAIL fresh: FRESH: opening a FRESH profile dropped the login of the MEMORY profile bl-mem-keep \(got\)
 harvest-expired|normal|expired|^FAIL expired: on_cookie handed over the expired cookie shortlived
 mode-neg-ok|normal|bad-request|^FAIL bad-request: BAD_REQUEST: run\(\) with profile_mode
-nav-status-0|normal|accept-language,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: trace NAV_DONE status
+nav-status-0|normal|accept-language,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: trace NAV_DONE status
 no-cookie-trace|normal|done|^FAIL done: no trace COOKIE event names sid
 no-created-trace|normal|done|^FAIL done: no trace PROFILE_CREATED event names bl-done
 no-destroyed-trace|normal|done|^FAIL done: forget\(\) traced no PROFILE_DESTROYED event
-no-nav-start-trace|normal|accept-language,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported a site, but no trace NAV_START event came
+no-nav-start-trace|normal|accept-language,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_page reported a site, but no trace NAV_START event came
 no-open-trace|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: no trace OPEN event for the session
 null-profile-refused|normal|default-profile|^FAIL default-profile: exactly one on_finished per session: got
-open-after-forget-busy|normal|early-close,forget-live-keep,keep,memory|^FAIL forget-live-keep: open\(\) of another profile during a forget\(\) answered BUSY, want a session
+open-after-forget-busy|normal|early-close,forget-live-keep,keep,memory,reentrancy|^FAIL reentrancy: open\(\) answered BUSY
 open-busy-any-forget|normal|forget-live,forget-live-keep|^FAIL forget-live: open\(\) of another profile during a forget\(\) answered BUSY, want a session
 open-busy-in-end-callback|normal|forget-live,forget-live-keep,two-sessions|^FAIL forget-live: open\(\) of another profile during a forget\(\) answered BUSY, want a session
 open-shared-profile-refused|normal|keep,two-sessions|^FAIL two-sessions: open\(\) of a second session on a live profile answered BUSY, want a session
@@ -266,7 +266,7 @@ cookies-keep-unsupported|normal|default-profile,fresh,keep|^FAIL keep: cookies a
 cookies-empty-refused|normal|default-profile,memory|^FAIL memory: MEMORY: another MEMORY name shares the login: cookies\(\) answered BAD_REQUEST with
 done-prefix-exact|normal|done|^FAIL done: Done: expected DONE_BUTTON, got DISCARDED
 cookies-keep-stripped|normal|keep|^FAIL keep: host_only: persist has host_only
-busy-calls-finished|normal|reentrancy|^FAIL reentrancy: a run\(\) refused BUSY called on_finished
+busy-calls-finished|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: a run\(\) refused BUSY called on_finished
 forget-null-keep-noop|normal|default-profile|^FAIL default-profile: forget\(NULL\) of KEEP left the default
 open-shared-keep-refused|normal|keep|^FAIL keep: KEEP: open\(\) of a second session on a live KEEP folder answered BUSY, want a session
 run-refused-none|normal|force-absent|^FAIL force-absent: NO_RUNTIME under force_absent: run\(\) answered NONE, want NO_RUNTIME
@@ -280,7 +280,13 @@ busy-not-in-trace|normal|reentrancy|^FAIL reentrancy: BUSY: run\(\) inside on_tr
 trace-after-finished|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a callback ran after on_finished
 memory-in-var-tmp|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open:
 end-pumps-others|normal|end-no-pump|^FAIL end-no-pump: 
-cookies-env-absent-ok|absent|runtime-absent|^FAIL runtime-absent: runtime absent: cookies\(\) answered OK, want NO_RUNTIME'
+cookies-env-absent-ok|absent|runtime-absent|^FAIL runtime-absent: runtime absent: cookies\(\) answered OK, want NO_RUNTIME
+r4-busy-finish-late|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: on_finished came for an open\(\) or run\(\) that was refused
+r4-absent-finish-late|normal|force-absent|^FAIL force-absent: on_finished came for an open\(\) or run\(\) that was refused
+r4-absent-finish-late|absent|runtime-absent|^FAIL runtime-absent: on_finished came for an open\(\) or run\(\) that was refused
+trace-busy-finishes|normal|forget-live,forget-live-keep,reentrancy|^FAIL reentrancy: an open\(\) refused BUSY called on_finished
+r4-busy-trace-open-only|normal|reentrancy|^FAIL reentrancy: BUSY: run\(\) inside on_trace of a navigation answered
+page-budget-first-only|normal|takes-no-more|^FAIL takes-no-more: on_page answered 0 at the second page'
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
@@ -353,12 +359,12 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 206 || fail "only $killed mutant runs failed, want 206"
+test "$killed" -ge 212 || fail "only $killed mutant runs failed, want 212"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
-    wc -l)
-test "$sites" -ge 246 || fail "the mutants fired only $sites checks, want 246"
+    wc -l | tr -d " ")
+test "$sites" -ge 245 || fail "the mutants fired only $sites checks, want 245"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
@@ -369,5 +375,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 200 || fail "COVERAGE.md names only $listed mutants, want 200"
+test "$listed" -ge 205 || fail "COVERAGE.md names only $listed mutants, want 205"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

@@ -10,7 +10,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | open() with a size below SIZE_1: BAD_REQUEST | bad-request | `bad-request-accepts-small` |
 | open() or run() with an unknown profile_mode: BAD_REQUEST | bad-request | `mode7-ok`, `mode-neg-ok` |
 | open() with no on_finished: BAD_REQUEST | bad-request | `null-finished-ok` |
-| A refused open() or run() calls no callback, BUSY included | bad-request, reentrancy | `failed-open-finishes`, `busy-calls-finished` |
+| A refused open() or run() calls no callback, BUSY included, at any later time | bad-request, reentrancy, forget-live, force-absent, runtime-absent | `failed-open-finishes`, `busy-calls-finished`, `trace-busy-finishes`, `r4-busy-finish-late`, `r4-absent-finish-late` |
 | A request larger than SIZE_1 is accepted | big-request | `request-size-exact` |
 | A NULL url opens a blank page | big-request | `blank-refused` |
 | open() copies the request, its strings and its texts table | request | `request-not-copied`, `texts-refused` |
@@ -60,7 +60,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | open() inside a callback is allowed, end callbacks included | reentrancy, forget-live | `open-in-callback-refused`, `open-busy-in-end-callback` |
 | The new session's callbacks start after that callback returns | reentrancy | `open-inline-callback` |
 | open() from an on_trace inside open() or forget(): BUSY | reentrancy, forget-live | `trace-open-ok` |
-| run(), cookies(), forget(), configure() and screenshot() inside on_trace: BUSY | reentrancy | `busy-not-in-trace` |
+| run(), cookies(), forget(), configure() and screenshot() inside on_trace: BUSY, OPEN or navigation | reentrancy | `busy-not-in-trace`, `r4-busy-trace-open-only` |
 | close() inside a callback takes effect after it returns | big-request | `close-inline` |
 | close() from another thread posts and never blocks | host-close | `close-sync`, `close-blocks` |
 | run(), cookies(), forget() inside a callback: BUSY | reentrancy, two-sessions | `run-not-busy`, `no-busy`, `forget-not-busy`, `busy-only-on-open` |
@@ -89,7 +89,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | on_info reports tls-error only when one happens | big-request | `spurious-tls-error` |
 | A renderer crash keeps the window, reports renderer-crash, and Done still harvests | renderer-crash | `crash-ends`, `crash-no-info` |
 | on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
-| on_page or on_cookie answering 0 takes no more, at any cookie | takes-no-more | `page-budget-ignored`, `cookie-budget-ignored`, `cookie-budget-first-only` |
+| on_page or on_cookie answering 0 takes no more, at any page or cookie | takes-no-more | `page-budget-ignored`, `page-budget-first-only`, `cookie-budget-ignored`, `cookie-budget-first-only` |
 | Done ends as DONE_BUTTON, the close button as DONE_WINDOW, both harvest | done, window | `done-as-host`, `window-as-done`, `partial-harvest` |
 | done_url_prefix matches any page that starts with it | done | `done-prefix-exact` |
 | Each cookie field matches what the server set | done | `cookie-size`, `cookie-value`, `cookie-path`, `flags-flip`, `expires-hour`, `expires-ms`, `expires-session-zero`, `domain-others`, `hostonly-others`, `host-only-zero`, `samesite-strict`, `samesite-swap`, `samesite-unknown`, `cookie-reserved` |
