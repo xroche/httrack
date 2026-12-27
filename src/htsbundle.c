@@ -1144,10 +1144,13 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 static hts_boolean cookie_usable(const char *name, const char *value,
                                  const char *domain, const char *path,
                                  hts_boolean host_only) {
-  // cookies.txt gives a domain cookie a leading dot
+  char host[COOKIE_MAX_DOMAIN];
+
+  // the jar keeps this host, and cookies.txt gives a domain cookie a dot
   return name != NULL && value != NULL && name[0] != '\0' && path[0] == '/' &&
          strlen(path) < COOKIE_MAX_PATH &&
-         strlen(domain) - (domain[0] == '.') <
+         cookie_host(domain, host, sizeof(host)) &&
+         strlen(host) - (host[0] == '.') <
              COOKIE_MAX_DOMAIN - (host_only ? 0 : 1) &&
          strchr(name, ';') == NULL && strchr(value, ';') == NULL &&
          !hts_span_has_control(hts_span_of(name), "") &&

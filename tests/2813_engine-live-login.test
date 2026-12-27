@@ -29,6 +29,7 @@ null domain: BAD_VALUE
 control domain: BAD_VALUE
 bad path: BAD_VALUE
 long domain: BAD_VALUE
+long idn domain: BAD_VALUE
 long path: BAD_VALUE
 empty name: BAD_VALUE
 semicolon: BAD_VALUE

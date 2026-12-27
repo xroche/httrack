@@ -711,8 +711,15 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     bad = good;
     bad.domain = longfield;
     live_print_result("long domain", hts_add_cookie(opt, &bad));
+    // 105 bytes of UTF-8, but 255 once the jar turns it into punycode
+    longfield[0] = '\0';
+    for (i = 0; i < 30; i++)
+      strcatbuff(longfield, "\xc3\xa9.");
+    strcatbuff(longfield, "yyyyyyyy.a.test");
+    bad.domain = longfield;
+    live_print_result("long idn domain", hts_add_cookie(opt, &bad));
+    memset(longfield, 'x', COOKIE_MAX_PATH);
     longfield[0] = '/';
-    longfield[COOKIE_MAX_PATH - 1] = 'x';
     longfield[COOKIE_MAX_PATH] = '\0';
     bad = good;
     bad.path = longfield;
