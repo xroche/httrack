@@ -1,0 +1,84 @@
+#!/bin/bash
+#
+# A root-relative link in a .js file loaded from pages at two depths stays
+# root-relative, when it and the script are each saved under their URL path.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3143.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="$tmpdir/root"
+mkdir -p "$root/js" "$root/img" "$root/deep/a"
+local_server_start --root "$root"
+require_httrack
+
+cat >"$root/index.html" <<'EOF'
+<!DOCTYPE html><html><head><title>t</title>
+<script src="/js/shared.js"></script></head><body>
+<a href="/deep/a/page.html">deep</a> <a href="/cross.html">cross</a>
+</body></html>
+EOF
+
+# Controls: an inline script and an attribute are rewritten as before.
+cat >"$root/deep/a/page.html" <<'EOF'
+<!DOCTYPE html><html><head><title>d</title>
+<script src="/js/shared.js"></script>
+<script>var i = new Image(); i.src = "/img/inline.png";</script>
+</head><body><img src="/img/attr.png"></body></html>
+EOF
+
+# The relative link, the one saved with a query hash and the one saved with
+# .html added are rewritten as before.
+cat >"$root/js/shared.js" <<'EOF'
+var x = new Image(); x.src = "/img/x.png";
+var r = new Image(); r.src = "img/rel.png";
+var q = new Image(); q.src = "/img/q.png?v=1";
+var h = new Image(); h.src = "/note.l1";
+EOF
+
+# Another host's script takes its page's host for a root-relative link.
+cat >"$root/cross.html" <<EOF
+<!DOCTYPE html><html><head><title>c</title>
+<script src="http://localhost:${SRV_PORT}/js/cdn.js"></script>
+</head><body></body></html>
+EOF
+cat >"$root/js/cdn.js" <<'EOF'
+var c = new Image(); c.src = "/img/c.png";
+EOF
+
+for f in x inline attr rel q c; do
+    printf 'png %s\n' "$f" >"$root/img/$f.png"
+done
+printf '<html><body>note</body></html>\n' >"$root/note.l1"
+
+out="$tmpdir/out"
+local_crawl --log "$tmpdir/crawl.log" -O "$out" -q -%v0 -r4 -n \
+    "${BASEURL}/index.html" "+localhost:${SRV_PORT}/*" ||
+    fail "crawl failed: $(<"$tmpdir/crawl.log")"
+
+host="$out/127.0.0.1_${SRV_PORT}"
+cdn="$out/localhost_${SRV_PORT}/js/cdn.js"
+
+# expect FILE REGEX: FILE holds a line matching REGEX.
+expect() {
+    test -r "$1" || fail "$1 was not mirrored"
+    grep -qE "$2" "$1" || fail "$1 lacks $2: $(<"$1")"
+}
+
+for f in x inline attr rel c; do
+    test -s "$host/img/$f.png" || fail "img/$f.png was not mirrored"
+done
+expect "$host/js/shared.js" 'x\.src = "/img/x\.png"'
+expect "$host/js/shared.js" 'r\.src = "img/rel\.png"'
+expect "$host/js/shared.js" 'q\.src = "img/q[0-9a-f]+\.png\?v=1"'
+expect "$host/js/shared.js" 'h\.src = "note\.l1\.html"'
+expect "$host/deep/a/page.html" 'i\.src = "\.\./\.\./img/inline\.png"'
+expect "$host/deep/a/page.html" 'src="\.\./\.\./img/attr\.png"'
+expect "$cdn" 'c\.src = "img/c\.png"'

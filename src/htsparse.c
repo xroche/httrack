@@ -4257,6 +4257,33 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   }
 }
 
+/* Length of the mirror root that SAVE holds FIL under, or -1 when SAVE is not
+   that root followed by FIL. */
+static long saved_root_len(const char *const save, const char *const fil) {
+  if (fil[0] != '/' || !hts_span_ends_with(hts_span_of(save), hts_span_of(fil)))
+    return -1;
+  return (long) (strlen(save) - strlen(fil));
+}
+
+/* Should a root-relative link in a .js file stay root-relative? Only when the
+   link and the script share a host and a mirror root, each saved as its URL
+   path, so the link works from every page that loads the script. */
+static hts_boolean js_keeps_root_link(const parse_state *const ps,
+                                      httrackp *const opt, const int ptr,
+                                      const char *const lien,
+                                      const lien_adrfilsave *const afs) {
+  const lien_url *const script = heap_at(opt, ptr);
+  long root;
+
+  if (!ps->script.inscript_locked || ps->script.css_file ||
+      ps->script.inscript_tag || ps->script.inscriptgen || opt->single_file ||
+      lien[0] != '/' || lien[1] == '/' || strcmp(afs->af.adr, script->adr) != 0)
+    return HTS_FALSE;
+  root = saved_root_len(afs->save, afs->af.fil);
+  return root >= 0 && root == saved_root_len(script->sav, script->fil) &&
+         strncmp(afs->save, script->sav, (size_t) root) == 0;
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -4465,10 +4492,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
     tempo[0] = '\0';
-    // compute the relative link
+    // compute the relative link, or keep a shared script's root link
 
-    if (lienrelatif(HTS_BUF(tempo), afs->save,
-                    heap_relative_sav(opt, ptr, from_parent)) == 0) {
+    if (js_keeps_root_link(ps, opt, ptr, lien, afs)
+            ? hts_span_copy(hts_span_of(afs->af.fil), HTS_SIZED(tempo))
+            : lienrelatif(HTS_BUF(tempo), afs->save,
+                          heap_relative_sav(opt, ptr, from_parent)) == 0) {
       clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
