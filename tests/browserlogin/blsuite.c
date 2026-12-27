@@ -375,7 +375,7 @@ static int jpush(jnode *node, char *key, jnode *item) {
   return 1;
 }
 
-/* Reads the JSON number at *PP, with '.' as the point in every locale. */
+/* Reads the JSON number at *PP, '.' in any locale. Returns 0 if none. */
 static int jnumber(const char **pp, double *out) {
   const char *p = *pp;
   double v = 0, scale = 1;
@@ -407,8 +407,11 @@ static int jnumber(const char **pp, double *out) {
   }
   for (; exp > 0; exp--)
     v *= 10;
-  for (; exp < 0 && scale < 1e300; exp++)
-    scale *= 10;
+  for (; exp < 0; exp++)
+    if (scale < 1e300)
+      scale *= 10;
+    else
+      v /= 10;
   *out = (neg ? -v : v) / scale;
   *pp = p;
   return 1;

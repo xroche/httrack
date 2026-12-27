@@ -33,11 +33,7 @@ for lane in $(seq "$lanes"); do
 done
 
 # The comma leg runs the suite in a locale whose decimal point is a comma.
-comma_locale=$(locale -a 2>/dev/null | grep -Eim1 '^(fr_FR|de_DE)\.utf-?8$' || true)
-if [ -z "$comma_locale" ]; then
-    echo "NOTE: no comma locale here, so the comma leg runs in C"
-    comma_locale=C
-fi
+comma_locale=$(locale -a 2>/dev/null | grep -Eim1 '^(fr_FR|de_DE)(\.utf-?8)?$' || true)
 
 # run_suite NAME MUTANT LEG LANE: one suite run in a fresh scratch tree, from
 # inside it, so a backend writing to its current folder is scanned too.
@@ -311,6 +307,11 @@ refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL 
 r7-ctx-reuse-info|normal|done|^FAIL done: on_info came for session
 r7-ctx-reuse-page|normal|done|^FAIL done: on_page came for session
 r7-ctx-reuse-cookie|normal|done|^FAIL done: on_cookie came for session'
+
+if [ -z "$comma_locale" ]; then
+    echo "NOTE: no fr_FR or de_DE locale here, so the comma row does not run"
+    rows=$(grep -v '^|comma|' <<<"$rows")
+fi
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
