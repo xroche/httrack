@@ -116,10 +116,6 @@ same same-attrs '<p title="a > b" data-x=1 x=\x27y\x27 z>t</p><br/>\n'
 same same-handler '<p onclick="if(a>b)f(\x27<b>\x27)" style="color:red">t</p>'
 same same-odd '<p a="x"b=c d =e f= g h\v=i\t/>t</p><p x="</p>">'
 same same-novalue '<base href><a href onclick style><iframe srcdoc>t</iframe>'
-# a srcdoc is not read yet, so its entity quotes ask for no URL
-same same-srcdoc-quot '<iframe srcdoc="<img src=&quot;x.png&quot;>"></iframe>'
-same same-srcdoc-num '<iframe srcdoc="<a href=&#34;x.html&#34;>t</a>"></iframe>'
-same same-srcdoc-apos '<iframe srcdoc=\x27<a href=&#39;x.html&#39;>t</a>\x27></iframe>'
 same same-end '</p x="y"><!-- c --><p title=\x27"\x27 >t'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"

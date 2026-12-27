@@ -672,6 +672,12 @@ class Handler(SimpleHTTPRequestHandler):
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
         ".jis": "text/html; charset=ISO-2022-JP",
+        ".l1": "text/html; charset=ISO-8859-1",
+        ".u16be": "text/html; charset=UTF-16BE",
+        ".gbk": "text/html; charset=GBK",
+        ".uhc": "text/html; charset=UHC",
+        ".w1252": "text/html; charset=windows-1252",
+        ".cp1255": "text/html; charset=windows-1255",
     }
 
     # Quieter logging; the launcher captures httrack's own log anyway.
