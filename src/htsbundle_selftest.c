@@ -1011,6 +1011,11 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
            NULL, c, 1, HTS_TRUE);
   bc_write(dir, "old size paste", offsetof(hts_bundle_args, cookies), NULL,
            "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n", NULL, c, 1, HTS_TRUE);
+  // a paste's record outside the scope is not counted as dropped
+  bc_write(dir, "paste other site", 0, NULL,
+           "a.test\tTRUE\t/\tFALSE\t0\tx\ty\n"
+           "c.test\tTRUE\t/\tFALSE\t0\tz\tw\n",
+           NULL, NULL, 0, HTS_FALSE);
   // a host-only and a domain cookie of one name and path share a record
   c[4] = bc_cookie("n", "1", "a.test", HTS_TRUE);
   c[5] = bc_cookie("n", "2", ".a.test", HTS_FALSE);

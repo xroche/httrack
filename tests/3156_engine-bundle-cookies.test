@@ -66,6 +66,7 @@ cookies=1 dropped=0
 # HTTrack bundle 1
 cookies
 .a.test${T}TRUE${T}/${T}FALSE${T}0${T}x${T}y
+paste other site: cookies=1 dropped=0
 == host and domain
 cookies=1 dropped=0
 # HTTrack bundle 1
