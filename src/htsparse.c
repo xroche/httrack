@@ -4857,9 +4857,10 @@ static capture_link_status capture_link(parse_state *const ps,
         int r_sv = 0;
         hts_delayed_reply reply;
         // a guess of a link the run does not hold yet, and may fetch
-        hts_boolean new_guess = lk->script_guess && forbidden_url != 1 &&
-                                hash_read(pg->hash, afs.af.adr, afs.af.fil,
-                                          HASH_STRUCT_ADR_PATH) < 0;
+        const hts_boolean new_guess =
+            lk->script_guess && forbidden_url != 1 &&
+            hash_read(pg->hash, afs.af.adr, afs.af.fil, HASH_STRUCT_ADR_PATH) <
+                0;
         // a guess of this URL failed earlier in the run
         const hts_guess_miss *const prior_miss =
             new_guess ? hash_guess_miss(pg->hash, afs.af.adr, afs.af.fil)
@@ -4907,12 +4908,6 @@ static capture_link_status capture_link(parse_state *const ps,
                 url_savename(&afs, &former, heap_at(opt, ptr)->adr,
                              heap_at(opt, ptr)->fil, opt, pg->sback, pg->cache,
                              pg->hash, ptr, pg->numero_passe, NULL);
-            // naming followed a known redirect to a recorded link,
-            // so no new guess
-            if (new_guess && prior_miss == NULL && r_sv != -1 &&
-                hash_read(pg->hash, afs.af.adr, afs.af.fil,
-                          HASH_STRUCT_ADR_PATH) >= 0)
-              new_guess = HTS_FALSE;
             const hts_boolean host_moved =
                 strcmp(jump_identification_const(last_adr),
                        jump_identification_const(afs.af.adr)) != 0;

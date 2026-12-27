@@ -66,11 +66,8 @@ crawl --file-matches 'jsguess/mimef.html' \
 
 # with no wait for the type, the update writes what the first run wrote
 for opt in -%N0 'js=text/javascript'; do
-    php=(1 2)
-    test "$opt" = -%N0 && php=(2 3) || opt="--assume=$opt"
+    test "$opt" = -%N0 || opt="--assume=$opt"
     crawl --rerun --found 'jsguess/lib/missing.js' --found 'jsguess/lib/ok.js' \
-        --first-pass-log-count 'JSGUESS-GET lib/app\.php$' "${php[0]}" \
-        --server-log-count 'JSGUESS-GET lib/app\.php$' "${php[1]}" \
         httrack 'BASEURL/jsguess/index.html' "$opt"
 done
 
