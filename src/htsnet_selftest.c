@@ -1362,6 +1362,7 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
 typedef struct st_drain {
   T_SOC soc;
   size_t got;
+  volatile int eof_sent;
   char tail[6]; /* "NOOP\r\n" */
 } st_drain;
 
@@ -1381,6 +1382,8 @@ static void st_drain_peer(void *arg) {
       memcpy(d->tail + keep - (size_t) n, buf, (size_t) n);
     }
     d->got += (size_t) n;
+    if (!hts_load_acquire_int(&d->eof_sent))
+      Sleep(20); /* so bytes are still queued at the EOF */
   }
 }
 
@@ -1458,8 +1461,16 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   drain.soc = sv[1];
   assertf(hts_newthread_checked(st_drain_peer, &drain) == 0);
   assertf(send_line(NULL, sv[0], "NOOP", 30, NULL));
-  deletesoc(sv[0]); /* EOF ends the drain */
+  /* EOF ends the drain. A close would reset, dropping what is still queued,
+     because the exchange left a reply byte unread. */
+#ifdef _WIN32
+  assertf(shutdown(sv[0], SD_SEND) == 0);
+#else
+  assertf(shutdown(sv[0], SHUT_WR) == 0);
+#endif
+  hts_store_release_int(&drain.eof_sent, 1);
   htsthread_wait();
+  deletesoc(sv[0]);
   deletesoc(sv[1]);
   assertf(drain.got == filled + sizeof(drain.tail));
   assertf(memcmp(drain.tail, "NOOP\r\n", sizeof(drain.tail)) == 0);
