@@ -1111,18 +1111,18 @@ class Handler(SimpleHTTPRequestHandler):
     # Every quoted string of guess.js is a guess that fails or changes type,
     # so its mirrored copy must equal guess.bin.
     JSGUESS_SCRIPT = (
-        b'var a = f("/jsguess/lib/missing.js");\n'
-        b'var b = f("/jsguess/lib/fails.js");\n'
-        b'var c = f("/jsguess/conf/config.json");\n'
-        b'var d = f("/jsguess/lib/spa.js");\n'
+        b'var a = f("./lib/missing.js");\n'
+        b'var b = f("./lib/fails.js");\n'
+        b'var c = f("./conf/config.json");\n'
+        b'var d = f("./lib/spa.js");\n'
         b'import { e } from "./lib/chunk.js";\n'
-        b'var g = f("/jsguess/lib/once.js");\n'
-        b'var h = f("/jsguess/lib/once.js");\n'
-        b'var i = f("/jsguess/lib/jsfail.js");\n'
-        b'var j = f("/jsguess/lib/moved.js");\n'
-        b'var k = f("/jsguess/lib/moved.js");\n'
-        b'var l = f("/jsguess/lib/moved.js");\n'
-        b'var m = f("/jsguess/lib/jsfail5.js");\n'
+        b'var g = f("./lib/once.js");\n'
+        b'var h = f("./lib/once.js");\n'
+        b'var i = f("./lib/jsfail.js");\n'
+        b'var j = f("./lib/moved.js");\n'
+        b'var k = f("./lib/moved.js");\n'
+        b'var l = f("./lib/moved.js");\n'
+        b'var m = f("./lib/jsfail5.js");\n'
     )
 
     jsguess_seen = set()
@@ -1165,7 +1165,7 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest == "lib/xhtml.json":
             self.send_raw(b"<html/>\n", "application/xhtml+xml")
         elif rest == "hit.js":
-            self.send_raw(b'var n = f("/jsguess/lib/hit2.js");\n', "text/javascript")
+            self.send_raw(b'var n = f("./lib/hit2.js");\n', "text/javascript")
         elif rest in ("guess.js", "guess.bin"):
             kind = (
                 "text/javascript" if rest == "guess.js" else "application/octet-stream"

@@ -56,7 +56,7 @@ done
 crawl --rerun "${both_runs[@]}" "${twice[@]}" \
     --file-matches 'jsguess/guess.js' 'g = f\("lib/once\.js"\)' \
     --file-matches 'jsguess/guess.js' 'j = f\("lib/gone\.js"\)' \
-    --file-matches 'jsguess/guess.js' 'a = f\("/jsguess/lib/missing\.js"\)' \
+    --file-matches 'jsguess/guess.js' 'a = f\("\./lib/missing\.js"\)' \
     --found 'jsguess/lib/gone.js' httrack 'BASEURL/jsguess/index.html'
 
 # a guess the -mime filter refuses becomes an absolute URL
