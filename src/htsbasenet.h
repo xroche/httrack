@@ -45,7 +45,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsglobal.h"
 
 /* Windows needs its socket headers here, for hostent and SOCKET. On POSIX they
-   come from htsnet.h and only INVALID_SOCKET is defined below. */
+   come from htsnet.h. */
 #ifdef _WIN32
 
 #if HTS_INET6 == 0
@@ -62,9 +62,13 @@ Please visit our Website: http://www.httrack.com
 /** Defined on the POSIX build and cleared on the Windows IPv6 build, but
     nothing in the tree reads it. */
 #define HTS_USESCOPEID
-/** POSIX's invalid socket, spelled with Winsock's name so one test serves
-    both platforms. */
-#define INVALID_SOCKET -1
+#endif
+
+/** The invalid socket handle: Winsock's INVALID_SOCKET, or -1 on POSIX. */
+#ifdef _WIN32
+#define HTS_INVALID_SOCKET INVALID_SOCKET
+#else
+#define HTS_INVALID_SOCKET (-1)
 #endif
 
 #ifdef __cplusplus

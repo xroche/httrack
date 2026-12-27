@@ -19,7 +19,7 @@ calls() {
     local f
     shopt -s nullglob
     for f in "$1"/*.[ch] "$1"/*/*.[ch]; do
-        case $f in */htsconcat.c | */httrack-library.h) continue ;; esac
+        case $f in */htsconcat.c | */httrack-library.h | */htsinternal.h) continue ;; esac
         LC_ALL=C awk '
         {
             s = $0

@@ -497,7 +497,7 @@ HTS_OWNED HTS_FREED_BY(hts_free) HTSEXT_API
     in turn and then any free port. Writes the port it bound to *port_prox and
     the bound address into @p adr_prox of @p adr_size bytes, which is left
     empty if the address does not fit, and returns the listening socket.
-    Returns INVALID_SOCKET if nothing bound. @p adr_size may not be 0. */
+    Returns HTS_INVALID_SOCKET if nothing bound. @p adr_size may not be 0. */
 HTSEXT_API T_SOC catch_url_init_std_sized(int *port_prox, char *adr_prox,
                                           size_t adr_size);
 
@@ -1498,82 +1498,32 @@ typedef struct hts_bundle_args {
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_bundle_write(const hts_bundle_args *args, hts_paste_result *result);
 
-/* UTF-8 aware FILE API */
-/* On non-Windows these macros resolve directly to the POSIX calls. On Windows
-   they map to the hts_*_utf8 wrappers below, which convert the UTF-8 path to
-   UTF-16 and call the wide CRT, falling back to the narrow CRT if conversion
-   fails. Always pass UTF-8 paths through these. */
-#ifndef HTS_DEF_FILEAPI
 #ifdef _WIN32
-#define FOPEN hts_fopen_utf8
+struct _stat64;
+struct _utimbuf;
+
 /** fopen() taking a UTF-8 @p path. Windows only. */
 HTSEXT_API FILE *hts_fopen_utf8(const char *path, const char *mode);
 
-#define STAT hts_stat_utf8
-/** STAT() fills this. _stat's st_size is a 32-bit long even in an x64 build. */
-typedef struct _stat64 STRUCT_STAT;
-
 /** stat() taking a UTF-8 @p path. Windows only. */
-HTSEXT_API int hts_stat_utf8(const char *path, STRUCT_STAT *buf);
+HTSEXT_API int hts_stat_utf8(const char *path, struct _stat64 *buf);
 
-#define UNLINK hts_unlink_utf8
 /** unlink() taking a UTF-8 path. Windows only. */
 HTSEXT_API int hts_unlink_utf8(const char *pathname);
 
-#define RENAME hts_rename_utf8
 /** rename() taking UTF-8 paths. Windows only. */
 HTSEXT_API int hts_rename_utf8(const char *oldpath, const char *newpath);
-
-#define MKDIR(F) hts_mkdir_utf8(F)
 
 /** mkdir() taking a UTF-8 path. Windows only. */
 HTSEXT_API int hts_mkdir_utf8(const char *pathname);
 
-#define RMDIR hts_rmdir_utf8
 /** rmdir() taking a UTF-8 path. Windows only. */
 HTSEXT_API int hts_rmdir_utf8(const char *pathname);
 
-#define UTIME(A, B) hts_utime_utf8(A, B)
-
-typedef struct _utimbuf STRUCT_UTIMBUF;
-
 /** utime() taking a UTF-8 @p filename. Windows only. */
 HTSEXT_API int hts_utime_utf8(const char *filename,
-                              const STRUCT_UTIMBUF *times);
-#else
-#define FOPEN fopen
-#define STAT stat
-typedef struct stat STRUCT_STAT;
-
-#define UNLINK unlink
-#define RENAME rename
-#define MKDIR(F) mkdir(F, HTS_ACCESS_FOLDER)
-#define RMDIR rmdir
-
-typedef struct utimbuf STRUCT_UTIMBUF;
-
-#define UTIME(A, B) utime(A, B)
+                              const struct _utimbuf *times);
 #endif
-#define HTS_DEF_FILEAPI
-#endif
-
-/** Fails to compile unless A is greater than sizeof(char*), which catches a
-    pointer passed where an array capacity was meant. **/
-#undef COMPILE_TIME_CHECK_SIZE
-#define COMPILE_TIME_CHECK_SIZE(A)                                             \
-  (void) ((void (*)(char[A - sizeof(char *) - 1])) NULL)
-
-/** Aborts at run time if A is exactly sizeof(void*), for a capacity that is not
-    a constant the compiler can check. **/
-#undef RUNTIME_TIME_CHECK_SIZE
-#define RUNTIME_TIME_CHECK_SIZE(A) assertf((A) != sizeof(void *))
-
-/* The four wrappers below check their capacity at compile time. */
-#define fconv(A, B, C) (COMPILE_TIME_CHECK_SIZE(B), fconv(A, B, C))
-
-#define concat(A, B, C, D) (COMPILE_TIME_CHECK_SIZE(B), concat(A, B, C, D))
-
-#define fconcat(A, B, C, D) (COMPILE_TIME_CHECK_SIZE(B), fconcat(A, B, C, D))
 
 #ifdef __cplusplus
 }

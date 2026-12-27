@@ -12,8 +12,6 @@ DevIncludes_DATA = \
 	htsbauth.h \
 	htsdefines.h \
 	htsstrings.h \
-	htsarrays.h \
-	htssafe.h \
 	htsbrowserlogin.h
 
 # What hands a consumer the include path and the rpath the @rpath id needs (#978).
@@ -95,7 +93,7 @@ libhttrack_la_SOURCES =  htscore.c htsusercmd.c htsmhtml.c htsparse.c htsmirror.
 	htssandbox.c htswinprofile.c \
 	md5.c \
 	minizip/ioapi.c minizip/mztools.c minizip/unzip.c minizip/zip.c \
-	hts-indextmpl.h htsalias.h htsback.h htsbase.h htsctype.h htssafe.h htsdate.h \
+	hts-indextmpl.h htsalias.h htsback.h htsbase.h htsctype.h htsinternal.h htssafe.h htsdate.h \
 	htsbasenet.h htsbauth.h htscookiefile.h htsbundle.h htscache.h htscachecodec.h htscookie_selftest.h \
 	htsselftest.h htsselftest_int.h htsselftest_util.h htscatchurl.h  \
 	htscmdline.h htsconfig.h htscore.h htsparse.h htsmirror.h htscoremain.h htsdefines.h  \

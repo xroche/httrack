@@ -58,7 +58,7 @@ declared=$(declared_header_count)
 [ "$declared" -ge 10 ] || fail "read only $declared headers out of DevIncludes_DATA, the parse is wrong"
 [ "${#headers[@]}" -eq "$declared" ] ||
     fail "${#headers[@]} headers installed, DevIncludes_DATA declares $declared"
-for h in htssafe.h htsstrings.h htsbasenet.h htsopt.h; do
+for h in htsstrings.h htsbasenet.h htsopt.h; do
     [ -f "$tmp/include/httrack/$h" ] || fail "$h was not installed"
 done
 

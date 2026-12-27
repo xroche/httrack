@@ -46,17 +46,6 @@ Please visit our Website: http://www.httrack.com
 /** Microseconds of that same wait, despite the name. The pair makes 1/10s. */
 #define HTS_SOCK_MS 100000
 
-/** Name given to a URL that ends with a slash. */
-#define DEFAULT_HTML "index.html"
-
-/** Name given to an FTP URL that ends with a slash. */
-#define DEFAULT_FTP "index.txt"
-
-/** Extension the -N name template gives a URL that carries none. */
-#define DEFAULT_EXT ".html"
-/** Its 8.3 form, used when the mirror saves short names. */
-#define DEFAULT_EXT_SHORT ".htm"
-
 /** Should DOS device names (nul, con, ...) and a trailing dot or space be
     escaped out of save paths? */
 #define HTS_OVERRIDE_DOS_FOLDERS 1
@@ -74,10 +63,6 @@ Please visit our Website: http://www.httrack.com
 
 /** Should non-HTML data go straight to disk instead of being held in memory? */
 #define HTS_DIRECTDISK 1
-
-/** Should a bare ">" end an HTML comment when no "-->" follows anywhere, the
-    way browsers accept <!-- foo >? */
-#define GT_ENDS_COMMENT 1
 
 /** Filter slots the engine adds each time the filter array fills up. */
 #define HTS_FILTERSINC 1000

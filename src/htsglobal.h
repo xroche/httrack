@@ -66,15 +66,6 @@ Please visit our Website: http://www.httrack.com
 #include <stdint.h>
 #include <inttypes.h>
 
-/* Type widths for a build with no configure. Nothing in the engine reads
-   them any more. */
-#ifdef _WIN32
-#ifndef SIZEOF_LONG
-#define SIZEOF_LONG 4
-#define SIZEOF_LONG_LONG 8
-#endif
-#endif
-
 /* Compiler-attribute markers, each expanding to nothing where the compiler has
    no such attribute. HTS_UNUSED says a symbol may go unused, and HTS_STATIC is
    a static that may. HTS_PRINTF_FUN(fmt, arg) checks the format string at
@@ -158,21 +149,9 @@ Please visit our Website: http://www.httrack.com
 #define HAVE_SYS_TYPES_H 1
 #define HAVE_SYS_STAT_H 1
 */
-/* Windows can always load a shared library at run time. */
-#ifndef DLLIB
-#define DLLIB 1
-#endif
 #ifndef HTS_INET6
 #define HTS_INET6 1
 #endif
-/* Stand-ins for the POSIX macros MSVC does not declare. Each answers non-zero
-   for a match, not 1, so test them for truth and never against 1. */
-#ifndef S_ISREG
-#define S_ISREG(m) ((m) & _S_IFREG)
-
-#define S_ISDIR(m) ((m) & _S_IFDIR)
-#endif
-
 #else
 
 /* config.h is private: an autoconf consumer has one of its own, so only the
@@ -184,26 +163,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsfeatures.h"
 #endif
 
-/* Defined when the platform has no setuid(), and the engine then skips its
-   "do not run as root" check. */
-#ifndef SETUID
-#define HTS_DO_NOT_USE_UID
-#endif
-
-/* 1 when the platform can load a shared library at run time. It does not gate
-   the module hooks, which compile either way (htsmodules.c). */
-#ifdef DLLIB
-#define HTS_DLOPEN 1
-#else
-#define HTS_DLOPEN 0
-#endif
-
-#endif
-
-/* Marks a local array big enough to matter for stack use. It expands to
-   nothing. */
-#ifndef BIGSTK
-#define BIGSTK
 #endif
 
 /* 1 when local paths use a backslash separator, so the engine rewrites the
@@ -243,20 +202,14 @@ Please visit our Website: http://www.httrack.com
 #define HTS_USEOPENSSL 1
 #endif
 
-#ifndef HTS_DLOPEN
-#define HTS_DLOPEN 1
-#endif
-
 /* 1 when the build advertises Flash (.swf) link support. Only the WebHTTrack
    feature list reads it. */
 #ifndef HTS_USESWF
 #define HTS_USESWF 1
 #endif
 
-/* The MSVC calling-convention keyword the engine's callback declarations
-   carry. Defined away elsewhere, so they compile everywhere. */
-#ifdef _WIN32
-#else
+/* HTTraQt declares its callbacks __cdecl, an MSVC keyword. */
+#ifndef _WIN32
 #define __cdecl
 #endif
 
@@ -357,18 +310,6 @@ Please visit our Website: http://www.httrack.com
   "update.php3?Product=HTTrack&Version=" HTTRACK_VERSIONID                     \
   "&VersionStr=" HTTRACK_VERSION "&Platform=%d&Language=%s"
 
-/* CR LF. H_CRLF ends an HTTP header line, and CRLF the lines of the HTML pages
-   the engine writes itself. */
-#define H_CRLF "\x0d\x0a"
-#define CRLF "\x0d\x0a"
-/* The local text-file and console line terminator, despite the name: CR LF on
-   Windows and LF elsewhere. */
-#ifdef _WIN32
-#define LF "\x0d\x0a"
-#else
-#define LF "\x0a"
-#endif
-
 /* Sentinel meaning "empty parameter", for example -F (none). HTS_NOPARAM2 is
    the same word with the quote characters still around it. */
 #define HTS_NOPARAM "(none)"
@@ -391,14 +332,6 @@ typedef int hts_boolean;
 typedef int hts_tristate;
 #define HTS_DEFAULT (-1)
 #endif
-
-/* Larger and smaller of two values. One argument is evaluated twice, so pass
-   no side effect. */
-/* api-lint: macro maximum ok(A, B): installed, new code uses hts_max_* */
-#define maximum(A, B) ((A) > (B) ? (A) : (B))
-
-/* api-lint: macro minimum ok(A, B): installed, new code uses hts_min_* */
-#define minimum(A, B) ((A) < (B) ? (A) : (B))
 
 /* Compile-time check, usable as an expression. */
 #define HTS_COMPILE_ASSERT(cond) ((void) sizeof(char[(cond) ? 1 : -1]))
@@ -433,7 +366,7 @@ static HTS_INLINE HTS_UNUSED hts_boolean strnotempty(const char *s) {
 #else
 /* See <http://gcc.gnu.org/wiki/Visibility> */
 #if ((defined(__GNUC__) && (__GNUC__ >= 4)) ||                                 \
-     (defined(HAVE_VISIBILITY) && HAVE_VISIBILITY))
+     (defined(HTS_HAVE_VISIBILITY) && HTS_HAVE_VISIBILITY))
 
 #define HTSEXT_API __attribute__((visibility("default")))
 #else
@@ -531,12 +464,6 @@ typedef int T_SOC;
  */
 #define HTS_MAXADDRNUM 4
 
-/* See __cdecl above. */
-#ifdef _WIN32
-#else
-#define __cdecl
-#endif
-
 /* POSIX permission bits for created folders and files (mkdir and chmod).
    PROTECT_FOLDER/FILE are owner-only. With HTS_ACCESS set (the default) the
    ACCESS_ modes also grant group/other read; otherwise they stay owner-only. */
@@ -568,30 +495,9 @@ typedef int T_SOC;
 #define HTS_ACCESS 1
 #endif
 
-/* Flushes stdout and stdin. It expands to a brace block, so an `if` around it
-   needs braces. */
-#define io_flush                                                               \
-  {                                                                            \
-    fflush(stdout);                                                            \
-    fflush(stdin);                                                             \
-  }
-
 /* HTSLib */
 
 // Enable the DNS cache (speeds up address resolution)
 #define HTS_DNSCACHE 1
-
-// Pseudo-socket id standing in for a local file:// transfer
-#define LOCAL_SOCKET_ID -2
-
-// Per-connection transfer buffer size, in bytes
-#define TAILLE_BUFFER 65536
-
-#define USE_BEGINTHREAD 1
-
-/* Unused. */
-#ifndef NOSTRDEBUG
-#define STRDEBUG 1
-#endif
 
 #endif

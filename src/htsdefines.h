@@ -77,7 +77,7 @@ typedef struct t_hts_callbackarg t_hts_callbackarg;
 #ifdef _WIN32
 #define EXTERNAL_FUNCTION __declspec(dllexport)
 #elif ((defined(__GNUC__) && (__GNUC__ >= 4)) ||                               \
-       (defined(HAVE_VISIBILITY) && HAVE_VISIBILITY))
+       (defined(HTS_HAVE_VISIBILITY) && HTS_HAVE_VISIBILITY))
 #define EXTERNAL_FUNCTION __attribute__((visibility("default")))
 #else
 #define EXTERNAL_FUNCTION
@@ -514,16 +514,6 @@ extern const t_hts_htmlcheck_callbacks default_callbacks;
 #ifdef __cplusplus
 }
 #endif
-
-/** Start a fresh message in opt->state.HTbuff, which is what the query2 hook is
-    later asked about. */
-#define HT_REQUEST_START opt->state.HTbuff[0] = '\0';
-
-/** Closes an HT_REQUEST_START block, and expands to nothing. */
-#define HT_REQUEST_END
-
-#define HTT_REQUEST_START opt->state.HTbuff[0] = '\0';
-#define HTT_REQUEST_END
 
 #endif
 

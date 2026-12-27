@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsshared.h"
 #include "htsctype.h"
 #include "htsnet.h"
+#include "htsinternal.h"
 
 #include <string.h>
 #include <sys/stat.h>

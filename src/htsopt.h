@@ -87,10 +87,10 @@ struct String {
 
 /* Defines */
 /** Size in bytes of a concat()/fconcat() scratch buffer. */
-#define CATBUFF_SIZE (STRING_SIZE * 2 * 2)
+#define HTS_CATBUFF_SIZE (HTS_STRING_SIZE * 2 * 2)
 
 /** Base size in bytes of the fixed path buffers below. */
-#define STRING_SIZE 2048
+#define HTS_STRING_SIZE 2048
 
 /** Proxy the engine sends its requests through (-P). */
 #ifndef HTS_DEF_FWSTRUCT_t_proxy
@@ -133,7 +133,7 @@ typedef struct filenote_strc filenote_strc;
 #endif
 struct filenote_strc {
   FILE *lst; /**< open list file each saved name is appended to, or NULL */
-  char path[STRING_SIZE * 2]; /**< root stripped from the listed names */
+  char path[HTS_STRING_SIZE * 2]; /**< root stripped from the listed names */
 };
 
 #ifndef HTS_DEF_FWSTRUCT_concat_strc
@@ -142,7 +142,7 @@ typedef struct concat_strc concat_strc;
 #endif
 struct concat_strc {
   int index;                          /**< buffer handed out last */
-  char buff[16][STRING_SIZE * 2 * 2]; /**< handed out in turn, so only the
+  char buff[16][HTS_STRING_SIZE * 2 * 2]; /**< handed out in turn, so only the
                                            last 16 results stay valid */
 };
 
@@ -153,7 +153,7 @@ struct concat_strc {
 typedef struct strc_int2bytes2 strc_int2bytes2;
 #endif
 struct strc_int2bytes2 {
-  char catbuff[CATBUFF_SIZE]; /**< what int2bytes() and int2bytessec() return */
+  char catbuff[HTS_CATBUFF_SIZE]; /**< int2bytes(), int2bytessec() result */
   char buff1[256];            /**< the number */
   char buff2[32];             /**< the unit */
   char *buffadr[2];           /**< {buff1, buff2}, what int2bytes2() returns */
