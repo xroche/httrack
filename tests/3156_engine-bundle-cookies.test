@@ -159,6 +159,8 @@ c.test${T}FALSE${T}/${T}FALSE${T}0${T}z${T}wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 scope full: cookies=256 dropped=44
 scope just full: cookies=256 dropped=0
 jar order: cookies=9 dropped=1
+own past the slack: cookies=8 dropped=1
+many domain cookies: cookies=986 dropped=10
 == small
 refused: a cookie is smaller than its first version
 == null entry

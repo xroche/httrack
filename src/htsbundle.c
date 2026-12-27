@@ -2046,7 +2046,9 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
     filter.full_skips = HTS_TRUE;
     /* The bundle loads back in file order, so any record can come last, and
        the room a record asks for is not the room it takes. */
-    jar->max_len = max_len > COOKIE_HEADROOM ? max_len - COOKIE_HEADROOM : 0;
+    jar->max_len =
+        hts_max_size(max_len > COOKIE_HEADROOM ? max_len - COOKIE_HEADROOM : 0,
+                     strlen(jar->data) + 1);
     why = paste_load_pass(opt, &filter, text, jar, &stored, line);
     jar->max_len = max_len;
     // admitted records the jar had no room for
@@ -2565,6 +2567,9 @@ static hts_boolean paste_cookie_record(const hts_browser_login_cookie *c,
 
   if (c->http_only)
     StringCat(rec, COOKIE_HTTPONLY_PREFIX);
+  // the file form dots a domain cookie, so it loads back the same size
+  if (!c->host_only)
+    StringCat(rec, ".");
   StringCat(rec, domain);
   StringCat(rec, c->host_only ? "\tFALSE\t" : "\tTRUE\t");
   StringCat(rec, c->path);

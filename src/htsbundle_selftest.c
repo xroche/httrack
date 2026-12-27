@@ -925,7 +925,7 @@ static void bc_write(const char *dir, const char *label, size_t size,
                      const char *url, const char *paste, const char *hosts,
                      const hts_browser_login_cookie *cookies, size_t n,
                      hts_boolean show) {
-  const hts_browser_login_cookie *ptrs[300];
+  const hts_browser_login_cookie *ptrs[1000];
   hts_bundle_args args;
   size_t i;
 
@@ -949,9 +949,10 @@ static size_t bc_record_len(const hts_browser_login_cookie *c) {
 
   snprintf(expires, sizeof(expires), LLintP,
            (LLint) (c->expires == -1 ? 0 : c->expires));
-  return strlen(c->domain) - (c->domain[0] == '.') + (c->host_only ? 7 : 6) +
-         strlen(c->path) + (c->secure ? 6 : 7) + strlen(expires) + 1 +
-         strlen(c->name) + 1 + strlen(c->value) + strlen(LF);
+  return strlen(c->domain) - (c->domain[0] == '.') + !c->host_only +
+         (c->host_only ? 7 : 6) + strlen(c->path) + (c->secure ? 6 : 7) +
+         strlen(expires) + 1 + strlen(c->name) + 1 + strlen(c->value) +
+         strlen(LF);
 }
 
 /* htsbundle.c's PASTE_MAX: the cookie text stays below it. */
@@ -1010,6 +1011,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   char *big, *last;
   char names[10][4];
   char sites[300][10];
+  char keys[1000][6];
   char longpath[COOKIE_MAX_PATH + 1];
   char longdom[COOKIE_MAX_DOMAIN];
   size_t i, used;
@@ -1153,7 +1155,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   freet(big);
 
   // the scope list holds 256 sites, so 44 of these cookies are dropped
-  many = calloct(300, sizeof(*many));
+  many = calloct(1000, sizeof(*many));
   assertf(many != NULL);
   many[0] = bc_cookie("sid", "abc", "a.test", HTS_TRUE);
   for (i = 1; i < 300; i++) {
@@ -1180,6 +1182,23 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   many[9].http_only = HTS_TRUE;
   bc_write(dir, "jar order", 0, "https://www.own.test/", NULL, NULL, many, 10,
            HTS_FALSE);
+  // the start URL's site alone fills the jar past the slack the hosts leave
+  for (i = 0; i < 8; i++) {
+    snprintf(keys[i], sizeof(keys[i]), "n%d", (int) i);
+    many[i] = bc_cookie(keys[i], big, "www.own.test", HTS_TRUE);
+  }
+  many[7].value = big + 4000 - 1480;
+  many[8] = bc_cookie("n", "1", "o.test", HTS_TRUE);
+  bc_write(dir, "own past the slack", 0, "https://www.own.test/", NULL, NULL,
+           many, 9, HTS_FALSE);
+  // a domain cookie's text keeps its dot, so it loads back the same size
+  many[0] = bc_cookie("sid", "1", "www.own.test", HTS_TRUE);
+  for (i = 1; i < 996; i++) {
+    snprintf(keys[i], sizeof(keys[i]), "n%d", (int) i);
+    many[i] = bc_cookie(keys[i], "v", ".o.test", HTS_FALSE);
+  }
+  bc_write(dir, "many domain cookies", 0, "https://www.own.test/", NULL, NULL,
+           many, 996, HTS_FALSE);
   freet(big);
   freet(many);
 
