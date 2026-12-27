@@ -29,11 +29,11 @@ conv 'windows-1252' 'hex:80' '€'
 # IBM850 is the IANA name for the cp850 table, as windows-1252 is for cp1252.
 conv 'ibm850' 'hex:80' 'Ç'
 
-# glibc's CP1255 holds back a final base letter for a combining mark, and only
-# a flush releases it; the trailing 'a' controls the same letter mid-string.
+# glibc's CP1255 holds back 0xE0 until the next byte or a flush shows no
+# combining mark follows; with 'a' after it, it converts without the flush.
 conv 'windows-1255' 'hex:7AE0' 'zא'
 conv 'windows-1255' 'hex:7AE061' 'zאa'
-# 15 bytes out before the flush, so the flush itself must grow the buffer.
+# 15 bytes out fill the 16-byte buffer, so the flush itself must grow it.
 conv 'windows-1255' 'hex:E17A7A7A7A7A7A7A7A7A7A7A7A7AE0' 'בzzzzzzzzzzzzzא'
 
 # pure ASCII is charset-invariant
