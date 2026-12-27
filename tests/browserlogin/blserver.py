@@ -205,13 +205,17 @@ def parse_scenario(text):
         "slow": False,
         "fail": False,
         "nocookie": False,
-        "shortlived": False,
+        "shortlived": None,
         "wall_after": None,
     }
     for word in filter(None, text.split(",")):
         name, sep, arg = word.partition("=")
-        if name in ("slow", "fail", "nocookie", "shortlived") and not sep:
+        if name in ("slow", "fail", "nocookie") and not sep:
             out[name] = True
+        elif name == "shortlived" and not sep:
+            out["shortlived"] = 1
+        elif name == "shortlived" and arg.isdigit() and 0 < int(arg) <= 60:
+            out["shortlived"] = int(arg)
         elif name == "wall-after" and arg.isdigit():
             out["wall_after"] = int(arg)
         else:
@@ -497,7 +501,8 @@ class Handler(BaseHTTPRequestHandler):
             issued["persist_expires"] = int(time.time()) + PERSIST_AGE
         if parsed["shortlived"]:
             issued["shortlived"] = secrets.token_hex(8)
-            cookies.append(f"shortlived={issued['shortlived']}; Path=/; Max-Age=1")
+            age = parsed["shortlived"]
+            cookies.append(f"shortlived={issued['shortlived']}; Path=/; Max-Age={age}")
         with self.state.lock:
             self.state.sessions[sid] = parsed["wall_after"]
             self.state.logins += 1

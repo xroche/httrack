@@ -6,7 +6,7 @@ Endpoints (each works over HTTP and HTTPS, and one session is valid on both):
 
 - `GET /login[?next=/path][&scenario=...]`: the form, with ids `login` (form), `user`, `pass` and `go` (submit). The form sends the scenario on with the login.
 - `POST /login`: with `user=alice&pass=secret`, it sets the cookies below and sends 302 to `next` (default `/protected`). A wrong password shows the form again with `LOGIN-FAILED`.
-- Scenarios, comma-separated, for that login only (an unknown one gives 400): `slow` delays the form and the login by 2 seconds. `fail` refuses every password. `nocookie` accepts the login but sets no cookie. `shortlived` also sets `shortlived=<random>; Path=/; Max-Age=1`, and `issued` records its value as `shortlived`. `wall-after=N` ends the session after N protected pages, so the next one sends 302 to the login.
+- Scenarios, comma-separated, for that login only (an unknown one gives 400): `slow` delays the form and the login by 2 seconds. `fail` refuses every password. `nocookie` accepts the login but sets no cookie. `shortlived` (or `shortlived=N`, N from 1 to 60 seconds) also sets `shortlived=<random>; Path=/; Max-Age=1` (or N), and `issued` records its value as `shortlived`. `wall-after=N` ends the session after N protected pages, so the next one sends 302 to the login.
 - `/protected`: 200 with `PROTECTED-OK` for a valid `sid`, else 302 to `/login?next=/protected`.
 - `/wall/1` to `/wall/20`: each page has `WALL-OK-n` and links to the next one, behind the same login wall.
 - `/expire`: ends every session on the server, so the next protected page sends 302 to the login. Use it to test re-login in the middle of a mirror.
