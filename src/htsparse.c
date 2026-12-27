@@ -3897,7 +3897,8 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
   htsblk cached;
   hts_delayed_reply reply;
 
-  if (!script_guess_waits_type(opt, af->fil))
+  // a first run has no cache, and must keep its prefetch going
+  if (!script_guess_waits_type(opt, af->fil) || !cache_readable(cache))
     return HTS_FALSE;
   cached = cache_read_including_broken(opt, cache, af->adr, af->fil,
                                        hts_buf_none(), hts_buf_none());
