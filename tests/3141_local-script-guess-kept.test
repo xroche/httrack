@@ -170,3 +170,20 @@ crawl --file-matches 'jsguess/index' 'f\("lib/ok"\)' \
     --file-matches 'jsguess/index' 'f\("/jsguess/lib/xhtml\.json"\)' \
     --not-found 'jsguess/lib/xhtml' \
     httrack 'BASEURL/jsguess/index.html' -N '%h%p/%n'
+
+# a guess that redirects onto an earlier miss's URL is kept, on the update too
+onto=(--file-matches 'jsmore/onto.js' 'f\("\./miss\.php"\); f\("\./rmiss\.js"\)'
+    --file-matches 'jsmore/onto.html' 'f\("g4\.js"\); f\("q\.js"\)')
+twice=()
+for m in miss.php rmiss.js q.js p4.html; do
+    onto+=(--first-pass-log-count "JSMORE-GET ${m//./\\.}\$" 1)
+    twice+=(--server-log-count "JSMORE-GET ${m//./\\.}\$" 2)
+done
+crawl --rerun "${onto[@]}" "${twice[@]}" --log-not-found 'duplicate file entry' \
+    --not-found 'jsmore/miss.html' --not-found 'jsmore/p4.html' \
+    httrack 'BASEURL/jsmore/onto.html' '-*/onto2.html'
+# a markup link to the target still saves its page
+crawl "${onto[@]}" --log-not-found 'duplicate file entry' \
+    --found 'jsmore/miss.html' --found 'jsmore/p4.html' \
+    --file-matches 'jsmore/onto2.html' 'href="miss\.html">m</a><a href="p4\.html"' \
+    httrack 'BASEURL/jsmore/onto.html'
