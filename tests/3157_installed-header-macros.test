@@ -55,8 +55,8 @@ macros >"$tmp/found.pub" || fail "cannot preprocess the installed headers"
 macros -DHTS_INTERNAL_BYTECODE >"$tmp/found.int" ||
     fail "cannot preprocess the installed headers with HTS_INTERNAL_BYTECODE"
 # htsfeatures.h defines in_port_t and sa_family_t only where the platform lacks them.
-LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" |
-    { grep -vx -e in_port_t -e sa_family_t || true; } >"$tmp/found"
+LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" >"$tmp/found.all"
+grep -vx -e in_port_t -e sa_family_t "$tmp/found.all" >"$tmp/found" || true
 grep -v '^#' "$allow" | { grep . || true; } | LC_ALL=C sort -u >"$tmp/allowed"
 
 # Control: a planted unprefixed macro must show up, or an empty list proves nothing.
