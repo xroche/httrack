@@ -528,7 +528,8 @@ void hash_guess_missed_set(hash_struct *hash, const char *adr,
                            const char *fil) {
   char BIGSTK key[HTS_URLMAXSIZE * 4];
 
-  coucal_write(hash->guess_misses, url_key_folded(hash, adr, fil, HTS_BUF(key)), 0);
+  coucal_write(hash->guess_misses, url_key_folded(hash, adr, fil, HTS_BUF(key)),
+               0);
 }
 
 void hash_write_probe(hash_struct *hash, size_t lpos) {
