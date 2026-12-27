@@ -1142,10 +1142,14 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 /* Can these fields enter the jar and load back from cookies.txt? domain and
    path are not NULL. */
 static hts_boolean cookie_usable(const char *name, const char *value,
-                                 const char *domain, const char *path) {
+                                 const char *domain, const char *path,
+                                 hts_boolean host_only) {
+  // cookies.txt gives a domain cookie a leading dot
   return name != NULL && value != NULL && name[0] != '\0' && path[0] == '/' &&
-         strlen(path) < COOKIE_MAX_PATH && strchr(name, ';') == NULL &&
-         strchr(value, ';') == NULL &&
+         strlen(path) < COOKIE_MAX_PATH &&
+         strlen(domain) - (domain[0] == '.') <
+             COOKIE_MAX_DOMAIN - (host_only ? 0 : 1) &&
+         strchr(name, ';') == NULL && strchr(value, ';') == NULL &&
          !hts_span_has_control(hts_span_of(name), "") &&
          !hts_span_has_control(hts_span_of(value), "") &&
          !hts_span_has_control(hts_span_of(domain), "") &&
@@ -1167,7 +1171,8 @@ HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
   memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
   if (c.path == NULL)
     c.path = "/";
-  if (c.domain == NULL || !cookie_usable(c.name, c.value, c.domain, c.path))
+  if (c.domain == NULL ||
+      !cookie_usable(c.name, c.value, c.domain, c.path, c.host_only))
     return HTS_LIVE_BAD_VALUE;
   memset(&op, 0, sizeof(op));
   op.kind = LIVE_LOGIN_COOKIE;
@@ -2515,7 +2520,7 @@ paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
   // the host check keeps a TAB, CR, LF or ',' out of the domain
   if (!paste_cookie_host(*domain) ||
       hts_span_last(hts_span_of(*domain)) == '.' || c->expires < -1 ||
-      !cookie_usable(c->name, c->value, *domain, c->path))
+      !cookie_usable(c->name, c->value, *domain, c->path, c->host_only != 0))
     return PASTE_COOKIE_DROP;
   // the loader skips an expired cookie
   if (c->expires >= 0 && c->expires <= (int64_t) time(NULL))

@@ -687,6 +687,7 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     const hts_cookie good = {
         .size = sizeof(good), .name = "A", .value = "x", .domain = "a.test"};
     hts_cookie bad;
+    char longfield[COOKIE_MAX_PATH + 1];
 
     bad = good;
     bad.name = NULL;
@@ -704,6 +705,18 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     bad = good;
     bad.path = "app";
     live_print_result("bad path", hts_add_cookie(opt, &bad));
+    // cookies.txt holds 255 bytes of path or of dotted domain
+    memset(longfield, 'x', COOKIE_MAX_DOMAIN - 8);
+    memcpy(longfield + COOKIE_MAX_DOMAIN - 8, ".a.test", 8);
+    bad = good;
+    bad.domain = longfield;
+    live_print_result("long domain", hts_add_cookie(opt, &bad));
+    longfield[0] = '/';
+    longfield[COOKIE_MAX_PATH - 1] = 'x';
+    longfield[COOKIE_MAX_PATH] = '\0';
+    bad = good;
+    bad.path = longfield;
+    live_print_result("long path", hts_add_cookie(opt, &bad));
     bad = good;
     bad.name = "";
     live_print_result("empty name", hts_add_cookie(opt, &bad));
@@ -980,6 +993,7 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   char names[10][4];
   char sites[300][10];
   char longpath[COOKIE_MAX_PATH + 1];
+  char longdom[COOKIE_MAX_DOMAIN];
   size_t i, used;
 
   (void) opt;
@@ -1083,6 +1097,15 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   bc_write(dir, "longest path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
   longpath[COOKIE_MAX_PATH - 1] = 'p';
   bc_write(dir, "too long path", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  // a domain cookie's field gets a leading dot
+  memset(longdom, 'x', COOKIE_MAX_DOMAIN - 8);
+  memcpy(longdom + COOKIE_MAX_DOMAIN - 8, ".a.test", 8);
+  c[5] = bc_cookie("n", "1", longdom, HTS_TRUE);
+  bc_write(dir, "longest host", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  c[5].host_only = HTS_FALSE;
+  bc_write(dir, "too long domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
+  c[5].domain = longdom + 1;
+  bc_write(dir, "longest domain", 0, NULL, NULL, NULL, c + 4, 2, HTS_FALSE);
 
   // the jar has no room for the start URL's site, which refuses the call
   big[4000] = '\0';
