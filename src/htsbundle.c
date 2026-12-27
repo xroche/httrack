@@ -1982,12 +1982,13 @@ static const char *paste_load_pass(httrackp *opt, cookie_filter *filter,
 
 /* Load the cookies.txt records of text into jar: those of b's scope, then
    those of the hosts list, which may be NULL, while they fit. *left_out gets
-   the records of hosts skipped. NULL, or why the paste is refused, with its
-   line in *line. */
+   the records of hosts skipped, and with all_hosts those of no scope line,
+   because every record is of a host. NULL, or why the paste is refused, with
+   its line in *line. */
 static const char *paste_load_records(httrackp *opt, bundle *b,
                                       const String *text, t_cookie *jar,
-                                      const char *hosts, int *left_out,
-                                      int *line) {
+                                      const char *hosts, hts_boolean all_hosts,
+                                      int *left_out, int *line) {
   const strlist *const scope = &b->scope;
   const size_t own = TypedArraySize(*scope);
   t_cookie *all = calloct(1, sizeof(t_cookie));
@@ -2017,11 +2018,15 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
     ctx.end_entry = TypedArraySize(*scope);
     ctx.give_way = HTS_TRUE;
     ctx.admitted = 0;
+    ctx.out_of_scope = 0;
     filter.full_skips = HTS_TRUE;
     why = paste_load_pass(opt, &filter, text, jar, &stored, line);
     // admitted records the jar had no room for
     *left_out = ctx.left_out + ctx.admitted - stored;
   }
+  // a host the full scope list could not take
+  if (why == NULL && all_hosts)
+    *left_out += ctx.out_of_scope;
   freet(all);
   return why;
 }
@@ -2467,7 +2472,7 @@ static hts_boolean paste_cookie_host(const char *s) {
 }
 
 /* Copy into site the registrable domain of host, or host itself when it has
-   none. Is host a cookie host? */
+   none, even where no scope line can name it. Is host a cookie host? */
 static hts_boolean paste_cookie_site(const char *host,
                                      char site[COOKIE_MAX_DOMAIN]) {
   const char *reg;
@@ -2489,12 +2494,12 @@ typedef enum paste_cookie_kind {
   PASTE_COOKIE_OTHER /* of another site */
 } paste_cookie_kind;
 
-/* Sort cookie, read into c with its bare domain in *domain, against own, the
-   site of the start URL (may be NULL). Can the bundle keep other sites? */
+/* Copy cookie into c and its bare domain into *domain, then classify it
+   against own, the start URL's site or NULL. others allows another site. */
 static paste_cookie_kind
-paste_cookie_sort(const hts_browser_login_cookie *cookie, const char *own,
-                  hts_boolean others, hts_browser_login_cookie *c,
-                  const char **domain) {
+paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
+                      hts_boolean others, hts_browser_login_cookie *c,
+                      const char **domain) {
   char site[COOKIE_MAX_DOMAIN];
   char entry[SCOPE_ENTRY_SIZE];
 
@@ -2545,7 +2550,7 @@ static hts_boolean paste_cookie_record(const hts_browser_login_cookie *c,
   StringCat(rec, "\t");
   StringCat(rec, c->value);
   StringCat(rec, LF);
-  // text stays below PASTE_MAX, the paste limit
+  // stay below the paste limit
   ok = StringLength(rec) < PASTE_MAX - StringLength(*text);
   if (ok) {
     StringCat(*text, StringBuff(rec));
@@ -2589,16 +2594,18 @@ paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
     StringCat(*hosts, given_hosts);
   // the start URL's cookies first, so the paste limit never crowds them out
   for (pass = 0; pass < 2; pass++) {
+    const hts_boolean own_pass = pass == 0;
+
     for (i = 0; i < n; i++) {
       hts_browser_login_cookie c;
       const char *domain = NULL;
-      const paste_cookie_kind kind = paste_cookie_sort(
+      const paste_cookie_kind kind = paste_cookie_classify(
           cookies[i], has_own ? own : NULL, others, &c, &domain);
 
       if (kind == PASTE_COOKIE_DROP) {
         if (pass == 0)
           (*skipped)++;
-      } else if ((kind == PASTE_COOKIE_OWN) == (pass == 0) &&
+      } else if ((kind == PASTE_COOKIE_OWN) == own_pass &&
                  !paste_cookie_record(&c, domain, text, hosts)) {
         (*skipped)++;
       }
@@ -2867,7 +2874,8 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     if (merged)
       lost = paste_merge_scope(&b, &old);
     keep = TypedArraySize(b.scope);
-    why = paste_load_records(opt, &b, &records, jar, hosts, &dropped, &line);
+    why = paste_load_records(opt, &b, &records, jar, hosts, ncookies != 0,
+                             &dropped, &line);
     if (why != NULL) {
       paste_fail(result, "line %d of the paste: %s", line, why);
       goto fail;

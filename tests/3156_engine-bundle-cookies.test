@@ -135,6 +135,8 @@ cookies
 a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
 b.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 c.test${T}FALSE${T}/${T}FALSE${T}0${T}z${T}wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+scope full: cookies=256 dropped=44
+scope just full: cookies=256 dropped=0
 == small
 refused: a cookie is smaller than its first version
 == null entry

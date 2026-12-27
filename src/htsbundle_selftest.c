@@ -858,13 +858,13 @@ static hts_browser_login_cookie bc_cookie(const char *name, const char *value,
 }
 
 /* Write the n cookies to dir for url (www.a.test when NULL) and print the
-   result, with show the bundle cut at 60 bytes a line. A cookie of size 0 is a
-   NULL entry, and size 0 means sizeof(hts_bundle_args). */
+   result, plus each bundle line's first 60 bytes when show is set. A cookie of
+   size 0 is a NULL entry, and size 0 means sizeof(hts_bundle_args). */
 static void bc_write(const char *dir, const char *label, size_t size,
                      const char *url, const char *paste, const char *hosts,
                      const hts_browser_login_cookie *cookies, size_t n,
                      hts_boolean show) {
-  const hts_browser_login_cookie *ptrs[80];
+  const hts_browser_login_cookie *ptrs[300];
   hts_bundle_args args;
   hts_paste_result res;
   size_t i;
@@ -968,8 +968,10 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   };
   const char *const dir = argv[0];
   hts_browser_login_cookie c[70];
+  hts_browser_login_cookie *many;
   char *big, *last;
   char names[10][4];
+  char sites[300][10];
   size_t i, used;
 
   (void) opt;
@@ -1045,7 +1047,6 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   bc_write(dir, "own overflow", 0, NULL, NULL, NULL, c, 10, HTS_TRUE);
 
   // the z record ends the text at or below the paste limit, and sid leads it
-  big[4000] = '\0';
   for (i = 0; i < 65; i++)
     c[i] = bc_cookie("n", big, "b.test", HTS_TRUE);
   c[65] = bc_cookie("z", "", "c.test", HTS_TRUE);
@@ -1063,6 +1064,18 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   bc_write(dir, "below the paste limit", 0, NULL, NULL, NULL, c, 67, HTS_TRUE);
   freet(last);
   freet(big);
+
+  // the scope list holds 256 sites, so 44 of these cookies are dropped
+  many = calloct(300, sizeof(*many));
+  assertf(many != NULL);
+  many[0] = bc_cookie("sid", "abc", "a.test", HTS_TRUE);
+  for (i = 1; i < 300; i++) {
+    snprintf(sites[i], sizeof(sites[i]), "d%d.test", (int) i);
+    many[i] = bc_cookie("n", "1", sites[i], HTS_TRUE);
+  }
+  bc_write(dir, "scope full", 0, NULL, NULL, NULL, many, 300, HTS_FALSE);
+  bc_write(dir, "scope just full", 0, NULL, NULL, NULL, many, 256, HTS_FALSE);
+  freet(many);
 
   // caller misuse refuses the call
   c[0] = bc_cookie("sid", "abc", ".a.test", HTS_FALSE);

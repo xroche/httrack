@@ -1473,10 +1473,16 @@ typedef struct hts_bundle_args {
       from url. The bundle is then written to <folder>/<name>.hts. An engine
       without hts_has_feature("challenge-target") ignores it. */
   const char *name;
-  /** browser login cookies, used instead of paste, which must stay NULL. An
-      engine without hts_has_feature("bundle-cookies") ignores them. */
+  /** are browser login cookies, used instead of paste, which must stay NULL.
+      Each usable one adds its domain to hosts. result->dropped also counts a
+      cookie that is malformed or expired, that goes past the paste limit, or
+      whose domain gets no scope line. A NULL array or entry, a cookie below
+      HTS_BL_COOKIE_SIZE_1, or cookies of url's site that overflow the cookie
+      jar refuse the call. Cookies of one name and path on one host keep one
+      record. An engine without
+      hts_has_feature("bundle-cookies") ignores them. */
   const hts_browser_login_cookie *const *cookies;
-  /** Count of pointers in cookies. 0 means none. */
+  /** is the count of pointers in cookies. */
   size_t ncookies;
 } hts_bundle_args;
 
@@ -1484,13 +1490,8 @@ typedef struct hts_bundle_args {
     into the bundle. One bad header line refuses the whole bundle: a control
     byte, a leading blank, an invalid name, a second Authorization, or a header
     the engine sets itself, such as Host, Cookie, User-Agent (pass agent
-    instead), Accept-Encoding, Content-Length or Range. Cookies replace paste,
-    and each usable one adds its domain to hosts. result->dropped also counts
-    the cookies that are malformed, expired or too large, or whose domain no
-    scope line can name. A NULL array or entry, a cookie below
-    HTS_BL_COOKIE_SIZE_1, both paste and cookies, or cookies of url's site
-    that overflow the jar refuse the call. A host-only and a domain cookie of
-    one name and path keep one record. hts_has_feature("bundle-headers") tells
+    instead), Accept-Encoding, Content-Length or Range. Passing both paste and
+    cookies refuses the call. hts_has_feature("bundle-headers") tells
     whether the engine has this call. HTS_FALSE when refused, with the reason
     in result->error, or with result untouched when args is NULL or args->size
     or result->size is too small. */
