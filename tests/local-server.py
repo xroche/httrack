@@ -1240,13 +1240,13 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest == "p2.html":
             self.send_html(
                 '<script src="x.js"></script><img src="k.js">'
-                '<a href="s.json">s</a>\n'
+                '<a href="s.json">s</a><a href="to-x.html">t</a>\n'
             )
         elif rest in ("x.html", "k.html", "s.html", "s.json", "c.php"):
             self.send_html("real " + rest)
-        elif rest in ("a.js", "c.png"):
+        elif rest in ("a.js", "c.png", "to-x.html"):
             self.send_response(302)
-            target = "b.js" if rest == "a.js" else "c.php"
+            target = {"a.js": "b.js", "c.png": "c.php"}.get(rest, "x.js")
             self.send_header("Location", "/jsreuse/" + target)
             self.send_header("Content-Length", "0")
             self.end_headers()

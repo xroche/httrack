@@ -1503,7 +1503,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
       }
 
       /* Check if the file was recorded already (necessary for redirects) */
-      if (hash_savename_taken(hash, afs->save)) {
+      if (hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME) >= 0) {
         if (loops == 0) { /* Should not happend */
           hts_log_print(
               opt, LOG_ERROR,

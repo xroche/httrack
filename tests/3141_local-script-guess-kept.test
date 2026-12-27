@@ -89,7 +89,7 @@ crawl "${reuse_once[@]}" --log-not-found 'duplicate file entry' \
     --file-matches 'jsreuse/index.html' 'f\("b\.js"\)' \
     --file-matches 'jsreuse/index.html' 'f\("m\.js"\); f\("/jsreuse//m\.js"\)' \
     --file-matches 'jsreuse/index.html' 'href="x-2\.html".*href="k-2\.html".*href="s-2\.html"' \
-    --file-matches 'jsreuse/p2.html' 'src="x\.html".*src="k\.html".*href="s\.html"' \
+    --file-matches 'jsreuse/p2.html' 'src="x\.html".*src="k\.html".*href="s\.html".*href="x\.html">t' \
     --file-matches 'jsreuse/x.html' 'not found' --file-matches 'jsreuse/x-2.html' 'real x' \
     --file-matches 'jsreuse/s.html' 'real s\.json' --file-matches 'jsreuse/s-2.html' 'real s\.html' \
     --not-found 'jsreuse/b.html' --not-found 'jsreuse/m.html' \
