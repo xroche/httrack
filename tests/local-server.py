@@ -1109,7 +1109,12 @@ class Handler(SimpleHTTPRequestHandler):
         b'var b = f("/jsguess/lib/fails.js");\n'
         b'var c = f("/jsguess/conf/config.json");\n'
         b'var d = f("/jsguess/lib/spa.js");\n'
+        b'import { e } from "./lib/chunk.js";\n'
+        b'var g = f("/jsguess/lib/once.js");\n'
+        b'var h = f("/jsguess/lib/once.js");\n'
     )
+
+    jsguess_once_seen = False
 
     def route_jsguess(self):
         rest = urlsplit(self.path).path[len("/jsguess/") :]
@@ -1132,7 +1137,11 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest in ("conf/config.json", "lib/spa.js"):
             # an app server answering every path with its page
             self.send_raw(b"<html><body>app</body></html>\n", "text/html")
+        elif rest == "lib/once.js" and Handler.jsguess_once_seen:
+            # a second request for a guess that missed would succeed
+            self.send_raw(b"var once = 1;\n", "text/javascript")
         else:
+            Handler.jsguess_once_seen |= rest == "lib/once.js"
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
     def route_jsmime(self):

@@ -2028,7 +2028,7 @@ typedef struct parse_link {
   int valid_p; /* take the link even when p is 0 */
   int module_base;           /* module specifier: resolve against the script */
   int module_specifier;      /* a module specifier in code: write a "./" */
-  hts_boolean script_guess;  /* a string -%P guessed in script code */
+  hts_boolean script_guess;  /* a -%P string or module specifier in code */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -3789,6 +3789,8 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
       // a non-zero p: the string is a link
       lk->p = jslink.offset;
       lk->module_base = jslink.is_module;
+      // a page can never stand in for a module
+      lk->script_guess = jslink.is_module && !ps->script.incss;
       lk->module_specifier =
           jslink.is_module && !ps->script.brackets.html_comment;
       lk->escape_parens = jslink.escape_parens;
@@ -4800,6 +4802,7 @@ static capture_link_status capture_link(parse_state *const ps,
         // heap_sav(opt, ptr): simplifier les ../ et autres joyeusetés
         int r_sv = 0;
         int guess_error = 0;
+        hts_boolean known_miss = HTS_FALSE;
         char guess_ext[16]; // a script guess's known extension, or empty
 
         // En cas de moved, adresse première
@@ -4821,7 +4824,13 @@ static capture_link_status capture_link(parse_state *const ps,
         // dans ce cas on aura une référence directe au lieu des traditionnels
         // moved en cascade (impossible à reproduire à priori en local, lorsque
         // des fichiers gif sont impliqués par exemple)
-        if (!link_role_is_base(lk->p_type)) {
+        // a guess that already missed is not fetched again
+        if (lk->script_guess && forbidden_url != 1 &&
+            hash_read(pg->hash, afs.af.adr, afs.af.fil, HASH_STRUCT_ADR_PATH) <
+                0 &&
+            hash_guess_missed(pg->hash, afs.af.adr, afs.af.fil))
+          known_miss = HTS_TRUE;
+        if (!link_role_is_base(lk->p_type) && !known_miss) {
           if (forbidden_url != 1) {
             char BIGSTK last_adr[HTS_URLMAXSIZE * 2];
 
@@ -4914,16 +4923,20 @@ static capture_link_status capture_link(parse_state *const ps,
           }
         }
         /* a wrong guess in code costs its request, never its text */
-        const hts_boolean keep_guess =
-            r_sv != -1 && lk->script_guess && forbidden_url != 1 &&
+        const hts_boolean new_miss =
+            !known_miss && r_sv != -1 && lk->script_guess &&
+            forbidden_url != 1 &&
             script_guess_missed(guess_ext, guess_error, afs.save);
+        const hts_boolean keep_guess = known_miss || new_miss;
 
-        if (keep_guess)
+        if (new_miss) {
+          hash_guess_missed_set(pg->hash, afs.af.adr, afs.af.fil);
           hts_log_print(opt, LOG_INFO,
                         "script string kept as is, as its guess did not hold "
                         "(status %d, saved as %s): %s%s",
                         guess_error, afs.save, adr_nologin(opt, afs.af.adr),
                         afs.af.fil);
+        }
         // record!
         if (r_sv != -1 && !keep_guess) { // named, and not a wrong guess
           /* log */

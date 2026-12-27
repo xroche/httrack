@@ -87,6 +87,11 @@ int hash_savename_next(hash_struct *hash, char kind, const char *name);
 /* Record that the collision walk from NAME reached suffix N. */
 void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
                             int n);
+/* Did a script string guess of ADR/FIL already prove wrong in this run? */
+hts_boolean hash_guess_missed(hash_struct *hash, const char *adr,
+                              const char *fil);
+/* Record that a script string guess of ADR/FIL proved wrong. */
+void hash_guess_missed_set(hash_struct *hash, const char *adr, const char *fil);
 #endif
 
 #endif

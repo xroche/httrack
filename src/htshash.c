@@ -165,16 +165,21 @@ const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
   return url_key_split(hash, adr, fil, dst, &host_len);
 }
 
-/* see htshash.h */
-coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
-                                const char *fil, hts_buf dst) {
+/* hash_url_key() with the host lowercased, as the link compare folds it. */
+static const char *url_key_folded(hash_struct *hash, const char *adr,
+                                  const char *fil, hts_buf dst) {
   size_t host_len, i;
 
   (void) url_key_split(hash, adr, fil, dst, &host_len);
-  /* the compare ignores the host's case, so the hash must too */
   for (i = 0; i < host_len; i++)
     dst.p[i] = (char) hts_tolower((unsigned char) dst.p[i]);
-  return coucal_hash_string(dst.p);
+  return dst.p;
+}
+
+/* see htshash.h */
+coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
+                                const char *fil, hts_buf dst) {
+  return coucal_hash_string(url_key_folded(hash, adr, fil, dst));
 }
 
 /* Pseudo-key (lien_url structure) hash function */
@@ -342,6 +347,9 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->savename_probes = 0;
   hts_set_hash_handler(hash->savename_next, opt);
   coucal_set_name(hash->savename_next, "hash->savename_next");
+  hash->guess_misses = coucal_new(0);
+  hts_set_hash_handler(hash->guess_misses, opt);
+  coucal_set_name(hash->guess_misses, "hash->guess_misses");
   hash->ban_rules = coucal_new(0);
   hts_set_hash_handler(hash->ban_rules, opt);
   coucal_set_name(hash->ban_rules, "hash->ban_rules");
@@ -393,6 +401,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->former_adrfil);
     coucal_delete(&hash->probes);
     coucal_delete(&hash->savename_next);
+    coucal_delete(&hash->guess_misses);
     coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
     freet(hash->host_alias);
@@ -501,6 +510,25 @@ void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
 
   savename_next_key(HTS_BUF(key), kind, name);
   coucal_write(hash->savename_next, key, (intptr_t) n);
+}
+
+/* see htshash.h */
+hts_boolean hash_guess_missed(hash_struct *hash, const char *adr,
+                              const char *fil) {
+  char BIGSTK key[HTS_URLMAXSIZE * 4];
+
+  return coucal_exists(hash->guess_misses,
+                       url_key_folded(hash, adr, fil, HTS_BUF(key)))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* see htshash.h */
+void hash_guess_missed_set(hash_struct *hash, const char *adr,
+                           const char *fil) {
+  char BIGSTK key[HTS_URLMAXSIZE * 4];
+
+  coucal_write(hash->guess_misses, url_key_folded(hash, adr, fil, HTS_BUF(key)), 0);
 }
 
 void hash_write_probe(hash_struct *hash, size_t lpos) {

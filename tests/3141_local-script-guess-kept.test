@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# A script string the -%P scan guessed keeps its text when the guess fails
-# (404, 500) or its reply changes the extension (a .json or .js served as a
-# page), and no error page is kept for it: guess.js must equal guess.bin.
+# A script string the -%P scan guessed, or a module specifier, keeps its text
+# when the guess fails (404, 500) or its reply changes the extension (a .json
+# or .js served as a page), and no error page is kept for it: guess.js must
+# equal guess.bin. A guess that missed is not fetched again (lib/once.js).
 # A failing link in markup still gets its error page, and a guess that
 # succeeds is still rewritten.
 
@@ -15,6 +16,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     --not-found 'jsguess/lib/missing.js' --not-found 'jsguess/lib/missing.html' \
     --not-found 'jsguess/lib/fails.js' --not-found 'jsguess/lib/fails.html' \
     --not-found 'jsguess/conf/config.html' --not-found 'jsguess/lib/spa.html' \
+    --not-found 'jsguess/lib/chunk.js' --not-found 'jsguess/lib/chunk.html' \
+    --not-found 'jsguess/lib/once.js' --not-found 'jsguess/lib/once.html' \
     --found 'jsguess/gone.html' \
     --file-matches 'jsguess/index.html' 'href="gone\.html"' \
     --found 'jsguess/lib/ok.js' \
