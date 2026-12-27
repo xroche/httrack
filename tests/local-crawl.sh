@@ -732,7 +732,8 @@ while test "$i" -lt "${#audit[@]}"; do
         ;;
     --server-log-count)
         i=$((i + 1))
-        n=$(grep -acE "${audit[$i]}" "$SRV_LOG" || true)
+        # a Windows server ends its lines in CRLF
+        n=$(tr -d '\r' <"$SRV_LOG" | grep -acE "${audit[$i]}" || true)
         assert_equals "checking server log lines matching ${audit[$i]}" "${audit[$((i + 1))]}" "$n"
         i=$((i + 1))
         ;;
