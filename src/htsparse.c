@@ -3888,56 +3888,40 @@ static hts_boolean script_guess_waits_type(httrackp *const opt,
          !is_userknowntype(opt, fil);
 }
 
-/* Does the cache hold a reply for the guess AF, which an update reads rather
-   than fetch? Fills REPLY when it does. */
-static hts_boolean script_guess_cached(httrackp *const opt,
-                                       cache_back *const cache,
-                                       const lien_adrfil *const af,
-                                       hts_delayed_reply *const reply) {
+/* Does the run ask the server for the guess AF rather than read the cache? It
+   does unless the cache holds a hit, because an update fetches every recorded
+   link again. */
+static hts_boolean script_guess_asked_again(httrackp *const opt,
+                                            cache_back *const cache,
+                                            const lien_adrfil *const af) {
   htsblk cached;
+  hts_delayed_reply reply;
 
   if (!script_guess_waits_type(opt, af->fil))
     return HTS_FALSE;
   cached = cache_read_including_broken(opt, cache, af->adr, af->fil,
                                        hts_buf_none(), hts_buf_none());
   if (cached.statuscode == -1)
-    return HTS_FALSE;
-  reply->statuscode = cached.statuscode;
-  strcpybuff(reply->contenttype, cached.contenttype);
-  return HTS_TRUE;
-}
-
-/* Does this update ask the server again for the guess AF? It does unless the
-   cache holds a hit, because an update fetches every recorded link again. */
-static hts_boolean script_guess_asked_again(httrackp *const opt,
-                                            cache_back *const cache,
-                                            const lien_adrfil *const af) {
-  hts_delayed_reply cached;
-
-  if (!cache_readable(cache) || !script_guess_waits_type(opt, af->fil))
-    return HTS_FALSE;
-  return !script_guess_cached(opt, cache, af, &cached) ||
-         HTTP_IS_REDIRECT(cached.statuscode) ||
-         script_guess_missed(opt, af->fil, &cached);
+    return HTS_TRUE;
+  reply.statuscode = cached.statuscode;
+  strcpybuff(reply.contenttype, cached.contenttype);
+  return script_guess_missed(opt, af->fil, &reply);
 }
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
-   wait, and the cache may fill in the reply. PRIOR_MISS is an earlier miss of
-   the URL, or NULL. A new miss is recorded. */
-static hts_boolean script_guess_kept(
-    httrackp *const opt, cache_back *const cache, hash_struct *const hash,
-    const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
-    const lien_adrfilsave *const afs, const hts_delayed_reply *const waited) {
+   wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
+   recorded. */
+static hts_boolean script_guess_kept(httrackp *const opt,
+                                     hash_struct *const hash,
+                                     const hts_guess_miss *const prior_miss,
+                                     const lien_adrfil *const guess,
+                                     const lien_adrfilsave *const afs,
+                                     const hts_delayed_reply *const waited) {
   hts_guess_miss BIGSTK miss;
 
   if (prior_miss != NULL)
     return script_guess_missed(opt, guess->fil, &prior_miss->reply);
   miss.reply = *waited;
-  // an update does not fetch a cached hit, so read the cache, except for a
-  // redirect the wait left at a taken name
-  if (miss.reply.statuscode == 0 || (HTTP_IS_REDIRECT(miss.reply.statuscode) &&
-                                     !hash_savename_taken(hash, afs->save)))
-    (void) script_guess_cached(opt, cache, &afs->af, &miss.reply);
   if (!script_guess_missed(opt, guess->fil, &miss.reply))
     return HTS_FALSE;
   miss.guess = *guess;
@@ -5014,8 +4998,8 @@ static capture_link_status capture_link(parse_state *const ps,
           opt->delayed_cached = delayed_cached;
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
-          keep_text = script_guess_kept(opt, pg->cache, pg->hash, prior_miss,
-                                        &guess, &afs, &reply);
+          keep_text = script_guess_kept(opt, pg->hash, prior_miss, &guess, &afs,
+                                        &reply);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */

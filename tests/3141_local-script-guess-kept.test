@@ -47,9 +47,11 @@ crawl --errors 7 "${both_runs[@]}" \
 # the update asks each miss once more and judges the fresh reply
 missed=(missing.js fails.js spa.js chunk.js once.js jsfail.js jsfail5.js
     moved.js gone.js xhtml.json click.js)
-twice=(--server-log-count 'JSGUESS-GET conf/config\.json$' 2)
+twice=(--first-pass-log-count 'JSGUESS-GET conf/config\.json$' 1
+    --server-log-count 'JSGUESS-GET conf/config\.json$' 2)
 for m in "${missed[@]}"; do
-    twice+=(--server-log-count "JSGUESS-GET lib/${m//./\\.}\$" 2)
+    twice+=(--first-pass-log-count "JSGUESS-GET lib/${m//./\\.}\$" 1
+        --server-log-count "JSGUESS-GET lib/${m//./\\.}\$" 2)
 done
 crawl --rerun "${both_runs[@]}" "${twice[@]}" \
     --file-matches 'jsguess/guess.js' 'g = f\("lib/once\.js"\)' \
@@ -64,10 +66,19 @@ crawl --file-matches 'jsguess/mimef.html' \
 
 # with no wait for the type, the update writes what the first run wrote
 for opt in -%N0 'js=text/javascript'; do
-    test "$opt" = -%N0 || opt="--assume=$opt"
+    php=(1 2)
+    test "$opt" = -%N0 && php=(2 3) || opt="--assume=$opt"
     crawl --rerun --found 'jsguess/lib/missing.js' --found 'jsguess/lib/ok.js' \
+        --first-pass-log-count 'JSGUESS-GET lib/app\.php$' "${php[0]}" \
+        --server-log-count 'JSGUESS-GET lib/app\.php$' "${php[1]}" \
         httrack 'BASEURL/jsguess/index.html' "$opt"
 done
+
+# -%N1 waits for an unknown type only, so the update names the miss
+crawl --rerun --first-pass-log-count 'JSMORE-GET b\.php$' 1 \
+    --server-log-count 'JSMORE-GET b\.php$' 2 \
+    --file-matches 'jsmore/n1.html' 'f\("b\.html"\)' --found 'jsmore/b.html' \
+    httrack 'BASEURL/jsmore/n1.html' -%N1
 
 # a markup link to a missed guess reuses its fetch
 crawl --log-not-found 'duplicate file entry' \
@@ -86,7 +97,8 @@ crawl --log-not-found 'duplicate file entry' \
 # one request per run, and the update names files as the first run did
 reuse_once=()
 for m in x.js k.js s.json b.js m.js c.php; do
-    reuse_once+=(--server-log-count "JSREUSE-GET ${m//./\\.}\$" 2)
+    reuse_once+=(--first-pass-log-count "JSREUSE-GET ${m//./\\.}\$" 1
+        --server-log-count "JSREUSE-GET ${m//./\\.}\$" 2)
 done
 crawl --rerun "${reuse_once[@]}" --log-not-found 'duplicate file entry' \
     --file-matches 'jsreuse/index.html' 'f\("x\.js"\); f\("k\.js"\); f\("s\.json"\)' \
@@ -107,16 +119,23 @@ crawl --rerun --file-matches 'jsreuse/known/p2.html' 'f\("page\.html"\)' \
     httrack 'BASEURL/jsreuse/known/index.html'
 
 # a guess of a recorded redirect source takes its target, on the update too
-crawl --rerun --file-matches 'jsmore/p2.html' 'f\("p\.html"\); f\("gone\.html"\)' \
-    httrack 'BASEURL/jsmore/known.html'
+known=(--file-matches 'jsmore/p2.html' 'f\("p\.html"\); f\("gone\.html"\)'
+    --first-pass-log-count 'JSMORE-GET g2\.js$' 1
+    --first-pass-log-count 'JSMORE-GET h\.js$' 1)
+crawl "${known[@]}" httrack 'BASEURL/jsmore/known.html'
+crawl --rerun "${known[@]}" --server-log-count 'JSMORE-GET g2\.js$' 2 \
+    --server-log-count 'JSMORE-GET h\.js$' 2 httrack 'BASEURL/jsmore/known.html'
 
 # a miss holds its name against another case of it
 crawl --file-matches 'jsmore/case.html' 'f\("x\.js"\).*href="X-2\.html"' \
     --file-matches 'jsmore/case2.html' 'src="x\.html"' \
+    --server-log-count 'JSMORE-GET x\.js$' 1 \
     httrack 'BASEURL/jsmore/case.html'
 
 # go.gif turns into a redirect to the missed m.js, and late.js comes back
 crawl --rerun --log-not-found 'duplicate file entry' \
+    --first-pass-log-count 'JSMORE-GET m\.js$' 1 \
+    --first-pass-log-count 'JSMORE-GET late\.js$' 1 \
     --server-log-count 'JSMORE-GET m\.js$' 2 \
     --server-log-count 'JSMORE-GET late\.js$' 2 \
     --not-found 'jsmore/go.gif' --not-found 'jsmore/m.html' \
@@ -126,6 +145,7 @@ crawl --rerun --log-not-found 'duplicate file entry' \
 crawl --server-log-count 'JSMORE-GET m\.js$' 1 --not-found 'jsmore/always.gif' \
     httrack 'BASEURL/jsmore/assume.html' --assume gif=image/gif
 
+# other naming modes keep a miss's text and save no page for it
 crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
     --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/PIC\.WEB"\)' \
     --found 'JSGUESS/LIB/DATA.JSO' \

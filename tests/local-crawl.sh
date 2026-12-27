@@ -13,7 +13,7 @@
 #       [--rerun-args 'ARGS'] \
 #       --errors N --errors-content N --files N --found PATH ... --directory PATH ... \
 #       --log-found REGEX ... --log-not-found REGEX ... \
-#       --server-log-count REGEX N ... \
+#       --server-log-count REGEX N ... --first-pass-log-count REGEX N ... \
 #       --stdout-found REGEX ... --stdout-not-found REGEX ... \
 #       --file-matches PATH REGEX ... --file-not-matches PATH REGEX ... \
 #       --files-identical PATH PATH ... \
@@ -27,6 +27,7 @@
 # network failures (codes -2..-6) that flake on busy loopback under -c8.
 # --log-found/--log-not-found grep (ERE) the crawl's hts-log.txt.
 # --server-log-count REGEX N: N lines of the server's stderr match REGEX (ERE).
+# --first-pass-log-count counts only the lines the first pass wrote.
 # --stdout-found/--stdout-not-found grep (ERE) what the first pass printed on
 # stdout and stderr, which run_pass captures together.
 # --max/--min-mirror-bytes bound the mirrored content bytes (host root).
@@ -254,7 +255,7 @@ while test "$pos" -lt "$nargs"; do
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
-    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --file-mtime | --files-identical | --server-log-count)
+    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --file-mtime | --files-identical | --server-log-count | --first-pass-log-count)
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}" "${args[$((pos + 2))]}")
         pos=$((pos + 2))
         ;;
@@ -354,6 +355,7 @@ info "running httrack ${hts[*]}"
 # the real guard is the audit below (--errors 0 plus the host-root existence check).
 require_pass "$console" crawl
 result "OK"
+first_pass_log_lines=$(awk 'END { print NR }' "$SRV_LOG")
 grep -iE "^[0-9:]*[[:space:]]Error:" "${logroot}/hts-log.txt" >&2
 
 # Snapshot the first-pass WARC before an update pass overwrites it: the fresh
@@ -735,6 +737,12 @@ while test "$i" -lt "${#audit[@]}"; do
         # a Windows server ends its lines in CRLF
         n=$(tr -d '\r' <"$SRV_LOG" | grep -acE "${audit[$i]}" || true)
         assert_equals "checking server log lines matching ${audit[$i]}" "${audit[$((i + 1))]}" "$n"
+        i=$((i + 1))
+        ;;
+    --first-pass-log-count)
+        i=$((i + 1))
+        n=$(awk -v n="$first_pass_log_lines" 'NR <= n' "$SRV_LOG" | tr -d '\r' | grep -acE "${audit[$i]}" || true)
+        assert_equals "checking first-pass server log lines matching ${audit[$i]}" "${audit[$((i + 1))]}" "$n"
         i=$((i + 1))
         ;;
     --log-found)

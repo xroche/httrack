@@ -1324,6 +1324,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<script src="x.js"></script>')
         elif rest == "X.html":
             self.send_html("real X")
+        elif rest == "n1.html":
+            self.send_html('<script>f("b.php");</script>')
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
