@@ -1450,6 +1450,14 @@ static hts_boolean back_unlocked_for_disk(const lien_back *back) {
   return back->locked == 0 || back->locked == BACK_PINNED;
 }
 
+/* Is the slot the fetch of a failed script guess that no link claims yet? Its
+   page must stay off the disk. */
+static hts_boolean back_unclaimed_miss(httrackp *opt, const lien_back *back) {
+  return back->early_add && opt->hash != NULL &&
+         hash_savename_held_by_miss(opt->hash, back->url_sav) &&
+         !hts_savename_claimed(opt, back->url_sav);
+}
+
 /* Can a page too large for memory be saved unparsed, if -p keeps its type? */
 static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
   const int mode = is_hypertext_mime(opt, back->r.contenttype, back->url_fil)
@@ -1459,12 +1467,14 @@ static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
   return back_is_savable_200(back) && (opt->getmode & mode) != 0;
 }
 
-/* Should this read wait until hts_wait_delayed() unlocks the slot, so the page
-   can spill? That wait ends once a TAILLE_BUFFER read no longer fits. */
+/* Should this read wait until hts_wait_delayed() unlocks the slot, or a link
+   claims a missed guess's fetch, so the page can spill? That wait ends once a
+   TAILLE_BUFFER read no longer fits. */
 static hts_boolean back_spill_waits_unlock(httrackp *opt, const lien_back *back,
                                            int bufl) {
   return back_status(back) == STATUS_TRANSFER && back_may_spill(opt, back) &&
-         !back_unlocked_for_disk(back) && !hts_inmem_read_fits(&back->r, bufl);
+         (!back_unlocked_for_disk(back) || back_unclaimed_miss(opt, back)) &&
+         !hts_inmem_read_fits(&back->r, bufl);
 }
 
 static void back_log_spill(httrackp *opt, const lien_back *back) {
@@ -5003,6 +5013,7 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
   const LLint held = adr != NULL ? back[i].r.size : 0;
 
   if (!back_may_spill(opt, &back[i]) || !back_unlocked_for_disk(&back[i]) ||
+      back_unclaimed_miss(opt, &back[i]) ||
       hts_inmem_read_fits(&back[i].r, bufl))
     return;
   if (!back_open_disk_output(opt, sback, i))

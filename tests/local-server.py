@@ -1332,6 +1332,20 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html("real X")
         elif rest == "n1.html":
             self.send_html('<script>f("b.php");</script>')
+        elif rest == "big.html":
+            self.send_html(
+                '<script>f("big.json");</script>'
+                '<a href="p.html">p</a><a href="X.html">x</a>'
+            )
+        elif rest == "bigm.html":
+            self.send_html(
+                '<script>f("big.json");</script>'
+                '<a href="p.html">p</a><a href="bigl.html">l</a>'
+            )
+        elif rest == "bigl.html":
+            self.send_html('<a href="big.json">b</a>')
+        elif rest == "big.json":
+            self.send_raw(oversize_body(b"JSMORE-BIG"), "text/html")
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
