@@ -596,13 +596,20 @@ static char *hts_convertStringCharset(hts_span s, const char *to,
       outbuf = malloct(outbufCapa);
       outbytesleft = outbufCapa;
 
-      /* Convert */
-      while(outbuf != NULL && inbytesleft != 0) {
+      /* Convert, then flush what a stateful codepage held back. */
+      while (outbuf != NULL) {
         const size_t offset = outbufCapa - outbytesleft;
         char *outbufCurrent = outbuf + offset;
+        const hts_boolean flushing = inbytesleft == 0;
         const size_t ret =
-          iconv(cp, &inbuf, &inbytesleft, &outbufCurrent, &outbytesleft);
-        if (ret == (size_t) - 1) {
+            flushing ? iconv(cp, NULL, NULL, &outbufCurrent, &outbytesleft)
+                     : iconv(cp, &inbuf, &inbytesleft, &outbufCurrent,
+                             &outbytesleft);
+        if (ret != (size_t) -1) {
+          if (flushing) {
+            break;
+          }
+        } else {
           if (errno == E2BIG) {
             const size_t used = outbufCapa - outbytesleft;
             char *grown;
