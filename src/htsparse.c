@@ -3881,6 +3881,13 @@ static hts_boolean script_guess_missed(httrackp *const opt,
            hts_streq_ci(reply->contenttype, "application/xhtml+xml")));
 }
 
+/* Does naming wait for the server to tell the type of FIL? */
+static hts_boolean script_guess_waits_type(httrackp *const opt,
+                                           const char *const fil) {
+  return opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD &&
+         !is_userknowntype(opt, fil);
+}
+
 /* Does the cache hold a reply for the guess AF, which an update reads rather
    than fetch? Fills REPLY when it does. */
 static hts_boolean script_guess_cached(httrackp *const opt,
@@ -3889,8 +3896,7 @@ static hts_boolean script_guess_cached(httrackp *const opt,
                                        hts_delayed_reply *const reply) {
   htsblk cached;
 
-  if (opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD ||
-      is_userknowntype(opt, af->fil))
+  if (!script_guess_waits_type(opt, af->fil))
     return HTS_FALSE;
   cached = cache_read_including_broken(opt, cache, af->adr, af->fil,
                                        hts_buf_none(), hts_buf_none());
@@ -3902,15 +3908,13 @@ static hts_boolean script_guess_cached(httrackp *const opt,
 }
 
 /* Does this update ask the server again for the guess AF? It does unless the
-   cache holds a hit, as the base fetches every link it records. */
+   cache holds a hit, because an update fetches every recorded link again. */
 static hts_boolean script_guess_asked_again(httrackp *const opt,
                                             cache_back *const cache,
                                             const lien_adrfil *const af) {
   hts_delayed_reply cached;
 
-  if (!cache_readable(cache) ||
-      opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD ||
-      is_userknowntype(opt, af->fil))
+  if (!cache_readable(cache) || !script_guess_waits_type(opt, af->fil))
     return HTS_FALSE;
   return !script_guess_cached(opt, cache, af, &cached) ||
          HTTP_IS_REDIRECT(cached.statuscode) ||
@@ -4903,7 +4907,8 @@ static capture_link_status capture_link(parse_state *const ps,
         // dans ce cas on aura une référence directe au lieu des traditionnels
         // moved en cascade (impossible à reproduire à priori en local, lorsque
         // des fichiers gif sont impliqués par exemple)
-        // an update asks again for a guess its cache holds as no hit, as -%D0
+        // an update asks the server again, as -%D0 does,
+        // unless the cache holds a hit
         if (new_guess && prior_miss == NULL &&
             script_guess_asked_again(opt, pg->cache, &afs.af))
           opt->delayed_cached = HTS_FALSE;
@@ -4918,7 +4923,8 @@ static capture_link_status capture_link(parse_state *const ps,
                 url_savename(&afs, &former, heap_at(opt, ptr)->adr,
                              heap_at(opt, ptr)->fil, opt, pg->sback, pg->cache,
                              pg->hash, ptr, pg->numero_passe, NULL);
-            // the name is a recorded link's, found through a redirect it knows
+            // naming followed a known redirect to a recorded link,
+            // so no new guess
             if (new_guess && prior_miss == NULL && r_sv != -1 &&
                 hash_read(pg->hash, afs.af.adr, afs.af.fil,
                           HASH_STRUCT_ADR_PATH) >= 0)
@@ -4995,6 +5001,7 @@ static capture_link_status capture_link(parse_state *const ps,
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
+          opt->delayed_cached = delayed_cached;
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
@@ -5003,8 +5010,9 @@ static capture_link_status capture_link(parse_state *const ps,
             ps->page.user_interact_timestamp = t;
             hts_mirror_process_user_interaction(pg->str, pg->stre);
           }
+        } else {
+          opt->delayed_cached = delayed_cached;
         }
-        opt->delayed_cached = delayed_cached;
         if (new_guess && r_sv != -1 && forbidden_url != 1)
           keep_text = script_guess_kept(opt, pg->cache, pg->hash, prior_miss,
                                         &guess, &afs, &reply);
