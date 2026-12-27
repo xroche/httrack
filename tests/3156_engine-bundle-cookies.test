@@ -67,11 +67,6 @@ cookies=1 dropped=0
 cookies
 .a.test${T}TRUE${T}/${T}FALSE${T}0${T}x${T}y
 paste other site: cookies=1 dropped=0
-== host and domain
-cookies=1 dropped=0
-# HTTrack bundle 1
-cookies
-.a.test${T}TRUE${T}/${T}FALSE${T}0${T}n${T}2
 == curl host
 cookies=1 dropped=1
 # HTTrack bundle 1
@@ -95,6 +90,21 @@ scope b.test
 cookies
 _x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}2
 x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}3
+== idn domain
+cookies=2 dropped=3
+# HTTrack bundle 1
+scope a.test
+scope xn--b-bga.test
+cookies
+xn--b-bga.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}1
+.x.xn--b-bga.test${T}TRUE${T}/${T}FALSE${T}0${T}d${T}2
+== same key
+cookies=3 dropped=1
+# HTTrack bundle 1
+cookies
+a.test${T}FALSE${T}/P${T}FALSE${T}0${T}sid${T}C
+a.test${T}FALSE${T}/p${T}FALSE${T}0${T}sid${T}D
+a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}A
 == none usable
 refused: no cookie can go into a bundle
 == none usable, keep empty
@@ -139,23 +149,19 @@ longest domain: cookies=2 dropped=0
 == own overflow
 refused: line 8 of the paste: the cookie jar did not store a cookie
 == at the paste limit
-cookies=2 dropped=1
+cookies=8 dropped=59
 # HTTrack bundle 1
 scope a.test
 scope b.test
 cookies
 a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-== below the paste limit
-cookies=3 dropped=0
-# HTTrack bundle 1
-scope a.test
-scope b.test
-scope c.test
-cookies
-a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
-b.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
-c.test${T}FALSE${T}/${T}FALSE${T}0${T}z${T}wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n0${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n1${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n4${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n5${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n6${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
 scope full: cookies=256 dropped=44
 scope just full: cookies=256 dropped=0
 jar order: cookies=9 dropped=1

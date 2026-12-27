@@ -2524,14 +2524,15 @@ typedef enum paste_cookie_kind {
   PASTE_COOKIE_OTHER /* of another site */
 } paste_cookie_kind;
 
-/* Copy cookie into c and its bare domain into *domain, then classify it
-   against own, the start URL's site or NULL. others allows another site. */
+/* Copy cookie into c and its bare domain, in ASCII, into domain, then classify
+   it against own, the start URL's site or NULL. others allows another site. */
 static paste_cookie_kind
 paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
                       hts_boolean others, hts_browser_login_cookie *c,
-                      const char **domain) {
+                      hts_buf domain) {
   char site[COOKIE_MAX_DOMAIN];
   char entry[SCOPE_ENTRY_SIZE];
+  const char *bare;
 
   memset(c, 0, sizeof(*c));
   memcpy(c, cookie, hts_min_size(cookie->size, sizeof(*c)));
@@ -2539,19 +2540,29 @@ paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
     c->path = "/";
   if (c->domain == NULL)
     return PASTE_COOKIE_DROP;
-  *domain = c->domain[0] == '.' ? c->domain + 1 : c->domain;
+  bare = c->domain[0] == '.' ? c->domain + 1 : c->domain;
+  if (!hts_buf_try_cpy(domain, bare))
+    return PASTE_COOKIE_DROP;
+  // the jar keys an international domain on its ASCII form, as cookie_host does
+  if (!hts_isStringAscii(hts_span_of(domain.p))) {
+    hts_lowcase(domain.p);
+    if (cookie_host_refusal(hts_span_of(domain.p)) != NULL ||
+        !hts_host_to_ascii(domain, hts_span_of(domain.p)))
+      return PASTE_COOKIE_DROP;
+  }
   // the host check keeps a TAB, CR, LF or ',' out of the domain
-  if (!paste_cookie_host(*domain) || (*domain)[0] == '.' ||
-      hts_span_last(hts_span_of(*domain)) == '.' || c->expires < -1 ||
-      !cookie_usable(c->name, c->value, *domain, c->path, c->host_only != 0))
+  if (!paste_cookie_host(domain.p) || domain.p[0] == '.' ||
+      hts_span_last(hts_span_of(domain.p)) == '.' || c->expires < -1 ||
+      !cookie_usable(c->name, c->value, domain.p, c->path, c->host_only != 0))
     return PASTE_COOKIE_DROP;
   // the loader skips an expired cookie
   if (c->expires >= 0 && c->expires <= (int64_t) time(NULL))
     return PASTE_COOKIE_DROP;
-  if (own != NULL && paste_cookie_site(*domain, site) && strcmp(site, own) == 0)
+  if (own != NULL && paste_cookie_site(domain.p, site) &&
+      strcmp(site, own) == 0)
     return PASTE_COOKIE_OWN;
   // no scope line would let the loader keep it
-  if (!others || !paste_host_entry(hts_span_of(*domain), entry))
+  if (!others || !paste_host_entry(hts_span_of(domain.p), entry))
     return PASTE_COOKIE_DROP;
   return PASTE_COOKIE_OTHER;
 }
@@ -2612,6 +2623,8 @@ paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
   // the loader keeps other sites only beside a scope line for the start URL
   const hts_boolean others =
       has_own && paste_host_entry(hts_span_of(host), entry);
+  String key = STRING_EMPTY;
+  coucal seen;
   size_t i;
   int pass;
 
@@ -2623,6 +2636,9 @@ paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
     if (cookies[i]->size < HTS_BL_COOKIE_SIZE_1)
       return "a cookie is smaller than its first version";
   }
+  seen = coucal_new(0);
+  if (seen == NULL)
+    return "out of memory";
   if (given_hosts != NULL)
     StringCat(*hosts, given_hosts);
   // the start URL's cookies first, so the paste limit never crowds them out
@@ -2631,19 +2647,31 @@ paste_cookie_text(const hts_browser_login_cookie *const *cookies, size_t n,
 
     for (i = 0; i < n; i++) {
       hts_browser_login_cookie c;
-      const char *domain = NULL;
+      char domain[COOKIE_MAX_DOMAIN];
       const paste_cookie_kind kind = paste_cookie_classify(
-          cookies[i], has_own ? own : NULL, others, &c, &domain);
+          cookies[i], has_own ? own : NULL, others, &c, HTS_BUF(domain));
 
       if (kind == PASTE_COOKIE_DROP) {
         if (pass == 0)
           (*skipped)++;
-      } else if ((kind == PASTE_COOKIE_OWN) == own_pass &&
-                 !paste_cookie_record(&c, domain, text, hosts)) {
-        (*skipped)++;
+      } else if ((kind == PASTE_COOKIE_OWN) == own_pass) {
+        // the jar's key, as cookie_is_self in htsbauth.c compares it
+        StringCopy(key, domain);
+        hts_lowcase(StringBuffRW(key));
+        StringCat(key, "\t");
+        StringCat(key, c.name);
+        StringCat(key, "\t");
+        StringCat(key, c.path);
+        if (coucal_exists(seen, StringBuff(key)) ||
+            !paste_cookie_record(&c, domain, text, hosts))
+          (*skipped)++;
+        else
+          coucal_write(seen, StringBuff(key), 0);
       }
     }
   }
+  StringFree(key);
+  coucal_delete(&seen);
   return NULL;
 }
 
