@@ -864,28 +864,6 @@ static hts_boolean css_glues_keyword(const char *at, const char *buffer) {
   return js_glues_keyword(at, buffer);
 }
 
-/* Contract in htsparse.h; indexed so no pointer leaves the buffer. */
-hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
-  static const char kw[] = "import";
-  const size_t kwlen = sizeof(kw) - 1;
-  size_t i;
-
-  if (quote == NULL || buffer == NULL || quote <= buffer)
-    return HTS_FALSE;
-  i = (size_t) (quote - buffer);
-  while (i != 0 && is_realspace(buffer[i - 1]))
-    i--;
-  if (i == 0 || buffer[i - 1] != '(')
-    return HTS_FALSE;
-  i--;
-  while (i != 0 && is_realspace(buffer[i - 1]))
-    i--;
-  if (i < kwlen || memcmp(buffer + i - kwlen, kw, kwlen) != 0)
-    return HTS_FALSE;
-  i -= kwlen;
-  return !js_glues_keyword(buffer + i, buffer);
-}
-
 /* The ASCII byte the reference body[j - 1..i), maybe with no ';', decodes
    to, or '\0'. */
 static char js_entity_char(const char *body, size_t j, size_t i) {
@@ -930,6 +908,57 @@ static hts_boolean js_ends_any(const char *body, size_t i,
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Does body[0..*i) end with the unglued "word", maybe followed by blanks?
+   On success, it moves *i to the word's first byte. */
+static hts_boolean js_word_before(const char *body, size_t *i,
+                                  const char *word) {
+  size_t j = *i;
+
+  while (j != 0 && is_realspace(body[j - 1]))
+    j--;
+  if (!js_ends_word(body, j, word))
+    return HTS_FALSE;
+  *i = j - strlen(word);
+  return HTS_TRUE;
+}
+
+/* Does "p" open a second argument that is exactly import.meta.url? */
+static hts_boolean js_is_meta_url_arg(const char *p) {
+  static const char meta[] = "import.meta.url";
+
+  while (is_realspace(*p))
+    p++;
+  if (*p != ',')
+    return HTS_FALSE;
+  for (p++; is_realspace(*p); p++)
+    ;
+  if (strncmp(p, meta, sizeof(meta) - 1) != 0)
+    return HTS_FALSE;
+  for (p += sizeof(meta) - 1; is_realspace(*p); p++)
+    ;
+  return *p == ')';
+}
+
+/* Contract in htsparse.h; indexed so no pointer leaves the buffer. */
+hts_boolean hts_js_quote_is_module_relative(const char *quote,
+                                            const char *after,
+                                            const char *buffer) {
+  size_t i;
+
+  if (quote == NULL || buffer == NULL || quote <= buffer)
+    return HTS_FALSE;
+  i = (size_t) (quote - buffer);
+  while (i != 0 && is_realspace(buffer[i - 1]))
+    i--;
+  if (i == 0 || buffer[i - 1] != '(')
+    return HTS_FALSE;
+  i--;
+  if (js_word_before(buffer, &i, "import"))
+    return HTS_TRUE;
+  return js_word_before(buffer, &i, "URL") &&
+         js_word_before(buffer, &i, "new") && js_is_meta_url_arg(after);
 }
 
 /* Is the '>' or ';' at body[i - 1] an operator rather than the end of a tag
@@ -2026,8 +2055,8 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
 typedef struct parse_link {
   int p;       /* offset from html to a link value, 0 none, -1 stop looking */
   int valid_p; /* take the link even when p is 0 */
-  int module_base;           /* module specifier: resolve against the script */
-  int module_specifier;      /* a module specifier in code: write a "./" */
+  int module_base;           /* module-relative: resolve against the script */
+  int module_specifier;      /* module-relative, in code: write a "./" */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -3259,8 +3288,8 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                     lk->valid_p = 1;
                     lk->module_base =
                         ps->script.inscript &&
-                        hts_js_quote_is_import_arg(ps->html, r->adr);
-                    // a quote in a string or a comment opens no import()
+                        hts_js_quote_is_module_relative(ps->html, a, r->adr);
+                    // no import() or new URL() opens in a string or a comment
                     lk->module_specifier = lk->module_base &&
                                            pos_prev == INSCRIPT_START &&
                                            !ps->script.brackets.html_comment;

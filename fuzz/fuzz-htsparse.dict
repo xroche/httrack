@@ -50,6 +50,8 @@ gt=">"
 # File modes picked by the second input byte (JS, CSS, playlists, AAM, RSS).
 js_import="import("
 js_import_from="import x from "
+js_new_url="new URL("
+js_meta_url=", import.meta.url)"
 js_export_from="export * from "
 js_write=".write("
 js_location="location.href="
