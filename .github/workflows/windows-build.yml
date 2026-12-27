@@ -349,6 +349,26 @@ jobs:
           }
           if ($bad -gt 0) { throw "$bad binary/binaries missing a mitigation" }
 
+      # HTTraQt builds the browser login suite with MSVC, and nothing else here does.
+      - name: Build the browser login suite with MSVC
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+          if (-not $vs) { throw "Visual Studio not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          $arch = $env:MACHINE.ToLower()
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation `
+            -DevCmdArguments "-arch=$arch -host_arch=x64"
+          $src = (Get-Location).Path
+          Set-Location $env:RUNNER_TEMP
+          cl /nologo /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I "$src\src" `
+            "$src\tests\browserlogin\blsuite_main.c" "$src\tests\browserlogin\blsuite.c" `
+            /Fe"blsuite.exe"
+          if ($LASTEXITCODE -ne 0) { throw "the browser login suite does not build with MSVC" }
+
       # The DLL build only proves the engine's own fixed include order, the one
       # order a consumer need not use, and 205/206/207/269 all gate on an automake
       # environment this job has not (#1153).

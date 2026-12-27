@@ -16,6 +16,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#ifdef _MSC_VER
+#pragma comment(lib, "user32.lib")
+#endif
 #else
 #include <dlfcn.h>
 #include <pthread.h>
