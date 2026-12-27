@@ -4273,8 +4273,8 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
 }
 
 /* Should a root-relative link in an external .js file stay root-relative? It
-   does when the link is on the script's host and saved at its URL path, so it
-   works from every page that loads the script. */
+   does when the link, the script and the page that loaded it share a host and
+   the link is saved at its URL path, so it works from pages at any depth. */
 static hts_boolean js_keeps_root_link(const parse_state *const ps,
                                       httrackp *const opt, const int ptr,
                                       const char *const lien,
