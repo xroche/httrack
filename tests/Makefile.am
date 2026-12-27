@@ -6,7 +6,7 @@ TESTS = @TESTS_LIST@
 # Committed binary fixture read by 01_zlib-cache-golden.test. List it
 # explicitly: automake does not expand wildcards in EXTRA_DIST, so a glob would
 # silently drop it from the dist tarball and break "make distcheck".
-EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c altstackprobe.c nopieprobe.c printnumprobe.c closetrack.c ftpcancel.c stopresume.c seekfail.c pubheaderlayout.c chainplug.c sendheadrefuse.c preprocessnopage.c refuseprobe.c refuselink.c skiptest.c mirrorverdict.c transferpoll.c browserlogin-consumer.c browserlogin/README.md browserlogin/automation.js browserlogin/htsbrowserlogin_test.h browserlogin/blserver.py browserlogin/selftest.py browserlogin/selftest.sh browserlogin/testcert.pem browserlogin/testkey.pem run-all-tests.sh check-test-names.sh \
+EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c altstackprobe.c nopieprobe.c printnumprobe.c closetrack.c ftpcancel.c stopresume.c seekfail.c pubheaderlayout.c chainplug.c sendheadrefuse.c preprocessnopage.c refuseprobe.c refuselink.c skiptest.c mirrorverdict.c transferpoll.c browserlogin-consumer.c browserlogin/README.md browserlogin/COVERAGE.md browserlogin/automation.js browserlogin/htsbrowserlogin_test.h browserlogin/blserver.py browserlogin/selftest.py browserlogin/selftest.sh browserlogin/testcert.pem browserlogin/testkey.pem run-all-tests.sh check-test-names.sh \
 	proxy-https-server.py socks5-server.py proxy-connect-server.py \
 	proxytestlib.py testserverlib.py tls-stall-server.py warc-validate.py wacz-validate.py \
 	header-injection-server.py header-injection-check.py \
@@ -135,6 +135,7 @@ TESTS_ENVIRONMENT += STRINGOOM_BIN=$(abs_builddir)/stringoom$(EXEEXT)
 # libtool names this a wrapper script, which is what has to be run.
 TESTS_ENVIRONMENT += MIRRORVERDICT_BIN=$(abs_builddir)/mirrorverdict$(EXEEXT)
 TESTS_ENVIRONMENT += TRANSFERPOLL_BIN=$(abs_builddir)/transferpoll$(EXEEXT)
+TESTS_ENVIRONMENT += BLSUITE_BIN=$(abs_builddir)/blsuite$(EXEEXT)
 # 215_engine-datadir-ospath.test runs the engine from a copy, so it needs the
 # real binary rather than the libtool wrapper script, plus the loader variable
 # libtool picked for this platform.
@@ -235,7 +236,7 @@ libskiptest_la_LIBADD = $(libsendheadrefuse_la_LIBADD)
 
 # realloc stub for 152_engine-string-oom.test; links nothing, so it stays a
 # plain binary rather than a libtool wrapper script.
-check_PROGRAMS = stringoom stderrwrap mirrorverdict transferpoll
+check_PROGRAMS = stringoom stderrwrap mirrorverdict transferpoll blsuite
 stringoom_SOURCES = stringoom.c
 stringoom_CPPFLAGS = -I$(top_srcdir)/src
 
@@ -252,6 +253,15 @@ mirrorverdict_LDADD = $(top_builddir)/src/libhttrack.la $(THREADS_LIBS) \
 transferpoll_SOURCES = transferpoll.c
 transferpoll_CPPFLAGS = $(mirrorverdict_CPPFLAGS)
 transferpoll_LDADD = $(mirrorverdict_LDADD)
+
+# Browser login conformance suite with its built-in fake backend, for
+# 3125_browser-login-conformance.test.
+blsuite_SOURCES = browserlogin/blsuite_main.c browserlogin/blsuite.c \
+	browserlogin/blsuite.h browserlogin/blfake.c browserlogin/blfake.h \
+	browserlogin/blhttp.c browserlogin/blhttp.h
+blsuite_CPPFLAGS = -I$(top_srcdir)/src -I$(srcdir)/browserlogin \
+	-DBLSUITE_WITH_FAKE @DEFAULT_CFLAGS@ @THREADS_CFLAGS@ @V6_FLAG@ @LFS_FLAG@
+blsuite_LDADD = $(THREADS_LIBS) $(OPENSSL_LIBS) $(SOCKET_LIBS) $(DL_LIBS)
 
 # Body of the PATH shims below.
 stderrwrap_SOURCES = stderrwrap.c

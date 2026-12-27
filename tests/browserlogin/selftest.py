@@ -295,6 +295,12 @@ def extended(ready, ctx, tls, sid):
     check("form carries the scenario", 'name="scenario" value="fail"' in page)
     _, _, set_cookies, page = anon.get(http + "/login", {**login, "scenario": "fail"})
     check("fail: LOGIN-FAILED", "LOGIN-FAILED" in page and not set_cookies)
+    set_cookies = anon.get(http + "/login", {**login, "scenario": "shortlived"})[2]
+    short = [c for c in set_cookies if c.startswith("shortlived=")]
+    check(
+        "shortlived: one-second cookie",
+        len(short) == 1 and short[0].endswith("; Path=/; Max-Age=1"),
+    )
     status, _, set_cookies, _ = anon.get(http + "/login?scenario=nocookie", login)
     check("nocookie: 302, no cookie", status == 302 and not set_cookies)
     start = time.monotonic()
@@ -332,6 +338,8 @@ def extended(ready, ctx, tls, sid):
             "cookies": [],
         },
     ]
+    headers = [(e.pop("user_agent", 0), e.pop("accept_language", 0)) for e in log]
+    check("/log headers", all(lang is None and ua != 0 for ua, lang in headers))
     check("/log entries", log[:2] == want and [e["path"] for e in log[2:]] == ["/log"])
     st = state()
     counts = (st["logins"], st["failed_logins"], st["sessions"], len(st["issued"]))
