@@ -1,0 +1,56 @@
+#!/bin/bash
+#
+# new URL("./x", import.meta.url) in /assets/app.js names /assets/x, and a
+# page-based URL in the same script keeps the page's base.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+work=$(mktemp -d)
+trap 'set +e; rm -rf "$work"' EXIT
+
+root="$work/root"
+mkdir -p "$root/assets"
+
+cat >"$root/index.html" <<'EOF'
+<!DOCTYPE html><html><head><title>t</title></head><body>
+<script type="module" src="/assets/app.js"></script>
+</body></html>
+EOF
+
+cat >"$root/assets/app.js" <<'EOF'
+const w = new Worker(new URL('./worker.js', import.meta.url));
+const logo = new URL("./logo.png", import.meta.url).href;
+const page = new URL("./page.png", location.href).href;
+EOF
+printf 'self.onmessage = null;\n' >"$root/assets/worker.js"
+# Each name has a copy at both bases, so a fetch from the wrong one is seen.
+for f in worker.js logo.png page.png; do
+    printf 'root %s\n' "$f" >"$root/$f"
+    printf 'assets %s\n' "$f" >"$root/assets/$f"
+done
+
+common=(
+    --errors 0
+    --found assets/worker.js
+    --found assets/logo.png
+    --found page.png
+    --not-found worker.js
+    --not-found logo.png
+    --not-found assets/page.png
+)
+
+# Fix 1 writes a "./" before a module-relative name, so accept both forms.
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "${common[@]}" \
+    --file-matches 'assets/app.js' "URL\\('(\\./)?worker\\.js', import" \
+    --file-matches 'assets/app.js' 'URL\("(\./)?logo\.png", import' \
+    --file-matches 'assets/app.js' 'URL\("page\.png", location' \
+    httrack BASEURL/index.html -q -%v0 -r4
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "${common[@]}" \
+    --file-matches 'assets/app.js' "URL\\('\\./worker\\.js', import" \
+    httrack BASEURL/index.html -q -%v0 -r4 -K4

@@ -864,26 +864,68 @@ static hts_boolean css_glues_keyword(const char *at, const char *buffer) {
   return js_glues_keyword(at, buffer);
 }
 
+/* Does buffer[0..*i) end with the token "tok", maybe followed by blanks? A
+   token starting with a letter must stand alone. On success *i moves to the
+   token's first byte. */
+static hts_boolean js_token_before(const char *buffer, size_t *i,
+                                   const char *tok) {
+  const size_t len = strlen(tok);
+  size_t j = *i;
+
+  while (j != 0 && is_realspace(buffer[j - 1]))
+    j--;
+  if (j < len || memcmp(buffer + j - len, tok, len) != 0)
+    return HTS_FALSE;
+  j -= len;
+  if (hts_isalpha((unsigned char) tok[0]) &&
+      js_glues_keyword(buffer + j, buffer))
+    return HTS_FALSE;
+  *i = j;
+  return HTS_TRUE;
+}
+
+/* Is the string opening at buffer[i] followed by ", import.meta.url)"? */
+static hts_boolean js_quote_then_meta_url(const char *buffer, size_t i) {
+  static const char meta[] = "import.meta.url";
+  const char q = buffer[i];
+  const char *p = buffer + i + 1;
+
+  while (*p != '\0' && *p != q && *p != '\n') {
+    if (*p == '\\' && p[1] != '\0')
+      p++;
+    p++;
+  }
+  if (*p != q)
+    return HTS_FALSE;
+  for (p++; is_realspace(*p); p++)
+    ;
+  if (*p != ',')
+    return HTS_FALSE;
+  for (p++; is_realspace(*p); p++)
+    ;
+  if (strncmp(p, meta, sizeof(meta) - 1) != 0)
+    return HTS_FALSE;
+  for (p += sizeof(meta) - 1; is_realspace(*p); p++)
+    ;
+  return *p == ')' || *p == ',';
+}
+
 /* Contract in htsparse.h; indexed so no pointer leaves the buffer. */
 hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
-  static const char kw[] = "import";
-  const size_t kwlen = sizeof(kw) - 1;
-  size_t i;
+  size_t i, j;
 
   if (quote == NULL || buffer == NULL || quote <= buffer)
     return HTS_FALSE;
   i = (size_t) (quote - buffer);
-  while (i != 0 && is_realspace(buffer[i - 1]))
-    i--;
-  if (i == 0 || buffer[i - 1] != '(')
+  j = i;
+  if (!js_token_before(buffer, &j, "("))
     return HTS_FALSE;
-  i--;
-  while (i != 0 && is_realspace(buffer[i - 1]))
-    i--;
-  if (i < kwlen || memcmp(buffer + i - kwlen, kw, kwlen) != 0)
-    return HTS_FALSE;
-  i -= kwlen;
-  return !js_glues_keyword(buffer + i, buffer);
+  if (js_token_before(buffer, &j, "import"))
+    return HTS_TRUE;
+  /* new URL("x", import.meta.url) names a file beside the module */
+  return js_token_before(buffer, &j, "URL") && j != 0 &&
+         is_realspace(buffer[j - 1]) && js_token_before(buffer, &j, "new") &&
+         js_quote_then_meta_url(buffer, i);
 }
 
 /* The ASCII byte the reference body[j - 1..i), maybe with no ';', decodes
