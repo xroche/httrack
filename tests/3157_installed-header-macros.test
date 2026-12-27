@@ -57,7 +57,14 @@ macros -DHTS_INTERNAL_BYTECODE >"$tmp/found.int" ||
 # htsfeatures.h defines in_port_t and sa_family_t only where the platform lacks them.
 LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" >"$tmp/found.all"
 grep -vx -e in_port_t -e sa_family_t "$tmp/found.all" >"$tmp/found" || true
-grep -v '^#' "$allow" | { grep . || true; } | LC_ALL=C sort -u >"$tmp/allowed"
+# A name tagged win32 or posix is expected only when CC targets that platform.
+target=$(printf '#ifdef _WIN32\nhts_target_win32\n#endif\n' |
+    "${cc_argv[@]}" ${extra_argv[@]+"${extra_argv[@]}"} -E -) ||
+    fail "cannot preprocess a probe for _WIN32"
+plat=posix
+! grep -q hts_target_win32 <<<"$target" || plat=win32
+awk -v p="$plat" '!/^#/ && NF && (NF == 1 || $2 == p) { print $1 }' "$allow" |
+    LC_ALL=C sort -u >"$tmp/allowed"
 
 # Control: a planted unprefixed macro must show up, or an empty list proves nothing.
 printf '#define HTTRACK_PROBE_3157\n#define probe_3157 1\n' >"$inc/zz-probe.h"

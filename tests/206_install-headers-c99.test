@@ -117,6 +117,7 @@ echo "compiled ${#headers[@]} headers x ${#stds[@]} std x 2 bytecode modes = $co
 # never reaches the __typeof__ in htsbuff_must_be_array_ or HTS_IS_CHAR_BUFFER.
 [ -n "${abs_top_srcdir:-}" ] || fail "abs_top_srcdir unset under automake"
 src_argv=("${cpp_argv[@]}" -I"$abs_top_srcdir/src" -I"$abs_top_builddir")
+cxx_src_argv=("${base_cpp_argv[@]}" -I"$abs_top_srcdir/src" -I"$abs_top_builddir")
 cat >"$tmp/tu.c" <<'EOF'
 #include "htssafe.h"
 void f(void);
@@ -312,7 +313,7 @@ else
     cp "$tmp/socaddr.c" "$tmp/tu.cpp"
     for std in ${cxx_stds[@]+"${cxx_stds[@]}"}; do
         cxx_compile "SOCaddr macros do not expand as C++ under -std=$std" \
-            "${src_argv[@]}" -Wall -Wextra -Werror "-std=$std"
+            "${cxx_src_argv[@]}" -Wall -Wextra -Werror "-std=$std"
     done
     echo "compiled ${#headers[@]} headers x ${#cxx_stds[@]} C++ std x 2 bytecode modes x $exc_modes exception modes = $cxx_count units with $cxx" >&2
     [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + 2 * ${#cxx_stds[@]})) ] ||
