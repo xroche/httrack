@@ -4272,14 +4272,23 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
-/* Which entry is the page that started the chain of scripts and stylesheets
-   loading PTR? Returns 0 when none is found within a few hops. */
+/* Is SAV a script or a stylesheet, which a page loads rather than is? */
+static hts_boolean saved_as_subresource(const char *const sav) {
+  const hts_span s = hts_span_of(sav);
+
+  return hts_span_ends_with_ci(s, hts_span_of(".js")) ||
+         hts_span_ends_with_ci(s, hts_span_of(".mjs")) ||
+         hts_span_ends_with_ci(s, hts_span_of(".css"));
+}
+
+/* Which entry is the document that started the chain of scripts and
+   stylesheets loading PTR? Returns 0 when none is found within a few hops. */
 static int js_loader_page(httrackp *const opt, const int ptr) {
   int p = heap_at(opt, ptr)->precedent;
   int hops;
 
   for (hops = 0; p != 0 && hops < 32; hops++, p = heap_at(opt, p)->precedent) {
-    if (ishtml(opt, heap_sav(opt, p)) == 1)
+    if (!saved_as_subresource(heap_sav(opt, p)))
       return p;
   }
   return 0;

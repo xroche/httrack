@@ -19,11 +19,12 @@ mkdir -p "$root/js" "$root/img" "$root/css" "$root/deep/a"
 local_server_start --root "$root"
 require_httrack
 
-cat >"$root/index.html" <<'EOF'
+cat >"$root/index.html" <<EOF
 <!DOCTYPE html><html><head><title>t</title>
 <script src="/js/shared.js"></script>
 <script src="/js/busted.js?v=3"></script></head><body>
 <a href="/deep/a/page.html">deep</a> <a href="/cross.html">cross</a>
+<a href="http://localhost:${SRV_PORT}/b.html">b</a>
 </body></html>
 EOF
 
@@ -77,13 +78,25 @@ var m = new URL("/img/m.png", import.meta.url);
 import("/js/cdep.js");
 EOF
 
-for f in x inline attr rel q c pr b css m d e; do
+# A page that is not saved as .html still starts the chain, so an older
+# page on the script's host above it does not count.
+cat >"$root/b.html" <<EOF
+<html><body><a href="http://127.0.0.1:${SRV_PORT}/x.xhtml">x</a></body></html>
+EOF
+cat >"$root/x.xhtml" <<EOF
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title>
+<script src="http://localhost:${SRV_PORT}/js/xs.js"></script></head><body/></html>
+EOF
+printf 'import("/js/xdep.js");\n' >"$root/js/xs.js"
+printf 'var g = new Image(); g.src = "/img/g.png";\n' >"$root/js/xdep.js"
+
+for f in x inline attr rel q c pr b css m d e g; do
     printf 'png %s\n' "$f" >"$root/img/$f.png"
 done
 printf '<html><body>note</body></html>\n' >"$root/note.l1"
 
 out="$tmpdir/out"
-local_crawl --log "$tmpdir/crawl.log" -O "$out" -q -%v0 -r6 -n \
+local_crawl --log "$tmpdir/crawl.log" -O "$out" -q -%v0 -r8 -n \
     "${BASEURL}/index.html" "+localhost:${SRV_PORT}/*" ||
     fail "crawl failed: $(<"$tmpdir/crawl.log")"
 
@@ -110,6 +123,8 @@ expect "$cdn" 'URL\("\.\./img/m\.png", import'
 expect "$host/js/dep.js" 'd\.src = "/img/d\.png"'
 test -s "$out/localhost_${SRV_PORT}/img/e.png" || fail "img/e.png was not mirrored"
 expect "$out/localhost_${SRV_PORT}/js/cdep.js" 'e\.src = "\.\./img/e\.png"'
+test -s "$out/localhost_${SRV_PORT}/img/g.png" || fail "img/g.png was not mirrored"
+expect "$out/localhost_${SRV_PORT}/js/xdep.js" 'g\.src = "\.\./img/g\.png"'
 expect "$host/js/shared.js" 'p\.src = "img/pr\.png"'
 set -- "$host"/js/busted*.js
 expect "$1" 'b\.src = "/img/b\.png"'
