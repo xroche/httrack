@@ -75,6 +75,8 @@ kept bare '<iframe srcdoc=&lt;img&#32;src=@F&gt;></iframe>'
 kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
 # an '&' that starts no reference
 kept amp-lone '<iframe srcdoc="<p>a & b &c <img src=@F>"></iframe>'
+# a reference in a name is decoded, as a browser does
+kept name-ref '<iframe srcdoc="<img &#x73;rc=@F>"></iframe>'
 # a script and a handler of the decoded document, read as on a page
 kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
 kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'
@@ -183,8 +185,17 @@ twin() {
 twin gbk gbk 'a&#x4E00;b.png'
 twin w1252 w1252 'a&#xC3;&#xA9;b.png'
 twin uhc uhc 'a\xa4&#x3042;b.png'
+twin gbk81 gbk 'a\x81&#x41;b.png'
+twin u16run u16be 'a\xe9&#x41;&#x42;b.png'
 twin cp1255 cp1255 'z&#x5D0;'
 twin undeclared html 'a\xe9&#xE9;b.png?q=&#xE9;'
+# after a byte >= 0x80, a reference that is markup still decodes
+kept markup-hi '<iframe srcdoc="<img src=@F><img alt=é&#x3E; src=@N><p title=&quot;é&quot;><p>é&#x3C;img src=@G><img xé&#x3D; src=@N>"></iframe>'
+kept markup-hi2 '<iframe srcdoc="<p title=&#x27;é&#x27;><img src=@F><img alt=é&#x20;&#x73;rc=@G>"></iframe>'
+kept markup-hi3 '<iframe srcdoc="<img xé&#x2F;src=@F>"></iframe>'
+page amp-hi '<iframe srcdoc="<a href=&quot;amp-hi-é&#x26;amp;f.html&quot;>t</a>"></iframe>'
+printf 'target\n' >"$tmp/amp-hi-é&f.html"
+checks+=(--found "amp-hi-é&f.html")
 # a srcdoc is a document of its own, outside the template around it
 page template '<template><iframe srcdoc="<base href=&quot;c5/&quot;><img src=&quot;template-f.html&quot;>"></iframe></template>'
 printf 'target\n' >"$tmp/c5/template-f.html"

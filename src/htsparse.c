@@ -3842,19 +3842,25 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* Is REF, which decodes to C ('\0' unless ASCII), decoded in a srcdoc? Only
-   ASCII is, other than a named no-break space; the rest stays as written. */
-static hts_boolean ref_may_decode(const hts_span ref, const char c) {
+/* Is REF, which decodes to C ('\0' unless ASCII), decoded in a srcdoc? Not a
+   named no-break space, nor text after a byte >= 0x80 (AFTER_HIGH), which
+   that byte could take as its trail; those stay as written. */
+static hts_boolean ref_may_decode(const hts_span ref, const char c,
+                                  const hts_boolean after_high) {
+  if (c == '\0')
+    return HTS_FALSE;
   // the decoder reads a named no-break space as a space
   if (c == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
-  return c != '\0';
+  // markup decodes, as the tags around it need it
+  return !after_high || html_space(c) || strchr("\"&'/<=>", c) != NULL;
 }
 
 /* Decode the value of f into f->doc as a browser decodes an attribute value,
    noting where each reference was. Returns HTS_FALSE when memory runs out. */
 static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
   const hts_span v = f->value;
+  hts_boolean after_high = HTS_FALSE; // a byte >= 0x80, then only kept refs
   size_t i = 0;
 
   while (i < v.len) {
@@ -3862,18 +3868,20 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
     const size_t plain = amp != NULL ? (size_t) (amp - v.p) - i : v.len - i;
     size_t n;
 
-    // room for the plain bytes, a decoded reference and the NUL
-    if (!TypedArrayReserve(f->doc, plain + 2))
+    // room for the plain bytes, a reference and the NUL
+    if (!TypedArrayReserve(f->doc, plain + HTML_REF_MAX + 1))
       return HTS_FALSE;
     TypedArrayAppend(f->doc, v.p + i, plain);
     i += plain;
     if (i == v.len)
       break;
+    if (plain != 0)
+      after_high = (unsigned char) v.p[i - 1] >= 0x80;
     const hts_span ref_at =
         hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX));
     const char c = html_ref_char(ref_at, v.len - i <= HTML_REF_MAX, &n);
 
-    if (ref_may_decode(ref_at, c)) {
+    if (ref_may_decode(ref_at, c, after_high)) {
       const srcdoc_ref ref = {
           .dec = TypedArraySize(f->doc), .dec_len = 1, .enc = i, .enc_len = n};
 
@@ -3881,9 +3889,14 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
         return HTS_FALSE;
       TypedArrayAppend(f->doc, &c, 1);
       i += n;
-    } else { // a bare '&', or a reference kept
+      after_high = HTS_FALSE;
+    } else if (n != 0) { // a reference kept
+      TypedArrayAppend(f->doc, v.p + i, n);
+      i += n;
+    } else { // a bare '&'
       TypedArrayAppend(f->doc, v.p + i, 1);
       i++;
+      after_high = HTS_FALSE;
     }
   }
   return TypedArrayPush(f->doc, '\0');
