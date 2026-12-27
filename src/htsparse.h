@@ -217,16 +217,17 @@ typedef struct hts_js_link {
 /*
   Is the quoted string opening at "quote" the operand of a dynamic
   import(...), or the first argument of new URL(..., import.meta.url)? Both
-  resolve against the script. "buffer" is the document's first byte, where the
-  backward walk stops, and the NUL ending it stops the forward walk over the
-  second argument. False when the keyword is the tail of a longer name, a
+  resolve against the script. "after" is the first byte past the string's
+  closing quote, and "buffer" is the document's first byte, where the
+  backward walk stops. False when the keyword is the tail of a longer name, a
   property access, or preceded by a quote. The walk reads bytes, not syntax,
   so it cannot tell code from a comment. The parser's
   comment automaton is what keeps the dirty scan out of a line or block
   comment, so this is never asked there.
 */
-HTS_CHECK_RESULT hts_boolean hts_js_quote_is_import_arg(const char *quote,
-                                                        const char *buffer);
+HTS_CHECK_RESULT hts_boolean hts_js_quote_is_module_relative(const char *quote,
+                                                             const char *after,
+                                                             const char *buffer);
 
 /* What the parser does with the value of a known attribute. */
 typedef enum hts_attr_kind {

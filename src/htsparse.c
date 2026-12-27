@@ -864,70 +864,6 @@ static hts_boolean css_glues_keyword(const char *at, const char *buffer) {
   return js_glues_keyword(at, buffer);
 }
 
-/* Does buffer[0..*i) end with the token "tok", maybe followed by blanks? A
-   token starting with a letter must stand alone. On success *i moves to the
-   token's first byte. */
-static hts_boolean js_token_before(const char *buffer, size_t *i,
-                                   const char *tok) {
-  const size_t len = strlen(tok);
-  size_t j = *i;
-
-  while (j != 0 && is_realspace(buffer[j - 1]))
-    j--;
-  if (j < len || memcmp(buffer + j - len, tok, len) != 0)
-    return HTS_FALSE;
-  j -= len;
-  if (hts_isalpha((unsigned char) tok[0]) &&
-      js_glues_keyword(buffer + j, buffer))
-    return HTS_FALSE;
-  *i = j;
-  return HTS_TRUE;
-}
-
-/* Is the string opening at buffer[i] followed by ", import.meta.url)"? */
-static hts_boolean js_quote_then_meta_url(const char *buffer, size_t i) {
-  static const char meta[] = "import.meta.url";
-  const char q = buffer[i];
-  const char *p = buffer + i + 1;
-
-  while (*p != '\0' && *p != q && *p != '\n') {
-    if (*p == '\\' && p[1] != '\0')
-      p++;
-    p++;
-  }
-  if (*p != q)
-    return HTS_FALSE;
-  for (p++; is_realspace(*p); p++)
-    ;
-  if (*p != ',')
-    return HTS_FALSE;
-  for (p++; is_realspace(*p); p++)
-    ;
-  if (strncmp(p, meta, sizeof(meta) - 1) != 0)
-    return HTS_FALSE;
-  for (p += sizeof(meta) - 1; is_realspace(*p); p++)
-    ;
-  return *p == ')' || *p == ',';
-}
-
-/* Contract in htsparse.h; indexed so no pointer leaves the buffer. */
-hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
-  size_t i, j;
-
-  if (quote == NULL || buffer == NULL || quote <= buffer)
-    return HTS_FALSE;
-  i = (size_t) (quote - buffer);
-  j = i;
-  if (!js_token_before(buffer, &j, "("))
-    return HTS_FALSE;
-  if (js_token_before(buffer, &j, "import"))
-    return HTS_TRUE;
-  /* new URL("x", import.meta.url) names a file beside the module */
-  return js_token_before(buffer, &j, "URL") && j != 0 &&
-         is_realspace(buffer[j - 1]) && js_token_before(buffer, &j, "new") &&
-         js_quote_then_meta_url(buffer, i);
-}
-
 /* The ASCII byte the reference body[j - 1..i), maybe with no ';', decodes
    to, or '\0'. */
 static char js_entity_char(const char *body, size_t j, size_t i) {
@@ -972,6 +908,57 @@ static hts_boolean js_ends_any(const char *body, size_t i,
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Does body[0..*i) end with the unglued "word" and maybe blanks? On success
+   *i moves to the word's first byte. */
+static hts_boolean js_word_before(const char *body, size_t *i,
+                                  const char *word) {
+  size_t j = *i;
+
+  while (j != 0 && is_realspace(body[j - 1]))
+    j--;
+  if (!js_ends_word(body, j, word))
+    return HTS_FALSE;
+  *i = j - strlen(word);
+  return HTS_TRUE;
+}
+
+/* Does "p" open a second argument that is exactly import.meta.url? */
+static hts_boolean js_is_meta_url_arg(const char *p) {
+  static const char meta[] = "import.meta.url";
+
+  while (is_realspace(*p))
+    p++;
+  if (*p != ',')
+    return HTS_FALSE;
+  for (p++; is_realspace(*p); p++)
+    ;
+  if (strncmp(p, meta, sizeof(meta) - 1) != 0)
+    return HTS_FALSE;
+  for (p += sizeof(meta) - 1; is_realspace(*p); p++)
+    ;
+  return *p == ')';
+}
+
+/* Contract in htsparse.h; indexed so no pointer leaves the buffer. */
+hts_boolean hts_js_quote_is_module_relative(const char *quote,
+                                            const char *after,
+                                            const char *buffer) {
+  size_t i;
+
+  if (quote == NULL || after == NULL || buffer == NULL || quote <= buffer)
+    return HTS_FALSE;
+  i = (size_t) (quote - buffer);
+  while (i != 0 && is_realspace(buffer[i - 1]))
+    i--;
+  if (i == 0 || buffer[i - 1] != '(')
+    return HTS_FALSE;
+  i--;
+  if (js_word_before(buffer, &i, "import"))
+    return HTS_TRUE;
+  return js_word_before(buffer, &i, "URL") &&
+         js_word_before(buffer, &i, "new") && js_is_meta_url_arg(after);
 }
 
 /* Is the '>' or ';' at body[i - 1] an operator rather than the end of a tag
@@ -3300,7 +3287,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                     lk->valid_p = 1;
                     lk->module_base =
                         ps->script.inscript &&
-                        hts_js_quote_is_import_arg(ps->html, r->adr);
+                        hts_js_quote_is_module_relative(ps->html, a, r->adr);
                   }
                 }
               }

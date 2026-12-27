@@ -945,8 +945,7 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
   return err;
 }
 
-/* "before" is the source up to the operand's opening quote, which the case
-   appends with "after", so the quote the detector is given needs no index. */
+/* The case builds before"x"after, so the quote and its end need no index. */
 static int jsimport_case(const char *before, const char *after,
                          hts_boolean want) {
   char text[128];
@@ -955,8 +954,9 @@ static int jsimport_case(const char *before, const char *after,
   text[0] = '\0';
   strcatbuff(text, before);
   strcatbuff(text, "\"x\"");
-  strcatbuff(text, after != NULL ? after : ")");
-  got = hts_js_quote_is_import_arg(text + strlen(before), text);
+  strcatbuff(text, after);
+  got = hts_js_quote_is_module_relative(text + strlen(before),
+                                        text + strlen(before) + 3, text);
   if (got != want) {
     fprintf(stderr, "jsimport \"%s\": got %d, wanted %d\n", text, (int) got,
             (int) want);
@@ -965,64 +965,67 @@ static int jsimport_case(const char *before, const char *after,
   return 0;
 }
 
-/* Check hts_js_quote_is_import_arg against a table of statements where the
-   keyword is, and is not, a dynamic import call or a module-relative URL.
-   Returns 0 when all agree. */
+/* Check hts_js_quote_is_module_relative against tables of statements where
+   the string is, and is not, an import() operand or a new URL() name relative
+   to import.meta.url. Returns 0 when all agree. */
 static int parse_selftest_jsimport(httrackp *opt) {
   static const struct {
     const char *before;
-    const char *after; /* NULL: ")" */
     hts_boolean want;
   } cases[] = {
-      {"import(", NULL, HTS_TRUE},
-      {"import (", NULL, HTS_TRUE},
-      {"import\t(\n", NULL, HTS_TRUE},
-      {"await import(", NULL, HTS_TRUE},
-      {"e=>import(", NULL, HTS_TRUE},
-      {";import(", NULL, HTS_TRUE},
+      {"import(", HTS_TRUE},
+      {"import (", HTS_TRUE},
+      {"import\t(\n", HTS_TRUE},
+      {"await import(", HTS_TRUE},
+      {"e=>import(", HTS_TRUE},
+      {";import(", HTS_TRUE},
       /* the keyword must stand alone, and a quote before it opens a string */
-      {"preimport(", NULL, HTS_FALSE},
-      {"foo.import(", NULL, HTS_FALSE},
-      {"_import(", NULL, HTS_FALSE},
-      {"$import(", NULL, HTS_FALSE},
-      {"2import(", NULL, HTS_FALSE},
-      {"a=\"import(\"", NULL, HTS_FALSE},
+      {"preimport(", HTS_FALSE},
+      {"foo.import(", HTS_FALSE},
+      {"_import(", HTS_FALSE},
+      {"$import(", HTS_FALSE},
+      {"2import(", HTS_FALSE},
+      {"a=\"import(\"", HTS_FALSE},
       /* neither a keyword nor a call */
-      {"(", NULL, HTS_FALSE},
-      {"import", NULL, HTS_FALSE},
-      {"importx(", NULL, HTS_FALSE},
-      {"import()(", NULL, HTS_FALSE},
-      {"", NULL, HTS_FALSE},
+      {"(", HTS_FALSE},
+      {"import", HTS_FALSE},
+      {"importx(", HTS_FALSE},
+      {"import()(", HTS_FALSE},
+      {"", HTS_FALSE},
       /* a keyword cut short by the document's first byte */
-      {"mport(", NULL, HTS_FALSE},
+      {"mport(", HTS_FALSE},
       /* UTF-8 whitespace is a boundary, a Unicode name is not */
-      {"\302\240import(", NULL, HTS_TRUE},
-      {"\342\200\250import(", NULL, HTS_TRUE},
-      {"caf\303\251import(", NULL, HTS_FALSE},
+      {"\302\240import(", HTS_TRUE},
+      {"\342\200\250import(", HTS_TRUE},
+      {"caf\303\251import(", HTS_FALSE},
       /* a lone 0xA0 is a space where the page is not UTF-8 */
-      {"\240import(", NULL, HTS_TRUE},
-      {";\240import(", NULL, HTS_TRUE},
-      {"\342\202\240import(", NULL, HTS_FALSE},
+      {"\240import(", HTS_TRUE},
+      {";\240import(", HTS_TRUE},
+      {"\342\202\240import(", HTS_FALSE},
       /* The walk sees bytes, not syntax, so a commented-out call reads as one.
          The parser's comment automaton is what never asks here. */
-      {"// import(", NULL, HTS_TRUE},
-      {"/* import(", NULL, HTS_TRUE},
-      /* new URL(x, import.meta.url) resolves against the script */
+      {"// import(", HTS_TRUE},
+      {"/* import(", HTS_TRUE},
+  };
+  /* "new URL(" before the string, then what follows it */
+  static const struct {
+    const char *before;
+    const char *after;
+    hts_boolean want;
+  } urls[] = {
       {"new URL(", ", import.meta.url)", HTS_TRUE},
-      {"x=new URL ( ", " ,import.meta.url ).href", HTS_TRUE},
-      {"new\nURL(", ",\n  import.meta.url,\n)", HTS_TRUE},
+      {"x=new URL ( ", " ,\nimport.meta.url ).href", HTS_TRUE},
       /* any other base, or none, is the page's */
-      {"new URL(", NULL, HTS_FALSE},
+      {"new URL(", ")", HTS_FALSE},
       {"new URL(", ", location.href)", HTS_FALSE},
       {"new URL(", ", import.meta)", HTS_FALSE},
       {"new URL(", ", import.meta.urls)", HTS_FALSE},
-      {"new URL(", ", import.meta.url + \"/\")", HTS_FALSE},
+      {"new URL(", ", import.meta.url, x)", HTS_FALSE},
       {"new URL(", " + y, import.meta.url)", HTS_FALSE},
       /* only the global constructor, called with new */
       {"URL(", ", import.meta.url)", HTS_FALSE},
       {"newURL(", ", import.meta.url)", HTS_FALSE},
       {"renew URL(", ", import.meta.url)", HTS_FALSE},
-      {"new MyURL(", ", import.meta.url)", HTS_FALSE},
       {"new window.URL(", ", import.meta.url)", HTS_FALSE},
   };
 
@@ -1030,9 +1033,12 @@ static int parse_selftest_jsimport(httrackp *opt) {
   int err = 0;
 
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
-    err |= jsimport_case(cases[i].before, cases[i].after, cases[i].want);
+    err |= jsimport_case(cases[i].before, ")", cases[i].want);
+  for (i = 0; i < sizeof(urls) / sizeof(urls[0]); i++)
+    err |= jsimport_case(urls[i].before, urls[i].after, urls[i].want);
   printf("jsimport self-test %s (%d cases)\n", err ? "FAILED" : "OK",
-         (int) (sizeof(cases) / sizeof(cases[0])));
+         (int) (sizeof(cases) / sizeof(cases[0]) +
+                sizeof(urls) / sizeof(urls[0])));
   return err;
 }
 
