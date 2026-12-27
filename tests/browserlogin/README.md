@@ -1,6 +1,6 @@
 # Browser-login test server
 
-`blserver.py` is a local login site for the browser-login conformance tests (Python 3 stdlib only). Start it with `python3 blserver.py [--port 0] [--tls-port 0] [--host 127.0.0.1] [--ready-file PATH]`. Port 0 picks a free port. When both ports listen, the server writes one JSON line to stdout and to the ready file. The line has `http`, `https`, `http_localhost`, `https_localhost`, `http_bl` and `https_bl` (host `app.bl.localhost`), both ports, `cert`, `cert_sha256`, `spki_sha256`, `automation_script`, `user`, `password` and `pid`. The server stops on `GET /quit` or when it is killed.
+`blserver.py` is a local login site for the browser-login conformance tests (Python 3 stdlib only). Start it with `python3 blserver.py [--port 0] [--tls-port 0] [--host 127.0.0.1] [--ready-file PATH]`. Port 0 picks a free port. When both ports listen, the server writes one JSON line to stdout and to the ready file. The line has `http`, `https`, `http_localhost`, `https_localhost`, `http_bl` and `https_bl` (host `app.bl.localhost`), both ports, `cert`, `cert_sha256`, `spki_sha256`, `automation_script`, `user`, `password`, `pid` and `number_probe` (1.5, which the suite must read back in any locale). The server stops on `GET /quit` or when it is killed.
 
 Endpoints (each works over HTTP and HTTPS, and one session is valid on both):
 

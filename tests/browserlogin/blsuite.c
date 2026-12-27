@@ -375,6 +375,45 @@ static int jpush(jnode *node, char *key, jnode *item) {
   return 1;
 }
 
+/* Reads the JSON number at *PP, with '.' as the point in every locale. */
+static int jnumber(const char **pp, double *out) {
+  const char *p = *pp;
+  double v = 0, scale = 1;
+  int neg = 0, exp = 0, eneg = 0, digits = 0;
+
+  if (*p == '-') {
+    neg = 1;
+    p++;
+  }
+  for (; *p >= '0' && *p <= '9'; p++, digits++)
+    v = v * 10 + (*p - '0');
+  if (*p == '.')
+    for (p++; *p >= '0' && *p <= '9'; p++, digits++, exp--)
+      v = v * 10 + (*p - '0');
+  if (digits == 0)
+    return 0;
+  if (*p == 'e' || *p == 'E') {
+    int e = 0;
+
+    p++;
+    if (*p == '+' || *p == '-')
+      eneg = *p++ == '-';
+    if (*p < '0' || *p > '9')
+      return 0;
+    for (; *p >= '0' && *p <= '9'; p++)
+      if (e < 1000)
+        e = e * 10 + (*p - '0');
+    exp += eneg ? -e : e;
+  }
+  for (; exp > 0; exp--)
+    v *= 10;
+  for (; exp < 0 && scale < 1e300; exp++)
+    scale *= 10;
+  *out = (neg ? -v : v) / scale;
+  *pp = p;
+  return 1;
+}
+
 static jnode *jvalue(const char **pp, int depth) {
   const char *p = skip_ws(*pp);
   jnode *node;
@@ -426,13 +465,9 @@ static jnode *jvalue(const char **pp, int depth) {
     node->type = J_BOOL;
     p += 5;
   } else {
-    char *end;
-
     node->type = J_NUM;
-    node->num = strtod(p, &end);
-    if (end == p)
+    if (!jnumber(&p, &node->num))
       goto bad;
-    p = end;
   }
   *pp = p;
   return node;
@@ -3756,6 +3791,9 @@ static void case_setup(void) {
   size_t i;
 
   set_case("setup");
+  check(jget(ready, "number_probe") != NULL &&
+            jget(ready, "number_probe")->num == 1.5,
+        "the suite read the ready file's number_probe 1.5 wrong");
   for (i = 0; vars[i] != NULL; i++) {
     const char *v = getenv(vars[i]);
 

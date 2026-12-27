@@ -585,6 +585,7 @@ def main():
         "user": USER,
         "password": PASSWORD,
         "pid": os.getpid(),
+        "number_probe": 1.5,
     }
     line = json.dumps(ready, sort_keys=True)
     if args.ready_file:
