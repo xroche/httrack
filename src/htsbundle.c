@@ -2036,13 +2036,19 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
   why = paste_load_pass(opt, &filter, text, jar, &stored, line);
   // the address's own records first, so the hosts never crowd them out
   if (why == NULL && TypedArraySize(*scope) > own) {
+    const size_t max_len = jar->max_len;
+
     ctx.first_entry = own;
     ctx.end_entry = TypedArraySize(*scope);
     ctx.give_way = HTS_TRUE;
     ctx.admitted = 0;
     ctx.out_of_scope = 0;
     filter.full_skips = HTS_TRUE;
+    /* The bundle loads back in file order, so any record can come last, and
+       the room a record asks for is not the room it takes. */
+    jar->max_len = max_len > COOKIE_HEADROOM ? max_len - COOKIE_HEADROOM : 0;
     why = paste_load_pass(opt, &filter, text, jar, &stored, line);
+    jar->max_len = max_len;
     // admitted records the jar had no room for
     *left_out = ctx.left_out + ctx.admitted - stored;
   }

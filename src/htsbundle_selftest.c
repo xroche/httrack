@@ -1162,6 +1162,25 @@ static int st_bundlecookies(httrackp *opt, int argc, char **argv) {
   }
   bc_write(dir, "scope full", 0, NULL, NULL, NULL, many, 300, HTS_FALSE);
   bc_write(dir, "scope just full", 0, NULL, NULL, NULL, many, 256, HTS_FALSE);
+  // a full jar must load back in file order, whichever record comes last
+  big = malloct(4001);
+  assertf(big != NULL);
+  memset(big, 'v', 4000);
+  big[4000] = '\0';
+  many[0] = bc_cookie("n0", "x", "www.own.test", HTS_TRUE);
+  for (i = 1; i < 8; i++) {
+    snprintf(sites[i], sizeof(sites[i]), "f.o%d.test", (int) i);
+    many[i] = bc_cookie("n", big, sites[i], HTS_TRUE);
+  }
+  many[8] = bc_cookie("n", big + 3900, "x1.ox1.test", HTS_TRUE);
+  many[9] = bc_cookie("n", big + 4000 - 1350, "x2.ox2.test", HTS_TRUE);
+  many[9].path = "/pp";
+  many[9].expires = 2000000000;
+  many[9].secure = HTS_TRUE;
+  many[9].http_only = HTS_TRUE;
+  bc_write(dir, "jar order", 0, "https://www.own.test/", NULL, NULL, many, 10,
+           HTS_FALSE);
+  freet(big);
   freet(many);
 
   // caller misuse refuses the call
