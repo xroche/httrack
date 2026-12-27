@@ -10,6 +10,7 @@
 #define _XOPEN_SOURCE 700
 #endif
 
+#include <locale.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -161,6 +162,8 @@ int main(int argc, char **argv) {
     usage();
     return 2;
   }
+  /* A GUI runs the suite in the user's number format, so do the same. */
+  setlocale(LC_NUMERIC, "");
 #ifndef _WIN32
   {
     pthread_t t;

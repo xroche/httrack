@@ -375,6 +375,48 @@ static int jpush(jnode *node, char *key, jnode *item) {
   return 1;
 }
 
+/* Reads the JSON number at *PP, '.' in any locale. Returns 0 if none. */
+static int jnumber(const char **pp, double *out) {
+  const char *p = *pp;
+  double v = 0, scale = 1;
+  int neg = 0, exp = 0, eneg = 0, digits = 0;
+
+  if (*p == '-') {
+    neg = 1;
+    p++;
+  }
+  for (; *p >= '0' && *p <= '9'; p++, digits++)
+    v = v * 10 + (*p - '0');
+  if (*p == '.')
+    for (p++; *p >= '0' && *p <= '9'; p++, digits++, exp--)
+      v = v * 10 + (*p - '0');
+  if (digits == 0)
+    return 0;
+  if (*p == 'e' || *p == 'E') {
+    int e = 0;
+
+    p++;
+    if (*p == '+' || *p == '-')
+      eneg = *p++ == '-';
+    if (*p < '0' || *p > '9')
+      return 0;
+    for (; *p >= '0' && *p <= '9'; p++)
+      if (e < 1000)
+        e = e * 10 + (*p - '0');
+    exp += eneg ? -e : e;
+  }
+  for (; exp > 0; exp--)
+    v *= 10;
+  for (; exp < 0; exp++)
+    if (scale < 1e300)
+      scale *= 10;
+    else
+      v /= 10;
+  *out = (neg ? -v : v) / scale;
+  *pp = p;
+  return 1;
+}
+
 static jnode *jvalue(const char **pp, int depth) {
   const char *p = skip_ws(*pp);
   jnode *node;
@@ -426,13 +468,9 @@ static jnode *jvalue(const char **pp, int depth) {
     node->type = J_BOOL;
     p += 5;
   } else {
-    char *end;
-
     node->type = J_NUM;
-    node->num = strtod(p, &end);
-    if (end == p)
+    if (!jnumber(&p, &node->num))
       goto bad;
-    p = end;
   }
   *pp = p;
   return node;
@@ -3756,6 +3794,9 @@ static void case_setup(void) {
   size_t i;
 
   set_case("setup");
+  check(jget(ready, "number_probe") != NULL &&
+            jget(ready, "number_probe")->num == 1.5,
+        "the suite read the ready file's number_probe 1.5 wrong");
   for (i = 0; vars[i] != NULL; i++) {
     const char *v = getenv(vars[i]);
 
@@ -3955,28 +3996,41 @@ static void case_logout(void) {
 /* A cookie that expired in the browser is no cookie: neither the harvest nor
    cookies() hands it over. */
 static void case_expired(void) {
+  /* A loaded host can reach /protected after a 1 s cookie expired, so a run
+     that never sent it retries once with 4 s. */
+  static const int ages[] = {1, 4};
   sess s;
   jar_list j;
   jnode *st;
   const char *v;
-  char url[600];
+  char url[600], path[80];
   int32_t r;
+  int k, sent = 0;
 
   set_case("expired");
-  server_reset();
-  url_of(url, sizeof(url), "https_bl",
-         "/login?next=%2Fprotected&scenario=shortlived");
-  configure(NULL, NULL, 0);
-  /* The server gives "shortlived" one second, and the suite waits 2.5. */
-  r = session(&s,
-              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
-                               .profile = "bl-expired",
-                               .url = url,
-                               .action = ACT_CLOSE,
-                               .path = "/protected",
-                               .close_mode = HTS_BL_CLOSE_HARVEST,
-                               .delay_ms = 2500},
-              NULL);
+  for (k = 0; k < 2 && !sent; k++) {
+    server_reset();
+    snprintf(path, sizeof(path),
+             "/login?next=%%2Fprotected&scenario=shortlived%%3D%d", ages[k]);
+    url_of(url, sizeof(url), "https_bl", path);
+    configure(NULL, NULL, 0);
+    /* The suite waits 1.5 s past the cookie's life before it closes. */
+    r = session(&s,
+                &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
+                                 .profile = "bl-expired",
+                                 .url = url,
+                                 .action = ACT_CLOSE,
+                                 .path = "/protected",
+                                 .close_mode = HTS_BL_CLOSE_HARVEST,
+                                 .delay_ms = ages[k] * 1000 + 1500},
+                NULL);
+    st = server_json("/state");
+    v = jstr(last_issued(st), "shortlived");
+    sent = v != NULL && path_saw(st, "/protected", v);
+    jfree(st);
+    if (!sent && k == 0)
+      api->forget("bl-expired", HTS_BL_PROFILE_MEMORY, 2000);
+  }
   check(r == HTS_BL_RESULT_DONE_HOST, "expected DONE_HOST, got %s",
         result_name(r));
   info_value(s.id, "final-url", url, sizeof(url));
@@ -3984,12 +4038,8 @@ static void case_expired(void) {
         "on_info: final-url is \"%s\" at the end of a DONE_HOST session, want "
         "the /protected page",
         url);
-  st = server_json("/state");
-  v = jstr(last_issued(st), "shortlived");
-  check(v != NULL && path_saw(st, "/protected", v),
-        "the browser never sent the short-lived cookie, so this case proves "
-        "nothing");
-  jfree(st);
+  check(sent, "the browser never sent the short-lived cookie, so this case "
+              "proves nothing");
   check(count_cookie(s.id, "shortlived") == 0,
         "on_cookie handed over the expired cookie shortlived");
   r = jar_of("bl-expired", HTS_BL_PROFILE_MEMORY, &j);

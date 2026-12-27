@@ -32,12 +32,15 @@ for lane in $(seq "$lanes"); do
     wait_until "test -s '$tmp/ready-$lane.json'" "test server $lane did not start"
 done
 
+# The comma leg runs the suite in a locale whose decimal point is a comma.
+comma_locale=$(locale -a 2>/dev/null | grep -Eim1 '^(fr_FR|de_DE)(\.utf-?8)?$' || true)
+
 # run_suite NAME MUTANT LEG LANE: one suite run in a fresh scratch tree, from
 # inside it, so a backend writing to its current folder is scanned too.
 # A mutant that never ends its sessions waits 15 s for each, about 130 s.
 run_suite() {
     local name=$1 mutant=$2 leg=$3 lane=$4 s=$tmp/s-$1 rc=0
-    local home=$tmp/s-$1/home cwd=$tmp/s-$1 args=()
+    local home=$tmp/s-$1/home cwd=$tmp/s-$1 args=() lc=()
     mkdir -p "$s/home" "$s/config" "$s/data" "$s/cache" "$s/state" "$s/run" \
         "$s/tmp"
     case $leg in
@@ -49,12 +52,13 @@ run_suite() {
         mkdir -p "$home"
         ;;
     cwd-outside) cwd=$tmp ;;
+    comma) lc=("LC_ALL=$comma_locale") ;;
     esac
     (cd "$cwd" && run_with_timeout 300 env HOME="$home" \
         XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
         XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
         XDG_RUNTIME_DIR="$s/run" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \
-        "$BLSUITE_BIN" --ready "$tmp/ready-$lane.json" --scratch "$s" \
+        ${lc[@]+"${lc[@]}"} "$BLSUITE_BIN" --ready "$tmp/ready-$lane.json" --scratch "$s" \
         ${args[@]+"${args[@]}"} >"$tmp/$name.out" 2>&1) || rc=$?
     echo "$rc" >"$tmp/$name.rc"
 }
@@ -70,6 +74,7 @@ failing_cases() {
 # current folder out of the scratch tree, which the suite must refuse. The
 # report leg sends the lines through the GUI's report callback.
 rows='|normal||^PASS summary: 0 failure\(s\), 2 skip\(s\)$
+|comma||^PASS summary: 0 failure\(s\), 2 skip\(s\)$
 |absent||^NOTE runtime-absent: runtime absent: available\(\) answered 0 and open\(\) NO_RUNTIME
 |absent-qt||^NOTE runtime-absent: runtime absent: available\(\) answered 0 and open\(\) NO_RUNTIME
 |home-outside|setup|^FAIL setup: disk check: HOME is not inside the scratch folder
@@ -302,6 +307,11 @@ refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL 
 r7-ctx-reuse-info|normal|done|^FAIL done: on_info came for session
 r7-ctx-reuse-page|normal|done|^FAIL done: on_page came for session
 r7-ctx-reuse-cookie|normal|done|^FAIL done: on_cookie came for session'
+
+if [ -z "$comma_locale" ]; then
+    echo "NOTE: no fr_FR or de_DE locale here, so the comma row does not run"
+    rows=$(grep -v '^|comma|' <<<"$rows")
+fi
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
