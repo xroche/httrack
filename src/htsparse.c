@@ -4257,23 +4257,18 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   }
 }
 
-/* Is SAVE the mirror's host folder followed by FIL, as the default -N0 layout
-   saves an unrenamed file? */
+/* Is SAVE the mirror folder, one host folder, then FIL, as the default -N0
+   layout saves an unrenamed file? */
 static hts_boolean saved_at_url_path(httrackp *const opt,
                                      const char *const save,
                                      const char *const fil) {
   const hts_span base = hts_span_of(StringBuff(opt->path_html_utf8));
-  const hts_span file = hts_span_of(fil);
-  hts_span host = hts_span_of(save);
+  const hts_span saved = hts_span_of(save);
+  hts_span host, path;
 
-  if (opt->savename_type != 0 || hts_span_first(file) != '/' ||
-      !hts_span_starts_with(host, base) || !hts_span_ends_with(host, file))
-    return HTS_FALSE;
-  host = hts_span_skip(host, base.len);
-  host.len -= file.len;
-  if (hts_span_first(host) == '/')
-    host = hts_span_skip(host, 1);
-  return host.len != 0 && hts_span_find(host, '/') == host.len;
+  return opt->savename_type == 0 && hts_span_starts_with(saved, base) &&
+         hts_span_split(hts_span_skip(saved, base.len), '/', &host, &path) &&
+         hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
 /* Should a root-relative link in an external .js file stay root-relative? It
@@ -4289,6 +4284,8 @@ static hts_boolean js_keeps_root_link(const parse_state *const ps,
   // "//host/x" is protocol-relative, not root-relative
   return lien[0] == '/' && lien[1] != '/' &&
          strcmp(afs->af.adr, heap_at(opt, ptr)->adr) == 0 &&
+         // a page on another host would read "/x" on its own host
+         strcmp(afs->af.adr, heap_parent_adr(opt, ptr)) == 0 &&
          saved_at_url_path(opt, afs->save, afs->af.fil);
 }
 
@@ -4500,15 +4497,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
     const hts_boolean keep_root = js_keeps_root_link(ps, opt, ptr, lien, afs);
-    hts_boolean built;
-
-    tempo[0] = '\0';
     // compute the relative link, or keep a shared script's root link
-    if (keep_root)
-      built = hts_buf_put_span(HTS_BUF(tempo), hts_span_of(afs->af.fil));
-    else
-      built = lienrelatif(HTS_BUF(tempo), afs->save,
-                          heap_relative_sav(opt, ptr, from_parent)) == 0;
+    const hts_boolean built =
+        keep_root ? hts_buf_put_span(HTS_BUF(tempo), hts_span_of(afs->af.fil))
+                  : lienrelatif(HTS_BUF(tempo), afs->save,
+                                heap_relative_sav(opt, ptr, from_parent)) == 0;
+
     if (built) {
       clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real

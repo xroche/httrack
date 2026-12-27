@@ -55,7 +55,8 @@ cat >"$root/css/s.css" <<'EOF'
 body { background: url("/img/css.png"); }
 EOF
 
-# Another host's script takes its page's host for a root-relative link.
+# Another host's script takes its page's host for a root-relative link, and
+# its module link is rewritten as before.
 cat >"$root/cross.html" <<EOF
 <!DOCTYPE html><html><head><title>c</title>
 <script src="http://localhost:${SRV_PORT}/js/cdn.js"></script>
@@ -63,9 +64,10 @@ cat >"$root/cross.html" <<EOF
 EOF
 cat >"$root/js/cdn.js" <<'EOF'
 var c = new Image(); c.src = "/img/c.png";
+var m = new URL("/img/m.png", import.meta.url);
 EOF
 
-for f in x inline attr rel q c pr b css; do
+for f in x inline attr rel q c pr b css m; do
     printf 'png %s\n' "$f" >"$root/img/$f.png"
 done
 printf '<html><body>note</body></html>\n' >"$root/note.l1"
@@ -94,8 +96,10 @@ expect "$host/js/shared.js" 'h\.src = "note\.l1\.html"'
 expect "$host/deep/a/page.html" 'i\.src = "\.\./\.\./img/inline\.png"'
 expect "$host/deep/a/page.html" 'src="\.\./\.\./img/attr\.png"'
 expect "$cdn" 'c\.src = "img/c\.png"'
+expect "$cdn" 'URL\("\.\./img/m\.png", import'
 expect "$host/js/shared.js" 'p\.src = "img/pr\.png"'
-expect "$host/js/busted30f4.js" 'b\.src = "/img/b\.png"'
+set -- "$host"/js/busted*.js
+expect "$1" 'b\.src = "/img/b\.png"'
 expect "$host/css/s.css" 'url\("\.\./img/css\.png"\)'
 
 # A layout with one folder per type, which the link cannot name, and a
