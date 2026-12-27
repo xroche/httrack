@@ -118,7 +118,8 @@ function purge_tmpdir {
 hostroot=
 function find_hostroot {
     local cand
-    for cand in "${mirrorroot}/127.0.0.1_${port}" "${mirrorroot}/127.0.0.1"; do
+    # 127_0_0 is the host root under -L0 (8.3 names)
+    for cand in "${mirrorroot}/127.0.0.1_${port}" "${mirrorroot}/127.0.0.1" "${mirrorroot}/127_0_0"; do
         if test -d "$cand"; then
             hostroot="$cand"
             return 0

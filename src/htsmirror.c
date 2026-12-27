@@ -1405,11 +1405,18 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
   return HTS_TRUE;
 }
 
+static void delayed_reply_set(hts_delayed_reply *reply, const htsblk *r) {
+  if (reply != NULL) {
+    reply->statuscode = r->statuscode;
+    strcpybuff(reply->contenttype, r->contenttype);
+  }
+}
+
 /* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
                      int *forbidden_url, hts_fetch_meta *fetch,
-                     int *error_status) {
+                     hts_delayed_reply *reply) {
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1423,8 +1430,10 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   LLint in_error_size = 0;
   char in_error_msg[32];
 
-  if (error_status != NULL)
-    *error_status = 0;
+  if (reply != NULL) {
+    reply->statuscode = 0;
+    reply->contenttype[0] = '\0';
+  }
   // resolve unresolved type
   if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
       *forbidden_url == 0 && IS_DELAYED_EXT(afs->save) &&
@@ -1477,6 +1486,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           hts_log_print(opt, LOG_DEBUG,
                         "Direct type lookup in cache (-%%D1): %s",
                         back.r.contenttype);
+          delayed_reply_set(reply, &back.r);
 
           /* Recompute filename with MIME type */
           afs->save[0] = '\0';
@@ -1573,6 +1583,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
            * download MUST NOT clean silently this entry! (Petr Gajdusek) */
           back[b].early_add = 1;
 
+          delayed_reply_set(reply, &delayed_back.r);
           hts_log_print(opt, LOG_DEBUG,
                         "Type immediately loaded from cache: %s",
                         delayed_back.r.contenttype);
@@ -1812,6 +1823,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
               } // ident_url_relatif()
             } // location
           } // redirect
+          delayed_reply_set(reply, &delayed_back.r);
           hts_log_print(opt, LOG_DEBUG, "Final type for %s%s: '%s'",
                         adr_nologin(opt, afs->af.adr), afs->af.fil,
                         delayed_back.r.contenttype);
@@ -1868,8 +1880,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
     } // while(IS_DELAYED_EXT(save))
 
-    if (error_status != NULL)
-      *error_status = in_error;
     if (in_error != 0) {
       /* 'no error page' selected or file discarded by size rules! */
       if (!opt->errpage || (in_error == STATUSCODE_TOO_BIG)) {

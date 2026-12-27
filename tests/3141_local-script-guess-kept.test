@@ -1,26 +1,52 @@
 #!/bin/bash
 #
 # A script string the -%P scan guessed, or a module specifier, keeps its text
-# when the guess fails (404, 500) or its reply changes the extension (a .json
-# or .js served as a page), and no error page is kept for it: guess.js must
-# equal guess.bin. A guess that missed is not fetched again (lib/once.js).
-# A failing link in markup still gets its error page, and a guess that
-# succeeds is still rewritten.
+# when it was new to the run and its fetch failed or answered a page for a
+# non-page (guess.js must equal guess.bin), and no error page is kept for it.
+# A missed guess is fetched once, keyed on the URL before any redirect
+# (lib/once.js, lib/moved.js), and an update keeps the same text.
+# Controls written as before: a success (also under -L0 and -N), a type change
+# to another non-page (pic.jpg as webp), a URL markup met first (seen.*), and
+# non-JS script bodies (ld+json, x-template).
 
 set -euo pipefail
 
 : "${top_srcdir:=..}"
 
-bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
-    --files-identical 'jsguess/guess.js' 'jsguess/guess.bin' \
-    --not-found 'jsguess/lib/missing.js' --not-found 'jsguess/lib/missing.html' \
-    --not-found 'jsguess/lib/fails.js' --not-found 'jsguess/lib/fails.html' \
-    --not-found 'jsguess/conf/config.html' --not-found 'jsguess/lib/spa.html' \
-    --not-found 'jsguess/lib/chunk.js' --not-found 'jsguess/lib/chunk.html' \
-    --not-found 'jsguess/lib/once.js' --not-found 'jsguess/lib/once.html' \
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+both_runs=(
+    --files-identical 'jsguess/guess.js' 'jsguess/guess.bin'
+    --not-found 'jsguess/lib/missing.html' --not-found 'jsguess/lib/fails.html'
+    --not-found 'jsguess/conf/config.html' --not-found 'jsguess/lib/spa.html'
+    --not-found 'jsguess/lib/chunk.html' --not-found 'jsguess/lib/once.html'
+    --not-found 'jsguess/lib/jsfail.js' --not-found 'jsguess/lib/gone.html'
+    --not-found 'jsguess/lib/gone.js'
+    --file-matches 'jsguess/index.html' 'f\("lib/seen\.html"\)'
+    --file-matches 'jsguess/index.html' 'f\("lib/seen-2\.html"\)'
+)
+
+crawl --errors 4 "${both_runs[@]}" \
     --found 'jsguess/gone.html' \
     --file-matches 'jsguess/index.html' 'href="gone\.html"' \
-    --found 'jsguess/lib/ok.js' \
+    --found 'jsguess/lib/ok.js' --found 'jsguess/lib/pic.webp' \
     --file-matches 'jsguess/index.html' 'f\("lib/ok\.js"\)' \
-    --files 4 \
+    --file-matches 'jsguess/index.html' 'f\("lib/data\.json"\)' \
+    --file-matches 'jsguess/index.html' 'f\("lib/pic\.webp"\)' \
+    --file-matches 'jsguess/index.html' '"lib/ldmissing\.html"' \
+    --file-matches 'jsguess/index.html' 'src="lib/tmissing\.html"' \
     httrack 'BASEURL/jsguess/index.html'
+
+crawl --rerun "${both_runs[@]}" httrack 'BASEURL/jsguess/index.html'
+
+crawl --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/DATA\.JSO"\)' \
+    --file-matches 'JSGUESS/INDEX.HTM' 'f\("LIB/PIC\.WEB"\)' \
+    --found 'JSGUESS/LIB/DATA.JSO' \
+    httrack 'BASEURL/jsguess/index.html' -L0
+
+crawl --file-matches 'jsguess/index' 'f\("lib/ok"\)' \
+    --file-matches 'jsguess/index' 'f\("lib/data"\)' \
+    --found 'jsguess/lib/ok' \
+    httrack 'BASEURL/jsguess/index.html' -N '%h%p/%n'

@@ -1101,7 +1101,7 @@ class Handler(SimpleHTTPRequestHandler):
             b'window.location = "%(k)s3.html";\n' % {b"k": key.encode()}
         )
 
-    # --- A wrong guess in a script keeps its text (fix 2) -------------------
+    # --- A wrong guess in a script keeps its text ----------------------------
     # Every quoted string of guess.js is a guess that fails or changes type,
     # so its mirrored copy must equal guess.bin, the same bytes left unscanned.
     JSGUESS_SCRIPT = (
@@ -1112,36 +1112,61 @@ class Handler(SimpleHTTPRequestHandler):
         b'import { e } from "./lib/chunk.js";\n'
         b'var g = f("/jsguess/lib/once.js");\n'
         b'var h = f("/jsguess/lib/once.js");\n'
+        b'var i = f("/jsguess/lib/jsfail.js");\n'
+        b'var j = f("/jsguess/lib/moved.js");\n'
+        b'var k = f("/jsguess/lib/moved.js");\n'
+        b'var l = f("/jsguess/lib/moved.js");\n'
     )
 
-    jsguess_once_seen = False
+    jsguess_seen = set()
 
     def route_jsguess(self):
         rest = urlsplit(self.path).path[len("/jsguess/") :]
+        # a second request for these would succeed
+        again = rest in Handler.jsguess_seen
+        Handler.jsguess_seen.add(rest)
         if rest in ("", "index.html"):
             self.send_html(
                 '<script src="guess.js"></script>\n'
                 '<a href="guess.bin">reference copy</a>\n'
                 '<script>var ok = f("/jsguess/lib/ok.js");</script>\n'
+                '<script>var da = f("/jsguess/lib/data.json");</script>\n'
+                '<script>var pic = f("/jsguess/lib/pic.jpg");</script>\n'
                 '<a href="/jsguess/gone.html">gone</a>\n'
+                '<a href="/jsguess/lib/seen.js">seen</a>\n'
+                '<script>var se = f("/jsguess/lib/seen.js");</script>\n'
+                '<a href="/jsguess/lib/seen.json">seen</a>\n'
+                '<script>var sj = f("/jsguess/lib/seen.json");</script>\n'
+                '<script type="application/ld+json">{"image": '
+                '["/jsguess/lib/ld.png",\n"/jsguess/lib/ldmissing.png"\n]}'
+                "</script>\n"
+                '<script type="text/x-template">'
+                '<img src="/jsguess/lib/tmissing.png"></script>\n'
             )
         elif rest in ("guess.js", "guess.bin"):
             kind = (
                 "text/javascript" if rest == "guess.js" else "application/octet-stream"
             )
             self.send_raw(self.JSGUESS_SCRIPT, kind)
-        elif rest == "lib/ok.js":
+        elif rest == "lib/ok.js" or (rest in ("lib/once.js", "lib/gone.js") and again):
             self.send_raw(b"var ok = 1;\n", "text/javascript")
+        elif rest == "lib/data.json":
+            self.send_raw(b'{"ok": 1}\n', "application/json")
+        elif rest == "lib/pic.jpg":
+            self.send_raw(b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp")
         elif rest == "lib/fails.js":
             self.send_raw(b"<html>server error</html>\n", "text/html", status=500)
-        elif rest in ("conf/config.json", "lib/spa.js"):
+        elif rest == "lib/jsfail.js":
+            self.send_raw(b"throw 404;\n", "text/javascript", status=404)
+        elif rest == "lib/moved.js":
+            self.send_response(302)
+            self.send_header("Location", "/jsguess/lib/gone.js")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest in ("conf/config.json", "lib/spa.js", "lib/seen.json"):
             # an app server answering every path with its page
             self.send_raw(b"<html><body>app</body></html>\n", "text/html")
-        elif rest == "lib/once.js" and Handler.jsguess_once_seen:
-            # a second request for a guess that missed would succeed
-            self.send_raw(b"var once = 1;\n", "text/javascript")
         else:
-            Handler.jsguess_once_seen |= rest == "lib/once.js"
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
     def route_jsmime(self):
