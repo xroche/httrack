@@ -4272,28 +4272,6 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
-/* Is SAV a script or a stylesheet, which a page loads rather than is? */
-static hts_boolean saved_as_subresource(const char *const sav) {
-  const hts_span s = hts_span_of(sav);
-
-  return hts_span_ends_with_ci(s, hts_span_of(".js")) ||
-         hts_span_ends_with_ci(s, hts_span_of(".mjs")) ||
-         hts_span_ends_with_ci(s, hts_span_of(".css"));
-}
-
-/* Which entry is the document that started the chain of scripts and
-   stylesheets loading PTR? Returns 0 when none is found within a few hops. */
-static int js_loader_page(httrackp *const opt, const int ptr) {
-  int p = heap_at(opt, ptr)->precedent;
-  int hops;
-
-  for (hops = 0; p != 0 && hops < 32; hops++, p = heap_at(opt, p)->precedent) {
-    if (!saved_as_subresource(heap_sav(opt, p)))
-      return p;
-  }
-  return 0;
-}
-
 /* Should a root-relative link in an external .js file stay root-relative? It
    does when the link is on the script's host and saved at its URL path, so it
    works from every page that loads the script. */
@@ -4310,9 +4288,11 @@ static hts_boolean js_keeps_root_link(const parse_state *const ps,
   if (lien[0] != '/' || lien[1] == '/' ||
       strcmp(afs->af.adr, heap_at(opt, ptr)->adr) != 0)
     return HTS_FALSE;
-  // a page on another host would read "/x" on its own host
-  page = js_loader_page(opt, ptr);
-  return page != 0 && strcmp(afs->af.adr, heap_adr(opt, page)) == 0 &&
+  // a page on another host would read "/x" on its own host; the initiator is
+  // the page that loaded the script, through any chain of scripts
+  page = heap_at(opt, ptr)->fetch.initiator;
+  return page > 0 && page < opt->lien_tot &&
+         strcmp(afs->af.adr, heap_adr(opt, page)) == 0 &&
          saved_at_url_path(opt, afs->save, afs->af.fil);
 }
 
