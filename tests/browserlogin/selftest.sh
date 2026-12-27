@@ -208,6 +208,9 @@ check "form carries the scenario" "$tmp/sc1.b" 'name="scenario" value="fail"'
 "${c[@]}" -D "$tmp/f.h" -o "$tmp/f.b" -d user=alice -d pass=secret -d scenario=fail "$http/login"
 check "fail: LOGIN-FAILED" "$tmp/f.b" 'LOGIN-FAILED'
 lacks "fail: no cookie" "$tmp/f.h" '^Set-Cookie'
+"${c[@]}" -D "$tmp/sl.h" -o /dev/null -d user=alice -d pass=secret -d scenario=shortlived "$http/login"
+check "shortlived: one-second cookie" "$tmp/sl.h" '^Set-Cookie: shortlived=[0-9a-f]*; Path=/; Max-Age=1'
+check "shortlived: login cookies too" "$tmp/sl.h" '^Set-Cookie: sid='
 "${c[@]}" -D "$tmp/n.h" -o /dev/null -d user=alice -d pass=secret "$http/login?scenario=nocookie"
 check "nocookie: 302" "$tmp/n.h" '^HTTP/1.1 302'
 lacks "nocookie: no cookie" "$tmp/n.h" '^Set-Cookie'
@@ -240,10 +243,14 @@ tmp = sys.argv[1]
 log = json.load(open(f"{tmp}/log.json"))
 ready = json.load(open(f"{tmp}/ready.json"))
 names = sorted(["sid", "persist", "domcookie", "strict", "jsvisible", "nonesecure", "secureonly"])
+ua = log[0]["user_agent"]
+assert ua and ua.startswith("curl/"), log
 assert log[0] == {"method": "GET", "path": "/cookies", "scheme": "https",
-                  "host": f"localhost:{ready['https_port']}", "cookies": names}, log
+                  "host": f"localhost:{ready['https_port']}", "cookies": names,
+                  "user_agent": ua, "accept_language": None}, log
 assert log[1] == {"method": "POST", "path": "/login", "scheme": "http",
-                  "host": f"127.0.0.1:{ready['http_port']}", "cookies": []}, log
+                  "host": f"127.0.0.1:{ready['http_port']}", "cookies": [],
+                  "user_agent": ua, "accept_language": None}, log
 assert [e["path"] for e in log[2:]] == ["/log"], log
 EOF
 pycheck "/state after reset" <<'EOF'

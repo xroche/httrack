@@ -201,10 +201,16 @@ def logout_cookies(https, domain):
 
 def parse_scenario(text):
     """Return the scenario dict of a comma-separated list, or None if unknown."""
-    out = {"slow": False, "fail": False, "nocookie": False, "wall_after": None}
+    out = {
+        "slow": False,
+        "fail": False,
+        "nocookie": False,
+        "shortlived": False,
+        "wall_after": None,
+    }
     for word in filter(None, text.split(",")):
         name, sep, arg = word.partition("=")
-        if name in ("slow", "fail", "nocookie") and not sep:
+        if name in ("slow", "fail", "nocookie", "shortlived") and not sep:
             out[name] = True
         elif name == "wall-after" and arg.isdigit():
             out["wall_after"] = int(arg)
@@ -306,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
             "host": self.headers.get("Host"),
             "scheme": self.server.scheme,
             "cookies": sorted(self.request_cookies()),
+            "user_agent": self.headers.get("User-Agent"),
+            "accept_language": self.headers.get("Accept-Language"),
         }
         with self.state.lock:
             self.state.hits[url.path] = self.state.hits.get(url.path, 0) + 1
@@ -364,6 +372,9 @@ class Handler(BaseHTTPRequestHandler):
             if not https:
                 next_path = self.host_url("https", self.host_name(), next_path)
             self.redirect(next_path)
+        elif path == "/close-window":
+            # A backend ends the session as DONE_WINDOW when the page closes it.
+            self.send(200, '<p id="ok">CLOSING</p><script>window.close();</script>')
         elif path == "/storage":
             self.storage(query)
         elif path == "/storage/report":
@@ -484,6 +495,9 @@ class Handler(BaseHTTPRequestHandler):
         if not parsed["nocookie"]:
             cookies = login_cookies(values, https, self.cookie_domain())
             issued["persist_expires"] = int(time.time()) + PERSIST_AGE
+        if parsed["shortlived"]:
+            issued["shortlived"] = secrets.token_hex(8)
+            cookies.append(f"shortlived={issued['shortlived']}; Path=/; Max-Age=1")
         with self.state.lock:
             self.state.sessions[sid] = parsed["wall_after"]
             self.state.logins += 1
