@@ -65,7 +65,7 @@ fi
     skip "cannot preprocess htsweb.c here: $(firstline "$(cat "$tmp/nodl.err")")"
 
 # Require the block, or empty preprocessor output would pass the DLOPEN check.
-printf '#include "htsglobal.h"\nPROBE HTS_DLOPEN\n' >"$tmp/probe.c"
+printf '#include "htsinternal.h"\nPROBE HTS_DLOPEN\n' >"$tmp/probe.c"
 "${cc_argv[@]}" "${cpp_argv[@]}" "$tmp/probe.c" >"$tmp/probe.i" 2>/dev/null ||
     fail "the probe TU did not preprocess"
 assert_eq "PROBE 0" "$(sed -n 's/^PROBE .*/&/p' "$tmp/probe.i" | tail -1)" "HTS_DLOPEN without DLLIB"

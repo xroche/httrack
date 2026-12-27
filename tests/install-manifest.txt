@@ -102,7 +102,6 @@
 @DATADIR@/pixmaps/httrack16x16.xpm
 @DATADIR@/pixmaps/httrack32x32.xpm
 @DATADIR@/pixmaps/httrack48x48.xpm
-@INCLUDEDIR@/httrack/htsarrays.h
 @INCLUDEDIR@/httrack/htsbasenet.h
 @INCLUDEDIR@/httrack/htsbauth.h
 @INCLUDEDIR@/httrack/htsbrowserlogin.h
@@ -113,7 +112,6 @@
 @INCLUDEDIR@/httrack/htsmodules.h
 @INCLUDEDIR@/httrack/htsnet.h
 @INCLUDEDIR@/httrack/htsopt.h
-@INCLUDEDIR@/httrack/htssafe.h
 @INCLUDEDIR@/httrack/htsstrings.h
 @INCLUDEDIR@/httrack/htswrap.h
 @INCLUDEDIR@/httrack/httrack-library.h

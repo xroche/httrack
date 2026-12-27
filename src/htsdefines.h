@@ -77,7 +77,7 @@ typedef struct t_hts_callbackarg t_hts_callbackarg;
 #ifdef _WIN32
 #define EXTERNAL_FUNCTION __declspec(dllexport)
 #elif ((defined(__GNUC__) && (__GNUC__ >= 4)) ||                               \
-       (defined(HAVE_VISIBILITY) && HAVE_VISIBILITY))
+       (defined(HTS_HAVE_VISIBILITY) && HTS_HAVE_VISIBILITY))
 #define EXTERNAL_FUNCTION __attribute__((visibility("default")))
 #else
 #define EXTERNAL_FUNCTION

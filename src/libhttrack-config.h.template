@@ -67,6 +67,9 @@
 /* The compiler supports visibility attributes: 1 or 0. */
 #define HAVE_VISIBILITY 1
 
+/* HAVE_VISIBILITY under the prefixed name the installed headers read. */
+#define HTS_HAVE_VISIBILITY 1
+
 /* Build the -#crash test hooks. */
 /* #undef HTS_CRASH_TEST */
 

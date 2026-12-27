@@ -106,9 +106,9 @@ Remark: If no cache newer than the added one is found, all entries can be added 
 
 /* HTTrack definitions */
 #define HTSSAFE_ABORT_FUNCTION(A,B,C)
-#include "htsbase.h"
-/* For the engine-only socket helpers */
+/* For the engine-only socket helpers, which htsbase.h already reaches */
 #define HTS_INTERNAL_BYTECODE
+#include "htsbase.h"
 #include "htsnet.h"
 #undef HTS_INTERNAL_BYTECODE
 #include "htslib.h"

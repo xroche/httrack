@@ -1,0 +1,50 @@
+# Unprefixed macros the installed headers may still define. Test 3157 fails
+# on a name missing here, and on a name here that no header defines any more.
+#
+# The callback and plug-in API (httrack-library.h, htsdefines.h).
+CALLBACKARG_PREV_CARG
+CALLBACKARG_PREV_FUN
+CALLBACKARG_USERDEF
+CHAIN_FUNCTION
+DEFCALLBACK
+EXTERNAL_FUNCTION
+# printf conversions of the public LLint, INTsys and T_SOC types (htsglobal.h).
+INTsysP
+LLintP
+T_SOCP
+# The String type of the httrackp fields, and how a caller reads and sets them
+# (htsstrings.h).
+STRING_EMPTY
+STRING_FREE
+STRING_OOM
+STRING_REALLOC
+STRING_SPRINTF_MAX
+StringAddchar
+StringBuff
+StringBuffN
+StringBuffRW
+StringCapacity
+StringCat
+StringCatN
+StringCatPrintf
+StringClear
+StringCopy
+StringCopyN
+StringCopyOverlapped
+StringCopyS
+StringFree
+StringInit
+StringLength
+StringMemcat
+StringMemcpy
+StringNotEmpty
+StringPopRight
+StringRight
+StringRightRW
+StringRoom
+StringRoomTotal
+StringSetBuffer
+StringSetLength
+StringSprintf
+StringSub
+StringSubRW

@@ -1,0 +1,108 @@
+#!/bin/bash
+#
+# The installed headers define only hts-prefixed macros, plus the API names in
+# 3157_installed-header-macros.txt. A consumer's C++ code must then still
+# compile <filesystem>, <algorithm> and <string> after them, which a
+# function-like concat or fconv broke.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+if [ -z "${abs_top_builddir:-}" ] || [ -z "${abs_top_srcdir:-}" ]; then
+    skip "no automake environment, so no install rule to drive"
+fi
+read -r -a cc_argv <<<"${CC:-cc}"
+command -v "${cc_argv[0]}" >/dev/null 2>&1 || skip "no C compiler (${cc_argv[0]})"
+allow=$abs_top_srcdir/tests/3157_installed-header-macros.txt
+[ -r "$allow" ] || fail "missing $allow"
+
+tmp=$(mktemp -d) || exit 1
+cleanup_push rm -rf "$tmp"
+extra_argv=()
+if [ -n "${TEST_CPPFLAGS:-}" ]; then
+    read -r -a extra_argv <<<"$TEST_CPPFLAGS"
+fi
+
+stage_install_target install-DevIncludesDATA "$tmp/stage" "$tmp/install.log" ||
+    fail "install-DevIncludesDATA failed"
+inc=$(find "$tmp/stage" -type d -path '*/include/httrack')
+[ -d "$inc" ] || fail "not one include/httrack under the staged install: $inc"
+headers=("$inc"/*.h)
+declared=$(declared_header_count)
+[ "${#headers[@]}" -eq "$declared" ] ||
+    fail "${#headers[@]} headers staged, DevIncludes_DATA declares $declared"
+
+for h in "${headers[@]}"; do
+    printf '#include <httrack/%s>\n' "${h##*/}"
+done >"$tmp/all.h"
+
+# Each macro an installed header leaves defined, by the file that defined it.
+# A system header redefining the name takes it back.
+macros() {
+    "${cc_argv[@]}" ${extra_argv[@]+"${extra_argv[@]}"} -I"$inc/.." -E -dD "$tmp/all.c" |
+        awk -v d="$inc/" '
+            /^# [0-9]+ "/ { f = $3; gsub(/"/, "", f); mine = (index(f, d) == 1); next }
+            /^#define / { n = $2; sub(/\(.*/, "", n); if (mine) own[n] = 1; else delete own[n]; next }
+            /^#undef / { delete own[$2]; next }
+            END { for (n in own) print n }' |
+        { grep -Ev '^_*(HTS|hts|HTTRACK|httrack|LIBHTTRACK)' || true; } | LC_ALL=C sort -u
+}
+cp "$tmp/all.h" "$tmp/all.c"
+macros >"$tmp/found" || fail "cannot preprocess the installed headers"
+grep -v '^#' "$allow" | { grep . || true; } | LC_ALL=C sort -u >"$tmp/allowed"
+
+# Control: a planted unprefixed macro must show up, or an empty list proves nothing.
+printf '#define HTTRACK_PROBE_3157\n#define probe_3157 1\n' >"$inc/zz-probe.h"
+printf '#include <httrack/zz-probe.h>\n' >>"$tmp/all.c"
+macros >"$tmp/probe"
+grep -qx probe_3157 "$tmp/probe" || fail "the scan does not see a macro an installed header defines"
+! grep -qx HTTRACK_PROBE_3157 "$tmp/probe" || fail "the scan does not skip prefixed names"
+rm -f "$inc/zz-probe.h"
+
+new=$(LC_ALL=C comm -23 "$tmp/found" "$tmp/allowed" | tr '\n' ' ')
+[ -z "$new" ] ||
+    fail "installed headers define unprefixed macros: $new. Prefix them with HTS_, or move them to src/htsinternal.h"
+gone=$(LC_ALL=C comm -13 "$tmp/found" "$tmp/allowed" | tr '\n' ' ')
+[ -z "$gone" ] || fail "no longer defined, so delete from $allow: $gone"
+
+cxx=""
+for cand in "${CXX:-}" g++ clang++ c++; do
+    if [ -n "$cand" ] && command -v "$cand" >/dev/null 2>&1; then
+        cxx=$cand
+        break
+    fi
+done
+[ -n "$cxx" ] || skip "no C++ compiler, so the C++ leg cannot run"
+read -r -a cxx_argv <<<"$cxx"
+
+cxx_ok() { # cxx_ok FILE
+    "${cxx_argv[@]}" ${extra_argv[@]+"${extra_argv[@]}"} -I"$inc/.." -std=c++17 \
+        -fsyntax-only "$1" 2>"$tmp/cxx.log"
+}
+std_includes='#include <filesystem>
+#include <algorithm>
+#include <string>
+int main() { std::string s("a"); return std::filesystem::path(s).empty() ? 1 : 0; }'
+printf '%s\n' "$std_includes" >"$tmp/plain.cpp"
+cxx_ok "$tmp/plain.cpp" || skip "$cxx cannot compile <filesystem> under -std=c++17"
+
+# Control: a leaked function-like macro must break the same unit. libstdc++
+# calls concat() with one argument, and every <string> declares size().
+{
+    printf '#define concat(A, B, C, D) (A)\n#define size(A, B) (A)\n'
+    printf '%s\n' "$std_includes"
+} >"$tmp/bad.cpp"
+! cxx_ok "$tmp/bad.cpp" || fail "a leaked function-like macro did not break the unit, so the check proves nothing"
+
+{
+    cat "$tmp/all.h"
+    printf '%s\n' "$std_includes"
+} >"$tmp/tu.cpp"
+cxx_ok "$tmp/tu.cpp" || {
+    dump_file "$tmp/cxx.log"
+    fail "the installed headers break <filesystem>, <algorithm> or <string>"
+}
+
+exit 0

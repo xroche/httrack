@@ -485,6 +485,8 @@ AC_SUBST([PKGCONFIG_RPATH_LDFLAG])
 
 ### Check for -fvisibility=hidden support
 gl_VISIBILITY
+AC_DEFINE_UNQUOTED([HTS_HAVE_VISIBILITY], [$HAVE_VISIBILITY],
+  [HAVE_VISIBILITY under the prefixed name the installed headers read])
 AM_CFLAGS="$AM_CFLAGS $CFLAG_VISIBILITY"
 AC_SUBST([AM_CFLAGS])
 
