@@ -1461,8 +1461,7 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   drain.soc = sv[1];
   assertf(hts_newthread_checked(st_drain_peer, &drain) == 0);
   assertf(send_line(NULL, sv[0], "NOOP", 30, NULL));
-  /* EOF ends the drain. A close would reset, dropping what is still queued,
-     because the exchange left a reply byte unread. */
+  /* not a close: with a reply byte unread, it resets and drops queued bytes */
 #ifdef _WIN32
   assertf(shutdown(sv[0], SD_SEND) == 0);
 #else
