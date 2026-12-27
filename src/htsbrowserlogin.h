@@ -103,7 +103,7 @@ typedef struct hts_browser_login_cookie {
   const char *name;
   const char *value;
   const char *domain;
-  const char *path;
+  const char *path; /* NULL or "" means "/" */
   int32_t http_only; /* 0 or 1 */
   int32_t host_only; /* 1: the domain has no leading dot and the cookie skips subdomains */
   int32_t same_site; /* HTS_BL_SAMESITE_* */

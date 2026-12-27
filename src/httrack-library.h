@@ -672,7 +672,7 @@ typedef struct hts_cookie {
   const char *name;      /**< must not be NULL */
   const char *value;     /**< must not be NULL */
   const char *domain;    /**< host or domain, as a Domain attribute names it */
-  const char *path;      /**< starts with '/', and NULL means "/" */
+  const char *path;      /**< starts with '/', and NULL or "" means "/" */
   hts_boolean host_only; /**< Is it sent to its domain alone? */
   hts_boolean secure;    /**< Is it sent over https only? */
   hts_boolean http_only; /**< Is it HttpOnly? */

@@ -1184,7 +1184,7 @@ HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
     return HTS_LIVE_BAD_VALUE;
   memset(&c, 0, sizeof(c));
   memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
-  if (c.path == NULL)
+  if (c.path == NULL || c.path[0] == '\0')
     c.path = "/";
   if (c.domain == NULL ||
       !cookie_usable(c.name, c.value, c.domain, c.path, c.host_only))
@@ -2535,7 +2535,7 @@ paste_cookie_classify(const hts_browser_login_cookie *cookie, const char *own,
 
   memset(c, 0, sizeof(*c));
   memcpy(c, cookie, hts_min_size(cookie->size, sizeof(*c)));
-  if (c->path == NULL)
+  if (c->path == NULL || c->path[0] == '\0')
     c->path = "/";
   if (c->domain == NULL)
     return PASTE_COOKIE_DROP;
