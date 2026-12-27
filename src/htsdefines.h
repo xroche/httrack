@@ -515,16 +515,6 @@ extern const t_hts_htmlcheck_callbacks default_callbacks;
 }
 #endif
 
-/** Start a fresh message in opt->state.HTbuff, which is what the query2 hook is
-    later asked about. */
-#define HT_REQUEST_START opt->state.HTbuff[0] = '\0';
-
-/** Closes an HT_REQUEST_START block, and expands to nothing. */
-#define HT_REQUEST_END
-
-#define HTT_REQUEST_START opt->state.HTbuff[0] = '\0';
-#define HTT_REQUEST_END
-
 #endif
 
 #endif

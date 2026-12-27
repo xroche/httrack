@@ -66,15 +66,6 @@ Please visit our Website: http://www.httrack.com
 #include <stdint.h>
 #include <inttypes.h>
 
-/* Type widths for a build with no configure. Nothing in the engine reads
-   them any more. */
-#ifdef _WIN32
-#ifndef SIZEOF_LONG
-#define SIZEOF_LONG 4
-#define SIZEOF_LONG_LONG 8
-#endif
-#endif
-
 /* Compiler-attribute markers, each expanding to nothing where the compiler has
    no such attribute. HTS_UNUSED says a symbol may go unused, and HTS_STATIC is
    a static that may. HTS_PRINTF_FUN(fmt, arg) checks the format string at
@@ -161,14 +152,6 @@ Please visit our Website: http://www.httrack.com
 #ifndef HTS_INET6
 #define HTS_INET6 1
 #endif
-/* Stand-ins for the POSIX macros MSVC does not declare. Each answers non-zero
-   for a match, not 1, so test them for truth and never against 1. */
-#ifndef S_ISREG
-#define S_ISREG(m) ((m) & _S_IFREG)
-
-#define S_ISDIR(m) ((m) & _S_IFDIR)
-#endif
-
 #else
 
 /* config.h is private: an autoconf consumer has one of its own, so only the
@@ -223,6 +206,11 @@ Please visit our Website: http://www.httrack.com
    feature list reads it. */
 #ifndef HTS_USESWF
 #define HTS_USESWF 1
+#endif
+
+/* HTTraQt declares its callbacks __cdecl, an MSVC keyword. */
+#ifndef _WIN32
+#define __cdecl
 #endif
 
 /* Install paths and config-file names, all string literals with no trailing

@@ -89,19 +89,6 @@ typedef struct httrackp httrackp;
 HTS_CHECK_RESULT hts_boolean cookie_host(const char *adr, char *dst,
                                          size_t dst_size);
 
-/** A jar record holds this many bytes of name plus value. */
-#define COOKIE_MAX_PAIR 4096
-/** A cookie domain buffer holds this many bytes, the NUL included. */
-#define COOKIE_MAX_DOMAIN 256
-/** A cookie path buffer holds this many bytes, the NUL included. */
-#define COOKIE_MAX_PATH 256
-/** A cookies.txt line must be shorter than this many bytes. */
-#define COOKIE_MAX_LINE 8000
-/** The max_len httpmirror gives the jar, below sizeof(t_cookie.data). */
-#define COOKIE_MAX_JAR 30000
-/** cookie_set keeps this many bytes of the jar free beyond a record's parts. */
-#define COOKIE_HEADROOM 256
-
 /** A jar record keeps these beside name, value, domain and path. */
 typedef struct cookie_attr {
   hts_boolean host_only; /**< Is it sent to its domain alone? */
@@ -181,7 +168,6 @@ int cookie_load(httrackp *opt, t_cookie *cookie, const char *path,
     with no host, returns COOKIE_LOAD_KEEP, because a save would replace it. */
 int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *path,
                      const char *name, const char *start_url);
-#define COOKIE_LOAD_KEEP (-2)
 
 /** Write the jar's cookies to name in Netscape format, owner-only on Unix.
     The new jar goes to a temporary file first, which then replaces name in one

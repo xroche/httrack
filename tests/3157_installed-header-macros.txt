@@ -12,6 +12,8 @@ EXTERNAL_FUNCTION
 INTsysP
 LLintP
 T_SOCP
+# Defined empty off Windows, because consumers declare callbacks __cdecl.
+__cdecl
 # The String type of the httrackp fields, and how a caller reads and sets them
 # (htsstrings.h).
 STRING_EMPTY

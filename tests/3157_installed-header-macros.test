@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# The installed headers define only hts-prefixed macros, plus the API names in
-# 3157_installed-header-macros.txt. A consumer's C++ code must then still
+# The installed headers define only macros prefixed HTS, hts, HTTRACK, httrack
+# or LIBHTTRACK, plus the names in 3157_installed-header-macros.txt, with and
+# without HTS_INTERNAL_BYTECODE. A consumer's C++ code must then still
 # compile <filesystem>, <algorithm> and <string> after them, which a
 # function-like concat or fconv broke.
 
@@ -39,9 +40,9 @@ for h in "${headers[@]}"; do
 done >"$tmp/all.h"
 
 # Each macro an installed header leaves defined, by the file that defined it.
-# A system header redefining the name takes it back.
+# A system header redefining the name takes it back. Arguments go to the compiler.
 macros() {
-    "${cc_argv[@]}" ${extra_argv[@]+"${extra_argv[@]}"} -I"$inc/.." -E -dD "$tmp/all.c" |
+    "${cc_argv[@]}" ${extra_argv[@]+"${extra_argv[@]}"} "$@" -I"$inc/.." -E -dD "$tmp/all.c" |
         awk -v d="$inc/" '
             /^# [0-9]+ "/ { f = $3; gsub(/"/, "", f); mine = (index(f, d) == 1); next }
             /^#define / { n = $2; sub(/\(.*/, "", n); if (mine) own[n] = 1; else delete own[n]; next }
@@ -50,7 +51,10 @@ macros() {
         { grep -Ev '^_*(HTS|hts|HTTRACK|httrack|LIBHTTRACK)' || true; } | LC_ALL=C sort -u
 }
 cp "$tmp/all.h" "$tmp/all.c"
-macros >"$tmp/found" || fail "cannot preprocess the installed headers"
+macros >"$tmp/found.pub" || fail "cannot preprocess the installed headers"
+macros -DHTS_INTERNAL_BYTECODE >"$tmp/found.int" ||
+    fail "cannot preprocess the installed headers with HTS_INTERNAL_BYTECODE"
+LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" >"$tmp/found"
 grep -v '^#' "$allow" | { grep . || true; } | LC_ALL=C sort -u >"$tmp/allowed"
 
 # Control: a planted unprefixed macro must show up, or an empty list proves nothing.

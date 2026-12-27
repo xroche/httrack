@@ -30,9 +30,9 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 /** @file htsinternal.h
-    Names the engine and WinHTTrack use for themselves. The installed headers
-    define only hts-prefixed names, so a consumer's own LF, concat or STAT
-    stays its own. */
+    Engine-only macros without an hts prefix. WinHTTrack includes this file too.
+    Engine helpers go in htsbase.h, and anything a consumer may see goes in
+    htsglobal.h. */
 
 #ifndef HTS_INTERNAL_DEFH
 #define HTS_INTERNAL_DEFH
@@ -76,12 +76,6 @@ extern "C" {
 #define BIGSTK
 #endif
 
-/* The MSVC calling-convention keyword the engine's callback declarations
-   carry. Defined away elsewhere, so they compile everywhere. */
-#ifndef _WIN32
-#define __cdecl
-#endif
-
 /* CR LF. H_CRLF ends an HTTP header line, and CRLF the lines of the HTML pages
    the engine writes itself. */
 #define H_CRLF "\x0d\x0a"
@@ -118,11 +112,6 @@ extern "C" {
 
 #define USE_BEGINTHREAD 1
 
-/* Unused. */
-#ifndef NOSTRDEBUG
-#define STRDEBUG 1
-#endif
-
 /** Name given to a URL that ends with a slash. */
 #define DEFAULT_HTML "index.html"
 
@@ -133,6 +122,28 @@ extern "C" {
 #define DEFAULT_EXT ".html"
 /** Its 8.3 form, used when the mirror saves short names. */
 #define DEFAULT_EXT_SHORT ".htm"
+
+/* Stand-ins for the POSIX macros MSVC does not declare. Each answers non-zero
+   for a match, not 1, so test them for truth and never against 1. */
+#if defined(_WIN32) && !defined(S_ISREG)
+#define S_ISREG(m) ((m) & _S_IFREG)
+#define S_ISDIR(m) ((m) & _S_IFDIR)
+#endif
+
+/** A jar record holds this many bytes of name plus value. */
+#define COOKIE_MAX_PAIR 4096
+/** A cookie domain buffer holds this many bytes, the NUL included. */
+#define COOKIE_MAX_DOMAIN 256
+/** A cookie path buffer holds this many bytes, the NUL included. */
+#define COOKIE_MAX_PATH 256
+/** A cookies.txt line must be shorter than this many bytes. */
+#define COOKIE_MAX_LINE 8000
+/** The max_len httpmirror gives the jar, below sizeof(t_cookie.data). */
+#define COOKIE_MAX_JAR 30000
+/** cookie_set keeps this many bytes of the jar free beyond a record's parts. */
+#define COOKIE_HEADROOM 256
+/** cookie_load_from() returns this when a save would replace the file. */
+#define COOKIE_LOAD_KEEP (-2)
 
 /** Should a bare ">" end an HTML comment when no "-->" follows anywhere, the
     way browsers accept <!-- foo >? */

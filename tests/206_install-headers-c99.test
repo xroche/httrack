@@ -169,6 +169,24 @@ for std in "${stds[@]}"; do
 done
 [ "$bad" -eq 0 ] || fail "String macros do not compile in strict-ISO mode"
 
+# The SOCaddr macros wrap static functions too. htsinternal.h is not installed,
+# so this unit reads it from the source tree, as WinHTTrack does.
+cat >"$tmp/socaddr.c" <<'EOF'
+#include "htsinternal.h"
+void h(SOCaddr *x, const SOCaddr *y);
+void h(SOCaddr *x, const SOCaddr *y) {
+  SOCaddr_copy_SOCaddr(*x, *y);
+}
+EOF
+for std in "${stds[@]}"; do
+    if ! "${cc_argv[@]}" "${src_argv[@]}" "-std=$std" -Wall -Wextra -Werror -fsyntax-only "$tmp/socaddr.c" 2>"$tmp/cc.log"; then
+        echo "SOCaddr macros do not expand under -std=$std:" >&2
+        head -5 "$tmp/cc.log" >&2
+        bad=1
+    fi
+done
+[ "$bad" -eq 0 ] || fail "SOCaddr macros do not compile in strict-ISO mode"
+
 # Strict-ISO mode is the only one that selects htssafe_strnlen_'s byte loop, and
 # -fsyntax-only never runs a byte of it: differential it against memchr.
 cat >"$tmp/strnlen.c" <<'EOF'
@@ -291,8 +309,13 @@ else
         cxx_compile "String macros do not expand as C++ under -std=$std" \
             "${base_cpp_argv[@]}" -Wall -Wextra -Werror "-std=$std"
     done
+    cp "$tmp/socaddr.c" "$tmp/tu.cpp"
+    for std in ${cxx_stds[@]+"${cxx_stds[@]}"}; do
+        cxx_compile "SOCaddr macros do not expand as C++ under -std=$std" \
+            "${src_argv[@]}" -Wall -Wextra -Werror "-std=$std"
+    done
     echo "compiled ${#headers[@]} headers x ${#cxx_stds[@]} C++ std x 2 bytecode modes x $exc_modes exception modes = $cxx_count units with $cxx" >&2
-    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + ${#cxx_stds[@]})) ] ||
+    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + 2 * ${#cxx_stds[@]})) ] ||
         fail "the C++ compile loop skipped units"
 fi
 [ "$bad" -eq 0 ] || fail "installed headers do not compile as C++"
