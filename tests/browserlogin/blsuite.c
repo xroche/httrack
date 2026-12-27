@@ -1524,8 +1524,9 @@ static int32_t configure_sized(const char *done, const char *lang, int absent,
   return r;
 }
 
+/* This size fits a 768 px tall runner screen, bars included. */
 static int32_t configure(const char *done, const char *lang, int absent) {
-  return configure_sized(done, lang, absent, 800, 600);
+  return configure_sized(done, lang, absent, 640, 400);
 }
 
 static const char *ready_str(const char *key) {
@@ -1934,9 +1935,9 @@ static void check_session(const sess *s, int32_t run_result) {
     return;
   if (count_kind(s->id, K_INFO, "window-size") > 0) {
     info_value(s->id, "window-size", value, sizeof(value));
-    check(strcmp(value, s->want_size != NULL ? s->want_size : "800x600") == 0,
+    check(strcmp(value, s->want_size != NULL ? s->want_size : "640x400") == 0,
           "on_info: window-size is \"%s\", want %s", value,
-          s->want_size != NULL ? s->want_size : "800x600");
+          s->want_size != NULL ? s->want_size : "640x400");
   }
   if (count_kind(s->id, K_INFO, "user-agent") > 0) {
     info_value(s->id, "user-agent", value, sizeof(value));
@@ -1960,7 +1961,7 @@ typedef struct session_spec {
   int close_on_page; /* close(DISCARD) from the first on_page */
   int crash_expected;
   int32_t width, height; /* the request's web view size */
-  const char *want_size; /* the window-size on_info wants, default 800x600 */
+  const char *want_size; /* the window-size on_info wants, default 640x400 */
   void (*on_open_hook)(sess *);
 } session_spec;
 
@@ -4182,9 +4183,9 @@ static void case_window_size(void) {
               &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
                                .profile = "bl-size",
                                .url = url,
-                               .width = 640,
-                               .height = 480,
-                               .want_size = "640x480"},
+                               .width = 560,
+                               .height = 360,
+                               .want_size = "560x360"},
               NULL);
   check(r == HTS_BL_RESULT_DONE_BUTTON, "expected DONE_BUTTON, got %s",
         result_name(r));
