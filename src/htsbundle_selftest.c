@@ -718,6 +718,17 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     strcatbuff(longfield, "yyyyyyyy.a.test");
     bad.domain = longfield;
     live_print_result("long idn domain", hts_add_cookie(opt, &bad));
+    // each would load back from cookies.txt as another host, or not at all
+    bad = good;
+    bad.host_only = HTS_TRUE;
+    bad.domain = "#x.test";
+    live_print_result("comment domain", hts_add_cookie(opt, &bad));
+    bad.domain = ".";
+    live_print_result("dot domain", hts_add_cookie(opt, &bad));
+    bad.domain = "..a.test";
+    live_print_result("two dots domain", hts_add_cookie(opt, &bad));
+    bad.domain = "[1:2]";
+    live_print_result("one colon literal", hts_add_cookie(opt, &bad));
     memset(longfield, 'x', COOKIE_MAX_PATH);
     longfield[0] = '/';
     longfield[COOKIE_MAX_PATH] = '\0';

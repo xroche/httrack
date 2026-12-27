@@ -1139,19 +1139,31 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 /* The fields of hts_cookie a caller must give, up to expires. */
 #define HTS_COOKIE_MIN (offsetof(hts_cookie, expires) + sizeof(int64_t))
 
+/* Does domain, as the jar stores it and cookies.txt writes it, load back as
+   the same host? */
+static hts_boolean cookie_domain_loads_back(const char *domain,
+                                            hts_boolean host_only) {
+  char host[COOKIE_MAX_DOMAIN];
+  char again[COOKIE_MAX_DOMAIN];
+  const char *bare;
+
+  if (!cookie_host(domain, host, sizeof(host)))
+    return HTS_FALSE;
+  bare = host + (host[0] == '.');
+  // a domain cookie's line gets a leading dot, and '#' starts a comment line
+  return bare[0] != '\0' && bare[0] != '.' && bare[0] != '#' &&
+         strlen(bare) < COOKIE_MAX_DOMAIN - (host_only ? 0 : 1) &&
+         cookie_host(bare, again, sizeof(again)) && strcmp(again, bare) == 0;
+}
+
 /* Can these fields enter the jar and load back from cookies.txt? domain and
    path are not NULL. */
 static hts_boolean cookie_usable(const char *name, const char *value,
                                  const char *domain, const char *path,
                                  hts_boolean host_only) {
-  char host[COOKIE_MAX_DOMAIN];
-
-  // the jar keeps this host, and cookies.txt gives a domain cookie a dot
   return name != NULL && value != NULL && name[0] != '\0' && path[0] == '/' &&
          strlen(path) < COOKIE_MAX_PATH &&
-         cookie_host(domain, host, sizeof(host)) &&
-         strlen(host) - (host[0] == '.') <
-             COOKIE_MAX_DOMAIN - (host_only ? 0 : 1) &&
+         cookie_domain_loads_back(domain, host_only) &&
          strchr(name, ';') == NULL && strchr(value, ';') == NULL &&
          !hts_span_has_control(hts_span_of(name), "") &&
          !hts_span_has_control(hts_span_of(value), "") &&

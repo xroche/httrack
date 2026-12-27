@@ -30,6 +30,10 @@ control domain: BAD_VALUE
 bad path: BAD_VALUE
 long domain: BAD_VALUE
 long idn domain: BAD_VALUE
+comment domain: BAD_VALUE
+dot domain: BAD_VALUE
+two dots domain: BAD_VALUE
+one colon literal: BAD_VALUE
 long path: BAD_VALUE
 empty name: BAD_VALUE
 semicolon: BAD_VALUE
