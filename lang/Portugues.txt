@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 A cópia não foi iniciada, porque a caixa Filtros contém palavras que o HTTraQt não passa ao motor de captura:\n\n%1\n\nRemova-as e tente de novo.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Introduza no máximo 1023 bytes de nomes alternativos de servidores. Uma letra acentuada ocupa dois bytes.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+O browser não devolveu cookies, por isso nada foi guardado. Um início de sessão anterior do projecto mantém-se.

@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Spejlkopieringen blev ikke startet, fordi feltet Skanningsregler indeholder ord, som HTTraQt ikke giver videre til motoren:\n\n%1\n\nFjern dem, og prøv igen.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Indtast højst 1023 byte værtsaliasser. Bogstaver som æ, ø og å og bogstaver med accent fylder to byte.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Browseren returnerede ingen cookies, så intet blev gemt. Et tidligere login for projektet bevares.
