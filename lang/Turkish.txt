@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Yansı başlatılmadı, çünkü Tarama Kuralları kutusunda HTTraQt'nin motora iletmeyeceği sözcükler var:\n\n%1\n\nBunları kaldırıp yeniden deneyin.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 En fazla 1023 bayt sunucu takma adı girin. Aksanlı harfler ve ç, ğ, ş gibi harfler iki bayt yer tutar.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Tarayıcı hiç çerez döndürmedi, bu yüzden hiçbir şey kaydedilmedi. Projenin önceki oturum açma bilgileri korunur.

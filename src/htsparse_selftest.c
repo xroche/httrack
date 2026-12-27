@@ -945,16 +945,18 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
   return err;
 }
 
-/* "before" is the source up to the operand's opening quote, which the case
-   appends, so the quote the detector is given needs no index. */
-static int jsimport_case(const char *before, hts_boolean want) {
+/* The case builds before"x"after, so no index is needed. */
+static int jsimport_case(const char *before, const char *after,
+                         hts_boolean want) {
   char text[128];
   hts_boolean got;
 
   text[0] = '\0';
   strcatbuff(text, before);
-  strcatbuff(text, "\"x\")");
-  got = hts_js_quote_is_import_arg(text + strlen(before), text);
+  strcatbuff(text, "\"x\"");
+  strcatbuff(text, after);
+  got = hts_js_quote_is_module_relative(text + strlen(before),
+                                        text + strlen(before) + 3, text);
   if (got != want) {
     fprintf(stderr, "jsimport \"%s\": got %d, wanted %d\n", text, (int) got,
             (int) want);
@@ -963,8 +965,8 @@ static int jsimport_case(const char *before, hts_boolean want) {
   return 0;
 }
 
-/* Check hts_js_quote_is_import_arg against a table of statements where the
-   keyword is, and is not, a dynamic import call. Returns 0 when all agree. */
+/* Check hts_js_quote_is_module_relative on import() and new URL(...,
+   import.meta.url) operands. Returns 0 when all agree. */
 static int parse_selftest_jsimport(httrackp *opt) {
   static const struct {
     const char *before;
@@ -1005,13 +1007,38 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"/* import(", HTS_TRUE},
   };
 
+  /* Each row gives the text before and after the string. */
+  static const struct {
+    const char *before;
+    const char *after;
+    hts_boolean want;
+  } urls[] = {
+      {"new URL(", ", import.meta.url)", HTS_TRUE},
+      {"x=new URL ( ", " ,\nimport.meta.url ).href", HTS_TRUE},
+      /* any other base, or none, is the page's */
+      {"new URL(", ")", HTS_FALSE},
+      {"new URL(", ", location.origin)", HTS_FALSE},
+      {"new URL(", "+import.meta.url)", HTS_FALSE},
+      {"new URL(", ", import.meta)", HTS_FALSE},
+      {"new URL(", ", import.meta.urls)", HTS_FALSE},
+      {"new URL(", " + y, import.meta.url)", HTS_FALSE},
+      /* only the global constructor, called with new */
+      {"URL(", ", import.meta.url)", HTS_FALSE},
+      {"newURL(", ", import.meta.url)", HTS_FALSE},
+      {"new URL[", ", import.meta.url)", HTS_FALSE},
+      {"new window.URL(", ", import.meta.url)", HTS_FALSE},
+  };
+
   size_t i;
   int err = 0;
 
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
-    err |= jsimport_case(cases[i].before, cases[i].want);
+    err |= jsimport_case(cases[i].before, ")", cases[i].want);
+  for (i = 0; i < sizeof(urls) / sizeof(urls[0]); i++)
+    err |= jsimport_case(urls[i].before, urls[i].after, urls[i].want);
   printf("jsimport self-test %s (%d cases)\n", err ? "FAILED" : "OK",
-         (int) (sizeof(cases) / sizeof(cases[0])));
+         (int) (sizeof(cases) / sizeof(cases[0]) +
+                sizeof(urls) / sizeof(urls[0])));
   return err;
 }
 

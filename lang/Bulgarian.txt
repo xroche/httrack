@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Създаването на огледалния сайт не започна, защото кутията Правила за сканиране съдържа думи, които HTTraQt не предава на ядрото на програмата:\n\n%1\n\nПремахнете ги и опитайте отново.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Въведете не повече от 1023 байта псевдоними на хоста. Буква на кирилица или буква с ударение заема два байта.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Браузърът не върна 'бисквитки', затова нищо не беше запазено. По-ранният вход на проекта остава.

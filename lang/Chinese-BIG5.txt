@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 鏡像未啟動, 因為掃描規則框中含有 HTTraQt 不會傳遞給引擎的詞:\n\n%1\n\n請刪除它們, 然後重試.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 主機別名最多輸入 1023 個位元組. 帶重音符號的字母佔兩個位元組, 一個中文字佔三個位元組.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+瀏覽器沒有傳回任何 cookies，因此沒有儲存任何內容。此專案先前的登入資訊會保留。

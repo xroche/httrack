@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Zrcaljenje nije pokrenuto, jer polje Pravila filtriranja sadrži riječi koje HTTraQt ne prosljeđuje jezgri programa:\n\n%1\n\nUklonite ih pa pokušajte ponovo.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Unesite najviše 1023 bajta aliasa poslužitelja. Slovo s dijakritičkim znakom zauzima dva bajta.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Preglednik nije vratio nijedan kolačić, pa ništa nije spremljeno. Ranija prijava projekta ostaje.

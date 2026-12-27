@@ -89,6 +89,7 @@ static const struct hts_feature {
     {"challenge-hook", feature_always, NULL},
     {"challenge-target", feature_always, NULL},
     {"winprofile-dropped", feature_always, NULL},
+    {"bundle-cookies", feature_always, NULL},
 };
 
 /* <<< */

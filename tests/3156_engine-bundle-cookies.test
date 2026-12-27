@@ -1,0 +1,174 @@
+#!/bin/bash
+#
+# hts_bundle_write() takes cookies from a browser login window: each becomes a
+# cookies.txt record and its domain joins the scope. A cookie the bundle cannot
+# keep is skipped and counted, and caller misuse refuses the call.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+
+out=$(httrack -O /dev/null -#test=bundlecookies "$dir" | tr -d '\r')
+fail_dump_var out
+
+T=$'\t'
+expected="== records
+cookies=6 dropped=0
+# HTTrack bundle 1
+scope a.test
+scope b.test
+cookies
+#HttpOnly_.a.test${T}TRUE${T}/${T}TRUE${T}0${T}sid${T}abc
+www.a.test${T}FALSE${T}/${T}FALSE${T}2000000000${T}h${T}1
+.sso.b.test${T}TRUE${T}/${T}FALSE${T}0${T}s${T}2
+login.b.test${T}FALSE${T}/${T}FALSE${T}0${T}t${T}3
+x-y.b.test${T}FALSE${T}/${T}FALSE${T}0${T}d${T}4
+u_v.b.test${T}FALSE${T}/${T}FALSE${T}0${T}u${T}5
+== own host only
+cookies=2 dropped=0
+# HTTrack bundle 1
+cookies
+#HttpOnly_.a.test${T}TRUE${T}/${T}TRUE${T}0${T}sid${T}abc
+www.a.test${T}FALSE${T}/${T}FALSE${T}2000000000${T}h${T}1
+== three sites
+cookies=3 dropped=0
+# HTTrack bundle 1
+scope a.test
+scope b.test
+scope c.test
+cookies
+.sso.b.test${T}TRUE${T}/${T}FALSE${T}0${T}s${T}2
+login.b.test${T}FALSE${T}/${T}FALSE${T}0${T}t${T}3
+x.c.test${T}FALSE${T}/${T}FALSE${T}0${T}x${T}4
+== given host
+cookies=3 dropped=0
+# HTTrack bundle 1
+scope a.test
+scope c.test
+scope b.test
+cookies
+.sso.b.test${T}TRUE${T}/${T}FALSE${T}0${T}s${T}2
+login.b.test${T}FALSE${T}/${T}FALSE${T}0${T}t${T}3
+x.c.test${T}FALSE${T}/${T}FALSE${T}0${T}x${T}4
+== both
+refused: pass a paste or cookies, not both
+== old size
+refused: nothing was pasted
+== no ncookies
+refused: nothing was pasted
+== old size paste
+cookies=1 dropped=0
+# HTTrack bundle 1
+cookies
+.a.test${T}TRUE${T}/${T}FALSE${T}0${T}x${T}y
+paste other site: cookies=1 dropped=0
+== host and domain
+cookies=1 dropped=0
+# HTTrack bundle 1
+cookies
+.a.test${T}TRUE${T}/${T}FALSE${T}0${T}n${T}2
+== curl host
+cookies=1 dropped=1
+# HTTrack bundle 1
+cookies
+curl${T}FALSE${T}/${T}FALSE${T}0${T}n${T}' https://evil.test/ -H 'Authorizatio
+== address
+cookies=3 dropped=1
+# HTTrack bundle 1
+scope 192.0.2.1
+scope b.test
+scope 10.0.2.1
+cookies
+192.0.2.1${T}FALSE${T}/${T}FALSE${T}0${T}a${T}2
+x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}s${T}1
+10.0.2.1${T}FALSE${T}/${T}FALSE${T}0${T}o${T}3
+== odd labels
+cookies=2 dropped=1
+# HTTrack bundle 1
+scope a.test
+scope b.test
+cookies
+_x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n2${T}2
+x.b.test${T}FALSE${T}/${T}FALSE${T}0${T}n3${T}3
+== none usable
+refused: no cookie can go into a bundle
+== none usable, keep empty
+cookies=0 dropped=1
+# HTTrack bundle 1
+== no url
+refused: no cookie can go into a bundle
+curl domain: cookies=1 dropped=1
+curl name: cookies=1 dropped=1
+single label: cookies=1 dropped=1
+null name: cookies=1 dropped=1
+null value: cookies=1 dropped=1
+null domain: cookies=1 dropped=1
+empty name: cookies=1 dropped=1
+dot domain: cookies=1 dropped=1
+inner dots: cookies=1 dropped=1
+trailing dot: cookies=1 dropped=1
+public suffix: cookies=1 dropped=1
+relative path: cookies=1 dropped=1
+control path: cookies=1 dropped=1
+control name: cookies=1 dropped=1
+control value: cookies=1 dropped=1
+tab value: cookies=1 dropped=1
+lf value: cookies=1 dropped=1
+cr domain: cookies=1 dropped=1
+comma domain: cookies=1 dropped=1
+comma own: cookies=1 dropped=1
+blank own: cookies=1 dropped=1
+quote own: cookies=1 dropped=1
+semicolon name: cookies=1 dropped=1
+semicolon value: cookies=1 dropped=1
+bad expiry: cookies=1 dropped=1
+expired: cookies=1 dropped=1
+epoch expiry: cookies=1 dropped=1
+expired own: cookies=1 dropped=1
+oversized: cookies=1 dropped=1
+longest path: cookies=2 dropped=0
+too long path: cookies=1 dropped=1
+longest host: cookies=2 dropped=0
+too long domain: cookies=1 dropped=1
+longest domain: cookies=2 dropped=0
+== own overflow
+refused: line 8 of the paste: the cookie jar did not store a cookie
+== at the paste limit
+cookies=2 dropped=1
+# HTTrack bundle 1
+scope a.test
+scope b.test
+cookies
+a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+== below the paste limit
+cookies=3 dropped=0
+# HTTrack bundle 1
+scope a.test
+scope b.test
+scope c.test
+cookies
+a.test${T}FALSE${T}/${T}FALSE${T}0${T}sid${T}abc
+b.test${T}FALSE${T}/${T}FALSE${T}0${T}n${T}vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+c.test${T}FALSE${T}/${T}FALSE${T}0${T}z${T}wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+scope full: cookies=256 dropped=44
+scope just full: cookies=256 dropped=0
+jar order: cookies=9 dropped=1
+own past the slack: cookies=8 dropped=1
+many domain cookies: cookies=986 dropped=10
+== small
+refused: a cookie is smaller than its first version
+== null entry
+refused: a cookie is missing
+== null array
+refused: no cookies"
+
+[ "$out" = "$expected" ] || fail "bundlecookies: unexpected output"
+
+out=$(httrack -O /dev/null -#test=has-feature)
+grep -q "has-feature: OK" <<<"$out" || fail "has-feature: $out"

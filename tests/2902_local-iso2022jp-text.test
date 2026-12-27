@@ -47,6 +47,14 @@ page unended "$meta" "<p>$jb$tag</p>"
 printf '%b' "<html><head></head><body><p>$jb$tag$ascii</p>$js</body></html>\n" \
     >"$root/jp/header.jis"
 pages+=(header.jis)
+# a srcdoc's link is read from the bytes as served, and a reference in it
+# stays one character
+page srcdoc "$meta" "<iframe srcdoc=\"<a href=&quot;$jb$tag$ascii.html&quot;>x</a>\"></iframe><p>$jb$tag$ascii</p>"
+page srcdoc-refs "$meta" "<iframe srcdoc=\"<a href=&quot;$jb$tag$ascii&#x41;$jb!!$ascii&amp;B.html&quot;>x</a>\"></iframe>"
+page srcdoc-noref "$meta" "<iframe srcdoc=\"<a href='$jb$tag$ascii.html'>x</a>\"></iframe>"
+printf '%b' '<iframe srcdoc="<img src=&quot;r&#x3042;.png&quot;>"></iframe>\n' \
+    >"$root/jp/srcdoc-ref.jis"
+pages+=(srcdoc-ref.jis)
 # no quote, '>' or end tag of theirs closes a value, a comment or a script
 page value "$meta" "<p title=\"$jb\">$tag$ascii\">x</p>"
 page comment "$meta" "<!-- $jb!-->$tag$ascii -->"
@@ -128,10 +136,22 @@ for f in "$mir"/jp/header.*; do
 done
 grep -q "$js" "$mir/jp/after.html" || fail "after: the script moved"
 grep -q "$js" "$mir/jp/link.html" || fail "link: the script moved"
+grep -q "$js" "$mir/jp/srcdoc.html" || fail "srcdoc: the script moved"
 ! grep -q '<BASE' "$mir/jp/link.html" ||
     fail "link: the value was cut inside its characters"
 # a link value and the index title come from the bytes as served
 ! grep -q xxxxxxxx "$mir/jp/link.html" || fail "link: the value lost its bytes"
+for f in srcdoc srcdoc-noref srcdoc-refs; do
+    ! grep -q xxxxxxxx "$mir/jp/$f.html" || fail "$f: the value lost its bytes"
+done
+# no quote of theirs ends the value, and each byte keeps its place
+grep -q 'href=&quot;[^"]*(B\.html&quot;>x</a>' "$mir/jp/srcdoc.html" ||
+    fail "srcdoc: the value was cut: $(cat "$mir/jp/srcdoc.html")"
+grep -q 'href=&quot;[^"]*(BA%251b%24B%21%21%251b(B%26B\.html&quot;>x</a>' \
+    "$mir/jp/srcdoc-refs.html" ||
+    fail "srcdoc-refs: the value was cut: $(cat "$mir/jp/srcdoc-refs.html")"
+grep -qF 'src=&quot;r%e3%81%82' "$mir"/jp/srcdoc-ref.* ||
+    fail "srcdoc-ref: got $(cat "$mir"/jp/srcdoc-ref.*)"
 ! grep -q xxxxxxxx "$tmpdir/out/index.html" || fail "index: the title lost its bytes"
 ! grep -q '<B>' "$tmpdir/out/index.html" ||
     fail "index: the title brought a tag into the index of the mirror"

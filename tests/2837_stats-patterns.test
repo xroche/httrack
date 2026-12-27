@@ -51,8 +51,14 @@ printf '%s\n' '<a href="/abortpurge/slow.html">s</a>' \
 } >"${root}/abortpurge/ban.html"
 
 local_server_start --root "$root"
-# Sampled once the server listens, so it cannot be the server's own port.
-dead=$(freeport)
+# Held for the whole crawl, or a neighbour could bind it and answer (#1218).
+# macOS drops the SYN on a held port, so it uses a bare freeport instead.
+if test "$HTS_OS" = Darwin; then
+    dead=$(freeport)
+else
+    hold_port
+    dead=$HELD_PORT
+fi
 printf '%s\n' '<a href="p1.html">p1</a><a href="/big/e/500.html">e</a>' \
     '<a href="z1.zip">z</a><a href="big.bin">b</a><a href="t.csv">t</a>' \
     '<a href="/types/gen.php">g</a>' \

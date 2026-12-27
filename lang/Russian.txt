@@ -1440,3 +1440,5 @@ The mirror was not started, because the Scan Rules box holds words that HTTraQt 
 Создание зеркала не запущено, потому что в поле «Фильтры» есть слова, которые HTTraQt не передаст движку:\n\n%1\n\nУдалите их и попробуйте снова.
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 Введите не более 1023 байт псевдонимов хоста. Буква кириллицы или буква с диакритическим знаком занимает два байта.
+The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Браузер не вернул cookies, поэтому ничего не сохранено. Прежние данные входа проекта сохраняются.

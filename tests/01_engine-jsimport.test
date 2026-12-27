@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Pins hts_js_quote_is_import_arg, which tells a dynamic import("./x.js") from
-# every other quoted string in a script. Only that operand resolves against the
-# script rather than against the page that loaded it.
+# Pins hts_js_quote_is_module_relative, which tells a dynamic import("./x.js")
+# or new URL("./x", import.meta.url) from every other quoted string in a
+# script. Only those resolve against the script rather than against the page.
 
 set -euo pipefail
 
@@ -22,7 +22,7 @@ esac
 # A table that loses cases still prints OK, so pin the count it holds.
 n=${out#*OK (}
 n=${n%% *}
-test "$n" -ge 20 || {
-    echo "expected at least 20 cases, got: $out" >&2
+test "$n" -ge 38 || {
+    echo "expected at least 38 cases, got: $out" >&2
     exit 1
 }
