@@ -32,6 +32,7 @@
 #else
 #include <arpa/inet.h>
 #include <dirent.h>
+#include <errno.h>
 #ifdef __APPLE__
 #include <libproc.h>
 #endif
@@ -523,9 +524,8 @@ static int srv_init(const char *http_url) {
   return srv_port > 0 && srv_port < 65536;
 }
 
-/* GET of PATH on the server. Returns the body of a 200 (the caller frees it),
-   or NULL. */
-static char *srv_get(const char *path) {
+/* One GET of PATH. Returns the whole body of a 200, or NULL. */
+static char *srv_get_once(const char *path) {
   struct sockaddr_in sa;
   bl_sock fd;
   char req[1200], *data = NULL, *sep, *body = NULL;
@@ -567,6 +567,10 @@ static char *srv_get(const char *path) {
       cap = cap > 0 ? cap * 2 : 65536;
     }
     n = (int) recv(fd, data + len, (int) (cap - len - 1), 0);
+#ifndef _WIN32
+    if (n < 0 && errno == EINTR)
+      continue;
+#endif
     if (n <= 0)
       break;
     len += (size_t) n;
@@ -576,11 +580,32 @@ static char *srv_get(const char *path) {
   data[len] = '\0';
   sep = strstr(data, "\r\n\r\n");
   if (sep != NULL && strncmp(data, "HTTP/1.", 7) == 0 && len > 12 &&
-      atoi(data + 9) == 200 && (body = malloc(strlen(sep + 4) + 1)) != NULL)
-    memcpy(body, sep + 4, strlen(sep + 4) + 1);
+      atoi(data + 9) == 200) {
+    const size_t got = len - (size_t) (sep + 4 - data);
+    const char *cl = strstr(data, "\r\nContent-Length:");
+
+    /* A short read ends the loop like a clean close, so count the body. */
+    if ((cl == NULL || cl > sep || strtoul(cl + 17, NULL, 10) == got) &&
+        (body = malloc(got + 1)) != NULL)
+      memcpy(body, sep + 4, got + 1);
+  }
 out:
   free(data);
   bl_closesock(fd);
+  return body;
+}
+
+/* GET of PATH on the server. Returns the body of a 200 (the caller frees it),
+   or NULL. Every control path is safe to repeat. */
+static char *srv_get(const char *path) {
+  char *body = NULL;
+  int attempt;
+
+  for (attempt = 0; attempt < 3 && body == NULL; attempt++) {
+    if (attempt > 0)
+      sleep_ms(200);
+    body = srv_get_once(path);
+  }
   return body;
 }
 
@@ -2289,6 +2314,17 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   }
 }
 
+/* The server's /log array, or NULL after a FAIL saying it could not be read. */
+static jnode *server_log(void) {
+  jnode *log = server_json("/log");
+
+  if (check(log != NULL && log->type == J_ARR,
+            "could not read /log from the test server"))
+    return log;
+  jfree(log);
+  return NULL;
+}
+
 /* How check_log_header compares a header field with the value. */
 enum { LOG_EXACT, LOG_FIRST_TAG, LOG_NOT };
 
@@ -2296,11 +2332,13 @@ enum { LOG_EXACT, LOG_FIRST_TAG, LOG_NOT };
    field KEY. LOG_FIRST_TAG compares only the first tag of a list, as in
    "fr-FR,fr;q=0.9". LOG_NOT wants any value but VALUE. */
 static void check_log_header(const char *key, const char *value, int how) {
-  jnode *log = server_json("/log");
+  jnode *log = server_log();
   size_t i;
   int seen = 0;
 
-  for (i = 0; log != NULL && i < log->count; i++) {
+  if (log == NULL)
+    return;
+  for (i = 0; i < log->count; i++) {
     const char *path = jstr(log->items[i], "path");
     const char *got = jstr(log->items[i], key);
     int ok;
@@ -3898,7 +3936,7 @@ static void case_redirects(void) {
         result_name(r));
   check_pages(s.id, xo_pages, 2);
   host_of(other, sizeof(other), "http");
-  log = server_json("/log");
+  log = server_log();
   for (i = 0; log != NULL && i < log->count; i++) {
     const jnode *e = log->items[i];
     const char *h = jstr(e, "host");
