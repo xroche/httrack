@@ -71,10 +71,10 @@ for opt in -%N0 'js=text/javascript'; do
         httrack 'BASEURL/jsguess/index.html' "$opt"
 done
 
-# -%N1 waits for an unknown type only, so the update names the miss
+# under -%N1 the update keeps the miss too, and saves no error page
 crawl --rerun --first-pass-log-count 'JSMORE-GET b\.php$' 1 \
     --server-log-count 'JSMORE-GET b\.php$' 2 \
-    --file-matches 'jsmore/n1.html' 'f\("b\.html"\)' --found 'jsmore/b.html' \
+    --file-matches 'jsmore/n1.html' 'f\("b\.php"\)' --not-found 'jsmore/b.html' \
     httrack 'BASEURL/jsmore/n1.html' -%N1
 
 # a markup link to a missed guess reuses its fetch
@@ -117,11 +117,14 @@ crawl --rerun --file-matches 'jsreuse/known/p2.html' 'f\("page\.html"\)' \
 
 # a guess of a recorded redirect source takes its target, on the update too
 known=(--file-matches 'jsmore/p2.html' 'f\("p\.html"\); f\("gone\.html"\)'
+    --file-matches 'jsmore/known.html' 'href="p\.html"' --found 'jsmore/p.html'
     --first-pass-log-count 'JSMORE-GET g2\.js$' 1
-    --first-pass-log-count 'JSMORE-GET h\.js$' 1)
+    --first-pass-log-count 'JSMORE-GET h\.js$' 1
+    --first-pass-log-count 'JSMORE-GET gone\.js$' 1)
 crawl "${known[@]}" httrack 'BASEURL/jsmore/known.html'
 crawl --rerun "${known[@]}" --server-log-count 'JSMORE-GET g2\.js$' 2 \
-    --server-log-count 'JSMORE-GET h\.js$' 2 httrack 'BASEURL/jsmore/known.html'
+    --server-log-count 'JSMORE-GET h\.js$' 2 \
+    --server-log-count 'JSMORE-GET gone\.js$' 2 httrack 'BASEURL/jsmore/known.html'
 
 # a miss holds its name against another case of it
 crawl --file-matches 'jsmore/case.html' 'f\("x\.js"\).*href="X-2\.html"' \

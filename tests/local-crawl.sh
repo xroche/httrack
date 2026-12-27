@@ -27,7 +27,8 @@
 # network failures (codes -2..-6) that flake on busy loopback under -c8.
 # --log-found/--log-not-found grep (ERE) the crawl's hts-log.txt.
 # --server-log-count REGEX N: N lines of the server's stderr match REGEX (ERE).
-# --first-pass-log-count counts only the lines the first pass wrote.
+# --first-pass-log-count REGEX N: like --server-log-count, over the lines logged
+# before the update pass.
 # --stdout-found/--stdout-not-found grep (ERE) what the first pass printed on
 # stdout and stderr, which run_pass captures together.
 # --max/--min-mirror-bytes bound the mirrored content bytes (host root).

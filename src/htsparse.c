@@ -4275,24 +4275,19 @@ static hts_boolean script_guess_missed(httrackp *const opt,
            hts_streq_ci(reply->contenttype, "application/xhtml+xml")));
 }
 
-/* Does naming wait for the server to tell the type of FIL? */
-static hts_boolean script_guess_waits_type(httrackp *const opt,
-                                           const char *const fil) {
-  return opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD &&
-         !is_userknowntype(opt, fil);
-}
-
-/* Does the run ask the server for the guess AF rather than read the cache? It
-   does unless the cache holds a hit, because an update fetches every recorded
-   link again. */
+/* Should an update ask the server again for the guess AF, rather than take its
+   type from the cache? It should unless the cache holds a hit. */
 static hts_boolean script_guess_asked_again(httrackp *const opt,
                                             cache_back *const cache,
                                             const lien_adrfil *const af) {
   htsblk cached;
   hts_delayed_reply reply;
 
-  // a first run has no cache, and must keep its prefetch going
-  if (!script_guess_waits_type(opt, af->fil) || !cache_readable(cache))
+  // -%N0 never waits for a type, so it names from the cache as before
+  if (opt->savename_delayed == HTS_SAVENAME_DELAYED_NONE)
+    return HTS_FALSE;
+  // a first run has no cache, and the toggle would pause its -%N2 prefetch
+  if (!cache_readable(cache))
     return HTS_FALSE;
   cached = cache_read_including_broken(opt, cache, af->adr, af->fil,
                                        hts_buf_none(), hts_buf_none());
@@ -5367,15 +5362,16 @@ static capture_link_status capture_link(parse_state *const ps,
         if (former.adr[0] != '\0')
           ln->link_fetch->dest = HTS_FETCH_DEST_UNKNOWN;
         // resolve unresolved type
-        if (r_sv != -1 && !link_role_is_base(lk->p_type) &&
-            forbidden_url == 0 && IS_DELAYED_EXT(afs.save)) {
-          time_t t;
-
-          // pas d'erreur, on continue
+        const hts_boolean waits =
+            r_sv != -1 && !link_role_is_base(lk->p_type) &&
+            forbidden_url == 0 && IS_DELAYED_EXT(afs.save);
+        if (waits)
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
-          opt->delayed_cached = delayed_cached;
+        opt->delayed_cached = delayed_cached;
+        if (waits) {
+          time_t t;
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
@@ -5384,8 +5380,6 @@ static capture_link_status capture_link(parse_state *const ps,
             ps->page.user_interact_timestamp = t;
             hts_mirror_process_user_interaction(pg->str, pg->stre);
           }
-        } else {
-          opt->delayed_cached = delayed_cached;
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
           keep_text = script_guess_kept(opt, pg->hash, prior_miss, &guess, &afs,
