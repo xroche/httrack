@@ -3097,7 +3097,8 @@ static void case_two_sessions(void) {
   st = server_json("/state");
   check(logins_of(st) == 1,
         "session B logged in again, so it did not share session A's profile "
-        "(%d login(s); B's first /protected %s; A's wait ended on %s)",
+        "(%d login(s); the first /protected after A's wait %s; that wait ended "
+        "on %s)",
         logins_of(st), protected_sid_after(log_mark), a_nav);
   jfree(st);
   id = open_plain(&two[2], HTS_BL_PROFILE_MEMORY, "bl-two-other", NULL, &r);
@@ -4136,7 +4137,8 @@ static void case_default_profile(void) {
   st = server_json("/state");
   check(logins_of(st) == 1,
         "the second session with a NULL profile logged in again, so the "
-        "default profile is not shared (%d login(s); its first /protected %s)",
+        "default profile is not shared (%d login(s); the first /protected "
+        "after the first session %s)",
         logins_of(st), protected_sid_after(log_mark));
   jfree(st);
   r = jar_of(NULL, HTS_BL_PROFILE_MEMORY, &j);
