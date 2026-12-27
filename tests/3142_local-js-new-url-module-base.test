@@ -33,7 +33,7 @@ for f in worker.js logo.png page.png; do
     printf 'assets %s\n' "$f" >"$root/assets/$f"
 done
 
-# A module-relative name keeps its "./", a page-relative one does not.
+# A module name keeps its "./". A page name does not.
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --errors 0 \
     --found assets/worker.js \

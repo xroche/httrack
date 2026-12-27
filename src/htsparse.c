@@ -947,7 +947,7 @@ hts_boolean hts_js_quote_is_module_relative(const char *quote,
                                             const char *buffer) {
   size_t i;
 
-  if (quote == NULL || after == NULL || buffer == NULL || quote <= buffer)
+  if (quote == NULL || buffer == NULL || quote <= buffer)
     return HTS_FALSE;
   i = (size_t) (quote - buffer);
   while (i != 0 && is_realspace(buffer[i - 1]))
@@ -2055,8 +2055,8 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
 typedef struct parse_link {
   int p;       /* offset from html to a link value, 0 none, -1 stop looking */
   int valid_p; /* take the link even when p is 0 */
-  int module_base;           /* module specifier: resolve against the script */
-  int module_specifier;      /* a module specifier in code: write a "./" */
+  int module_base;           /* module-relative: resolve against the script */
+  int module_specifier;      /* module-relative, in code: write a "./" */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -3289,7 +3289,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                     lk->module_base =
                         ps->script.inscript &&
                         hts_js_quote_is_module_relative(ps->html, a, r->adr);
-                    // a quote in a string or a comment opens no import()
+                    // no import() or new URL() opens in a string or a comment
                     lk->module_specifier = lk->module_base &&
                                            pos_prev == INSCRIPT_START &&
                                            !ps->script.brackets.html_comment;

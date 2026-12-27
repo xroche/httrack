@@ -945,7 +945,7 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
   return err;
 }
 
-/* The case builds before"x"after, so the quote and its end need no index. */
+/* The case builds before"x"after, so no index is needed. */
 static int jsimport_case(const char *before, const char *after,
                          hts_boolean want) {
   char text[128];
@@ -965,9 +965,8 @@ static int jsimport_case(const char *before, const char *after,
   return 0;
 }
 
-/* Check hts_js_quote_is_module_relative against tables of statements where
-   the string is, and is not, an import() operand or a new URL() name relative
-   to import.meta.url. Returns 0 when all agree. */
+/* Check hts_js_quote_is_module_relative on import() and new URL(...,
+   import.meta.url) operands. Returns 0 when all agree. */
 static int parse_selftest_jsimport(httrackp *opt) {
   static const struct {
     const char *before;
@@ -1008,7 +1007,7 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"/* import(", HTS_TRUE},
   };
 
-  /* "new URL(" before the string, then what follows it */
+  /* Each row gives the text before and after the string. */
   static const struct {
     const char *before;
     const char *after;
@@ -1018,15 +1017,15 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"x=new URL ( ", " ,\nimport.meta.url ).href", HTS_TRUE},
       /* any other base, or none, is the page's */
       {"new URL(", ")", HTS_FALSE},
-      {"new URL(", ", location.href)", HTS_FALSE},
+      {"new URL(", ", location.origin)", HTS_FALSE},
+      {"new URL(", "+import.meta.url)", HTS_FALSE},
       {"new URL(", ", import.meta)", HTS_FALSE},
       {"new URL(", ", import.meta.urls)", HTS_FALSE},
-      {"new URL(", ", import.meta.url, x)", HTS_FALSE},
       {"new URL(", " + y, import.meta.url)", HTS_FALSE},
       /* only the global constructor, called with new */
       {"URL(", ", import.meta.url)", HTS_FALSE},
       {"newURL(", ", import.meta.url)", HTS_FALSE},
-      {"renew URL(", ", import.meta.url)", HTS_FALSE},
+      {"new URL[", ", import.meta.url)", HTS_FALSE},
       {"new window.URL(", ", import.meta.url)", HTS_FALSE},
   };
 
