@@ -998,6 +998,64 @@ typedef struct sess {
   struct helper *helper;
 } sess;
 
+/* Each open() or run() passes its sess as a ticket number never given
+   twice, so a late callback cannot reach a sess now at the same address. */
+#define MAX_TICKETS 4096
+
+static struct {
+  sess *s;
+  hts_browser_login_id id;
+  int ended, told;
+} tickets[MAX_TICKETS];
+
+static size_t ticket_count;
+
+static void *ticket_new(sess *s) {
+  size_t n;
+
+  lock();
+  n = ticket_count < MAX_TICKETS ? ticket_count++ : MAX_TICKETS - 1;
+  memset(&tickets[n], 0, sizeof(tickets[n]));
+  tickets[n].s = s;
+  unlock();
+  return (void *) (uintptr_t) (n + 1);
+}
+
+/* The sess ticket CTX names, or NULL once its session ended. */
+static sess *ticket_sess(void *ctx, const char *what) {
+  uintptr_t n = (uintptr_t) ctx;
+  sess *s = NULL;
+  hts_browser_login_id id = 0;
+  int known, tell = 0;
+
+  lock();
+  known = n != 0 && n <= ticket_count;
+  if (known && tickets[n - 1].ended) {
+    tell = !tickets[n - 1].told;
+    tickets[n - 1].told = 1;
+    id = tickets[n - 1].id;
+  } else if (known) {
+    s = tickets[n - 1].s;
+  }
+  unlock();
+  check(known, "%s came with a ctx that no open() or run() passed", what);
+  if (tell)
+    check(0, "%s came for session %llu after its on_finished", what,
+          (unsigned long long) id);
+  return s;
+}
+
+static void ticket_set(void *ctx, hts_browser_login_id id, int ended) {
+  uintptr_t n = (uintptr_t) ctx;
+
+  lock();
+  if (n != 0 && n <= ticket_count) {
+    tickets[n - 1].id = id;
+    tickets[n - 1].ended = ended;
+  }
+  unlock();
+}
+
 /* A refused open() or run() has no session, so no callback may name it. */
 static void cb_count(sess *s, const char *cb) {
   int refused;
@@ -1019,10 +1077,13 @@ static void cb_enter(sess *s, const char *cb) {
 static void cb_leave(sess *s) { s->in_callback--; }
 
 static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
-  sess *s = ctx;
+  sess *s = ticket_sess(ctx, "on_open");
   size_t i;
   int ended_early;
 
+  if (s == NULL)
+    return;
+  ticket_set(ctx, id, 0);
   if (ended_hit("on_open", id))
     ended_set(id, 0);
   cb_enter(s, "on_open");
@@ -1050,26 +1111,30 @@ static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
 }
 
 static void HTS_BL_CALL cb_help(void *ctx, hts_browser_login_id id) {
-  if (ended_hit("on_help", id))
+  sess *s = ticket_sess(ctx, "on_help");
+
+  if (s == NULL || ended_hit("on_help", id))
     return;
-  cb_count(ctx, "on_help");
+  cb_count(s, "on_help");
   record(K_HELP, id, 0, 0, NULL, NULL);
 }
 
 static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
                                  const hts_browser_login_cookie *const *c,
                                  size_t n) {
-  if (ended_hit("on_clear", id))
+  sess *s = ticket_sess(ctx, "on_clear");
+
+  if (s == NULL || ended_hit("on_clear", id))
     return;
-  cb_count(ctx, "on_clear");
+  cb_count(s, "on_clear");
   (void) c;
   record(K_CLEAR, id, (int32_t) n, 0, NULL, NULL);
 }
 
 static void HTS_BL_CALL cb_info(void *ctx, const char *key, const char *value) {
-  sess *s = ctx;
+  sess *s = ticket_sess(ctx, "on_info");
 
-  if (ended_hit("on_info", s->id))
+  if (s == NULL)
     return;
   cb_enter(s, "on_info");
   s->early |= !s->opened;
@@ -1078,10 +1143,10 @@ static void HTS_BL_CALL cb_info(void *ctx, const char *key, const char *value) {
 }
 
 static int32_t HTS_BL_CALL cb_page(void *ctx, const char *site) {
-  sess *s = ctx;
+  sess *s = ticket_sess(ctx, "on_page");
   int32_t more;
 
-  if (ended_hit("on_page", s->id))
+  if (s == NULL)
     return 0;
   cb_enter(s, "on_page");
   s->early |= !s->opened;
@@ -1123,10 +1188,10 @@ static void log_cookie(hts_browser_login_id id,
 
 static int32_t HTS_BL_CALL cb_cookie(void *ctx,
                                      const hts_browser_login_cookie *c) {
-  sess *s = ctx;
+  sess *s = ticket_sess(ctx, "on_cookie");
   int32_t more;
 
-  if (ended_hit("on_cookie", s->id))
+  if (s == NULL)
     return 0;
   cb_enter(s, "on_cookie");
   s->early |= !s->opened;
@@ -1140,11 +1205,14 @@ static int32_t HTS_BL_CALL cb_cookie(void *ctx,
 
 static void HTS_BL_CALL cb_finished(void *ctx, hts_browser_login_id id,
                                     int32_t result) {
-  sess *s = ctx;
+  sess *s;
 
-  /* A repeated on_finished may come once CTX is gone, so it touches nothing. */
-  if (ended_hit("on_finished", id))
+  /* A repeated on_finished may come once its sess is gone, so it touches
+     nothing. */
+  if (ended_hit("on_finished", id) ||
+      (s = ticket_sess(ctx, "on_finished")) == NULL)
     return;
+  ticket_set(ctx, id, 1);
   cb_enter(s, "on_finished");
   s->early |= !s->opened;
   record(K_FINISHED, id, result, 0, NULL, NULL);
@@ -1211,10 +1279,32 @@ static void refused_call(sess *s, const char *call, int32_t r, int before) {
   check(n == 0, "%s refused %s made %d callback(s)", call, result_name(r), n);
 }
 
-static hts_browser_login_id open_req(const hts_browser_login_request *req,
+/* open() and run() with a fresh ticket as ctx, so REQ keeps its sess. */
+static hts_browser_login_id bl_open(hts_browser_login_request *req,
+                                    int32_t *result) {
+  void *ctx = req->ctx;
+  hts_browser_login_id id;
+
+  req->ctx = ticket_new(ctx);
+  id = api->open(req, result);
+  req->ctx = ctx;
+  return id;
+}
+
+static int32_t bl_run(hts_browser_login_request *req) {
+  void *ctx = req->ctx;
+  int32_t r;
+
+  req->ctx = ticket_new(ctx);
+  r = api->run(req);
+  req->ctx = ctx;
+  return r;
+}
+
+static hts_browser_login_id open_req(hts_browser_login_request *req,
                                      int32_t *result) {
   int before = callbacks_of(req->ctx);
-  hts_browser_login_id id = api->open(req, result);
+  hts_browser_login_id id = bl_open(req, result);
 
   if (id == 0)
     refused_call(req->ctx, "an open()",
@@ -1254,6 +1344,9 @@ static int32_t cookies_call(const char *profile, int32_t mode,
   int outer_calls = ck.calls, n;
   int32_t r;
 
+  /* cb_cookie reads its ctx as a ticket. */
+  if (fn == cb_cookie)
+    ctx = ticket_new(ctx);
   lock();
   ck.live = ++ck.last;
   ck.fn = fn;
@@ -1277,9 +1370,9 @@ static int32_t cookies_call(const char *profile, int32_t mode,
 }
 
 /* A run() answering a refusal had no session, so it called nothing. */
-static int32_t run_req(const hts_browser_login_request *req) {
+static int32_t run_req(hts_browser_login_request *req) {
   int before = callbacks_of(req->ctx);
-  int32_t r = api->run(req);
+  int32_t r = bl_run(req);
 
   if (r == HTS_BL_RESULT_BAD_REQUEST || r == HTS_BL_RESULT_NO_RUNTIME ||
       r == HTS_BL_RESULT_BUSY)
@@ -1863,7 +1956,7 @@ static int32_t session(sess *s, const session_spec *spec, helper *hout) {
   s->helper = &h;
   spawned = thread_spawn(&t, helper_main, &h);
   check(spawned, "could not start the helper thread");
-  r = api->run(&req);
+  r = bl_run(&req);
   if (spawned)
     thread_join(t);
   s->helper = NULL;
@@ -2282,7 +2375,7 @@ static void case_bad_request(void) {
   b.self_close_on_open = 1;
   request_init(&big.req, &b, HTS_BL_PROFILE_MEMORY, "bl-big", NULL);
   big.req.size = (uint32_t) sizeof(big);
-  r = api->run(&big.req);
+  r = bl_run(&big.req);
   check(r == HTS_BL_RESULT_DISCARDED,
         "a request %u bytes long, above the ABI 1 size, answered %s",
         (unsigned) sizeof(big), result_name(r));
@@ -3996,7 +4089,7 @@ static void case_request(void) {
   req.text_count = 8;
   req.ctx = &s;
   req.on_finished = cb_finished;
-  id = api->open(&req, &r);
+  id = bl_open(&req, &r);
   memset(url, 'Z', strlen(url));
   memset(profile, 'Z', strlen(profile));
   for (i = 0; i < 8; i++) {
@@ -4244,7 +4337,7 @@ static void case_screenshot(void) {
   url_of(url, sizeof(url), "https_bl", "/");
   memset(&s, 0, sizeof(s));
   request_init(&req, &s, HTS_BL_PROFILE_MEMORY, "bl-shot", url);
-  id = api->open(&req, &r);
+  id = bl_open(&req, &r);
   if (!check(id != 0, "open() answered %s", result_name(r)))
     return;
   check(!sess_opened(&s), "open() ran on_open before it returned");
@@ -4396,10 +4489,11 @@ int blsuite_run(const hts_browser_login_api *api_table,
   if (ck.last != 0)
     pump_for(300);
   check(events_dropped == 0 && cookies_dropped == 0 && used_count < MAX_IDS &&
-            ended_count < MAX_IDS,
+            ticket_count < MAX_TICKETS && ended_count < MAX_IDS,
         "the suite's logs overflowed: %d event(s) and %d cookie(s) dropped, "
-        "%u ids",
-        events_dropped, cookies_dropped, (unsigned) used_count);
+        "%u ids, %u tickets",
+        events_dropped, cookies_dropped, (unsigned) used_count,
+        (unsigned) ticket_count);
   check(th.stale == 0,
         "on_trace came %d time(s) with the trace_ctx of an earlier "
         "configure()",

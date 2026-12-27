@@ -113,6 +113,11 @@ static ck late_ck;
 /* An ended session that a mutant traces again, and in how many pumps. */
 static hts_browser_login_id late_trace_id;
 static int late_trace_wait;
+/* The first ended session, called again at the next on_open by r7 mutants. */
+static hts_browser_login_request r7_req;
+static hts_browser_login_id r7_id;
+static char r7_ua[256], r7_site[256];
+static int r7_state; /* 1 armed, 2 fired */
 static profile *profiles;
 static char mutant[64];
 
@@ -753,6 +758,16 @@ static void end_session(session *s, int32_t result) {
   }
   if (is_mutant("info-after-finish") && s->req.on_info != NULL)
     s->req.on_info(s->req.ctx, "user-agent", ua);
+  if (strncmp(mutant, "r7-ctx-reuse-", 13) == 0 && r7_state == 0 &&
+      s->req.on_info != NULL && s->req.on_page != NULL &&
+      s->req.on_cookie != NULL) {
+    r7_req = s->req;
+    r7_id = s->id;
+    snprintf(r7_ua, sizeof(r7_ua), "%s", ua);
+    snprintf(r7_site, sizeof(r7_site), "%s",
+             s->site_count > 0 ? s->sites[0] : "http://localhost");
+    r7_state = 1;
+  }
   cb_depth--;
   in_end--;
 }
@@ -955,6 +970,23 @@ static void deliver_open(session *s) {
     s->req.on_open(s->req.ctx, s->id);
     if (is_mutant("trace-ended-at-open") && s->id == 10)
       trace(1, HTS_BL_EV_NAV_DONE, "http://localhost/", 200, NULL);
+    if (r7_state == 1 && s->id != r7_id) {
+      hts_browser_login_cookie c;
+
+      r7_state = 2;
+      memset(&c, 0, sizeof(c));
+      c.size = sizeof(c);
+      c.name = "SID";
+      c.value = "1";
+      c.domain = "localhost";
+      c.path = "/";
+      if (is_mutant("r7-ctx-reuse-info"))
+        r7_req.on_info(r7_req.ctx, "user-agent", r7_ua);
+      else if (is_mutant("r7-ctx-reuse-page"))
+        (void) r7_req.on_page(r7_req.ctx, r7_site);
+      else
+        (void) r7_req.on_cookie(r7_req.ctx, &c);
+    }
     in_on_open--;
     cb_depth--;
   }
@@ -1216,6 +1248,7 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   int32_t dummy;
   session *s;
   profile *p;
+  pid_t parent;
 
   int lax = result == NULL && is_mutant("null-result-ok");
   int32_t mode = req == NULL ? 0 : req->profile_mode;
@@ -1338,10 +1371,13 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     s->nav_pending = 1;
   snprintf(s->final_url, sizeof(s->final_url), "%s",
            req->url != NULL ? req->url : "about:blank");
+  parent = getpid();
   s->child = is_mutant("no-child") ? 0 : fork();
   if (s->child == 0 && !is_mutant("no-child")) {
-    for (;;)
-      pause();
+    /* Outlives no suite that died without ending its session. */
+    while (getppid() == parent)
+      sleep(1);
+    _exit(0);
   }
   if (s->child < 0) {
     fprintf(stderr, "blfake: fork: %s\n", strerror(errno));

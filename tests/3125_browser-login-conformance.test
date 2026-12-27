@@ -298,7 +298,10 @@ refcookies-absent-late|absent-qt|runtime-absent|^FAIL runtime-absent: cookies\(\
 trace-late-far|normal|expired|^FAIL expired: a trace came for session
 trace-ended-at-open|normal|reentrancy|^FAIL reentrancy: a trace came for session
 double-finish-late|normal|browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,force-absent,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,log,logout,memory,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_finished came for session
-refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL bad-request: a cookies\(\) refused BAD_REQUEST made'
+refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL bad-request: a cookies\(\) refused BAD_REQUEST made
+r7-ctx-reuse-info|normal|done|^FAIL done: on_info came for session
+r7-ctx-reuse-page|normal|done|^FAIL done: on_page came for session
+r7-ctx-reuse-cookie|normal|done|^FAIL done: on_cookie came for session'
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
@@ -310,6 +313,18 @@ while IFS='|' read -r mutant leg want_cases want; do
     wants+=("$want")
     n=$((n + 1))
 done <<<"$rows"
+
+# A signal to this shell spares the lanes, and each run has its own process
+# group, so end the lanes, their children and every run in a scratch tree.
+stop_runs() {
+    local p
+    for p in ${pids[@]+"${pids[@]}"}; do kill "$p" 2>/dev/null || true; done
+    ps -eo pid=,ppid=,args= |
+        L=" ${pids[*]-} " T="$tmp/s-" awk 'index(ENVIRON["L"], " " $2 " ") ||
+            index($0, ENVIRON["T"]) { print $1 }' |
+        while read -r p; do kill -9 "$p" 2>/dev/null || true; done
+}
+cleanup_push stop_runs
 
 # Before each run, a lane stops if that run might outrun the time budget.
 pids=()
@@ -332,6 +347,8 @@ done
 for pid in "${pids[@]}"; do
     wait "$pid" || fail "a lane of suite runs failed"
 done
+# Reaped, so stop_runs cannot signal a reused pid.
+pids=()
 
 # The finished runs are judged first, so a skip cannot hide a failure.
 killed=0
@@ -371,12 +388,12 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 224 || fail "only $killed mutant runs failed, want 224"
+test "$killed" -ge 227 || fail "only $killed mutant runs failed, want 227"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
     wc -l | tr -d " ")
-test "$sites" -ge 244 || fail "the mutants fired only $sites checks, want 244"
+test "$sites" -ge 245 || fail "the mutants fired only $sites checks, want 245"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
@@ -387,5 +404,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 215 || fail "COVERAGE.md names only $listed mutants, want 215"
+test "$listed" -ge 218 || fail "COVERAGE.md names only $listed mutants, want 218"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

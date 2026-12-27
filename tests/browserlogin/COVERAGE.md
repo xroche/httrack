@@ -79,7 +79,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 |---|---|---|
 | Every callback runs on the thread that called open() | browser-gone | `gone-thread` |
 | on_open is the first callback, and a plain open() gets it at the first pump | big-request, forget-live | `info-before-open`, `open-needs-run` |
-| Exactly one on_finished per session, with the session's id, and no callback or trace after it, at any later time | big-request, expired, reentrancy | `double-finish`, `double-finish-discard`, `double-finish-late`, `info-after-finish`, `finished-wrong-id`, `trace-after-finished`, `trace-late-far`, `trace-ended-at-open` |
+| Exactly one on_finished per session, with the session's id, and no callback or trace after it, at any later time, while another session lives too | big-request, done, expired, reentrancy | `double-finish`, `double-finish-discard`, `double-finish-late`, `info-after-finish`, `finished-wrong-id`, `trace-after-finished`, `trace-late-far`, `trace-ended-at-open`, `r7-ctx-reuse-info`, `r7-ctx-reuse-page`, `r7-ctx-reuse-cookie` |
 | No pumping between the end callbacks: no other session's event comes inside them | end-no-pump | `end-pumps-others` |
 | The end order: on_page, on_info, on_cookie, on_finished | done | `end-order` |
 | on_finished never gets RESULT_NONE | big-request | `result-none` |

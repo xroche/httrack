@@ -17,7 +17,9 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <pthread.h>
 #include <time.h>
+#include <unistd.h>
 #endif
 
 #include "blsuite.h"
@@ -26,6 +28,19 @@
 #define WITH_FAKE 1
 #include "blfake.h"
 #include "blhttp.h"
+#endif
+
+#ifndef _WIN32
+static pid_t parent;
+
+/* A runner killed mid-run cannot reach our process group, so end with it. */
+static void *orphan_watch(void *arg) {
+  (void) arg;
+  while (getppid() == parent)
+    sleep(1);
+  _exit(4);
+  return NULL;
+}
 #endif
 
 static unsigned long long now_ms(void) {
@@ -146,6 +161,15 @@ int main(int argc, char **argv) {
     usage();
     return 2;
   }
+#ifndef _WIN32
+  {
+    pthread_t t;
+
+    parent = getppid();
+    if (pthread_create(&t, NULL, orphan_watch, NULL) == 0)
+      pthread_detach(t);
+  }
+#endif
   if (backend != NULL) {
 #ifdef _WIN32
     HMODULE lib = LoadLibraryA(backend);
