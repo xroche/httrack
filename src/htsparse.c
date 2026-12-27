@@ -4272,6 +4272,19 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
+/* Which entry is the page that started the chain of scripts and stylesheets
+   loading PTR? Returns 0 when none is found within a few hops. */
+static int js_loader_page(httrackp *const opt, const int ptr) {
+  int p = heap_at(opt, ptr)->precedent;
+  int hops;
+
+  for (hops = 0; p != 0 && hops < 32; hops++, p = heap_at(opt, p)->precedent) {
+    if (ishtml(opt, heap_sav(opt, p)) == 1)
+      return p;
+  }
+  return 0;
+}
+
 /* Should a root-relative link in an external .js file stay root-relative? It
    does when the link is on the script's host and saved at its URL path, so it
    works from every page that loads the script. */
@@ -4279,14 +4292,18 @@ static hts_boolean js_keeps_root_link(const parse_state *const ps,
                                       httrackp *const opt, const int ptr,
                                       const char *const lien,
                                       const lien_adrfilsave *const afs) {
+  int page;
+
   if (!ps->script.inscript_locked || ps->script.css_file ||
       ps->script.inscriptgen || opt->single_file)
     return HTS_FALSE;
   // "//host/x" is protocol-relative, not root-relative
-  return lien[0] == '/' && lien[1] != '/' &&
-         strcmp(afs->af.adr, heap_at(opt, ptr)->adr) == 0 &&
-         // a page on another host would read "/x" on its own host
-         strcmp(afs->af.adr, heap_parent_adr(opt, ptr)) == 0 &&
+  if (lien[0] != '/' || lien[1] == '/' ||
+      strcmp(afs->af.adr, heap_at(opt, ptr)->adr) != 0)
+    return HTS_FALSE;
+  // a page on another host would read "/x" on its own host
+  page = js_loader_page(opt, ptr);
+  return page != 0 && strcmp(afs->af.adr, heap_adr(opt, page)) == 0 &&
          saved_at_url_path(opt, afs->save, afs->af.fil);
 }
 

@@ -46,6 +46,15 @@ var r = new Image(); r.src = "img/rel.png";
 var q = new Image(); q.src = "/img/q.png?v=1";
 var h = new Image(); h.src = "/note.l1";
 var p = new Image(); p.src = "//127.0.0.1:${SRV_PORT}/img/pr.png";
+import("/js/dep.js");
+EOF
+# A script another script loads keeps its links too, unless the page that
+# started the chain is on another host.
+cat >"$root/js/dep.js" <<'EOF'
+var d = new Image(); d.src = "/img/d.png";
+EOF
+cat >"$root/js/cdep.js" <<'EOF'
+var e = new Image(); e.src = "/img/e.png";
 EOF
 # A script saved under a hashed name still keeps its links.
 cat >"$root/js/busted.js" <<'EOF'
@@ -65,15 +74,16 @@ EOF
 cat >"$root/js/cdn.js" <<'EOF'
 var c = new Image(); c.src = "/img/c.png";
 var m = new URL("/img/m.png", import.meta.url);
+import("/js/cdep.js");
 EOF
 
-for f in x inline attr rel q c pr b css m; do
+for f in x inline attr rel q c pr b css m d e; do
     printf 'png %s\n' "$f" >"$root/img/$f.png"
 done
 printf '<html><body>note</body></html>\n' >"$root/note.l1"
 
 out="$tmpdir/out"
-local_crawl --log "$tmpdir/crawl.log" -O "$out" -q -%v0 -r4 -n \
+local_crawl --log "$tmpdir/crawl.log" -O "$out" -q -%v0 -r6 -n \
     "${BASEURL}/index.html" "+localhost:${SRV_PORT}/*" ||
     fail "crawl failed: $(<"$tmpdir/crawl.log")"
 
@@ -97,6 +107,9 @@ expect "$host/deep/a/page.html" 'i\.src = "\.\./\.\./img/inline\.png"'
 expect "$host/deep/a/page.html" 'src="\.\./\.\./img/attr\.png"'
 expect "$cdn" 'c\.src = "img/c\.png"'
 expect "$cdn" 'URL\("\.\./img/m\.png", import'
+expect "$host/js/dep.js" 'd\.src = "/img/d\.png"'
+test -s "$out/localhost_${SRV_PORT}/img/e.png" || fail "img/e.png was not mirrored"
+expect "$out/localhost_${SRV_PORT}/js/cdep.js" 'e\.src = "\.\./img/e\.png"'
 expect "$host/js/shared.js" 'p\.src = "img/pr\.png"'
 set -- "$host"/js/busted*.js
 expect "$1" 'b\.src = "/img/b\.png"'
@@ -105,7 +118,7 @@ expect "$host/css/s.css" 'url\("\.\./img/css\.png"\)'
 # A layout with one folder per type, which the link cannot name, and a
 # single-file mirror both rewrite it as before.
 out1="$tmpdir/out1"
-local_crawl --log "$tmpdir/crawl1.log" -O "$out1" -q -%v0 -r4 -n \
+local_crawl --log "$tmpdir/crawl1.log" -O "$out1" -q -%v0 -r6 -n \
     -N '%t%p/%n.%t' "${BASEURL}/index.html" ||
     fail "typed-folder crawl failed: $(<"$tmpdir/crawl1.log")"
 expect "$out1/js/js/shared.js" 'x\.src = "\.\./png/img/x\.png"'
