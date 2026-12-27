@@ -26,10 +26,10 @@ if [ -n "${TEST_CPPFLAGS:-}" ]; then
     read -r -a extra_argv <<<"$TEST_CPPFLAGS"
 fi
 
-stage_install_target install-DevIncludesDATA "$tmp/stage" "$tmp/install.log" ||
-    fail "install-DevIncludesDATA failed"
-inc=$(find "$tmp/stage" -type d -path '*/include/httrack')
-[ -d "$inc" ] || fail "not one include/httrack under the staged install: $inc"
+stage_install_target install-DevIncludesDATA "$tmp/stage" "$tmp/install.log" src \
+    DevIncludesdir=/include/httrack || fail "install-DevIncludesDATA failed"
+inc="$tmp/stage/include/httrack"
+[ -d "$inc" ] || fail "no $inc after the staged install"
 headers=("$inc"/*.h)
 declared=$(declared_header_count)
 [ "${#headers[@]}" -eq "$declared" ] ||
@@ -54,7 +54,9 @@ cp "$tmp/all.h" "$tmp/all.c"
 macros >"$tmp/found.pub" || fail "cannot preprocess the installed headers"
 macros -DHTS_INTERNAL_BYTECODE >"$tmp/found.int" ||
     fail "cannot preprocess the installed headers with HTS_INTERNAL_BYTECODE"
-LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" >"$tmp/found"
+# htsfeatures.h defines in_port_t and sa_family_t only where the platform lacks them.
+LC_ALL=C sort -u "$tmp/found.pub" "$tmp/found.int" |
+    { grep -vx -e in_port_t -e sa_family_t || true; } >"$tmp/found"
 grep -v '^#' "$allow" | { grep . || true; } | LC_ALL=C sort -u >"$tmp/allowed"
 
 # Control: a planted unprefixed macro must show up, or an empty list proves nothing.
