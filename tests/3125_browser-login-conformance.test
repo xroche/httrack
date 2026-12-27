@@ -78,7 +78,7 @@ bad-request-accepts-small|normal|bad-request|^FAIL bad-request: BAD_REQUEST: ope
 close-sync|normal|close-unknown-mode,discard,expired,fresh,host-close,keep,memory,renderer-crash|^FAIL host-close: close\(\) from another thread had not returned when on_finished ran: it must post and never block
 discard-delivers-cookies|normal|discard,forget-live,forget-live-keep,two-sessions|^FAIL discard: DISCARDED:
 done-as-host|normal|accept-language,cross-origin,default-profile,done,expire,fresh,http-to-https,keep,logout,memory,request,takes-no-more,window-size|^FAIL done: Done: expected DONE_BUTTON, got DONE_HOST
-double-finish|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: exactly one on_finished per session: got
+double-finish|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: on_finished came for session
 end-order|normal|cross-origin,default-profile,done,expire,expired,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,window,window-size|^FAIL done: end order: on_page, on_info, on_cookie, on_finished; got kind
 expires-ms|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: expires: persist has
 fresh-keeps-cookies|normal|fresh|^FAIL fresh: FRESH: the server saw the last
@@ -126,7 +126,7 @@ crash-no-trace|normal|renderer-crash|^FAIL renderer-crash: the session did not e
 crash-refused|normal|renderer-crash|^FAIL renderer-crash: crash_renderer\(\) inside a callback answered NO_SESSION
 discard-as-host|normal|big-request,discard,early-close,reentrancy,screenshot|^FAIL big-request: a request
 domain-others|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: host_only: persist has host_only
-double-finish-discard|normal|big-request,discard,early-close,end-no-pump,forget-live,forget-live-keep,fresh,keep,memory,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: exactly one on_finished per session: got
+double-finish-discard|normal|big-request,discard,early-close,end-no-pump,forget-live,forget-live-keep,fresh,keep,memory,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: on_finished came for session
 expires-hour|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: expires: persist has
 expires-session-zero|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: expires: domcookie has
 failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: an open\(\) refused BAD_REQUEST made 1 callback
@@ -147,8 +147,8 @@ gone-thread|normal|browser-gone|^FAIL browser-gone: thread:
 harvest-as-discard|normal|configure,expired,host-close,renderer-crash,two-sessions|^FAIL host-close: close\(HARVEST\): expected DONE_HOST, got DISCARDED
 host-close-no-harvest|normal|host-close,renderer-crash|^FAIL host-close: cookie sid was not reported
 hostonly-others|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: host_only: persist has host_only
-ids-reused|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: session id
-info-after-finish|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a callback ran after on_finished
+ids-reused|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: session id
+info-after-finish|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: on_info came for session
 info-before-open|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a callback came before on_open
 info-only-done|normal|big-request,browser-gone,close-unknown-mode,configure,discard,early-close,end-no-pump,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,queued-close,reentrancy,renderer-crash,screenshot,two-sessions,window|^FAIL big-request: on_info: user-agent came
 info-ua|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: on_info: user-agent is
@@ -216,7 +216,7 @@ configure-null-keeps|normal|configure,log|^FAIL configure: configure\(NULL\) kep
 configure-size-exact|normal|configure|^FAIL configure: configure\(\) with a config
 configure-small-accepted|normal|configure|^FAIL configure: BAD_REQUEST: configure\(\) with a size below ABI
 cookie-reserved|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: cookie sid: reserved is
-cookies-after-return|normal|default-profile,fresh,keep,log,logout,memory|^FAIL memory: cookie secureonly was not reported
+cookies-after-return|normal|cross-origin,default-profile,fresh,keep,memory,window-size|^FAIL memory: cookie secureonly was not reported
 cookies-expired|normal|expired|^FAIL expired: cookies\(\) answered OK with the expired cookie shortlived \(got
 cookies-off-thread|normal|keep,memory|^FAIL memory: cookies\(\):
 cookies-stripped|normal|memory|^FAIL memory: flags: sid has http_only
@@ -277,7 +277,7 @@ cookie-budget-first-only|normal|takes-no-more|^FAIL takes-no-more: on_cookie ans
 stale-jar-except-sid|normal|expire|^FAIL expire: cookie persist: value
 finished-wrong-id|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: on_finished came with id
 busy-not-in-trace|normal|reentrancy|^FAIL reentrancy: BUSY: run\(\) inside on_trace answered
-trace-after-finished|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a callback ran after on_finished
+trace-after-finished|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a trace came for session
 memory-in-var-tmp|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open:
 end-pumps-others|normal|end-no-pump|^FAIL end-no-pump: 
 cookies-env-absent-ok|absent|runtime-absent|^FAIL runtime-absent: runtime absent: cookies\(\) answered OK, want NO_RUNTIME
@@ -291,7 +291,14 @@ r5-busy-run-anyway|normal|reentrancy|^FAIL reentrancy: a run\(\) refused BUSY ma
 r5-refused-onopen|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL bad-request: an open\(\) refused BAD_REQUEST made 1 callback
 r5-refused-info|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL force-absent: a run\(\) refused NO_RUNTIME made 1 callback
 r5-refused-cookie-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_cookie came for an open\(\) or run\(\) that was refused
-r5-refused-help-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_help came for an open\(\) or run\(\) that was refused'
+r5-refused-help-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_help came for an open\(\) or run\(\) that was refused
+refcookies-absent-late|normal|force-absent|^FAIL force-absent: cookies\(\): an on_cookie call came after it returned
+refcookies-absent-late|absent|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
+refcookies-absent-late|absent-qt|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
+trace-late-far|normal|expired|^FAIL expired: a trace came for session
+trace-ended-at-open|normal|reentrancy|^FAIL reentrancy: a trace came for session
+double-finish-late|normal|browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,force-absent,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,log,logout,memory,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_finished came for session
+refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL bad-request: a cookies\(\) refused BAD_REQUEST made'
 
 names=() mutants=() legs=() cases=() wants=()
 n=0
@@ -364,7 +371,7 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 217 || fail "only $killed mutant runs failed, want 217"
+test "$killed" -ge 224 || fail "only $killed mutant runs failed, want 224"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
@@ -380,5 +387,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 210 || fail "COVERAGE.md names only $listed mutants, want 210"
+test "$listed" -ge 215 || fail "COVERAGE.md names only $listed mutants, want 215"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

@@ -37,7 +37,8 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | cookies() may answer UNSUPPORTED only for a closed KEEP folder, in the engine rows that allow it | keep, fresh | `cookies-keep-unsupported` |
 | cookies(NULL) reads the shared default profile | default-profile | `cookies-null-refused` |
 | cookies() skips expired cookies | expired | `cookies-expired` |
-| No on_cookie of cookies() runs after it returns | memory, keep, log | `cookies-after-return` |
+| No on_cookie of cookies() runs after it returns, whatever the result | memory, keep, force-absent, runtime-absent | `cookies-after-return`, `refcookies-absent-late` |
+| A refused cookies() calls no on_cookie while it runs | bad-request, reentrancy, two-sessions, force-absent | `refcookies-inline` |
 | on_cookie of cookies() runs on the calling thread | memory | `cookies-off-thread` |
 | on_cookie of cookies() answering 0 takes no more | memory | `cookies-budget-ignored` |
 | forget() ends every live session of the profile as DISCARDED, and returns after their on_finished | forget-live, forget-live-keep, two-sessions | `forget-ignores-live`, `forget-ignores-live-keep`, `forget-harvests`, `forget-first-session-only`, `forget-keep-noop` |
@@ -78,7 +79,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 |---|---|---|
 | Every callback runs on the thread that called open() | browser-gone | `gone-thread` |
 | on_open is the first callback, and a plain open() gets it at the first pump | big-request, forget-live | `info-before-open`, `open-needs-run` |
-| Exactly one on_finished per session, with the session's id, and no callback or trace after it | big-request | `double-finish`, `double-finish-discard`, `info-after-finish`, `finished-wrong-id`, `trace-after-finished` |
+| Exactly one on_finished per session, with the session's id, and no callback or trace after it, at any later time | big-request, expired, reentrancy | `double-finish`, `double-finish-discard`, `double-finish-late`, `info-after-finish`, `finished-wrong-id`, `trace-after-finished`, `trace-late-far`, `trace-ended-at-open` |
 | No pumping between the end callbacks: no other session's event comes inside them | end-no-pump | `end-pumps-others` |
 | The end order: on_page, on_info, on_cookie, on_finished | done | `end-order` |
 | on_finished never gets RESULT_NONE | big-request | `result-none` |

@@ -107,8 +107,12 @@ static hts_browser_login_cookie_fn late_fn;
 static hts_browser_login_finished_fn late_fin_fn;
 static void *late_fin_ctx;
 static int32_t late_fin_result;
+static hts_browser_login_id late_fin_id;
 static void *late_ctx;
 static ck late_ck;
+/* An ended session that a mutant traces again, and in how many pumps. */
+static hts_browser_login_id late_trace_id;
+static int late_trace_wait;
 static profile *profiles;
 static char mutant[64];
 
@@ -737,6 +741,16 @@ static void end_session(session *s, int32_t result) {
   if (is_mutant("double-finish") ||
       (is_mutant("double-finish-discard") && result == HTS_BL_RESULT_DISCARDED))
     s->req.on_finished(s->req.ctx, s->id, result);
+  if (is_mutant("trace-late-far")) {
+    late_trace_id = s->id;
+    late_trace_wait = 200;
+  }
+  if (is_mutant("double-finish-late")) {
+    late_fin_fn = s->req.on_finished;
+    late_fin_ctx = s->req.ctx;
+    late_fin_result = result;
+    late_fin_id = s->id;
+  }
   if (is_mutant("info-after-finish") && s->req.on_info != NULL)
     s->req.on_info(s->req.ctx, "user-agent", ua);
   cb_depth--;
@@ -939,6 +953,8 @@ static void deliver_open(session *s) {
     cb_depth++;
     in_on_open++;
     s->req.on_open(s->req.ctx, s->id);
+    if (is_mutant("trace-ended-at-open") && s->id == 10)
+      trace(1, HTS_BL_EV_NAV_DONE, "http://localhost/", 200, NULL);
     in_on_open--;
     cb_depth--;
   }
@@ -989,6 +1005,12 @@ static void pump_once(void) {
   int busy = 0;
 
   pthread_mutex_lock(&big_lock);
+  if (late_trace_id != 0 && --late_trace_wait <= 0) {
+    hts_browser_login_id id = late_trace_id;
+
+    late_trace_id = 0;
+    trace(id, HTS_BL_EV_NAV_DONE, "https://localhost/", 200, NULL);
+  }
   if (late_rq_armed) {
     hts_browser_login_cookie c;
 
@@ -1011,7 +1033,7 @@ static void pump_once(void) {
 
     late_fin_fn = NULL;
     cb_depth++;
-    f(late_fin_ctx, 0, late_fin_result);
+    f(late_fin_ctx, late_fin_id, late_fin_result);
     cb_depth--;
   }
   if (late_fn != NULL) {
@@ -1186,6 +1208,7 @@ static void post_finish(const hts_browser_login_request *req, int32_t r) {
   late_fin_fn = req->on_finished;
   late_fin_ctx = req->ctx;
   late_fin_result = r;
+  late_fin_id = 0;
 }
 
 static hts_browser_login_id open_session(const hts_browser_login_request *req,
@@ -1473,6 +1496,29 @@ static int32_t HTS_BL_CALL fake_cookies(const char *prof, int32_t mode,
   profile *p;
   size_t i;
 
+  if (is_mutant("refcookies-inline") && on_cookie != NULL &&
+      (pumping_busy() || mode < HTS_BL_PROFILE_KEEP ||
+       mode > HTS_BL_PROFILE_MEMORY || runtime_absent())) {
+    hts_browser_login_cookie c;
+
+    memset(&c, 0, sizeof(c));
+    c.size = sizeof(c);
+    c.name = "sid";
+    c.value = "v";
+    c.domain = "localhost";
+    c.path = "/";
+    (void) on_cookie(ctx, &c);
+  }
+  if (is_mutant("refcookies-absent-late") && on_cookie != NULL &&
+      runtime_absent() && !pumping_busy() && late_fn == NULL) {
+    memset(&late_ck, 0, sizeof(late_ck));
+    late_ck.name = dupe("sid");
+    late_ck.value = dupe("v");
+    late_ck.domain = dupe("localhost");
+    late_ck.path = dupe("/");
+    late_fn = on_cookie;
+    late_ctx = ctx;
+  }
   if (pumping_busy() && !is_mutant("no-busy"))
     return HTS_BL_RESULT_BUSY;
   if (on_cookie == NULL && is_mutant("cookies-null-cb"))

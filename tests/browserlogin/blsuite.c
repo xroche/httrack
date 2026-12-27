@@ -677,6 +677,10 @@ static size_t cookie_count;
 static int cookies_dropped;
 static hts_browser_login_id used_ids[MAX_IDS];
 static size_t used_count;
+/* Ended sessions, never emptied: no event may name one again. */
+static hts_browser_login_id ended_ids[MAX_IDS];
+static int ended_told[MAX_IDS];
+static size_t ended_count;
 
 static const engine *eng;
 static const hts_browser_login_api *api;
@@ -928,6 +932,42 @@ static void log_clear(void) {
   unlock();
 }
 
+/* Did session ID end? Fails once per id, since ids are never reused. */
+static int ended_hit(const char *what, hts_browser_login_id id) {
+  size_t i;
+  int hit = 0, tell = 0;
+
+  lock();
+  for (i = 0; i < ended_count && id != 0 && !hit; i++)
+    if (ended_ids[i] == id) {
+      hit = 1;
+      tell = !ended_told[i];
+      ended_told[i] = 1;
+    }
+  unlock();
+  if (tell)
+    check(0, "%s came for session %llu after its on_finished", what,
+          (unsigned long long) id);
+  return hit;
+}
+
+/* An on_open with an ended id starts a new session under a reused id. */
+static void ended_set(hts_browser_login_id id, int ended) {
+  size_t i;
+
+  lock();
+  for (i = 0; i < ended_count && ended_ids[i] != id; i++)
+    continue;
+  if (ended && i == ended_count && ended_count < MAX_IDS) {
+    ended_told[ended_count] = 0;
+    ended_ids[ended_count++] = id;
+  } else if (!ended && i < ended_count) {
+    ended_ids[i] = ended_ids[--ended_count];
+    ended_told[i] = ended_told[ended_count];
+  }
+  unlock();
+}
+
 struct helper;
 
 /* One session as the suite sees it. The helper thread reads id and finished,
@@ -983,6 +1023,8 @@ static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
   size_t i;
   int ended_early;
 
+  if (ended_hit("on_open", id))
+    ended_set(id, 0);
   cb_enter(s, "on_open");
   record(K_OPEN, id, 0, 0, NULL, NULL);
   lock();
@@ -1008,6 +1050,8 @@ static void HTS_BL_CALL cb_open(void *ctx, hts_browser_login_id id) {
 }
 
 static void HTS_BL_CALL cb_help(void *ctx, hts_browser_login_id id) {
+  if (ended_hit("on_help", id))
+    return;
   cb_count(ctx, "on_help");
   record(K_HELP, id, 0, 0, NULL, NULL);
 }
@@ -1015,6 +1059,8 @@ static void HTS_BL_CALL cb_help(void *ctx, hts_browser_login_id id) {
 static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
                                  const hts_browser_login_cookie *const *c,
                                  size_t n) {
+  if (ended_hit("on_clear", id))
+    return;
   cb_count(ctx, "on_clear");
   (void) c;
   record(K_CLEAR, id, (int32_t) n, 0, NULL, NULL);
@@ -1023,6 +1069,8 @@ static void HTS_BL_CALL cb_clear(void *ctx, hts_browser_login_id id,
 static void HTS_BL_CALL cb_info(void *ctx, const char *key, const char *value) {
   sess *s = ctx;
 
+  if (ended_hit("on_info", s->id))
+    return;
   cb_enter(s, "on_info");
   s->early |= !s->opened;
   record(K_INFO, s->id, 0, 0, key, value);
@@ -1033,6 +1081,8 @@ static int32_t HTS_BL_CALL cb_page(void *ctx, const char *site) {
   sess *s = ctx;
   int32_t more;
 
+  if (ended_hit("on_page", s->id))
+    return 0;
   cb_enter(s, "on_page");
   s->early |= !s->opened;
   record(K_PAGE, s->id, 0, 0, site, NULL);
@@ -1076,6 +1126,8 @@ static int32_t HTS_BL_CALL cb_cookie(void *ctx,
   sess *s = ctx;
   int32_t more;
 
+  if (ended_hit("on_cookie", s->id))
+    return 0;
   cb_enter(s, "on_cookie");
   s->early |= !s->opened;
   record(K_COOKIE, s->id, 0, 0, c->name, c->value);
@@ -1090,9 +1142,13 @@ static void HTS_BL_CALL cb_finished(void *ctx, hts_browser_login_id id,
                                     int32_t result) {
   sess *s = ctx;
 
+  /* A repeated on_finished may come once CTX is gone, so it touches nothing. */
+  if (ended_hit("on_finished", id))
+    return;
   cb_enter(s, "on_finished");
   s->early |= !s->opened;
   record(K_FINISHED, id, result, 0, NULL, NULL);
+  ended_set(id, 1);
   lock();
   if (s->id != 0 && id != s->id)
     s->wrong_finish_id = id;
@@ -1166,6 +1222,60 @@ static hts_browser_login_id open_req(const hts_browser_login_request *req,
   return id;
 }
 
+/* The cookies() call that runs now: its number, on_cookie and ctx. */
+static struct {
+  uintptr_t live, last;
+  hts_browser_login_cookie_fn fn;
+  void *ctx;
+  int calls;
+} ck;
+
+/* Each cookies() call has its own number as ctx, so a late call shows. */
+static int32_t HTS_BL_CALL ck_relay(void *ctx,
+                                    const hts_browser_login_cookie *c) {
+  int live;
+
+  lock();
+  live = ck.live != 0 && (uintptr_t) ctx == ck.live;
+  ck.calls += live;
+  unlock();
+  if (!live)
+    check(0, "cookies(): an on_cookie call came after it returned");
+  return live ? ck.fn(ck.ctx, c) : 0;
+}
+
+/* Every cookies() goes through here: no on_cookie may come once it returns,
+   whatever the result, and a refused one calls nothing. */
+static int32_t cookies_call(const char *profile, int32_t mode,
+                            hts_browser_login_cookie_fn fn, void *ctx) {
+  uintptr_t outer = ck.live;
+  hts_browser_login_cookie_fn outer_fn = ck.fn;
+  void *outer_ctx = ck.ctx;
+  int outer_calls = ck.calls, n;
+  int32_t r;
+
+  lock();
+  ck.live = ++ck.last;
+  ck.fn = fn;
+  ck.ctx = ctx;
+  ck.calls = 0;
+  unlock();
+  r = api->cookies(profile, mode, fn != NULL ? ck_relay : NULL,
+                   (void *) ck.live);
+  lock();
+  n = ck.calls;
+  ck.live = outer;
+  ck.fn = outer_fn;
+  ck.ctx = outer_ctx;
+  ck.calls = outer_calls;
+  unlock();
+  if (r == HTS_BL_RESULT_BAD_REQUEST || r == HTS_BL_RESULT_NO_RUNTIME ||
+      r == HTS_BL_RESULT_BUSY)
+    check(n == 0, "a cookies() refused %s made %d callback(s)", result_name(r),
+          n);
+  return r;
+}
+
 /* A run() answering a refusal had no session, so it called nothing. */
 static int32_t run_req(const hts_browser_login_request *req) {
   int before = callbacks_of(req->ctx);
@@ -1188,6 +1298,7 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
   static size_t nav_count;
   int noisy = ev == HTS_BL_EV_NAV_START || ev == HTS_BL_EV_NAV_DONE ||
               ev == HTS_BL_EV_COOKIE;
+  int late = ended_hit("a trace", id);
 
   lock();
   if (ctx != th.ctx)
@@ -1201,7 +1312,7 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
     noisy = -1;
   }
   unlock();
-  if (noisy != -1)
+  if (noisy != -1 && !late)
     record(K_TRACE, id, ev, status, url, detail);
   if (th.probe_armed && !th.probed) {
     hts_browser_login_request req;
@@ -1224,7 +1335,7 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
     request_init(&req, tb, HTS_BL_PROFILE_MEMORY, "bl-re-x", NULL);
     th.busy[0] = run_req(&req);
     th.busy[1] =
-        api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
+        cookies_call("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
     th.busy[2] = api->forget("bl-re-other", HTS_BL_PROFILE_MEMORY, 0);
     th.busy[3] = tapi->configure(&config);
     th.busy[4] = tapi->screenshot(id, "unused.png");
@@ -2155,10 +2266,10 @@ static void case_bad_request(void) {
   x->self_close_on_open = 1;
   check(run_req(&req) == HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: run() with profile_mode -1 was accepted");
-  check(api->cookies("bl-bad", 7, cb_cookie, refusable()) ==
+  check(cookies_call("bl-bad", 7, cb_cookie, refusable()) ==
             HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: cookies() with profile_mode 7 was accepted");
-  check(api->cookies("bl-bad", HTS_BL_PROFILE_MEMORY, NULL, NULL) ==
+  check(cookies_call("bl-bad", HTS_BL_PROFILE_MEMORY, NULL, NULL) ==
             HTS_BL_RESULT_BAD_REQUEST,
         "BAD_REQUEST: cookies() with no on_cookie was accepted");
   check(api->forget("bl-bad", 7, 0) == HTS_BL_RESULT_BAD_REQUEST,
@@ -2473,7 +2584,7 @@ static void re_a_open(sess *s) {
   char ver[HTS_BL_VERSION_MAX], folder[1100];
   hts_browser_login_id bid;
 
-  r = api->cookies("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, s);
+  r = cookies_call("bl-re", HTS_BL_PROFILE_MEMORY, cb_cookie, s);
   check(r == HTS_BL_RESULT_BUSY,
         "BUSY: cookies() inside a callback was not refused (%s)",
         result_name(r));
@@ -2721,7 +2832,7 @@ static void two_c_finished(sess *s) {
   hts_browser_login_request req;
   int32_t r;
 
-  r = api->cookies("bl-two", HTS_BL_PROFILE_MEMORY, cb_cookie, &two_late);
+  r = cookies_call("bl-two", HTS_BL_PROFILE_MEMORY, cb_cookie, &two_late);
   check(r == HTS_BL_RESULT_BUSY,
         "BUSY: cookies() inside on_finished answered %s", result_name(r));
   r = api->forget("bl-two-none", HTS_BL_PROFILE_MEMORY, 0);
@@ -3124,24 +3235,11 @@ typedef struct jar_list {
   int calls, budget;
 } jar_list;
 
-/* The list of the cookies() call in progress. A call that comes after
-   cookies() returned finds NULL and is only counted, so it cannot write a
-   dead stack frame. */
-static jar_list *jar_cur;
-static int jar_late, jar_used;
-
+/* cookies_call() never relays a late call, so J is still alive. */
 static int32_t HTS_BL_CALL collect(void *ctx,
                                    const hts_browser_login_cookie *c) {
-  jar_list *j;
+  jar_list *j = ctx;
 
-  (void) ctx;
-  lock();
-  j = jar_cur;
-  if (j == NULL)
-    jar_late++;
-  unlock();
-  if (j == NULL)
-    return 0;
   append(j->text, sizeof(j->text), " ");
   append(j->text, sizeof(j->text), c->name != NULL ? c->name : "(null)");
   append(j->text, sizeof(j->text), "=");
@@ -3150,34 +3248,13 @@ static int32_t HTS_BL_CALL collect(void *ctx,
   return j->budget <= 0 || j->calls < j->budget;
 }
 
-static void check_jar_late(void) {
-  int n;
-
-  lock();
-  n = jar_late;
-  jar_late = 0;
-  unlock();
-  check(n == 0, "cookies(): %d on_cookie call(s) came after it returned", n);
-}
-
 /* Runs cookies() into J, whose on_cookie answers 0 at call BUDGET (0: never).
  */
 static int32_t jar_budget(const char *profile, int32_t mode, jar_list *j,
                           int budget) {
-  int32_t r;
-
-  check_jar_late();
-  jar_used = 1;
   memset(j, 0, sizeof(*j));
   j->budget = budget;
-  lock();
-  jar_cur = j;
-  unlock();
-  r = api->cookies(profile, mode, collect, j);
-  lock();
-  jar_cur = NULL;
-  unlock();
-  return r;
+  return cookies_call(profile, mode, collect, j);
 }
 
 static int32_t jar_of(const char *profile, int32_t mode, jar_list *j) {
@@ -3227,34 +3304,19 @@ static void memory_scan(const leftovers *l, const char *when) {
    JAR_ID, an id no session has. */
 #define JAR_ID ((hts_browser_login_id) - 1)
 
-static int jar_calls;
-
 static int32_t HTS_BL_CALL collect_full(void *ctx,
                                         const hts_browser_login_cookie *c) {
   (void) ctx;
   log_cookie(JAR_ID, c);
-  lock();
-  jar_calls++;
-  unlock();
   return 1;
 }
 
-static int jar_calls_now(void) {
-  int n;
-
-  lock();
-  n = jar_calls;
-  unlock();
-  return n;
-}
-
 /* Checks every field cookies() hands over for PROFILE against the server's
-   last login on HOST (ONLY that cookie, when not NULL), its thread, and that
-   no cookie comes after it returns. */
+   last login on HOST (ONLY that cookie, when not NULL) and its thread. */
 static void check_jar(const char *profile, int32_t mode, const char *host,
                       const char *only) {
   size_t i, kept = 0;
-  int off_gui = 0, calls;
+  int off_gui = 0;
   int32_t r;
 
   lock();
@@ -3262,10 +3324,8 @@ static void check_jar(const char *profile, int32_t mode, const char *host,
     if (cookies[i].id != JAR_ID)
       cookies[kept++] = cookies[i];
   cookie_count = kept;
-  jar_calls = 0;
   unlock();
-  r = api->cookies(profile, mode, collect_full, NULL);
-  calls = jar_calls_now();
+  r = cookies_call(profile, mode, collect_full, NULL);
   if (mode != HTS_BL_PROFILE_MEMORY && unsupported("cookies", r))
     return;
   check(r == HTS_BL_RESULT_OK, "cookies() with no window answered %s",
@@ -3277,10 +3337,8 @@ static void check_jar(const char *profile, int32_t mode, const char *host,
   unlock();
   check(off_gui == 0, "cookies(): %d on_cookie call(s) ran off its thread",
         off_gui);
+  /* A late on_cookie fails in this case. */
   pump_for(300);
-  check(jar_calls_now() == calls,
-        "cookies(): %d on_cookie call(s) came after it returned",
-        jar_calls_now() - calls);
 }
 
 /* A login a later case checks: forget() and FRESH of other profiles leave
@@ -4082,7 +4140,7 @@ static void refused_absent(const char *why) {
   r = run_req(&req);
   check(r == HTS_BL_RESULT_NO_RUNTIME, "%s: run() answered %s, want NO_RUNTIME",
         why, result_name(r));
-  r = api->cookies("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
+  r = cookies_call("bl-absent", HTS_BL_PROFILE_MEMORY, cb_cookie, refusable());
   check(r == HTS_BL_RESULT_NO_RUNTIME,
         "%s: cookies() answered %s, want NO_RUNTIME", why, result_name(r));
   /* A late callback of the refused calls would come while the host pumps. */
@@ -4335,10 +4393,10 @@ int blsuite_run(const hts_browser_login_api *api_table,
   }
   tapi->configure(NULL);
   set_case("log");
-  if (jar_used)
+  if (ck.last != 0)
     pump_for(300);
-  check_jar_late();
-  check(events_dropped == 0 && cookies_dropped == 0 && used_count < MAX_IDS,
+  check(events_dropped == 0 && cookies_dropped == 0 && used_count < MAX_IDS &&
+            ended_count < MAX_IDS,
         "the suite's logs overflowed: %d event(s) and %d cookie(s) dropped, "
         "%u ids",
         events_dropped, cookies_dropped, (unsigned) used_count);
