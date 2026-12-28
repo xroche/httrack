@@ -995,7 +995,7 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   freet(all_bundles);
   strlist_free(&clashes.hosts);
   freet(alone);
-  // a reload drops these keys, so a bundle that lost a cookie signs out
+  // a reload removes these first, so a cookie a bundle no longer has goes
   freet(st->named);
   st->named = named;
   return ok;
@@ -1283,8 +1283,7 @@ static hts_boolean bundle_reload(httrackp *opt, hts_buf err) {
   if (!ok)
     hts_buf_cpy(err, "out of memory");
   else {
-    // the old bundles' records go first, so a cookie a bundle lost goes too
-    if (old->named != NULL && opt->cookie != NULL)
+    if (old->named != NULL)
       jar_remove_keys(opt->cookie, old->named);
     // a NULL jar file lets the bundle's records replace the jar's
     ok = hts_bundle_load_all(opt, NULL, err);

@@ -849,11 +849,28 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     printf("thread: records=%d\n", live_count(jar));
   }
 
-  /* a bundle that lost its cookie takes the jar's copy away */
+  /* a bundle that lost its cookie takes the jar's copy away, and only it */
   {
+    const hts_cookie other_host = {.size = sizeof(hts_cookie),
+                                   .name = "B",
+                                   .value = "y",
+                                   .domain = "a.test"};
+    const hts_cookie other_path = {.size = sizeof(hts_cookie),
+                                   .name = "B",
+                                   .value = "y",
+                                   .domain = "live.test",
+                                   .path = "/x"};
+    const hts_cookie other_name = {.size = sizeof(hts_cookie),
+                                   .name = "C",
+                                   .value = "y",
+                                   .domain = "live.test"};
     char *rec;
     int named_b = 0;
 
+    live_print_result("other host", hts_add_cookie(opt, &other_host));
+    live_print_result("other path", hts_add_cookie(opt, &other_path));
+    live_print_result("other name", hts_add_cookie(opt, &other_name));
+    hts_live_login_apply(opt);
     assertf(live_bundle(argv[0], "UA5", NULL, ""));
     live_print_result("empty reload", hts_reload_bundles(opt));
     hts_live_login_apply(opt);
