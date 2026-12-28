@@ -3158,8 +3158,8 @@ static hts_span sri_span(const hts_tag *const tag) {
   if (at.quote == HTS_TAG_DOUBLE || at.quote == HTS_TAG_SINGLE)
     e++;
   // the space before goes only if one still separates what follows
-  if (is_realspace(*e) || *e == '>')
-    while (s > tag->attrs.p && is_realspace(s[-1]))
+  if (hts_is_html_space(*e) || *e == '>')
+    while (s > tag->attrs.p && hts_is_html_space(s[-1]))
       s--;
   return hts_span_at(s, (size_t) (e - s));
 }
@@ -4112,9 +4112,9 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
   const hts_attr *const row = attr_row(at->name);
   const int bit = attr_role_bit(ps, row);
 
-  if (ps->tag.sri_drop && at->name.p >= ps->tag.sri.p &&
+  if (ps->tag.sri.len != 0 && at->name.p >= ps->tag.sri.p &&
       at->name.p < hts_span_end(ps->tag.sri))
-    return HTS_TRUE; // a dropped integrity=: no link to write in it
+    return HTS_TRUE; // a hash, never a link
   if (bit >= 0) {
     if (tag_seen(ps, bit)) // a browser reads only the first, copy this one
       return HTS_TRUE;

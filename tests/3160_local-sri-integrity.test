@@ -33,6 +33,8 @@ cat >"${site}/index.html" <<'EOF'
 <iframe srcdoc="&lt;script data-src=e.html integrity=sha384-SRCTHREE src=b.js&gt;&lt;/script&gt;"></iframe>
 </body></html>
 EOF
+# \v is no HTML space, so the space before integrity= must stay
+printf '<script src=a.js integrity="sha384-VT"\vdefer></script>\n' >>"${site}/index.html"
 for f in a b c d; do
     echo 'var a = "e.html";' >"${site}/${f}.js"
 done
@@ -73,6 +75,7 @@ has yes '<link rel="stylesheet" href="s.css">'
 has yes '<link rel="modulepreload" href="a.js">'
 has yes '<script src="d.js"></script>'
 has yes '<script src=b.js></script>'
+has yes "$(printf '<script src=a.js \vdefer></script>')"
 has yes "<script onload=\"init('e.html')\" src=\"d.js\"></script>"
 has yes '&lt;script src=&quot;c.js&quot;&gt;&lt;/script&gt;'
 has yes '&lt;script src=&quot;a.js&quot;&gt;&lt;/script&gt;'
@@ -80,7 +83,7 @@ has yes '&lt;script data-src=e.html src=b.js&gt;&lt;/script&gt;'
 has yes 'src="https://cdn.invalid/x.js" integrity="sha384-EXT"'
 has yes '<script integrity="sha384-INLINE">'
 has yes '<img src="i.gif" integrity="sha384-IMG">'
-for h in AAA BBB CCC PRE TIGHT LINK ONL SRCONE SRCTWO SRCTHREE; do
+for h in AAA BBB CCC PRE TIGHT VT LINK ONL SRCONE SRCTWO SRCTHREE; do
     has no "sha384-$h"
 done
 
@@ -98,7 +101,7 @@ has yes 'sha384-EXT'
 # -K and -K4 link the origin's copy, which the integrity still matches
 for mode in K K4; do
     crawl "$mode" "-$mode"
-    for h in AAA BBB CCC PRE TIGHT LINK ONL SRCONE SRCTWO SRCTHREE EXT INLINE IMG; do
+    for h in AAA BBB CCC PRE TIGHT VT LINK ONL SRCONE SRCTWO SRCTHREE EXT INLINE IMG; do
         has yes "sha384-$h"
     done
 done
