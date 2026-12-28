@@ -893,7 +893,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
 
   for (;;) {
     hash->savename_probes++;
-    if (hash_read(hash, save.p, NULL, HASH_STRUCT_FILENAME) < 0)
+    if (!hash_savename_taken(hash, save.p))
       break;
     *last = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
@@ -1207,6 +1207,17 @@ static int url_savename_try(lien_adrfilsave *const afs,
         strcpybuff(afs->af.fil, heap_at(opt, i)->fil);
         // écrire save
         strcpybuff(afs->save, heap_at(opt, i)->sav);
+        return 0;
+      }
+    }
+    // a failed script guess holds its URLs as a recorded link would
+    {
+      const hts_guess_miss *const miss =
+          hash_guess_miss(hash, adr_complete, normfil);
+
+      if (miss != NULL) {
+        afs->af = miss->afs.af;
+        strcpybuff(afs->save, miss->afs.save);
         return 0;
       }
     }
@@ -2368,9 +2379,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
   if (!url_only && opt->liens != NULL &&
-      !savename_free_for_chain(
-          opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
-          former)) {
+      (hash_savename_held_by_miss(hash, afs->save) ||
+       !savename_free_for_chain(
+           opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
+           former))) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
     char BIGSTK first[HTS_URLMAXSIZE * 2];

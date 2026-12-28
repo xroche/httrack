@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html><head><title>j-guess-miss</title></head>
+<body>
+<script>
+// guesses whose fetch fails: the strings stay as written
+var cfg = load("jguess/absent-config.json");
+var lib = load("jguess/absent-lib.js");
+// control: a guess that holds is still rewritten
+var ok = load("j-plain.js");
+</script>
+<script src="j-guess-miss.js"></script>
+<!-- control: a failing link in markup keeps its error page -->
+<a href="jguess/absent-page.html">absent page</a>
+</body></html>

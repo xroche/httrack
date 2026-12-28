@@ -1107,6 +1107,267 @@ class Handler(SimpleHTTPRequestHandler):
             b'window.location = "%(k)s3.html";\n' % {b"k": key.encode()}
         )
 
+    # --- A wrong guess in a script keeps its text ----------------------------
+    # Every quoted string of guess.js is a guess that fails or changes type,
+    # so its mirrored copy must equal guess.bin.
+    JSGUESS_SCRIPT = (
+        b'var a = f("./lib/missing.js");\n'
+        b'var b = f("./lib/fails.js");\n'
+        b'var c = f("./conf/config.json");\n'
+        b'var d = f("./lib/spa.js");\n'
+        b'import { e } from "./lib/chunk.js";\n'
+        b'var g = f("./lib/once.js");\n'
+        b'var h = f("./lib/once.js");\n'
+        b'var i = f("./lib/jsfail.js");\n'
+        b'var j = f("./lib/moved.js");\n'
+        b'var k = f("./lib/moved.js");\n'
+        b'var l = f("./lib/moved.js");\n'
+        b'var m = f("./lib/jsfail5.js");\n'
+    )
+
+    jsguess_seen = set()
+
+    def route_jsguess(self):
+        rest = urlsplit(self.path).path[len("/jsguess/") :]
+        # logged on arrival, so a test can count the requests
+        sys.stderr.write("JSGUESS-GET %s\n" % rest)
+        sys.stderr.flush()
+        again = rest in Handler.jsguess_seen
+        Handler.jsguess_seen.add(rest)
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script src="guess.js"></script>\n'
+                '<script src="hit.js"></script>\n'
+                '<a href="guess.bin">reference copy</a>\n'
+                '<script>var ok = f("/jsguess/lib/ok.js");</script>\n'
+                '<script>var da = f("/jsguess/lib/data.json");</script>\n'
+                '<script>var xh = f("/jsguess/lib/xhtml.json");</script>\n'
+                '<script>var pic = f("/jsguess/lib/pic.jpg");</script>\n'
+                '<a href="/jsguess/gone.html">gone</a>\n'
+                '<a href="/jsguess/lib/seen.js">seen</a>\n'
+                '<script>var se = f("/jsguess/lib/seen.js");</script>\n'
+                '<a href="/jsguess/lib/seen.json">seen</a>\n'
+                '<script>var sj = f("/jsguess/lib/seen.json");</script>\n'
+                '<script type="application/ld+json">{"image": '
+                '["/jsguess/lib/ld.png",\n"/jsguess/lib/ldmissing.png"\n]}'
+                "</script>\n"
+                '<script type="text/x-template">'
+                '<img src="/jsguess/lib/tmissing.png"></script>\n'
+                '<script>var php = f("/jsguess/lib/app.php");</script>\n'
+                '<script>var flt = f("/jsguess/lib/filtered.js");</script>\n'
+                '<a href="#" onclick="f(\'/jsguess/lib/click.js\')">c</a>\n'
+                '<style>.a{background:url("/jsguess/lib/cssmissing.png")}\n'
+                'p{b:image-set("/jsguess/lib/cssset.png",'
+                '"/jsguess/lib/cssset2.png")}</style>\n'
+            )
+        elif rest == "mimef.html":
+            self.send_html('<script>var xh = f("/jsguess/lib/xhtml.json");</script>')
+        elif rest == "lib/xhtml.json":
+            self.send_raw(b"<html/>\n", "application/xhtml+xml")
+        elif rest == "hit.js":
+            self.send_raw(b'var n = f("./lib/hit2.js");\n', "text/javascript")
+        elif rest in ("guess.js", "guess.bin"):
+            kind = (
+                "text/javascript" if rest == "guess.js" else "application/octet-stream"
+            )
+            self.send_raw(self.JSGUESS_SCRIPT, kind)
+        # once.js and gone.js succeed from their second request on
+        elif rest in ("lib/ok.js", "lib/hit2.js") or (
+            rest in ("lib/once.js", "lib/gone.js") and again
+        ):
+            self.send_raw(b"var ok = 1;\n", "text/javascript")
+        elif rest == "lib/data.json":
+            self.send_raw(b'{"ok": 1}\n', "application/json")
+        elif rest == "lib/pic.jpg":
+            self.send_raw(b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp")
+        elif rest == "lib/fails.js":
+            self.send_raw(b"<html>server error</html>\n", "text/html", status=500)
+        elif rest == "lib/jsfail.js":
+            self.send_raw(b"throw 404;\n", "text/javascript", status=404)
+        elif rest == "lib/jsfail5.js":
+            self.send_raw(b"throw 500;\n", "text/javascript", status=500)
+        elif rest == "lib/moved.js":
+            self.send_response(302)
+            self.send_header("Location", "/jsguess/lib/gone.js")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest in ("conf/config.json", "lib/spa.js", "lib/seen.json", "lib/app.php"):
+            # an app server answering every path with its page
+            self.send_raw(b"<html><body>app</body></html>\n", "text/html")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A missed guess leaves its fetch for a later markup link -------------
+    def route_jsorphan(self):
+        rest = urlsplit(self.path).path[len("/jsorphan/") :]
+        sys.stderr.write("JSORPHAN-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<img src="real.png">\n'
+                '<script>var a = "alias.png";</script>\n'
+                '<script>f("lib/x.js");</script>\n'
+                '<script>f("lib/y.js");</script>\n'
+                '<script src="lib/y.js"></script>\n'
+                '<script>f("lib/r.js");</script>\n'
+                '<a href="p2.html">p</a>\n'
+            )
+        elif rest == "p2.html":
+            self.send_html(
+                '<script src="lib/x.js"></script>\n<a href="lib/page.html">p</a>\n'
+            )
+        elif rest == "real.png":
+            self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
+        elif rest in ("alias.png", "lib/r.js"):
+            # Apache types a redirect as text/html
+            target = "/jsorphan/real.png" if rest == "alias.png" else "page.html"
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest == "lib/page.html":
+            self.send_html("page")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A missed guess holds its save name, and its final URL --------------
+    def route_jsreuse(self):
+        rest = urlsplit(self.path).path[len("/jsreuse/") :]
+        sys.stderr.write("JSREUSE-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script>f("x.js"); f("k.js"); f("s.json");</script>\n'
+                '<script>f("a.js");</script>\n<script>f("b.js");</script>\n'
+                '<script>f("m.js"); f("/jsreuse//m.js");</script>\n'
+                '<script>f("c.png"); f("c.php");</script>\n'
+                '<a href="x.html">x</a><a href="k.html">k</a>'
+                '<a href="s.html">s</a>\n<a href="p2.html">p2</a>\n'
+            )
+        elif rest == "p2.html":
+            self.send_html(
+                '<script src="x.js"></script><img src="k.js">'
+                '<a href="s.json">s</a><a href="to-x.html">t</a>\n'
+            )
+        elif rest in ("x.html", "k.html", "s.html", "s.json", "c.php"):
+            self.send_html("real " + rest)
+        elif rest in ("a.js", "c.png", "to-x.html"):
+            self.send_response(302)
+            target = {"a.js": "b.js", "c.png": "c.php"}.get(rest, "x.js")
+            self.send_header("Location", "/jsreuse/" + target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        # an update must judge this guess as the first run did
+        elif rest == "known/index.html":
+            self.send_html('<a href="page.html">p</a><a href="p2.html">q</a>')
+        elif rest == "known/p2.html":
+            self.send_html('<script>f("lib/old.js")</script>')
+        elif rest == "known/page.html":
+            self.send_html("page")
+        elif rest == "known/lib/old.js":
+            self.send_response(302)
+            self.send_header("Location", "/jsreuse/known/page.html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- A guess's fetch on an update, and at download time ----------------
+    jsmore_seen = set()
+
+    def route_jsmore(self):
+        rest = urlsplit(self.path).path[len("/jsmore/") :]
+        sys.stderr.write("JSMORE-GET %s\n" % rest)
+        sys.stderr.flush()
+        again = rest in Handler.jsmore_seen
+        Handler.jsmore_seen.add(rest)
+        redirects = {
+            "always.gif": "m.js",
+            "g2.js": "p.html",
+            "h.js": "gone.js",
+            "rmiss.js": "miss.php",
+            "g4.js": "p4.html",
+            "q.js": "p4.html",
+            "h4.html": "p4.html",
+        }
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<script>var a = "m.js"; f("late.js");</script>\n'
+                '<a href="two.html">2</a>\n'
+            )
+        elif rest == "assume.html":
+            self.send_html('<script>var a = "m.js";</script><a href="three.html">3</a>')
+        elif rest == "two.html":
+            self.send_html('<img src="go.gif">')
+        elif rest == "three.html":
+            self.send_html('<img src="always.gif">')
+        elif rest == "go.gif":
+            if again:
+                self.send_response(302)
+                self.send_header("Location", "/jsmore/m.js")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send_raw(b"GIF89a", "image/gif")
+        elif redirects.get(rest) is not None:
+            self.send_response(302)
+            self.send_header("Location", "/jsmore/" + redirects[rest])
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif rest == "late.js" and again:
+            self.send_raw(b"var late = 1;\n", "text/javascript")
+        elif rest == "known.html":
+            self.send_html(
+                '<a href="g2.js"></a><a href="p2.html"></a><a href="h.js"></a>'
+            )
+        elif rest == "p2.html":
+            self.send_html('<script>f("g2.js"); f("h.js");</script>')
+        elif rest == "p.html":
+            self.send_html("page")
+        elif rest == "case.html":
+            self.send_html(
+                '<script>f("x.js");</script><a href="X.html">X</a>'
+                '<a href="case2.html">2</a>'
+            )
+        elif rest == "case2.html":
+            self.send_html('<script src="x.js"></script>')
+        elif rest == "X.html":
+            self.send_html("real X")
+        elif rest == "onto.html":
+            self.send_html(
+                '<script src="onto.js"></script>'
+                '<script>f("g4.js"); f("q.js"); f("h4.html");</script>'
+                '<a href="onto2.html">2</a>'
+            )
+        elif rest == "ontolink.html":
+            self.send_html(
+                '<script>f("g4.js");</script><a href="p4.html">x</a>'
+                '<script>f("h4.html");</script>'
+            )
+        elif rest == "onto.js":
+            self.send_raw(b'f("./miss.php"); f("./rmiss.js");\n', "text/javascript")
+        elif rest == "onto2.html":
+            self.send_html(
+                '<a href="miss.php">m</a><a href="p4.html">p</a>'
+                '<a href="rmiss.js">r</a>'
+            )
+        elif rest == "p4.html":
+            self.send_html("page 4")
+        elif rest == "n1.html":
+            self.send_html('<script>f("b.php");</script>')
+        elif rest == "bigm.html":
+            self.send_html(
+                '<script>f("big.json");</script>'
+                '<a href="p.html">p</a><a href="bigl.html">l</a>'
+            )
+        elif rest == "bigl.html":
+            self.send_html('<a href="big.json">b</a>')
+        elif rest == "big.json":
+            self.send_raw(oversize_body(b"JSMORE-BIG"), "text/html")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
     def route_jsmime(self):
         path = urlsplit(self.path).path
         rest = path[len("/jsmime/") :]
@@ -7212,6 +7473,18 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsmime/"):
             self.route_jsmime()
+            return True
+        if path.startswith("/jsguess/"):
+            self.route_jsguess()
+            return True
+        if path.startswith("/jsorphan/"):
+            self.route_jsorphan()
+            return True
+        if path.startswith("/jsreuse/"):
+            self.route_jsreuse()
+            return True
+        if path.startswith("/jsmore/"):
+            self.route_jsmore()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

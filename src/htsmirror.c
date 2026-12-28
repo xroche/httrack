@@ -252,7 +252,7 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
                    stre->hash_, ptr, str->numero_passe, NULL);
   if (named != -1 && IS_DELAYED_EXT(afs->save))
     named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                             &former, &forbidden, NULL);
+                             &former, &forbidden, NULL, NULL);
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
@@ -415,8 +415,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 // Same-file alias: the reserved name is the invalidated source,
                 // so record anyway.
                 if (same_savefile ||
-                    hash_read(hash, savedmoved.save, NULL,
-                              HASH_STRUCT_FILENAME) < 0) { // not taken yet
+                    !hash_savename_taken(hash, savedmoved.save)) {
                   // record the link under the same save name
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
@@ -879,8 +878,8 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   /* No headers were passed, so the name may still be a placeholder: the
      parser resolves it before recording, and so must we (#1253). */
   if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
-    r_sv =
-        hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url, NULL);
+    r_sv = hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url,
+                            NULL, NULL);
   }
   /* nothing is recorded once the run is stopping, a cancelled probe included */
   if (hts_run_is_ending(opt))
@@ -1405,10 +1404,18 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
   return HTS_TRUE;
 }
 
+static void delayed_reply_set(hts_delayed_reply *reply, const htsblk *r) {
+  if (reply != NULL) {
+    reply->statuscode = r->statuscode;
+    strcpybuff(reply->contenttype, r->contenttype);
+  }
+}
+
 /* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
-                     int *forbidden_url, hts_fetch_meta *fetch) {
+                     int *forbidden_url, hts_fetch_meta *fetch,
+                     hts_delayed_reply *reply) {
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1422,6 +1429,10 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   LLint in_error_size = 0;
   char in_error_msg[32];
 
+  if (reply != NULL) {
+    reply->statuscode = 0;
+    reply->contenttype[0] = '\0';
+  }
   // resolve unresolved type
   if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
       *forbidden_url == 0 && IS_DELAYED_EXT(afs->save) &&
@@ -1809,6 +1820,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
               } // ident_url_relatif()
             } // location
           } // redirect
+          delayed_reply_set(reply, &delayed_back.r);
           hts_log_print(opt, LOG_DEBUG, "Final type for %s%s: '%s'",
                         adr_nologin(opt, afs->af.adr), afs->af.fil,
                         delayed_back.r.contenttype);
