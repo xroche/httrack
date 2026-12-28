@@ -5251,6 +5251,7 @@ static script_guess_wait script_guess_wait_reply(
         back_set_unlocked(pg->sback, b);
         return SCRIPT_GUESS_WAIT_ABORTED;
       }
+      (void) !hts_poll_abort_request(opt); /* hts_is_exiting() acts on it */
       const hts_boolean skipped = hts_take_skip(opt);
 
       if (skipped || !back_checkmirror(opt) || hts_is_exiting(opt)) {
