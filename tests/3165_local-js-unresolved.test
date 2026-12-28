@@ -1,0 +1,150 @@
+#!/bin/bash
+# --events writes capped, deduplicated js_unresolved lines, and the mirror
+# does not change.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsunres.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+# shellcheck disable=SC2016 # the ${...} is JavaScript
+script='<script>
+fetch(`/data/${id}.json`);
+var a = "/img/a-" + n;
+var m = {1: "/chunks/a.js", 2: "/chunks/b.js"};
+var ok = "ok.json"; fetch("ok2.json");
+var q = "/dup/" + x; var r = ["/dup/"];
+var neg = ["/", "text/html", "GET", "a b c", "/[0-9]+/"]; // "/in/comment.png"
+import(name); var t = "x" + ".js"; var u = base + "/img/b.png";
+var w = `/tpl/${a["}"]}/x.json`;
+<!-- var hc = "/hc/" + x;
+</script>
+<style>p::after { content: "/css/a/b/" }</style>'
+# page2 repeats the script, so it writes no line
+printf '<html><body>\n%s\n<script src="cap.js"></script><script src="cr.js"></script><script src="crlf.js"></script>\n<a href="page2.html">2</a> <a href="page3.html">3</a> <a href="page4.html">4</a>\n</body></html>\n' \
+    "$script" >"${root}/index.html"
+printf '<html><body>\n%s\n<script>var p2 = "/p2/" + k;</script>\n</body></html>\n' \
+    "$script" >"${root}/page2.html"
+# one classifier case per line; r5, r9, r10, r12, r15-r17 and the template
+# script stay silent
+cat >"${root}/page4.html" <<'EOF2'
+<html><body><script>
+var r1 = "https://cdn.x/lib/" + v;
+var r2 = "static/js/" + e;
+var r3 = "./a/" + v;
+var r4 = "//h/" + v;
+var r5 = "a/" + v;
+var r6 = `${a}/sfx.json`;
+var r7 = "pre" + "/tail/x.png";
+var r8 = "x" + "/t/p.php?v=1";
+var r9 = `${a}/noext`;
+var r10 = "/sp ace/" + z;
+var r11 = `/a/${x y}`;
+var r12 = "/e\/x/" + z;
+var r13 = `/d/${a}/${b}.json`;
+var r14 = `${a}/q.php?v=1`;
+var r15 = `${a}/x.zzq`;
+var r16 = "abcd/" + v;
+var r17 = "ab/cd/ef" + v;
+var r18 = `/tq/${b['}']}/y.json`;
+</script>
+<script type="text/template">var t = "/tmpl/" + q;</script>
+</body></html>
+EOF2
+# a prefix resolves against <base href>, and a ')' in a string ends no import(
+printf '<html><head><base href="http://cdn.invalid/x/"></head><body><script>var z = "/b3/" + y; import(f(")") + n); import(g(\x27)\x27) + m);</script></body></html>\n' >"${root}/page3.html"
+# lines end in a bare CR
+printf 'var a = 1;\rvar b = "/cr/" + x;\r' >"${root}/cr.js"
+printf 'var a = 1;\r\nvar b = "/crlf/" + x;\r\n' >"${root}/crlf.js"
+printf '{}\n' >"${root}/ok.json"
+printf '{}\n' >"${root}/ok2.json"
+# 60 distinct strings in one file, past the cap of 50
+for i in $(seq 0 59); do
+    printf 'function f%d(i) { return "/cap/%d/" + i; }\n' "$i" "$i"
+done >"${root}/cap.js"
+
+local_server_start --root "$root"
+require_httrack
+
+common=(--quiet --timeout=30 -r3 "${BASEURL}/index.html")
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" "${common[@]}"
+out="${tmpdir}/crawl"
+events="${out}/hts-events.jsonl"
+local_crawl --log "${tmpdir}/log1" --events -O "$out" "${common[@]}"
+
+host="127.0.0.1_$SRV_PORT"
+listing() {
+    (cd "$1" && find . -path ./hts-cache -prune -o -type f ! -name 'hts-*' -print | sort)
+}
+test "$(listing "${tmpdir}/plain")" == "$(listing "$out")" || fail "--events changed the file list"
+for f in index.html page2.html page3.html page4.html cap.js cr.js crlf.js ok.json ok2.json; do
+    # the footer carries the time of the crawl
+    grep -v 'Mirrored from' "${tmpdir}/plain/${host}/${f}" >"${tmpdir}/a"
+    grep -v 'Mirrored from' "${out}/${host}/${f}" >"${tmpdir}/b"
+    cmp "${tmpdir}/a" "${tmpdir}/b" || fail "--events changed ${f}"
+done
+
+got=$(
+    "$python" - "$(nativepath "$events")" "$BASEURL" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, base = sys.argv[1:3]
+with open(path, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+summary = lines[-1]
+assert summary["event"] == "summary", summary
+js = [e for e in lines if e["event"] == "js_unresolved"]
+cap = [e for e in js if e["file"] == base + "/cap.js"]
+for e in js:
+    if e["file"] == base + "/cap.js":
+        continue
+    print(e["kind"], e["file"][len(base):], e["line"], e["col"], e["text"],
+          e.get("prefix", "-"), e.get("suffix", "-"),
+          e.get("prefix_url", "-").replace(base, "B"))
+print("cap.js:", len(cap), cap[0]["kind"], cap[0]["prefix"], cap[-1]["line"])
+print("summary:", summary["js_unresolved"], summary["js_unresolved_dropped"])
+EOF2
+) || fail_dump "events check failed" "$events"
+test "$got" == "$(
+    cat <<'EOF2'
+template /index.html 3 7 /data/${id}.json /data/ .json B/data/
+concat /index.html 4 9 /img/a- /img/a- - B/img/a-
+context /index.html 5 13 /chunks/a.js /chunks/a.js - B/chunks/a.js
+context /index.html 5 32 /chunks/b.js /chunks/b.js - B/chunks/b.js
+concat /index.html 7 9 /dup/ /dup/ - B/dup/
+context /index.html 7 31 /dup/ /dup/ - B/dup/
+import /index.html 9 1 name - - -
+concat /index.html 9 51 /img/b.png - /img/b.png -
+template /index.html 10 9 /tpl/${a["}"]}/x.json /tpl/ /x.json B/tpl/
+concat /cr.js 2 9 /cr/ /cr/ - B/cr/
+concat /crlf.js 2 9 /crlf/ /crlf/ - B/crlf/
+concat /page2.html 14 18 /p2/ /p2/ - B/p2/
+concat /page3.html 1 77 /b3/ /b3/ - http://cdn.invalid/b3/
+import /page3.html 1 89 f(")") + n - - -
+import /page3.html 1 109 g(')') + m - - -
+concat /page4.html 2 10 https://cdn.x/lib/ https://cdn.x/lib/ - https://cdn.x/lib/
+concat /page4.html 3 10 static/js/ static/js/ - -
+concat /page4.html 4 10 ./a/ ./a/ - -
+concat /page4.html 5 10 //h/ //h/ - http://h/
+template /page4.html 7 10 ${a}/sfx.json - /sfx.json -
+concat /page4.html 8 18 /tail/x.png - /tail/x.png -
+concat /page4.html 9 16 /t/p.php?v=1 - /t/p.php?v=1 -
+template /page4.html 12 11 /a/${x y} /a/ - B/a/
+template /page4.html 14 11 /d/${a}/${b}.json /d/ .json B/d/
+template /page4.html 15 11 ${a}/q.php?v=1 - /q.php?v=1 -
+template /page4.html 19 11 /tq/${b['}']}/y.json /tq/ /y.json B/tq/
+cap.js: 50 concat /cap/0/ 50
+summary: 76 10
+EOF2
+)" || fail_dump "unexpected events: ${got}" "$events"
+echo "js_unresolved OK"

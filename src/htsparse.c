@@ -2688,6 +2688,10 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
+    const char *js_line_at;      /* start of line js_line */
+    const char *js_scan_at;      /* lines are counted up to here */
+    LLint js_line;               /* line of js_scan_at, from 1 */
+    unsigned js_lines;           /* js_unresolved lines this page wrote */
   } page;
 
   parse_sink sink;      /* output HTML */
@@ -3551,6 +3555,308 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
     // last byte seen by the parseall scan
     ps->doc.parseall_lastc = *ps->html;
   }
+}
+
+/* Is c a byte RFC 3986 allows in a URL, brackets aside? */
+static hts_boolean js_url_byte(unsigned char c) {
+  return hts_isalnum(c) ||
+         (c != '\0' && strchr("-._~:/?#@!$&'()*+,;=%", c) != NULL);
+}
+
+/* Is c a byte of a path segment? */
+static hts_boolean js_path_byte(unsigned char c) {
+  return hts_isalnum(c) || (c != '\0' && strchr("-._~%", c) != NULL);
+}
+
+/* A script string as js_note_unresolved() reads it. */
+typedef struct js_literal {
+  hts_span text;              /* between the quotes */
+  hts_span prefix;            /* before the first ${, or the whole text */
+  hts_span suffix;            /* after the last ${...}, or empty */
+  hts_boolean subst;          /* holds a ${...} */
+  hts_boolean url_bytes_only; /* outside ${...} */
+  char after;                 /* first non-blank byte after the closing quote */
+} js_literal;
+
+/* Read the string whose quote is at q. HTS_FALSE when it does not close
+   before end within HTS_URLMAXSIZE bytes, or holds a NUL. */
+static hts_boolean js_read_literal(const char *const q, const char *const end,
+                                   js_literal *const lit) {
+  const char quote = *q;
+  const char *const from = q + 1;
+  const char *const limit =
+      end - from > HTS_URLMAXSIZE ? from + HTS_URLMAXSIZE : end;
+  const char *a = from;
+  const char *first_subst = NULL;
+  const char *last_subst_end = NULL;
+  size_t depth = 0; // braces open in a ${...}
+
+  lit->url_bytes_only = HTS_TRUE;
+  for (; a < limit; a++) {
+    const unsigned char c = (unsigned char) *a;
+
+    if (c == '\0')
+      return HTS_FALSE;
+    if (depth != 0) { // code, whose own strings are read on their own
+      if (c == '"' || c == '\'') { // a brace in a string closes nothing
+        const char q2 = (char) c;
+
+        for (a++; a < limit && *a != q2 && *a != '\0'; a++)
+          if (*a == '\\')
+            a++;
+        if (a >= limit || *a == '\0')
+          return HTS_FALSE;
+      } else if (c == '{') {
+        depth++;
+      } else if (c == '}' && --depth == 0) {
+        last_subst_end = a + 1;
+      }
+    } else if (c == (unsigned char) quote) {
+      break;
+    } else if (c == '\\') {
+      lit->url_bytes_only = HTS_FALSE;
+      a++;
+    } else if (quote != '`' && (c == '\n' || c == '\r')) {
+      return HTS_FALSE;
+    } else if (quote == '`' && c == '$' && a + 1 < limit && a[1] == '{') {
+      if (first_subst == NULL)
+        first_subst = a;
+      depth = 1;
+      a++;
+    } else if (!js_url_byte(c)) {
+      lit->url_bytes_only = HTS_FALSE;
+    }
+  }
+  if (a >= limit)
+    return HTS_FALSE;
+  lit->text = hts_span_between(from, a);
+  lit->subst = first_subst != NULL;
+  lit->prefix = lit->subst ? hts_span_between(from, first_subst) : lit->text;
+  lit->suffix = last_subst_end != NULL ? hts_span_between(last_subst_end, a)
+                                       : hts_span_at(a, 0);
+  for (a++; a < end && is_taborspace(*a); a++)
+    ;
+  lit->after = a < end ? *a : '\0';
+  return HTS_TRUE;
+}
+
+/* Does the static text before a substitution look like the start of a URL,
+   as in "/img/", "./", "https://" or "static/js/"? */
+static hts_boolean js_prefix_is_urlish(const hts_span p) {
+  static const char *const starts[] = {"http://", "https://", "//",
+                                       "./",      "../",      NULL};
+  size_t i, slashes = 0;
+
+  for (i = 0; starts[i] != NULL; i++)
+    if (hts_span_starts_with(p, hts_span_of(starts[i])))
+      return HTS_TRUE;
+  if (p.len >= 2 && p.p[0] == '/')
+    return js_path_byte((unsigned char) p.p[1]);
+  // a relative path of two segments or more, ending in '/'
+  if (p.len == 0 || !hts_isalnum((unsigned char) p.p[0]) ||
+      p.p[p.len - 1] != '/')
+    return HTS_FALSE;
+  for (i = 0; i < p.len; i++) {
+    if (p.p[i] == '/')
+      slashes++;
+    else if (!js_path_byte((unsigned char) p.p[i]))
+      return HTS_FALSE;
+  }
+  return slashes >= 2;
+}
+
+/* Does the static text after a substitution end in a known extension, as in
+   ".chunk.js" or "/b.png?v=1"? */
+static hts_boolean js_suffix_has_ext(httrackp *const opt, const hts_span s) {
+  char name[HTS_URLMAXSIZE + 1];
+  const size_t len = hts_span_find_any(s, "?#");
+  const char *dot;
+
+  if (!hts_span_copy(hts_span_at(s.p, len), name, sizeof(name)))
+    return HTS_FALSE;
+  dot = strrchr(name, '.');
+  return dot != NULL && dot[1] != '\0' && strchr(dot, '/') == NULL &&
+         (is_knowntype(opt, name) || is_dyntype(hts_span_of(dot + 1)));
+}
+
+/* Is the argument of a dynamic import() at p something other than a plain
+   string, as in import(name)? Sets arg to it. */
+static hts_boolean js_read_import(const char *const p, const char *const end,
+                                  const char *const buffer,
+                                  hts_span *const arg) {
+  const char *a = p + 6;
+  const char *from;
+  size_t depth = 1;
+
+  if (end - p < 8 || strncmp(p, "import", 6) != 0 ||
+      js_glues_keyword(p, buffer))
+    return HTS_FALSE;
+  while (a < end && is_realspace(*a))
+    a++;
+  if (a >= end || *a != '(')
+    return HTS_FALSE;
+  for (a++; a < end && is_realspace(*a); a++)
+    ;
+  if (a >= end || strchr("'\"`)", *a) != NULL)
+    return HTS_FALSE;
+  from = a;
+  const char *const limit =
+      end - from > HTS_URLMAXSIZE ? from + HTS_URLMAXSIZE : end;
+
+  for (; a < limit; a++) {
+    if (*a == '\0' || *a == ';' || *a == '\n' || *a == '\r')
+      return HTS_FALSE;
+    if (*a == '"' || *a == '\'' ||
+        *a == '`') { // a ')' in a string ends nothing
+      const char q = *a;
+
+      for (a++; a < limit && *a != q && *a != '\0' && *a != '\n' && *a != '\r';
+           a++)
+        if (*a == '\\')
+          a++;
+      if (a >= limit || *a != q)
+        return HTS_FALSE;
+    } else if (*a == '(') {
+      depth++;
+    } else if (*a == ')' && --depth == 0) {
+      break;
+    }
+  }
+  if (a >= limit || *a != ')')
+    return HTS_FALSE;
+  *arg = hts_span_between(from, a);
+  return HTS_TRUE;
+}
+
+/* What a js_unresolved line reports. An empty span is left out of it. */
+typedef struct js_found {
+  const char *kind;
+  hts_span text;
+  hts_span prefix;
+  hts_span suffix;
+} js_found;
+
+/* Write the js_unresolved line of F, whose string starts at ps->html. BASE
+   is the <base href>, or empty. Never changes the parse. */
+static void js_emit_unresolved(parse_state *const ps, httrackp *const opt,
+                               const htsblk *const r, const int ptr,
+                               const char *const base,
+                               const js_found *const f) {
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  char BIGSTK pre[HTS_URLMAXSIZE + 1] = "";
+  char BIGSTK suf[HTS_URLMAXSIZE + 1] = "";
+  char BIGSTK prefix_url[HTS_URLMAXSIZE * 2];
+  lien_adrfil BIGSTK af;
+  lien_adrfil BIGSTK page;
+  const char *const at = ps->html;
+  const char *p;
+  hts_js_unresolved e = {
+      .kind = f->kind, .text = f->text, .prefix = pre, .suffix = suf};
+
+  // a repeat, or a line past a cap, is only counted
+  if (!hts_events_js_wanted(opt, f->kind, f->text, ps->page.js_lines)) {
+    hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
+    return;
+  }
+  // count from the last event, so the page is read once; CR, LF, CRLF end a
+  // line
+  if (ps->page.js_scan_at == NULL) {
+    ps->page.js_scan_at = ps->page.js_line_at = r->adr;
+    ps->page.js_line = 1;
+  }
+  assertf(at >= ps->page.js_scan_at);
+  for (p = ps->page.js_scan_at; p < at; p++) {
+    if (*p == '\n' || (*p == '\r' && p[1] != '\n')) {
+      ps->page.js_line++;
+      ps->page.js_line_at = p + 1;
+    }
+  }
+  ps->page.js_scan_at = at;
+  hts_link_url_nologin(heap_adr(opt, ptr), heap_fil(opt, ptr), HTS_BUF(file));
+  e.file = file;
+  e.line = ps->page.js_line;
+  e.col = (LLint) (at - ps->page.js_line_at) + 1;
+  // a string is shorter than HTS_URLMAXSIZE, so neither copy clips
+  if (f->prefix.len != 0)
+    (void) !hts_span_copy(f->prefix, pre, sizeof(pre));
+  if (f->suffix.len != 0)
+    (void) !hts_span_copy(f->suffix, suf, sizeof(suf));
+  // a page's <base href> applies; no guess for a relative prefix, because
+  // a module resolves it on its own
+  if (base[0] == '\0' || ident_url_absolute(base, &page) < 0) {
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.adr), heap_adr(opt, ptr));
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.fil), heap_fil(opt, ptr));
+  }
+  if ((pre[0] == '/' || hts_starts_with_ci(pre, "http://") ||
+       hts_starts_with_ci(pre, "https://")) &&
+      ident_url_relatif(pre, page.adr, page.fil, &af) >= 0) {
+    hts_link_url_nologin(af.adr, af.fil, HTS_BUF(prefix_url));
+    e.prefix_url = prefix_url;
+  }
+  hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
+}
+
+/* The quote that opens a string in state POS, or '\0' outside a string. */
+static char js_quote_of(const INSCRIPT pos) {
+  return pos == INSCRIPT_INQUOTE    ? '\''
+         : pos == INSCRIPT_INQUOTE2 ? '"'
+         : pos == INSCRIPT_TEMPLATE ? '`'
+                                    : '\0';
+}
+
+/* Under --events, report a string script code opens at this byte, where no
+   link was taken. Reads only, so the mirror never changes. */
+static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
+                               const htsblk *const r, const int ptr,
+                               const char *const base) {
+  const char *const end = r->adr + r->size;
+  const char quote = js_quote_of(ps->script.inscript_state_pos);
+  const char *const last = ps->script.brackets.last;
+  js_found f = {.kind = NULL};
+  js_literal lit;
+  hts_boolean urlish;
+
+  if (!ps->script.js_literals || ps->script.incss || ps->script.inscript_tag ||
+      ps->script.inscriptgen || ps->script.brackets.html_comment ||
+      in_srcdoc(ps))
+    return;
+  if (ps->script.inscript_state_pos == INSCRIPT_START) {
+    f.kind = "import";
+    if (*ps->html == 'i' &&
+        js_read_import(ps->html, end, ps->script.body, &f.text))
+      js_emit_unresolved(ps, opt, r, ptr, base, &f);
+    return;
+  }
+  // a quote, not the '}' that goes back into a template
+  if (quote == '\0' || *ps->html != quote ||
+      !js_read_literal(ps->html, end, &lit) || !lit.url_bytes_only)
+    return;
+  f.text = lit.text;
+  if (lit.subst) {
+    f.kind = "template";
+    f.prefix = lit.prefix;
+    f.suffix = lit.suffix;
+    urlish =
+        js_prefix_is_urlish(lit.prefix) || js_suffix_has_ext(opt, lit.suffix);
+  } else {
+    urlish = js_prefix_is_urlish(lit.text) || js_suffix_has_ext(opt, lit.text);
+    if (last != NULL && *last == '+') { // the tail of a concatenation
+      f.kind = "concat";
+      f.suffix = lit.text;
+      // a bare ".js" says nothing of where, and one line would stand for all
+      urlish = urlish && hts_span_find(lit.text, '/') < lit.text.len;
+    } else if (lit.after == '+') { // the head of a concatenation
+      f.kind = "concat";
+      f.prefix = lit.text;
+    } else {
+      f.kind = "context";
+      f.prefix = lit.text;
+      urlish =
+          urlish || hts_dirty_link_is_url(opt, lit.text, lit.after, HTS_TRUE);
+    }
+  }
+  if (urlish)
+    js_emit_unresolved(ps, opt, r, ptr, base, &f);
 }
 
 /* A media link list (in_media): one link per line for LNK, or each
@@ -5843,6 +6149,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           lk.p = 0;
           lk.valid_p = 0;
         }
+        if (opt->events && ptr > 0 && ps->script.inscript &&
+            inscript_state_pos_prev == INSCRIPT_START && lk.p == 0 &&
+            !lk.valid_p)
+          js_note_unresolved(ps, opt, r, ptr, base);
 
         if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
           // a module specifier takes the script's own base even in a .js
