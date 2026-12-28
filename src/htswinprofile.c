@@ -661,7 +661,14 @@ static void wp_proxy(wp_ctx *c) {
   wp_text_trimmed(c, "Proxy", &host);
   wp_text_trimmed(c, "Port", &port);
   if (StringLength(host) != 0) {
-    StringCat(w, type >= 0 && type < 3 ? schemes[type] : "");
+    const char *const h = StringBuff(host);
+    const char *const colon = strchr(h, ':');
+
+    /* a "scheme://" in Proxy wins: socks5h:// must keep DNS on the proxy */
+    if (colon == NULL || strncmp(colon, "://", 3) != 0 ||
+        !(hts_proxy_is_socks(h) || hts_proxy_is_connect(h) ||
+          hts_starts_with_ci(h, "http:")))
+      StringCat(w, type >= 0 && type < 3 ? schemes[type] : "");
     StringCat(w, StringBuff(host));
     StringCat(w, ":");
     StringCat(w, StringBuff(port) != NULL ? StringBuff(port) : "");
