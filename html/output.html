@@ -163,7 +163,8 @@ connect to a local address.</li>
 <p>With <tt>--events</tt> (<tt>-@E</tt>), HTTrack writes one line the first time
 it refuses a URL, and a summary line when the crawl ends. Each line has a
 <tt>seq</tt>, which counts the lines of the file from 1, and an
-<tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>. With
+<tt>event</tt>, which is <tt>refused</tt>, <tt>js_unresolved</tt> or
+<tt>summary</tt>. With
 <tt>--control</tt>, it can also be <tt>control_ready</tt>, <tt>reply</tt>,
 <tt>applied</tt>, <tt>paused</tt>, <tt>idle</tt>, <tt>control_error</tt> or
 <tt>control_idle</tt>, which
@@ -222,6 +223,31 @@ a local address, as <a href="#envelope">the envelope</a> says.</li>
 slow transfer.</li>
 </ul>
 
+<p>A <tt>js_unresolved</tt> line names a string in a script that looks like
+part of a link, at a place where HTTrack took no link. The script builds the
+real URL when it runs, so a program can guess it from the line and add it with
+<tt>add_url</tt>. A file writes at most 50 of these lines and the crawl at most
+2,000. Past that they are only counted. The same kind and text get one line in
+the whole crawl, so a script copied on many pages is listed once. The line has
+these fields:</p>
+<ul>
+<li><tt>kind</tt>: <tt>template</tt> for a template string with
+<tt>${</tt>, <tt>concat</tt> for a string next to a <tt>+</tt>,
+<tt>context</tt> for a string the link scans skipped, or <tt>import</tt>
+for an <tt>import()</tt> whose argument is not a plain string.</li>
+<li><tt>file</tt>: the URL of the page or the script.</li>
+<li><tt>line</tt> and <tt>col</tt>: where the string starts, counted from 1
+in the file as the server sent it.</li>
+<li><tt>text</tt>: the string as written, cut to 256 bytes.</li>
+<li><tt>prefix</tt> and <tt>suffix</tt>: the fixed text before the first
+<tt>${</tt> and after the last substitution. For <tt>concat</tt>, the string
+is the prefix when it is before the <tt>+</tt>, and the suffix when it is
+after it.</li>
+<li><tt>prefix_url</tt>: the prefix as a full URL, only when the prefix
+starts with <tt>/</tt> or with a scheme. HTTrack does not guess a relative
+one, because a module resolves it against its own URL.</li>
+</ul>
+
 <p>The <tt>summary</tt> line has these fields:</p>
 <ul>
 <li><tt>refusals</tt>: every refusal, including the repeats.</li>
@@ -233,6 +259,9 @@ list was full.</li>
 Each has its <tt>count</tt> and its <tt>reasons</tt>, which splits that
 count by reason. The <tt>refused</tt>
 line of a URL names only the reason of its first refusal.</li>
+<li><tt>js_unresolved</tt> and <tt>js_unresolved_dropped</tt>: the
+<tt>js_unresolved</tt> lines written, and those only counted. Both are left
+out when both are zero.</li>
 </ul>
 
 <h2 id="control">The control file: --control</h2>

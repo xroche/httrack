@@ -127,6 +127,38 @@ void hts_link_refused(httrackp *opt, int found_on, const char *adr,
 void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
                              hts_refusal why);
 
+/* A file writes at most this many js_unresolved lines, the crawl at most
+   HTS_EVENTS_JS_MAX, and the rest are only counted. */
+#define HTS_EVENTS_JS_PER_FILE 50
+#define HTS_EVENTS_JS_MAX 2000
+
+/* A js_unresolved line clips its text to this many bytes. */
+#define HTS_EVENTS_JS_TEXT 256
+
+/* A script string httrack took no link from. NULL or empty strings are left
+   out of its line. */
+typedef struct hts_js_unresolved {
+  const char *kind; /* "template", "concat", "context" or "import" */
+  const char *file; /* URL of the page or script, no login */
+  LLint line;       /* from 1, in the bytes as served */
+  LLint col;        /* from 1 */
+  hts_span text;    /* the string as written, before the clip */
+  const char *prefix;
+  const char *suffix;
+  const char *prefix_url; /* the prefix resolved, when it is not relative */
+} hts_js_unresolved;
+
+/* Write a js_unresolved line for `e`, once per kind and text in the crawl.
+   `*file_lines` counts the lines of the current file, against the cap.
+   Does nothing without --events. Crawl thread only. */
+void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
+                              unsigned *file_lines);
+
+/* Has the crawl already written a js_unresolved line for `kind` and `text`?
+   HTS_FALSE without --events. */
+HTS_CHECK_RESULT hts_boolean hts_events_js_seen(httrackp *opt, const char *kind,
+                                                hts_span text);
+
 /* Write a line of event whose other fields are fields, a JSON fragment that
    starts with ',', or empty. Does nothing without --events. Crawl thread
    only. */
