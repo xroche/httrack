@@ -2647,8 +2647,9 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
-    const char *js_line_at;      /* start of line js_line, NULL for the first */
-    LLint js_line;               /* line of the last js_unresolved, from 1 */
+    const char *js_line_at;      /* start of line js_line */
+    const char *js_scan_at;      /* lines are counted up to here */
+    LLint js_line;               /* line of js_scan_at, from 1 */
     unsigned js_lines;           /* js_unresolved lines this page wrote */
   } page;
 
@@ -3609,7 +3610,7 @@ static hts_boolean js_prefix_is_urlish(const hts_span p) {
   if (p.len >= 2 && p.p[0] == '/')
     return js_path_byte((unsigned char) p.p[1]);
   // a relative path of two segments or more, ending in '/'
-  if (p.len < 4 || !hts_isalnum((unsigned char) p.p[0]) ||
+  if (p.len == 0 || !hts_isalnum((unsigned char) p.p[0]) ||
       p.p[p.len - 1] != '/')
     return HTS_FALSE;
   for (i = 0; i < p.len; i++) {
@@ -3658,10 +3659,20 @@ static hts_boolean js_read_import(const char *const p, const char *const end,
   for (from = a; a < end && a - from < HTS_URLMAXSIZE; a++) {
     if (*a == '\0' || *a == ';' || *a == '\n' || *a == '\r')
       return HTS_FALSE;
-    if (*a == '(')
+    if (*a == '"' || *a == '\'' ||
+        *a == '`') { // a ')' in a string ends nothing
+      const char q = *a;
+
+      for (a++; a < end && *a != q && *a != '\0'; a++)
+        if (*a == '\\')
+          a++;
+      if (a >= end || *a == '\0')
+        return HTS_FALSE;
+    } else if (*a == '(') {
       depth++;
-    else if (*a == ')' && --depth == 0)
+    } else if (*a == ')' && --depth == 0) {
       break;
+    }
   }
   if (a >= end || *a != ')')
     return HTS_FALSE;
@@ -3677,48 +3688,60 @@ typedef struct js_found {
   hts_span suffix;
 } js_found;
 
-/* Write the js_unresolved line of F, whose string starts at ps->html. Never
-   changes the parse. */
+/* Write the js_unresolved line of F, whose string starts at ps->html. BASE
+   is the <base href>, or empty. Never changes the parse. */
 static void js_emit_unresolved(parse_state *const ps, httrackp *const opt,
                                const htsblk *const r, const int ptr,
+                               const char *const base,
                                const js_found *const f) {
   char BIGSTK file[HTS_URLMAXSIZE * 2];
   char BIGSTK pre[HTS_URLMAXSIZE + 1] = "";
   char BIGSTK suf[HTS_URLMAXSIZE + 1] = "";
   char BIGSTK prefix_url[HTS_URLMAXSIZE * 2];
   lien_adrfil BIGSTK af;
+  lien_adrfil BIGSTK page;
   const char *const at = ps->html;
-  const char *line_at =
-      ps->page.js_line_at != NULL ? ps->page.js_line_at : r->adr;
-  const char *nl;
+  const char *p;
   hts_js_unresolved e = {
       .kind = f->kind, .text = f->text, .prefix = pre, .suffix = suf};
 
-  if (hts_events_js_seen(opt, f->kind, f->text))
+  // a repeat, or a line past a cap, is only counted
+  if (!hts_events_js_wanted(opt, f->kind, f->text, ps->page.js_lines)) {
+    hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
     return;
-  // count the lines from the last event, so the whole page is read once
-  assertf(at >= line_at);
-  if (ps->page.js_line == 0)
-    ps->page.js_line = 1;
-  while ((nl = memchr(line_at, '\n', (size_t) (at - line_at))) != NULL) {
-    ps->page.js_line++;
-    line_at = nl + 1;
   }
-  ps->page.js_line_at = line_at;
+  // count from the last event, so the page is read once; CR, LF, CRLF end a
+  // line
+  if (ps->page.js_scan_at == NULL) {
+    ps->page.js_scan_at = ps->page.js_line_at = r->adr;
+    ps->page.js_line = 1;
+  }
+  assertf(at >= ps->page.js_scan_at);
+  for (p = ps->page.js_scan_at; p < at; p++) {
+    if (*p == '\n' || (*p == '\r' && p[1] != '\n')) {
+      ps->page.js_line++;
+      ps->page.js_line_at = p + 1;
+    }
+  }
+  ps->page.js_scan_at = at;
   hts_link_url_nologin(heap_adr(opt, ptr), heap_fil(opt, ptr), HTS_BUF(file));
   e.file = file;
   e.line = ps->page.js_line;
-  e.col = (LLint) (at - line_at) + 1;
+  e.col = (LLint) (at - ps->page.js_line_at) + 1;
   // a string is shorter than HTS_URLMAXSIZE, so neither copy clips
   if (f->prefix.len != 0)
     (void) !hts_span_copy(f->prefix, pre, sizeof(pre));
   if (f->suffix.len != 0)
     (void) !hts_span_copy(f->suffix, suf, sizeof(suf));
-  // no guess for a relative prefix, because a module resolves it on its own
+  // a page's <base href> applies; no guess for a relative prefix, because
+  // a module resolves it on its own
+  if (base[0] == '\0' || ident_url_absolute(base, &page) < 0) {
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.adr), heap_adr(opt, ptr));
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.fil), heap_fil(opt, ptr));
+  }
   if ((pre[0] == '/' || hts_starts_with_ci(pre, "http://") ||
        hts_starts_with_ci(pre, "https://")) &&
-      ident_url_relatif(pre, heap_adr(opt, ptr), heap_fil(opt, ptr), &af) >=
-          0) {
+      ident_url_relatif(pre, page.adr, page.fil, &af) >= 0) {
     hts_link_url_nologin(af.adr, af.fil, HTS_BUF(prefix_url));
     e.prefix_url = prefix_url;
   }
@@ -3736,7 +3759,8 @@ static char js_quote_of(const INSCRIPT pos) {
 /* Under --events, report a string script code opens at this byte, where no
    link was taken. Reads only, so the mirror never changes. */
 static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
-                               const htsblk *const r, const int ptr) {
+                               const htsblk *const r, const int ptr,
+                               const char *const base) {
   const char *const end = r->adr + r->size;
   const char quote = js_quote_of(ps->script.inscript_state_pos);
   const char *const last = ps->script.brackets.last;
@@ -3752,7 +3776,7 @@ static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
     f.kind = "import";
     if (*ps->html == 'i' &&
         js_read_import(ps->html, end, ps->script.body, &f.text))
-      js_emit_unresolved(ps, opt, r, ptr, &f);
+      js_emit_unresolved(ps, opt, r, ptr, base, &f);
     return;
   }
   // a quote, not the '}' that goes back into a template
@@ -3784,7 +3808,7 @@ static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
     }
   }
   if (urlish)
-    js_emit_unresolved(ps, opt, r, ptr, &f);
+    js_emit_unresolved(ps, opt, r, ptr, base, &f);
 }
 
 /* A media link list (in_media): one link per line for LNK, or each
@@ -6077,7 +6101,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         if (opt->events && ptr > 0 && ps->script.inscript &&
             inscript_state_pos_prev == INSCRIPT_START && lk.p == 0 &&
             !lk.valid_p)
-          js_note_unresolved(ps, opt, r, ptr);
+          js_note_unresolved(ps, opt, r, ptr, base);
 
         if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
           // a module specifier takes the script's own base even in a .js

@@ -154,10 +154,12 @@ typedef struct hts_js_unresolved {
 void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
                               unsigned *file_lines);
 
-/* Has the crawl already written a js_unresolved line for `kind` and `text`?
-   HTS_FALSE without --events. */
-HTS_CHECK_RESULT hts_boolean hts_events_js_seen(httrackp *opt, const char *kind,
-                                                hts_span text);
+/* Would hts_events_js_unresolved() write a line for `kind` and `text`, from a
+   file that wrote `file_lines`? HTS_FALSE without --events. */
+HTS_CHECK_RESULT hts_boolean hts_events_js_wanted(httrackp *opt,
+                                                  const char *kind,
+                                                  hts_span text,
+                                                  unsigned file_lines);
 
 /* Write a line of event whose other fields are fields, a JSON fragment that
    starts with ',', or empty. Does nothing without --events. Crawl thread

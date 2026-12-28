@@ -243,8 +243,9 @@ in the file as the server sent it.</li>
 <tt>${</tt> and after the last substitution. For <tt>concat</tt>, the string
 is the prefix if it comes before the <tt>+</tt>, else the suffix. A suffix
 with no <tt>/</tt>, such as <tt>".js"</tt>, is not reported.</li>
-<li><tt>prefix_url</tt>: the prefix as a full URL, only when the prefix
-starts with <tt>/</tt> or with a scheme. HTTrack does not guess a relative
+<li><tt>prefix_url</tt>: the prefix as a full URL, resolved against the
+page's <tt>&lt;base href&gt;</tt> if it has one. It is given only when the
+prefix starts with <tt>/</tt> or with a scheme. HTTrack does not guess a relative
 one, because a module resolves it against its own URL.</li>
 </ul>
 

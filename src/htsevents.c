@@ -349,14 +349,19 @@ static void js_key(hts_buf out, const char *kind, hts_span text) {
   hts_buf_printf_clip(out, "%s\t%.*s", kind, (int) clipped.len, clipped.p);
 }
 
-hts_boolean hts_events_js_seen(httrackp *opt, const char *kind, hts_span text) {
+hts_boolean hts_events_js_wanted(httrackp *opt, const char *kind, hts_span text,
+                                 unsigned file_lines) {
   const hts_events *const ev = (const hts_events *) opt->events_state;
   char key[HTS_EVENTS_JS_TEXT + 32];
 
-  if (!opt->events || ev == NULL)
+  if (!opt->events)
     return HTS_FALSE;
+  if (ev == NULL)
+    return HTS_TRUE;
   js_key(HTS_BUF(key), kind, text);
-  return coucal_exists(ev->js_seen, key) != 0;
+  return !coucal_exists(ev->js_seen, key) &&
+         file_lines < HTS_EVENTS_JS_PER_FILE &&
+         ev->js_lines < HTS_EVENTS_JS_MAX;
 }
 
 void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
