@@ -44,7 +44,7 @@ typedef struct hts_needs_server {
 /** Engine state of one option set. A new member needs no ABI change. */
 typedef struct hts_engine {
   hts_boolean in_htsparse;       /**< Is htsparse() inside a page? */
-  hts_needs_server needs_server; /**< this mirror's, reset when it starts */
+  hts_needs_server needs_server; /**< zeroed when each mirror starts */
 } hts_engine;
 
 /** Return the engine state of OPT, which hts_create_opt() allocated. */

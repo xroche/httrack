@@ -174,9 +174,10 @@ hts_boolean hts_needs_server_note(const hts_needs_server *n, hts_buf dst) {
   if (!needs_server_any(n))
     return HTS_FALSE;
   hts_buf_printf_clip(dst,
-                      "This mirror needs a web server, because a browser "
-                      "refuses part of it from disk (%d module scripts, %d "
-                      "fetch calls, %d root-relative links in scripts).",
+                      "This mirror needs a web server: open it over http, "
+                      "because a browser refuses part of it from disk "
+                      "(module scripts: %d, fetch calls: %d, root-relative "
+                      "links in scripts: %d).",
                       n->module_scripts, n->fetch_calls, n->root_links);
   return HTS_TRUE;
 }

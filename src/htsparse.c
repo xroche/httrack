@@ -545,7 +545,6 @@ static void hts_automate_lookup(const script_automate *aut) {
         next = from;
       }
     }
-    // a fetch() a browser refuses from disk
     if (aut->needs != NULL && code && from == INSCRIPT_START &&
         (next == INSCRIPT_INQUOTE || next == INSCRIPT_INQUOTE2 ||
          next == INSCRIPT_TEMPLATE) &&

@@ -71,7 +71,7 @@ for site in a b; do
     got=$(needs "$out")
     if test "$site" = a; then
         test "$got" = "1 2 1" || fail "a: needs_server is '$got'"
-        grep -qF "(${note}, because a browser refuses part of it from disk (1 module scripts, 2 fetch calls, 1 root-relative links in scripts).)" <<<"$log" ||
+        grep -qF "(${note}: open it over http, because a browser refuses part of it from disk (module scripts: 1, fetch calls: 2, root-relative links in scripts: 1).)" <<<"$log" ||
             fail "a: no note in the log: $log"
     else
         test "$got" = "-" || fail "b: needs_server is '$got'"
@@ -80,3 +80,10 @@ for site in a b; do
         fi
     fi
 done
+
+# An update parses the pages again, so it reports the same counts.
+local_crawl --log "$tmpdir/crawl-update.log" -O "$tmpdir/out-a" -q -%v0 -r4 \
+    --manifest --update "${BASEURL}/a/index.html" ||
+    fail "update failed: $(<"$tmpdir/crawl-update.log")"
+got=$(needs "$tmpdir/out-a")
+test "$got" = "1 2 1" || fail "update: needs_server is '$got'"

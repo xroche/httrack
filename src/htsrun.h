@@ -119,7 +119,7 @@ typedef struct hts_run_record {
   LLint errors;         /* errors logged */
   LLint refused;        /* refused links, or -1 when not counted */
   LLint bytes_received; /* bytes read from the network */
-  hts_needs_server needs_server; /* why the mirror needs a web server */
+  hts_needs_server needs_server;
 } hts_run_record;
 
 /* The final log's note that the mirror must be served over http, with its

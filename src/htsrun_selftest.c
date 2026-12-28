@@ -151,6 +151,7 @@ static int st_run_record(httrackp *opt, int argc, char **argv) {
   hts_run_record rec;
   String line = STRING_EMPTY;
 
+  memset(&rec, 0, sizeof(rec));
   if (argc != 4) {
     fprintf(stderr,
             "run-record: takes <outcome> <reason> <refused> <updated>\n");
