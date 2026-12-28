@@ -404,7 +404,7 @@ test "$killed" -ge 228 || fail "only $killed mutant runs failed, want 228"
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
     wc -l | tr -d " ")
-test "$sites" -ge 245 || fail "the mutants fired only $sites checks, want 245"
+test "$sites" -ge 246 || fail "the mutants fired only $sites checks, want 246"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
