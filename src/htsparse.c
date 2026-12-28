@@ -5261,16 +5261,16 @@ static script_guess_wait script_guess_wait_reply(
       }
     }
     back_set_unlocked(pg->sback, b);
+    // an FTP worker owns its slot, so read no reply field from it
+    if (back_in_flight(&back[b]) && !back_is_live(back_status(&back[b])))
+      return SCRIPT_GUESS_WAIT_DONE;
     // a paused challenge names nothing, so ask again once resumed
     if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
       back_maydelete(opt, pg->cache, pg->sback, b);
       continue;
     }
-    // headers in, and no FTP worker owns the slot
-    if (!back_in_flight(&back[b]) || back_is_live(back_status(&back[b]))) {
-      reply->statuscode = back[b].r.statuscode;
-      strcpybuff(reply->contenttype, back[b].r.contenttype);
-    }
+    reply->statuscode = back[b].r.statuscode;
+    strcpybuff(reply->contenttype, back[b].r.contenttype);
     return SCRIPT_GUESS_WAIT_DONE;
   }
 }
