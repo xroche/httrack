@@ -135,17 +135,20 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
 /* A js_unresolved line clips its text to this many bytes. */
 #define HTS_EVENTS_JS_TEXT 256
 
-/* A script string httrack took no link from. NULL or empty strings are left
-   out of its line. */
+/* A script string httrack took no link from, or whose guessed link failed.
+   NULL or empty strings are left out of its line. */
 typedef struct hts_js_unresolved {
-  const char *kind; /* "template", "concat", "context" or "import" */
+  /* "template", "concat", "context", "import" or "guess_failed" */
+  const char *kind;
   const char *file; /* URL of the page or script, no login */
-  LLint line;       /* from 1, in the bytes as served */
+  LLint line;       /* from 1, as served; 0 leaves out line and col */
   LLint col;        /* from 1 */
-  hts_span text;    /* the string as written, before the clip */
+  hts_span text;    /* the string as written, or a failed guess's URL */
   const char *prefix;
   const char *suffix;
   const char *prefix_url; /* the prefix resolved, when it is not relative */
+  int status;             /* a failed guess's reply status, or 0 */
+  const char *type;       /* a failed guess's reply type */
 } hts_js_unresolved;
 
 /* Write a js_unresolved line for `e`, once per kind and text in the crawl.
