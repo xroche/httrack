@@ -695,6 +695,7 @@ hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
 
 /** Read the login bundles (--bundle-dir) of the mirror running on @p opt
     again, and use their cookies, user agent and headers from then on. A
+    reload first removes the records the previous bundles named, then a
     bundle cookie replaces the jar's record with the same name, domain and
     path. Their url lines are not crawled again. If a bundle does not load,
     the engine keeps the previous bundles and jar. Threads: as

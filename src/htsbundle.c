@@ -84,6 +84,7 @@ typedef struct bundle {
 
 typedef struct hts_bundle_state {
   TypedArray(bundle) items;
+  t_cookie *named; /* keys of the jar records the bundles name, or NULL */
 } hts_bundle_state;
 
 static hts_boolean strlist_add(strlist *list, const char *s) {
@@ -207,6 +208,7 @@ static void bundle_state_free(hts_bundle_state *st) {
     StringFree(b->headers);
   }
   TypedArrayFree(st->items);
+  freet(st->named);
   freet(st);
 }
 
@@ -993,7 +995,9 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   freet(all_bundles);
   strlist_free(&clashes.hosts);
   freet(alone);
-  freet(named);
+  // a reload removes these first, so a cookie a bundle no longer has goes
+  freet(st->named);
+  st->named = named;
   return ok;
 }
 
@@ -1237,6 +1241,21 @@ HTSEXT_API hts_boolean hts_reload_status(httrackp *opt, unsigned int *done,
   return ok;
 }
 
+/* Remove from jar every record whose key is in keys. */
+static void jar_remove_keys(t_cookie *jar, t_cookie *keys) {
+  char *rec;
+
+  for (rec = keys->data; *rec != '\0'; rec = cookie_nextfield(rec)) {
+    char domain[COOKIE_MAX_DOMAIN];
+    char path[COOKIE_MAX_PATH];
+    char name[COOKIE_MAX_PAIR + 1];
+
+    (void) cookie_remove(jar, cookie_get(HTS_SIZED(name), rec, 5),
+                         cookie_get(HTS_SIZED(domain), rec, 0),
+                         cookie_get(HTS_SIZED(path), rec, 2));
+  }
+}
+
 /* Read the bundles again into a new state. On failure, put the old state and
    the jar's records back, and write why into err. */
 static hts_boolean bundle_reload(httrackp *opt, hts_buf err) {
@@ -1263,9 +1282,13 @@ static hts_boolean bundle_reload(httrackp *opt, hts_buf err) {
   }
   if (!ok)
     hts_buf_cpy(err, "out of memory");
-  // a NULL jar file lets the bundle's records replace the jar's
-  else
+  else {
+    // only with a saved copy, so a failed load can put the records back
+    if (saved != NULL && old->named != NULL)
+      jar_remove_keys(opt->cookie, old->named);
+    // a NULL jar file lets the bundle's records replace the jar's
     ok = hts_bundle_load_all(opt, NULL, err);
+  }
   if (ok) {
     bundle_state_free(old);
   } else {
