@@ -6,7 +6,7 @@
 
 # Windows runs the whole body once per PowerShell flavour. Each leg sizes its
 # window in watchdog-loop turns, measured per interpreter, so a slow box gets
-# longer windows. Past TURN_CAP the legs skip.
+# longer windows. Past TURN_CAP the legs skip, and the budget paces every run.
 # TEST_TIMEOUT_AT_LEAST: 900
 
 set -euo pipefail
@@ -1184,21 +1184,29 @@ fullstdout_leg() {
 
 first=1
 
-# The body before the legs is unpaced and runs once per interpreter, so a later
-# one is skipped when it cannot fit. body_done records what that body cost.
-bodycost='' bodyof=''
-body_done() { bodycost=$((SECONDS - body_at)) bodyof=$psrun; }
+# The body before the legs runs once per interpreter and is paced step by step,
+# each step projected from this interpreter's own launch and turn costs.
+launch=0 body_cut=''
+# Does a step of $1 seconds fit? Each run costs a launch plus its window and 2 turns.
+# A later interpreter ends its body with a note when not, and the first skips the test.
+body_fits() { # body_fits <seconds> <what>
+    out_of_budget 1 "$1" || return 0
+    test "$first" -eq 0 || skip_if_out_of_budget 1 "$1" "for the $psrun $2"
+    # shellcheck disable=SC2031 # only fires under -x, and this is the main shell
+    skipped+=("the $psrun body from the $2 on: it needs ${1}s and $(budget_left)s of the budget remain")
+    body_cut=1
+    return 1
+}
+# Keeps the slowest plain run, which is mostly interpreter startup.
+launched() { test "$1" -le "$launch" || launch=$1; }
 for psrun in "${psruns[@]}"; do
-    if test -n "$bodycost" && out_of_budget 1 "$bodycost"; then
-        # shellcheck disable=SC2031 # only fires under -x, and this is the main shell
-        skipped+=("the whole $psrun body, because the $bodyof body took ${bodycost}s and $(budget_left)s of the budget remain")
-        continue
-    fi
-    body_at=$SECONDS
+    launch=0 body_cut=''
     psargs=(-NoProfile -NonInteractive)
     case $psrun in
     powershell*) psargs+=(-ExecutionPolicy Bypass) ;;
     esac
+    # The self-test's timeout also covers the login check, as no launch cost is known yet.
+    body_fits 120 self-test || continue
     if test "$(uname -s)" = Linux; then
         rc=0
         login_check_skipped "$psrun" || rc=$?
@@ -1209,19 +1217,24 @@ for psrun in "${psruns[@]}"; do
         esac
     fi
 
+    at=$SECONDS
     out=$(run_wd 120 -File "$(nativepath "$wdscript")" -SelfTest) ||
         fail "the $psrun self-test failed: $out"
+    launched $((SECONDS - at + 1))
     grep -q 'watchdog self-test OK' <<<"$out" || fail "the $psrun self-test said: $out"
 
     # Grade each mutant on its named assertion, since a parse failure fails too.
     mutate() {
-        local name=$1 expr=$2 want=$3 m="$tmp/$1.ps1" rc=0 said
+        local name=$1 expr=$2 want=$3 m="$tmp/$1.ps1" rc=0 said at=$SECONDS
+        test -z "$body_cut" || return 0
+        body_fits "$launch" "mutant $name" || return 0
         sed "$expr" "$wdscript" >"$m"
         cmp -s "$wdscript" "$m" && fail "mutant $name changed nothing, so it proves nothing"
         said=$(run_wd 120 -File "$(nativepath "$m")" -SelfTest) || rc=$?
         test "$rc" -ne 0 || fail "mutant $name passed the $psrun self-test: $said"
         grep -q "self-test FAIL: .*$want" <<<"$said" ||
             fail "mutant $name tripped no assertion of its own: $said"
+        launched $((SECONDS - at))
     }
     # shellcheck disable=SC2016 # PowerShell variables, quoted for sed
     mutate cadence-off-by-one 's/-ge \$Interval/-gt \$Interval/' 'due exactly on the interval'
@@ -1255,8 +1268,12 @@ for psrun in "${psruns[@]}"; do
     # shellcheck disable=SC2016
     mutate default-poll 's/\[int\]\$PollSeconds = 5/[int]$PollSeconds = 50/' 'default poll'
 
+    test -z "$body_cut" || continue
+
     # One calibration run per interpreter, because everything below sizes its
-    # window in turns of the loop rather than in absolute seconds.
+    # window in turns of the loop rather than in absolute seconds. A failed one
+    # also runs the box probe.
+    body_fits $((launch * 2 + 22)) calibration || continue
     turn=$(turn_cost "$(nativepath "$wdscript")")
     if test -z "$turn"; then
         # Clear the box before excusing a loop that never ticks.
@@ -1266,14 +1283,12 @@ for psrun in "${psruns[@]}"; do
         fi
         # shellcheck disable=SC2031 # only fires under -x, and this is the main shell
         skipped+=("the whole $psrun body: ten 1s sleeps took ${box:-over 120}s, so the box could not be calibrated")
-        body_done
         continue
     fi
     # Past this a single window outruns what the budget can pay for, and the
     # pacer only skips between steps, never inside one.
     if test "$turn" -gt "$TURN_CAP"; then
         skipped+=("the $psrun timing checks and legs: a turn costs ${turn}s, past the ${TURN_CAP}s this test can afford")
-        body_done
         continue
     fi
     echo "note: one turn of the $psrun watchdog loop costs ${turn}s here"
@@ -1284,6 +1299,7 @@ for psrun in "${psruns[@]}"; do
     printf 'RUN 36_local-bigcrawl.test at 41s\n' >"$tmp/progress.log"
     # A cadence far longer than the window, where a healthy watchdog posts once
     # on its first turn. This rejects a loop with its own fixed cadence.
+    body_fits $((launch + window + turn * 2)) 'long-cadence check' || continue
     out=$(run_wd $((window * 4 + 60)) -File "$(nativepath "$wdscript")" \
         -ProgressLog "$(nativepath "$tmp/progress.log")" \
         -IntervalSeconds $((window * 100)) -PollSeconds 1 -MaxSeconds "$window") ||
@@ -1292,6 +1308,8 @@ for psrun in "${psruns[@]}"; do
     test "$slow" -eq 1 ||
         fail "$slow status lines over ${window}s at a $((window * 100))s cadence, want 1: $out"
 
+    # A cadence off its interval reruns the calibration.
+    body_fits $((launch * 2 + window + turn * 2 + 12)) 'cadence check' || continue
     began=$SECONDS
     out=$(run_wd $((window * 4 + 60)) -File "$(nativepath "$wdscript")" \
         -ProgressLog "$(nativepath "$tmp/progress.log")" \
@@ -1332,6 +1350,8 @@ for psrun in "${psruns[@]}"; do
 
     # An unreadable log must not read as a wedged one.
     window=$((turn * 3))
+    # The unreadable-log control below runs a second window.
+    body_fits $((launch * 2 + (window + turn * 2) * 2)) 'missing-log check' || continue
     out=$(run_wd $((window * 4 + 60)) -File "$(nativepath "$wdscript")" \
         -ProgressLog "$(nativepath "$tmp/no-such.log")" \
         -IntervalSeconds 1 -PollSeconds 1 -MaxSeconds "$window") ||
@@ -1367,7 +1387,6 @@ for psrun in "${psruns[@]}"; do
     # One flavour is enough for the sink-driven legs below.
     test "$first" -eq 1 || continue
     first=0
-    body_done
     if test -z "$py"; then
         note_coverage "no python3 here, the posting legs did not run"
         continue
