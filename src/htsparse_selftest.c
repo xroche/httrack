@@ -385,7 +385,7 @@ static const struct jsscan_word {
   char sep;              /* byte that must follow the keyword, 0 for none */
   const char *ends;      /* what may close it, NULL for the default */
   hts_boolean no_mime;   /* window.open("text/html") is a type, not a URL */
-  hts_boolean no_method; /* xhr.open("GET", url): the method is not a URL */
+  hts_boolean no_name;   /* caches.open("v1"): a name is not a URL */
   hts_boolean url_only;  /* from "jquery" names a module, not a file */
   jsscan_guard guard;
 } jsscan_words[] = {
@@ -552,17 +552,11 @@ matched:
         return HTS_FALSE;
     }
   }
-  if (w->no_method) {
-    /* This list is a copy, because a model cannot judge code it calls. */
-    static const char *const methods[] = {"GET",    "POST",  "PUT",
-                                          "DELETE", "HEAD",  "OPTIONS",
-                                          "PATCH",  "TRACE", NULL};
-
-    for (i = 0; methods[i] != NULL; i++) {
-      if (strlen(methods[i]) == (size_t) len &&
-          hts_starts_with_ci(a, methods[i]))
-        return HTS_FALSE;
-    }
+  if (w->no_name) {
+    for (i = 0; i < len && a[i] != '/' && a[i] != '.'; i++)
+      ;
+    if (i == len)
+      return HTS_FALSE;
   }
 
   /* A specifier is a URL when it is a path or carries a fetched scheme. */
@@ -721,6 +715,9 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"x.open(\"GET\",u)", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.open(\"get\",u)", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.open(\"text/html\")", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* nor is a name, but a path is a URL */
+      {"c.open(\"v1\")", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open(\"docs/guide\")", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 7, 10},
       /* CSS lets url() drop the quotes, JavaScript's URL(x) does not */
       {"url(pic.png)", 0, HTS_FALSE, HTS_TRUE, HTS_TRUE, 4, 7},
       {"url(pic.png)", 0, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},

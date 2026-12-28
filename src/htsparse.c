@@ -737,16 +737,6 @@ static const char *page_charset(const htsmoduleStruct *str,
   return *declared ? charset : "iso-8859-1";
 }
 
-/* Is s exactly an HTTP method token, in any case? XHR.open's first argument
-   is a method, not a URL (#218). */
-static hts_boolean is_http_method(hts_span s) {
-  static const char *const methods[] = {"GET",    "POST",  "PUT",
-                                        "DELETE", "HEAD",  "OPTIONS",
-                                        "PATCH",  "TRACE", NULL};
-
-  return hts_span_index_ci(s, methods) >= 0;
-}
-
 /* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
    is a protocol name in code, not a link. */
 static hts_boolean dirty_scheme_names_host(const char *s) {
@@ -1368,11 +1358,8 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
         i++;
       }
     }
-    // XHR.open's "GET" etc. is a method, not a URL
-    if (a != NULL && (flags & JS_KW_OPEN) &&
-        is_http_method(hts_span_at(a, (size_t) (c - a + 1))))
-      a = NULL;
-    // caches.open("v1") and indexedDB.open("mydb") take a name, not a URL
+    // with no "/" or ".", xhr.open("GET"), caches.open("v1") and
+    // indexedDB.open("mydb") take a method or a name, not a URL (#218)
     if (a != NULL && (flags & JS_KW_OPEN)) {
       const hts_span arg = hts_span_at(a, (size_t) (c - a + 1));
 
