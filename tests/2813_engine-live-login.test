@@ -72,9 +72,12 @@ kept: a.test TRUE / FALSE 0 A=x -
 kept: live.test TRUE / FALSE 0 B=user -
 agent kept: UA4
 thread: records=103
+empty reload: OK
+status after the empty reload: done=5 ok=1 error=
+emptied: records=102 B=0
 late cookie: OK
 late reload: OK
-status after the end: done=5 ok=0 error=the mirror ended first
-after the end: records=103
+status after the end: done=6 ok=0 error=the mirror ended first
+after the end: records=102
 livelogin self-test OK'
 [ "$out" = "$want" ] || fail "livelogin: $(diff <(echo "$want") <(echo "$out") || true)"

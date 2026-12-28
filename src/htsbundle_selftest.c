@@ -560,10 +560,12 @@ static hts_boolean live_bundle(const char *dir, const char *ua,
   if (!hts_buf_printf(HTS_BUF(path), "%s/live.hts", dir) ||
       (fp = FOPEN(path, "wb")) == NULL)
     return HTS_FALSE;
-  fprintf(fp,
-          "# HTTrack bundle 1\nua %s\nheader X-Live: %s\ncookies\n"
-          ".live.test\tTRUE\t/\tFALSE\t0\tB\t%s\n%s",
-          ua, ua, value, tail);
+  fprintf(fp, "# HTTrack bundle 1\nua %s\nheader X-Live: %s\ncookies\n", ua,
+          ua);
+  // a NULL value writes the cookies line alone, as a login with no cookie does
+  if (value != NULL)
+    fprintf(fp, ".live.test\tTRUE\t/\tFALSE\t0\tB\t%s\n", value);
+  fputs(tail, fp);
   return fclose(fp) == 0;
 }
 
@@ -845,6 +847,20 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   } else {
     hts_live_login_apply(opt);
     printf("thread: records=%d\n", live_count(jar));
+  }
+
+  /* a bundle that lost its cookie takes the jar's copy away */
+  {
+    char *rec;
+    int named_b = 0;
+
+    assertf(live_bundle(argv[0], "UA5", NULL, ""));
+    live_print_result("empty reload", hts_reload_bundles(opt));
+    hts_live_login_apply(opt);
+    live_print_status(opt, "status after the empty reload");
+    for (rec = jar->data; *rec != '\0'; rec = cookie_nextfield(rec))
+      named_b += hts_span_eq(cookie_field(rec, 5), hts_span_of("B"));
+    printf("emptied: records=%d B=%d\n", live_count(jar), named_b);
   }
 
   /* a reload still queued when the mirror ends fails, and its cookie goes */
