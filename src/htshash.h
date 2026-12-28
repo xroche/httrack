@@ -93,11 +93,6 @@ HTS_CHECK_RESULT const struct hts_guess_miss *
 hash_guess_miss(hash_struct *hash, const char *adr, const char *fil);
 /* Record MISS under its guessed and its final URL, and hold its save name. */
 void hash_guess_miss_add(hash_struct *hash, const struct hts_guess_miss *miss);
-/* Record the body of a page the parser read. An empty body is skipped. */
-void hash_page_body_add(hash_struct *hash, hts_span body);
-/* Does BODY equal a page the parser read? */
-HTS_CHECK_RESULT hts_boolean hash_page_body_seen(const hash_struct *hash,
-                                                 hts_span body);
 /* Is SAVE recorded, or held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_taken(const hash_struct *hash,
                                                  const char *save);

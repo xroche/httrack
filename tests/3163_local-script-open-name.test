@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+# caches.open() and indexedDB.open() take a name, which is never fetched.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --file-matches jsopen/app.js 'caches\.open\("v1"\)' \
+    --file-matches jsopen/app.js 'indexedDB\.open\("mydb"\)' \
+    --server-log-count 'JSOPEN-GET (v1|mydb)' 0 \
+    --file-matches jsopen/app.js 'window\.open\("docs/guide\.html"\)' \
+    --file-matches jsopen/docs/guide.html 'page docs/guide' \
+    --file-matches jsopen/app.js 'window\.open\("page\.html"\)' \
+    --file-matches jsopen/page.html 'page page\.html' \
+    --file-matches jsopen/app.js 'window\.open\("abs/y\.html"\)' \
+    --file-matches jsopen/abs/y.html 'page abs/y' \
+    httrack 'BASEURL/jsopen/index.html'

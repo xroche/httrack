@@ -1432,7 +1432,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   if (reply != NULL) {
     reply->statuscode = 0;
     reply->contenttype[0] = '\0';
-    reply->shell = HTS_FALSE;
   }
   // resolve unresolved type
   if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
@@ -1646,12 +1645,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
              back[b].r.size < HTS_SNIFF_LEN &&
              hts_inmem_read_fits(&back[b].r, TAILLE_BUFFER) &&
              hts_ext_sniff_wanted(opt, back[b].r.contenttype,
-                                  back[b].url_fil)) ||
-            /* A page to compare: wait for all of it while it fits in memory */
-            (reply != NULL && reply->shell_check &&
-             back[b].r.statuscode == HTTP_OK && st > 0 && !back[b].r.is_write &&
-             is_html_mime_type(back[b].r.contenttype) &&
-             hts_inmem_read_fits(&back[b].r, TAILLE_BUFFER)));
+                                  back[b].url_fil)));
         if (b >= 0) {
           back_set_unlocked(sback, b); // Unlocked entry
         }
@@ -1872,12 +1866,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 back_finalize(opt, cache, sback, b);
               }
             }
-            if (reply != NULL && reply->shell_check && back[b].finalized &&
-                back[b].r.statuscode == HTTP_OK && !back[b].r.is_write &&
-                back[b].r.adr != NULL &&
-                is_html_mime_type(back[b].r.contenttype))
-              reply->shell =
-                  hash_page_body_seen(hash, hts_blk_body(&back[b].r));
           }
 
         } // b >= 0

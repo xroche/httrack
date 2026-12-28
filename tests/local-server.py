@@ -1273,44 +1273,29 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
-    # --- A guess's fetch on an update, and at download time ----------------
-    # --- An SPA fallback answers every unknown path with its app shell -------
-    # gz/ serves the same site gzip-coded. An update gets 304.
-    def route_jsspa(self):
-        rest = urlsplit(self.path).path[len("/jsspa/") :]
-        sys.stderr.write("JSSPA-GET %s\n" % rest)
+    # --- .open() takes a name as well as a URL ------------------------------
+    # Every unknown path gets a page, as an SPA fallback answers.
+    def route_jsopen(self):
+        rest = urlsplit(self.path).path[len("/jsopen/") :]
+        sys.stderr.write("JSOPEN-GET %s\n" % rest)
         sys.stderr.flush()
-        gz = rest.startswith("gz/")
-        rest = rest[3:] if gz else rest
-        base = "/jsspa/gz/" if gz else "/jsspa/"
-        ctype = "text/html; charset=utf-8"
         if rest == "app.js":
-            ctype = "text/javascript"
             body = (
                 'caches.open("v1");\n'
-                'location.href = "%sabout";\n'
-                'var r = f("http://%s%sapp/route");\n'
-                'var d = f("http://%s%sdocs/guide");\n'
-                % (base, self.headers["Host"], base, self.headers["Host"], base)
+                'indexedDB.open("mydb");\n'
+                'window.open("docs/guide");\n'
+                'window.open("page.html");\n'
+                'window.open("http://%s/jsopen/abs/y");\n' % self.headers["Host"]
             )
-        elif rest == "about":
-            body = PAGE.format(body="<p>about us</p>")
-        elif rest == "docs/guide":
-            body = PAGE.format(body="<p>the guide</p>")
-        else:
-            body = PAGE.format(body='<script src="%sapp.js"></script>' % base)
-        lastmod = "Mon, 01 Jan 2024 00:00:00 GMT"
-        if self.headers.get("If-Modified-Since") == lastmod:
-            self.send_response(304)
-            self.end_headers()
+            self.send_raw(body.encode(), "text/javascript")
             return
-        data = body.encode()
-        headers = [("Last-Modified", lastmod)]
-        if gz:
-            data = gzip.compress(data, mtime=0)
-            headers.append(("Content-Encoding", "gzip"))
-        self.send_raw(data, ctype, extra_headers=headers)
+        if rest in ("", "index.html"):
+            body = PAGE.format(body='<script src="app.js"></script>')
+        else:
+            body = PAGE.format(body="<p>page %s</p>" % rest)
+        self.send_raw(body.encode(), "text/html; charset=utf-8")
 
+    # --- A guess's fetch on an update, and at download time ----------------
     jsmore_seen = set()
 
     def route_jsmore(self):
@@ -7514,8 +7499,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/jsguess/"):
             self.route_jsguess()
             return True
-        if path.startswith("/jsspa/"):
-            self.route_jsspa()
+        if path.startswith("/jsopen/"):
+            self.route_jsopen()
             return True
         if path.startswith("/jsorphan/"):
             self.route_jsorphan()
