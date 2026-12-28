@@ -736,7 +736,7 @@ typedef struct cookie_rec {
 static event events[MAX_EVENTS];
 static size_t event_count;
 static int events_dropped;
-/* on_trace calls on the GUI thread, so an off-thread trace adds no timing FAIL */
+/* on_trace calls on the GUI thread, so an off-thread one adds no timed FAIL */
 static int gui_traces;
 static cookie_rec cookies[MAX_COOKIES];
 static size_t cookie_count;
