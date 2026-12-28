@@ -736,6 +736,8 @@ typedef struct cookie_rec {
 static event events[MAX_EVENTS];
 static size_t event_count;
 static int events_dropped;
+/* on_trace calls on the GUI thread, so an off-thread one adds no timed FAIL */
+static int gui_traces;
 static cookie_rec cookies[MAX_COOKIES];
 static size_t cookie_count;
 static int cookies_dropped;
@@ -1332,8 +1334,19 @@ static int callbacks_of(sess *s) {
   return n;
 }
 
-/* Marks S refused: it had BEFORE callbacks when the refused call began. */
-static void refused_call(sess *s, const char *call, int32_t r, int before) {
+static int gui_traces_so_far(void) {
+  int n;
+
+  lock();
+  n = gui_traces;
+  unlock();
+  return n;
+}
+
+/* Marks S refused. S had BEFORE callbacks, and the GUI thread TRACED traces,
+   when the refused call began. */
+static void refused_call(sess *s, const char *call, int32_t r, int before,
+                         int traced) {
   int n;
 
   lock();
@@ -1341,6 +1354,8 @@ static void refused_call(sess *s, const char *call, int32_t r, int before) {
   n = s->callbacks - before;
   unlock();
   check(n == 0, "%s refused %s made %d callback(s)", call, result_name(r), n);
+  check(gui_traces_so_far() == traced, "%s refused %s called on_trace", call,
+        result_name(r));
 }
 
 /* open() and run() with a fresh ticket as ctx, so REQ keeps its sess. */
@@ -1368,11 +1383,12 @@ static int32_t bl_run(hts_browser_login_request *req) {
 static hts_browser_login_id open_req(hts_browser_login_request *req,
                                      int32_t *result) {
   int before = callbacks_of(req->ctx);
+  int traced = gui_traces_so_far();
   hts_browser_login_id id = bl_open(req, result);
 
   if (id == 0)
     refused_call(req->ctx, "an open()",
-                 result != NULL ? *result : HTS_BL_RESULT_NONE, before);
+                 result != NULL ? *result : HTS_BL_RESULT_NONE, before, traced);
   return id;
 }
 
@@ -1436,11 +1452,12 @@ static int32_t cookies_call(const char *profile, int32_t mode,
 /* A run() answering a refusal had no session, so it called nothing. */
 static int32_t run_req(hts_browser_login_request *req) {
   int before = callbacks_of(req->ctx);
+  int traced = gui_traces_so_far();
   int32_t r = bl_run(req);
 
   if (r == HTS_BL_RESULT_BAD_REQUEST || r == HTS_BL_RESULT_NO_RUNTIME ||
       r == HTS_BL_RESULT_BUSY)
-    refused_call(req->ctx, "a run()", r, before);
+    refused_call(req->ctx, "a run()", r, before, traced);
   return r;
 }
 
@@ -1460,6 +1477,8 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
   lock();
   if (ctx != th.ctx)
     th.stale++;
+  if (same_tid(self_tid(), gui))
+    gui_traces++;
   if (noisy && id != nav_id) {
     nav_id = id;
     nav_count = 0;

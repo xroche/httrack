@@ -1018,6 +1018,8 @@ static int late_rq_armed;
 
 /* Mutants call back a refused open() or run(), inline or at the next pump. */
 static void refused_calls_back(const hts_browser_login_request *req) {
+  if (is_mutant("refused-open-traces"))
+    trace(0, HTS_BL_EV_OPEN, NULL, 0, NULL);
   if (req == NULL)
     return;
   if (is_mutant("r5-refused-onopen") && req->on_open != NULL)
