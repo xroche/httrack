@@ -15,9 +15,11 @@ if ! test -d "$wfdir"; then
     skip "no .github under $top (dist tarball), so the audit has nothing to read"
 fi
 
-guard="vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche'"
-guard="$guard && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack'"
-guard="$guard && github.event.pull_request.user.login == 'xroche'))"
+owner="github.actor == 'xroche' && github.triggering_actor == 'xroche'"
+owner="$owner && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack'"
+owner="$owner && github.event.pull_request.user.login == 'xroche'))"
+guard="vars.SELFHOSTED_ON == '1' && $owner"
+sid_guard="vars.SELFHOSTED_SID_ON == '1' && $owner"
 
 routed=0
 while IFS= read -r line; do
@@ -30,3 +32,15 @@ done < <(grep -h "selfhosted-linux" "$wfdir"/*.yml || true)
 
 # Floor at today's count, so a lost routing line is noticed too.
 [ "$routed" -ge 14 ] || fail "expected at least 14 jobs routed to self-hosted runners, found $routed"
+
+# The deb job's runs-on and container both read the sid slot's guard.
+sid=0
+while IFS= read -r line; do
+    sid=$((sid + 1))
+    case $line in
+    *"runs-on: \${{ $sid_guard && 'selfhosted-sid' || "*) ;;
+    *"container: \${{ !($sid_guard) && 'debian:sid' || '' }}"*) ;;
+    *) fail "selfhosted-sid routing without the owner-only guard: $line" ;;
+    esac
+done < <(grep -h "selfhosted-sid\|SELFHOSTED_SID_ON" "$wfdir"/*.yml | grep -v "^[[:space:]]*#" || true)
+[ "$sid" -ge 2 ] || fail "expected the deb job's two selfhosted-sid lines, found $sid"
