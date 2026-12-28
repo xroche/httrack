@@ -233,12 +233,18 @@ these fields:</p>
 <ul>
 <li><tt>kind</tt>: <tt>template</tt> for a template string with
 <tt>${</tt>, <tt>concat</tt> for a string next to a <tt>+</tt>,
-<tt>context</tt> for a string the link scans skipped, or <tt>import</tt>
-for an <tt>import()</tt> whose argument is not a plain string.</li>
+<tt>context</tt> for a string the link scans skipped, <tt>import</tt>
+for an <tt>import()</tt> whose argument is not a plain string, or
+<tt>guess_failed</tt> for a link HTTrack guessed from a script string that
+failed. A failed guess is one that got an error status, or an HTML page for a
+file that is not a page. Its text stays as written, and the log has a warning
+for it.</li>
 <li><tt>file</tt>: the URL of the page or the script.</li>
 <li><tt>line</tt> and <tt>col</tt>: where the string starts, counted from 1
-in the file as the server sent it.</li>
-<li><tt>text</tt>: the string as written, cut to 256 bytes.</li>
+in the file as the server sent it. A <tt>guess_failed</tt> line does not have
+them.</li>
+<li><tt>text</tt>: the string as written, cut to 256 bytes. For
+<tt>guess_failed</tt>, it is the full URL that HTTrack guessed.</li>
 <li><tt>prefix</tt> and <tt>suffix</tt>: the fixed text before the first
 <tt>${</tt> and after the last substitution. For <tt>concat</tt>, the string
 is the prefix if it comes before the <tt>+</tt>, else the suffix. A suffix
@@ -247,6 +253,8 @@ with no <tt>/</tt>, such as <tt>".js"</tt>, is not reported.</li>
 page's <tt>&lt;base href&gt;</tt> if it has one. It is given only when the
 prefix starts with <tt>/</tt> or with a scheme. HTTrack does not guess a relative
 one, because a module resolves it against its own URL.</li>
+<li><tt>status</tt> and <tt>type</tt>: for <tt>guess_failed</tt>, the status
+and the MIME type of the reply.</li>
 </ul>
 
 <p>The <tt>summary</tt> line has these fields:</p>

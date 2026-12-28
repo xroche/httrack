@@ -1,0 +1,83 @@
+#!/bin/bash
+# --events writes a guess_failed js_unresolved line per failed script guess,
+# and the mirror does not change.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsguessev.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+# the /jsguess/ routes answer whatever the root holds
+cat >"${root}/index.html" <<'EOF2'
+<html><body>
+<script>var a = f("/jsguess/lib/jsfail.js");</script>
+<script>var b = f("/jsguess/lib/seen.json");</script>
+<script>var c = f("/jsguess/lib/xhtml.json");</script>
+<script>var d = f("/jsguess/lib/ok.js");</script>
+<script>var e = f("/lib/none.js");</script>
+<script src="s.js"></script>
+</body></html>
+EOF2
+printf 'var x = f("/jsguess/lib/jsfail.js");\nvar y = f("/jsguess/lib/jsfail5.js");\n' >"${root}/s.js"
+
+local_server_start --root "$root"
+require_httrack
+
+common=(--quiet --timeout=30 -r3 "${BASEURL}/index.html")
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" "${common[@]}"
+test ! -e "${tmpdir}/plain/hts-events.jsonl" || fail "events file without --events"
+out="${tmpdir}/crawl"
+events="${out}/hts-events.jsonl"
+local_crawl --log "${tmpdir}/log1" --events -O "$out" "${common[@]}"
+
+host="127.0.0.1_$SRV_PORT"
+listing() {
+    (cd "$1" && find . -path ./hts-cache -prune -o -type f ! -name 'hts-*' -print | sort)
+}
+test "$(listing "${tmpdir}/plain")" == "$(listing "$out")" || fail "--events changed the file list"
+n=0
+while IFS= read -r f; do
+    # the footer carries the time of the crawl
+    grep -av 'Mirrored from' "${tmpdir}/plain/${f}" >"${tmpdir}/a" || true
+    grep -av 'Mirrored from' "${out}/${f}" >"${tmpdir}/b" || true
+    cmp "${tmpdir}/a" "${tmpdir}/b" || fail "--events changed ${f}"
+    n=$((n + 1))
+done < <(listing "$out")
+test "$n" -ge 3 || fail "only ${n} mirrored files compared"
+test -f "${out}/${host}/jsguess/lib/ok.js" || fail "the good guess was not mirrored"
+
+got=$(
+    "$python" - "$(nativepath "$events")" "$BASEURL" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, base = sys.argv[1:3]
+with open(path, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+for e in lines:
+    if e["event"] == "js_unresolved" and e["kind"] == "guess_failed":
+        assert "line" not in e and "col" not in e, e
+        print(e["file"][len(base):], e["text"][len(base):], e["status"],
+              e.get("type", "-"))
+EOF2
+) || fail_dump "events check failed" "$events"
+got=$(sort <<<"$got")
+test "$got" == "$(
+    cat <<'EOF2'
+/index.html /jsguess/lib/jsfail.js 404 text/javascript
+/index.html /jsguess/lib/seen.json 200 text/html
+/index.html /jsguess/lib/xhtml.json 200 application/xhtml+xml
+/index.html /lib/none.js 404 text/html
+/s.js /jsguess/lib/jsfail5.js 500 text/javascript
+EOF2
+)" || fail_dump "unexpected events: ${got}" "$events"
+echo "guess_failed OK"

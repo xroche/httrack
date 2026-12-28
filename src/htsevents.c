@@ -389,12 +389,17 @@ void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
       hts_span_at(e->text.p, hts_min_size(e->text.len, HTS_EVENTS_JS_TEXT)));
   hts_json_field_string(&fields, "kind", e->kind);
   hts_json_field_string(&fields, "file", e->file);
-  hts_json_field_number(&fields, "line", e->line);
-  hts_json_field_number(&fields, "col", e->col);
+  if (e->line != 0) {
+    hts_json_field_number(&fields, "line", e->line);
+    hts_json_field_number(&fields, "col", e->col);
+  }
   hts_json_field_string(&fields, "text", text);
   hts_json_field_string(&fields, "prefix", e->prefix);
   hts_json_field_string(&fields, "suffix", e->suffix);
   hts_json_field_string(&fields, "prefix_url", e->prefix_url);
+  if (e->status != 0)
+    hts_json_field_number(&fields, "status", e->status);
+  hts_json_field_string(&fields, "type", e->type);
   hts_events_line(opt, "js_unresolved", &fields);
   StringFree(fields);
 }

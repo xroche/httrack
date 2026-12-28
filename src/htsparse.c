@@ -4729,13 +4729,36 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
   return script_guess_missed(opt, af->fil, &reply);
 }
 
+/* Write the js_unresolved line of a guess from FROM that failed with REPLY.
+   FILE_LINES counts the lines of FROM. */
+static void script_guess_emit(httrackp *const opt, const lien_url *const from,
+                              const lien_adrfil *const guess,
+                              const hts_delayed_reply *const reply,
+                              unsigned *const file_lines) {
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  hts_js_unresolved e = {.kind = "guess_failed",
+                         .status = reply->statuscode,
+                         .type = reply->contenttype};
+
+  if (!opt->events)
+    return;
+  hts_link_url_nologin(from->adr, from->fil, HTS_BUF(file));
+  hts_link_url_nologin(guess->adr, guess->fil, HTS_BUF(url));
+  e.file = file;
+  e.text = hts_span_of(url);
+  hts_events_js_unresolved(opt, &e, file_lines);
+}
+
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
    wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded and warned about, citing FROM, the page or script it came from. */
+   recorded, warned about and reported, citing FROM, the page or script it came
+   from, whose js_unresolved lines FILE_LINES counts. */
 static hts_boolean script_guess_kept(
     httrackp *const opt, hash_struct *const hash, const lien_url *const from,
     const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
-    const lien_adrfilsave *const afs, const hts_delayed_reply *const waited) {
+    const lien_adrfilsave *const afs, const hts_delayed_reply *const waited,
+    unsigned *const file_lines) {
   hts_guess_miss BIGSTK miss;
 
   if (prior_miss != NULL)
@@ -4756,6 +4779,7 @@ static hts_boolean script_guess_kept(
                 adr_nologin(opt, from->adr), from->fil, miss.reply.statuscode,
                 miss.reply.contenttype, adr_nologin(opt, guess->adr),
                 guess->fil);
+  script_guess_emit(opt, from, guess, &miss.reply, file_lines);
   return HTS_TRUE;
 }
 
@@ -5879,8 +5903,9 @@ static capture_link_status capture_link(parse_state *const ps,
           }
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
-          keep_text = script_guess_kept(opt, pg->hash, heap_at(opt, ptr),
-                                        prior_miss, &guess, &afs, &reply);
+          keep_text =
+              script_guess_kept(opt, pg->hash, heap_at(opt, ptr), prior_miss,
+                                &guess, &afs, &reply, &ps->page.js_lines);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */
