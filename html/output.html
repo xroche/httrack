@@ -227,7 +227,7 @@ slow transfer.</li>
 part of a link, at a place where HTTrack took no link. The script builds the
 real URL when it runs, so a program can guess it from the line and add it with
 <tt>add_url</tt>. A file writes at most 50 of these lines and the crawl at most
-2,000. Past that they are only counted. A kind and the first 256 bytes of its
+2,000, all kinds together. Past that they are only counted. A kind and the first 256 bytes of its
 text get one line per crawl. So a script copied on many pages is listed once. The line has
 these fields:</p>
 <ul>
@@ -235,16 +235,15 @@ these fields:</p>
 <tt>${</tt>, <tt>concat</tt> for a string next to a <tt>+</tt>,
 <tt>context</tt> for a string the link scans skipped, <tt>import</tt>
 for an <tt>import()</tt> whose argument is not a plain string, or
-<tt>guess_failed</tt> for a link HTTrack guessed from a script string that
-failed. A failed guess is one that got an error status, or an HTML page for a
-file that is not a page. Its text stays as written, and the log has a warning
-for it.</li>
+<tt>guess_failed</tt> for a link guessed from a script string that got an
+error status, or an HTML page for a file that is not a page. HTTrack keeps that
+string as written.</li>
 <li><tt>file</tt>: the URL of the page or the script.</li>
 <li><tt>line</tt> and <tt>col</tt>: where the string starts, counted from 1
 in the file as the server sent it. A <tt>guess_failed</tt> line does not have
 them.</li>
 <li><tt>text</tt>: the string as written, cut to 256 bytes. For
-<tt>guess_failed</tt>, it is the full URL that HTTrack guessed.</li>
+<tt>guess_failed</tt>, it is the guessed URL.</li>
 <li><tt>prefix</tt> and <tt>suffix</tt>: the fixed text before the first
 <tt>${</tt> and after the last substitution. For <tt>concat</tt>, the string
 is the prefix if it comes before the <tt>+</tt>, else the suffix. A suffix

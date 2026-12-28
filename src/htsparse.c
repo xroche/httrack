@@ -4730,7 +4730,7 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
 }
 
 /* Write the js_unresolved line of a guess from FROM that failed with REPLY.
-   FILE_LINES counts the lines of FROM. */
+   FILE_LINES counts the events FROM wrote. */
 static void script_guess_emit(httrackp *const opt, const lien_url *const from,
                               const lien_adrfil *const guess,
                               const hts_delayed_reply *const reply,
@@ -4741,8 +4741,6 @@ static void script_guess_emit(httrackp *const opt, const lien_url *const from,
                          .status = reply->statuscode,
                          .type = reply->contenttype};
 
-  if (!opt->events)
-    return;
   hts_link_url_nologin(from->adr, from->fil, HTS_BUF(file));
   hts_link_url_nologin(guess->adr, guess->fil, HTS_BUF(url));
   e.file = file;
@@ -4752,8 +4750,8 @@ static void script_guess_emit(httrackp *const opt, const lien_url *const from,
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
    wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded, warned about and reported, citing FROM, the page or script it came
-   from, whose js_unresolved lines FILE_LINES counts. */
+   recorded, logged and reported. FROM is the page or script it came from, and
+   FILE_LINES counts its events. */
 static hts_boolean script_guess_kept(
     httrackp *const opt, hash_struct *const hash, const lien_url *const from,
     const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,

@@ -16,7 +16,7 @@ cleanup_push cleanup
 
 root="${tmpdir}/root"
 mkdir -p "$root"
-# the /jsguess/ routes answer whatever the root holds
+# /jsguess/ is a fixed route of the server, not a file of the root
 cat >"${root}/index.html" <<'EOF2'
 <html><body>
 <script>var a = f("/jsguess/lib/jsfail.js");</script>
@@ -52,7 +52,7 @@ while IFS= read -r f; do
     cmp "${tmpdir}/a" "${tmpdir}/b" || fail "--events changed ${f}"
     n=$((n + 1))
 done < <(listing "$out")
-test "$n" -ge 3 || fail "only ${n} mirrored files compared"
+test "$n" -ge 6 || fail "only ${n} mirrored files compared"
 test -f "${out}/${host}/jsguess/lib/ok.js" || fail "the good guess was not mirrored"
 
 got=$(
@@ -66,6 +66,8 @@ with open(path, encoding="utf-8") as fp:
 for e in lines:
     if e["event"] == "js_unresolved" and e["kind"] == "guess_failed":
         assert "line" not in e and "col" not in e, e
+        assert e["file"].startswith(base) and e["text"].startswith(base), e
+        assert type(e["status"]) is int, e
         print(e["file"][len(base):], e["text"][len(base):], e["status"],
               e.get("type", "-"))
 EOF2

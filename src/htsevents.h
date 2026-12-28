@@ -143,7 +143,7 @@ typedef struct hts_js_unresolved {
   const char *file; /* URL of the page or script, no login */
   LLint line;       /* from 1, as served; 0 leaves out line and col */
   LLint col;        /* from 1 */
-  hts_span text;    /* the string as written, before the clip */
+  hts_span text;    /* the string as written, or a failed guess's URL */
   const char *prefix;
   const char *suffix;
   const char *prefix_url; /* the prefix resolved, when it is not relative */
