@@ -736,7 +736,8 @@ typedef struct cookie_rec {
 static event events[MAX_EVENTS];
 static size_t event_count;
 static int events_dropped;
-static int gui_traces; /* helper threads close() sessions, so count the GUI's */
+/* on_trace calls on the GUI thread, so an off-thread trace adds no timing FAIL */
+static int gui_traces;
 static cookie_rec cookies[MAX_COOKIES];
 static size_t cookie_count;
 static int cookies_dropped;
@@ -1342,8 +1343,8 @@ static int gui_traces_so_far(void) {
   return n;
 }
 
-/* Marks S refused: it had BEFORE callbacks and TRACED traces when the refused
-   call began. */
+/* Marks S refused. S had BEFORE callbacks, and the GUI thread TRACED traces,
+   when the refused call began. */
 static void refused_call(sess *s, const char *call, int32_t r, int before,
                          int traced) {
   int n;
