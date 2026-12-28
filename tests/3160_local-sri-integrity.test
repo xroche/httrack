@@ -22,6 +22,7 @@ cat >"${site}/index.html" <<'EOF'
 <link rel="stylesheet" href="s.css" integrity=sha384-CCC>
 <link rel="modulepreload" href="a.js" integrity="sha384-PRE">
 <script integrity="sha384-TIGHT"src="d.js"></script>
+<script src="c.js" integrity="" integrity="sha384-DUP"></script>
 <script src=b.js integrity="sha384-LINK/e.html"></script>
 <script INTEGRITY="sha384-ONL" onload="init('e.html')" src="d.js"></script>
 <script src="https://cdn.invalid/x.js" integrity="sha384-EXT"></script>
@@ -75,6 +76,8 @@ has yes '<link rel="stylesheet" href="s.css">'
 has yes '<link rel="modulepreload" href="a.js">'
 has yes '<script src="d.js"></script>'
 has yes '<script src=b.js></script>'
+# a drop would bring the second one into force
+has yes '<script src="c.js" integrity="" integrity="sha384-DUP"></script>'
 has yes "$(printf '<script src=a.js \vdefer></script>')"
 has yes "<script onload=\"init('e.html')\" src=\"d.js\"></script>"
 has yes '&lt;script src=&quot;c.js&quot;&gt;&lt;/script&gt;'

@@ -3143,15 +3143,23 @@ static hts_boolean overruns_rcdata(const parse_state *const ps,
          tag->all.p + tag->all.len > close;
 }
 
-/* Return the integrity= of a <script> or <link>, or an empty span. */
+/* Return the integrity= of a <script> or <link>, or an empty span when it has
+   none, or more than one, whose second one a drop would bring into force. */
 static hts_span sri_span(const hts_tag *const tag) {
-  hts_tag_attr at;
+  const hts_span none = hts_span_at(tag->all.p, 0);
+  hts_tag_attr at, other;
+  hts_span rest = tag->attrs;
+  int count = 0;
   const char *s, *e;
 
   if (tag->kind != HTS_TAG_START || tag->cut ||
       !(hts_tag_is(tag, "script") || hts_tag_is(tag, "link")) ||
       !hts_tag_find(tag, "integrity", &at))
-    return hts_span_at(tag->all.p, 0);
+    return none;
+  while (hts_tag_attr_next(&rest, &other))
+    count += hts_span_eq_ci(other.name, hts_span_of("integrity")) ? 1 : 0;
+  if (count != 1)
+    return none;
   s = at.name.p;
   e = at.quote == HTS_TAG_NO_VALUE ? hts_span_end(at.name)
                                    : hts_span_end(at.value);
