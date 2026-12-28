@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsopt.h"
 #include "htsback.h"
+#include "htsengine.h"
 #include "htsstrings.h"
 
 #include <time.h>
@@ -118,7 +119,13 @@ typedef struct hts_run_record {
   LLint errors;         /* errors logged */
   LLint refused;        /* refused links, or -1 when not counted */
   LLint bytes_received; /* bytes read from the network */
+  hts_needs_server needs_server;
 } hts_run_record;
+
+/* The final log's note that the mirror must be served over http, with its
+   reasons, into dst. Was there such a note? */
+HTS_CHECK_RESULT hts_boolean hts_needs_server_note(const hts_needs_server *n,
+                                                   hts_buf dst);
 
 /* Write `rec` as one JSON line into `out`, replacing what it held. */
 void hts_run_serialize(const hts_run_record *rec, String *out);

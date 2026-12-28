@@ -258,6 +258,7 @@ typedef struct {
 typedef struct {
   parse_script *s;
   const char **html;
+  hts_needs_server *needs; /* the run's counts, or NULL */
 } script_automate;
 
 /* Can the '/' at "slash" start a regex rather than a division? It can at the
@@ -412,6 +413,8 @@ static char html_entity_quote(const char *s, int *len) {
   return c;
 }
 
+static hts_boolean js_quote_opens_fetch(const char *quote, const char *body);
+
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (aut->s->inscript) {
@@ -542,6 +545,11 @@ static void hts_automate_lookup(const script_automate *aut) {
         next = from;
       }
     }
+    if (aut->needs != NULL && code && from == INSCRIPT_START &&
+        (next == INSCRIPT_INQUOTE || next == INSCRIPT_INQUOTE2 ||
+         next == INSCRIPT_TEMPLATE) &&
+        js_quote_opens_fetch(*aut->html, aut->s->body))
+      aut->needs->fetch_calls++;
     aut->s->inscript_state_pos = (INSCRIPT) next;
   }
 }
@@ -924,6 +932,29 @@ static hts_boolean js_word_before(const char *body, size_t *i,
   return HTS_TRUE;
 }
 
+/* Does buffer[0..*i) end with '(', maybe followed by blanks? On success, it
+   moves *i to the '('. */
+static hts_boolean js_call_paren_before(const char *buffer, size_t *i) {
+  size_t j = *i;
+
+  while (j != 0 && is_realspace(buffer[j - 1]))
+    j--;
+  if (j == 0 || buffer[j - 1] != '(')
+    return HTS_FALSE;
+  *i = j - 1;
+  return HTS_TRUE;
+}
+
+/* Does the quote at "quote" open the first argument of fetch()? */
+static hts_boolean js_quote_opens_fetch(const char *quote, const char *body) {
+  size_t i;
+
+  if (quote == NULL || body == NULL || quote <= body)
+    return HTS_FALSE;
+  i = (size_t) (quote - body);
+  return js_call_paren_before(body, &i) && js_word_before(body, &i, "fetch");
+}
+
 /* Does "p" open a second argument that is exactly import.meta.url? */
 static hts_boolean js_is_meta_url_arg(const char *p) {
   static const char meta[] = "import.meta.url";
@@ -950,11 +981,8 @@ hts_boolean hts_js_quote_is_module_relative(const char *quote,
   if (quote == NULL || buffer == NULL || quote <= buffer)
     return HTS_FALSE;
   i = (size_t) (quote - buffer);
-  while (i != 0 && is_realspace(buffer[i - 1]))
-    i--;
-  if (i == 0 || buffer[i - 1] != '(')
+  if (!js_call_paren_before(buffer, &i))
     return HTS_FALSE;
-  i--;
   if (js_word_before(buffer, &i, "import"))
     return HTS_TRUE;
   return js_word_before(buffer, &i, "URL") &&
@@ -1170,6 +1198,19 @@ static hts_boolean script_type_is_js(hts_span type,
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Is the <script> tag an ES module, which a browser refuses from disk? */
+static hts_boolean script_tag_is_module(const hts_tag *tag) {
+  hts_tag_attr at;
+  hts_span rest;
+
+  if (!hts_tag_find(tag, "type", &at))
+    return HTS_FALSE;
+  rest = at.value;
+  return hts_span_eq_ci(hts_span_trim(hts_span_take_until(&rest, ";>"),
+                                      HTS_REALSPACES, HTS_REALSPACES),
+                        hts_span_of("module"));
 }
 
 /* Does the <script> tag hold JavaScript? */
@@ -1773,7 +1814,7 @@ const char *hts_script_states_selftest(const char *const s,
                          .brackets = {.open = EMPTY_TYPED_ARRAY},
                          .body = s};
   const char *html = s;
-  const script_automate aut = {&script, &html};
+  const script_automate aut = {&script, &html, NULL};
   size_t i = 0;
 
   script_brackets_reset(&script.brackets, mode.entities);
@@ -3247,6 +3288,8 @@ static hts_boolean tag_leave(parse_state *const ps, const httrackp *const opt,
     ps->script.inscript = 1;
     script_state_reset(ps, gt + 1);
     ps->script.js_literals = script_tag_is_js(&ps->tag.cur);
+    if (!css && script_tag_is_module(&ps->tag.cur))
+      hts_engine_of(opt)->needs_server.module_scripts++;
     // the body is code, so the tag start is spent
     ps->tag.intag_start_valid = 0;
     if (opt->parsedebug) {
@@ -4583,6 +4626,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
     if (built) {
+      if (keep_root)
+        hts_engine_of(opt)->needs_server.root_links++;
       clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
@@ -5595,7 +5640,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {&ps->script, &ps->html};
+      const script_automate saut = {&ps->script, &ps->html,
+                                    &hts_engine_of(opt)->needs_server};
       const capture_page page = {.opt = opt,
                                  .str = str,
                                  .stre = stre,
