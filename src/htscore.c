@@ -2640,6 +2640,19 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       freet(r.adr);
       r.adr = NULL;
     }                           // libérer la mémoire!
+    /* an add waiting for this robots.txt goes in before the loop can end */
+    if (hts_control_awaits_robots(opt) && ptr < opt->lien_tot &&
+        heap_at(opt, ptr) != NULL &&
+        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0) {
+      char BIGSTK buff_err_msg[1024];
+      htsmoduleStruct BIGSTK str;
+      htsmoduleStructExtended BIGSTK stre;
+
+      mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
+      mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                         &cancelled, &end);
+      hts_mirror_apply_control(&str, &stre);
+    }
 
     ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);

@@ -363,9 +363,10 @@ links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>add_url</tt>, it is an array with the <tt>url</tt> and the
 <tt>status</tt> of each URL: <tt>added</tt>, <tt>exists</tt> (already known),
 <tt>envelope</tt>, <tt>robots</tt>, <tt>robots_pending</tt> (from
-<tt>-s1</tt>, the robots.txt of its host, or of the host it redirects to, is
-not read yet. HTTrack fetches it, so send the URL again later. A robots.txt
-that fails or redirects keeps the URL pending), <tt>filtered</tt> (a filter given at
+<tt>-s1</tt>, the robots.txt of its host, or of the host it redirects to,
+failed, redirected or did not answer before the run ended. HTTrack fetches
+that robots.txt and holds the <tt>applied</tt> line until it answers),
+<tt>filtered</tt> (a filter given at
 launch refuses it, or a <tt>setfilters</tt> rule set while a pause holds the
 add), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
 reached), <tt>mime</tt> (its type is refused), <tt>no_memory</tt> or

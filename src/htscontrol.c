@@ -125,9 +125,9 @@ static const char *const pause_cause_names[CONTROL_PAUSE_CHALLENGE + 1] = {
     [CONTROL_PAUSE_CHALLENGE] = "challenge"};
 
 static const char *const add_result_names[HTS_ADD_RESULT_COUNT] = {
-    "added",          "exists",    "envelope",   "robots",
-    "robots_pending", "filtered",  "bad_url",    "max_links",
-    "mime",           "no_memory", "not_applied"};
+    "added",          "exists",    "envelope",    "robots",
+    "robots_pending", "filtered",  "bad_url",     "max_links",
+    "mime",           "no_memory", "not_applied", "robots_pending"};
 
 /* ------------------------------------------------------------ */
 /* The strict JSON reader                                       */
@@ -1853,6 +1853,8 @@ typedef struct hts_control {
   int clamped;             /* the adds among them from --control */
   int filters;             /* rules of setfilters, after the user's */
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
+  struct control_pending *waiting; /* add_url waiting for a robots.txt */
+  size_t robots_seen;   /* robots_settled() when waiting was last tried */
   coucal fetched_urls;  /* the URLs counted in fetched */
   coucal queued_urls;   /* the URLs a queued breakpoint has seen */
   String deferred;      /* links met while paused: adr NUL fil NUL, in order */
@@ -1888,6 +1890,7 @@ typedef struct control_pending {
   String id;
   String cmd;
   char **list; /* the URLs or rules */
+  hts_add_result *results; /* of each URL, while it waits for a robots.txt */
 } control_pending;
 
 /* The started channel of opt, or NULL. */
@@ -2058,6 +2061,12 @@ const char *hts_control_refusing_rule(const httrackp *opt, const char *adr,
   return (*opt->filters.filters)[depth];
 }
 
+hts_boolean hts_control_awaits_robots(const httrackp *opt) {
+  const hts_control *const st = control_of(opt);
+
+  return st != NULL && st->waiting != NULL;
+}
+
 hts_boolean hts_control_in_add(const httrackp *opt) {
   const hts_control *const st = control_of(opt);
 
@@ -2145,7 +2154,54 @@ static void control_pending_free(control_pending *p) {
   StringFree(p->id);
   StringFree(p->cmd);
   hts_addurl_free(p->list);
+  freet(p->results);
   freet(p);
+}
+
+/* Write the applied event of an add_url p, or keep it waiting while one of its
+   URLs waits for a robots.txt. */
+static void control_add_done(hts_control *st, control_pending *p) {
+  size_t i;
+
+  for (i = 0; p->list[i] != NULL; i++) {
+    if (p->results[i] == HTS_ADD_ROBOTS_QUEUED) {
+      control_pending **end = &st->waiting;
+
+      while (*end != NULL)
+        end = &(*end)->next;
+      p->next = NULL;
+      *end = p;
+      return;
+    }
+  }
+  control_applied_urls(st, p, p->results);
+  control_pending_free(p);
+}
+
+/* Try the waiting URLs again once a robots.txt answered since the last try. */
+static void control_retry_waiting(httrackp *opt, hts_control *st,
+                                  hts_control_add_fn add, void *arg) {
+  control_pending *list;
+  size_t settled;
+
+  if (st->waiting == NULL || opt->robotsptr == NULL)
+    return;
+  settled = robots_settled((const robots_wizard *) opt->robotsptr);
+  if (settled == st->robots_seen)
+    return;
+  st->robots_seen = settled;
+  list = st->waiting;
+  st->waiting = NULL;
+  while (list != NULL) {
+    control_pending *const p = list;
+    size_t i;
+
+    list = p->next;
+    for (i = 0; p->list[i] != NULL; i++)
+      if (p->results[i] == HTS_ADD_ROBOTS_QUEUED && !hts_run_is_ending(opt))
+        p->results[i] = add(arg, p->list[i]);
+    control_add_done(st, p);
+  }
 }
 
 /* Unlink and free the first pending command. */
@@ -2494,6 +2550,9 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg) {
   hts_control *const st = control_of(opt);
 
+  if (st != NULL && add != NULL && !hts_control_in_add(opt) &&
+      !hts_run_is_ending(opt))
+    control_retry_waiting(opt, st, add, arg);
   /* a stop can land inside an add's probe, so check before each command */
   while (st != NULL && st->pending != NULL && !hts_run_is_ending(opt)) {
     control_pending *const p = st->pending;
@@ -2505,23 +2564,20 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
 
     if (p->verb == HTS_CONTROL_ADD_URL) {
       size_t n = 0, i;
-      hts_add_result *r;
 
       /* adds never nest */
       if (add == NULL || hts_control_in_add(opt))
         break;
       while (p->list[n] != NULL)
         n++;
-      if ((r = calloct(n, sizeof(*r))) == NULL)
+      if ((p->results = calloct(n, sizeof(*p->results))) == NULL)
         break; /* tried again at the next call */
       /* a pause in its probe applies the commands behind it */
       (void) control_pending_unlink(st);
       for (i = 0; i < n; i++)
-        r[i] =
+        p->results[i] =
             hts_run_is_ending(opt) ? HTS_ADD_NOT_APPLIED : add(arg, p->list[i]);
-      control_applied_urls(st, p, r);
-      freet(r);
-      control_pending_free(p);
+      control_add_done(st, p);
     } else {
       const int first = opt->wizard_filters + opt->user_filters;
       const hts_live_counts counts =
@@ -2565,6 +2621,14 @@ void hts_control_drain(httrackp *opt) {
       control_idle(st);
     else if (!control_release_one(st))
       break;
+  }
+  /* the run ended before their robots.txt answered: robots_pending */
+  while (st != NULL && st->waiting != NULL) {
+    control_pending *const p = st->waiting;
+
+    st->waiting = p->next;
+    control_applied_urls(st, p, p->results);
+    control_pending_free(p);
   }
   while (st != NULL && st->pending != NULL) {
     String result = STRING_EMPTY;
@@ -2926,6 +2990,12 @@ void hts_control_end(httrackp *opt) {
   }
   while (st->pending != NULL)
     control_pending_pop(st);
+  while (st->waiting != NULL) {
+    control_pending *const p = st->waiting;
+
+    st->waiting = p->next;
+    control_pending_free(p);
+  }
   hts_control_reader_free(&st->reader);
   TypedArrayFree(st->hosts);
   TypedArrayFree(st->start_addrs);

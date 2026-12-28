@@ -204,7 +204,8 @@ fire on every later poll.
 .TP
 .I \-\-control <file>
 A program writes JSON commands to this file, one per line, to pause, resume,
-stop or query the crawl, add URLs to it or change its filters. The engine answers each one in
+stop, step or query the crawl, add URLs to it, change its filters or set
+breakpoints. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
@@ -257,12 +258,11 @@ The filters given at launch stay, and robots.txt is obeyed even at
 .IR \-s1 .
 From
 .IR \-s1 ,
-an added URL whose host has no robots.txt read yet is not added, nor is one
+an added URL whose host has no robots.txt read yet waits, and so does one
 that redirects to such a host.
-HTTrack fetches that robots.txt and answers
-.IR robots_pending ,
-so send the URL again.
-A robots.txt that fails or redirects leaves the URL pending.
+HTTrack fetches that robots.txt and judges the URL once it answers.
+A robots.txt that fails or redirects leaves the URL
+.IR robots_pending .
 HTTrack does not connect to a local address (private, loopback, link-local,
 multicast, reserved, or an IPv6 form of one) unless
 a start URL resolved to it, and reports such a link as
