@@ -115,7 +115,7 @@ print("cap.js:", len(cap), cap[0]["kind"], cap[0]["prefix"], cap[-1]["line"])
 print("summary:", summary["js_unresolved"], summary["js_unresolved_dropped"])
 EOF2
 ) || fail_dump "events check failed" "$events"
-test "$got" == "$(
+expected=$(
     cat <<'EOF2'
 template /index.html 3 7 /data/${id}.json /data/ .json B/data/
 concat /index.html 4 9 /img/a- /img/a- - B/img/a-
@@ -146,5 +146,12 @@ template /page4.html 19 11 /tq/${b['}']}/y.json /tq/ /y.json B/tq/
 cap.js: 50 concat /cap/0/ 50
 summary: 76 10
 EOF2
-)" || fail_dump "unexpected events: ${got}" "$events"
+)
+# without TLS, https: is an unknown scheme, so the prefix stays unresolved
+if test "${HTTPS_SUPPORT:-}" == "no"; then
+    from='https://cdn.x/lib/ - https://cdn.x/lib/'
+    to='https://cdn.x/lib/ - -'
+    expected=${expected/$from/$to}
+fi
+test "$got" == "$expected" || fail_dump "unexpected events: ${got}" "$events"
 echo "js_unresolved OK"
