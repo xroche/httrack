@@ -1273,6 +1273,29 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
+    # --- .open() takes a name as well as a URL ------------------------------
+    # Every unknown path gets a page, as an SPA fallback answers.
+    def route_jsopen(self):
+        rest = urlsplit(self.path).path[len("/jsopen/") :]
+        sys.stderr.write("JSOPEN-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest == "app.js":
+            body = (
+                'caches.open("v1");\n'
+                'indexedDB.open("mydb");\n'
+                'caches.open("store-x");\n'
+                'window.open("docs/guide");\n'
+                'window.open("page.html");\n'
+                'window.open("http://%s/jsopen/abs/y");\n' % self.headers["Host"]
+            )
+            self.send_raw(body.encode(), "text/javascript")
+            return
+        if rest in ("", "index.html"):
+            body = PAGE.format(body='<script src="app.js"></script>')
+        else:
+            body = PAGE.format(body="<p>page %s</p>" % rest)
+        self.send_raw(body.encode(), "text/html; charset=utf-8")
+
     # --- A guess's fetch on an update, and at download time ----------------
     jsmore_seen = set()
 
@@ -7476,6 +7499,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsguess/"):
             self.route_jsguess()
+            return True
+        if path.startswith("/jsopen/"):
+            self.route_jsopen()
             return True
         if path.startswith("/jsorphan/"):
             self.route_jsorphan()
