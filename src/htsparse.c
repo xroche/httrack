@@ -4750,21 +4750,28 @@ static void script_guess_emit(httrackp *const opt, const lien_url *const from,
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
    wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded, logged and reported. FROM is the page or script it came from, and
-   FILE_LINES counts its events. */
+   recorded and logged. Every failed guess is reported. FROM is the page or
+   script it came from, and FILE_LINES counts its events. */
 static hts_boolean script_guess_kept(
     httrackp *const opt, hash_struct *const hash, const lien_url *const from,
     const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
     const lien_adrfilsave *const afs, const hts_delayed_reply *const waited,
     unsigned *const file_lines) {
   hts_guess_miss BIGSTK miss;
+  const hts_guess_miss *onto;
 
-  if (prior_miss != NULL)
-    return script_guess_missed(opt, guess->fil, &prior_miss->reply);
-  // keep a redirect onto an earlier miss while no link saves its page
-  if (hash_guess_miss(hash, afs->af.adr, afs->af.fil) != NULL &&
-      !hts_savename_claimed(opt, afs->save))
+  if (prior_miss != NULL) {
+    if (!script_guess_missed(opt, guess->fil, &prior_miss->reply))
+      return HTS_FALSE;
+    script_guess_emit(opt, from, guess, &prior_miss->reply, file_lines);
     return HTS_TRUE;
+  }
+  // keep a redirect onto an earlier miss while no link saves its page
+  onto = hash_guess_miss(hash, afs->af.adr, afs->af.fil);
+  if (onto != NULL && !hts_savename_claimed(opt, afs->save)) {
+    script_guess_emit(opt, from, guess, &onto->reply, file_lines);
+    return HTS_TRUE;
+  }
   miss.reply = *waited;
   if (!script_guess_missed(opt, guess->fil, &miss.reply))
     return HTS_FALSE;

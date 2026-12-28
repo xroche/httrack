@@ -24,6 +24,8 @@ cat >"${root}/index.html" <<'EOF2'
 <script>var c = f("/jsguess/lib/xhtml.json");</script>
 <script>var d = f("/jsguess/lib/ok.js");</script>
 <script>var e = f("/lib/none.js");</script>
+<script>var m = f("/jsmore/miss.php");</script>
+<script>var r = f("/jsmore/rmiss.js");</script>
 <script src="s.js"></script>
 </body></html>
 EOF2
@@ -78,6 +80,8 @@ test "$got" == "$(
 /index.html /jsguess/lib/jsfail.js 404 text/javascript
 /index.html /jsguess/lib/seen.json 200 text/html
 /index.html /jsguess/lib/xhtml.json 200 application/xhtml+xml
+/index.html /jsmore/miss.php 404 text/html
+/index.html /jsmore/rmiss.js 404 text/html
 /index.html /lib/none.js 404 text/html
 /s.js /jsguess/lib/jsfail5.js 500 text/javascript
 EOF2
