@@ -567,9 +567,10 @@ jobs:
     name: deb package (lintian)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
+    # The selfhosted-sid slot runs sid natively and has no container engine.
+    runs-on: ${{ vars.SELFHOSTED_SID_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-sid' || 'ubuntu-24.04' }}
     # sid is the upload target, so its dpkg-deb and lintian match the archive.
-    container: debian:sid
+    container: ${{ !(vars.SELFHOSTED_SID_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche'))) && 'debian:sid' || '' }}
     steps:
       - name: Install packaging toolchain
         run: |
