@@ -21,9 +21,15 @@ slash=(--file-matches 'jsslash/index.html' 'f\("api/missing/"\);'
     --found 'jsslash/api/redir-json/index.html'
     --found 'jsslash/api/redir-html/index.html'
     --found 'jsslash/api/moved/index.html')
-# the guess of a page already saved must not fetch it again
-crawl "${slash[@]}" --server-log-count 'JSSLASH-GET api/missing/$' 1 \
-    --server-log-count 'JSSLASH-GET api/redir-json/$' 1 \
-    --server-log-count 'JSSLASH-GET api/moved/$' 1 \
-    httrack 'BASEURL/jsslash/index.html'
-crawl --rerun "${slash[@]}" httrack 'BASEURL/jsslash/index.html'
+# asked N: each guess is asked N times, a page already saved included
+asked() {
+    local path
+    counts=()
+    for path in missing html json redir-json redir-html moved; do
+        counts+=(--server-log-count "JSSLASH-GET api/$path/\$" "$1")
+    done
+}
+asked 1
+crawl "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'
+asked 2 # an update asks each again, as master does
+crawl --rerun "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'
