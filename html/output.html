@@ -356,6 +356,8 @@ breakpoint with <tt>"all":true</tt>. The reply says how many were
 
 <p><tt>add_url</tt> and <tt>setfilters</tt> also get one <tt>applied</tt>
 line once HTTrack has done the work, which can come after later replies.
+From <tt>-s1</tt>, an <tt>add_url</tt> with a URL whose host has no
+robots.txt read yet waits until HTTrack has fetched that robots.txt.
 While a pause holds an <tt>add_url</tt>, the commands behind it apply first,
 so match <tt>applied</tt> lines by <tt>id</tt>. For
 <tt>setfilters</tt>, its <tt>result</tt> holds <tt>dropped</tt>, the queued
@@ -364,8 +366,7 @@ links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>status</tt> of each URL: <tt>added</tt>, <tt>exists</tt> (already known),
 <tt>envelope</tt>, <tt>robots</tt>, <tt>robots_pending</tt> (from
 <tt>-s1</tt>, the robots.txt of its host, or of the host it redirects to,
-failed, redirected or did not answer before the run ended. HTTrack fetches
-that robots.txt and holds the <tt>applied</tt> line until it answers),
+failed, redirected or did not answer before the run ended),
 <tt>filtered</tt> (a filter given at
 launch refuses it, or a <tt>setfilters</tt> rule set while a pause holds the
 add), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is

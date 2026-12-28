@@ -66,8 +66,8 @@ HTS_CHECK_RESULT hts_boolean hts_poll_abort_request(httrackp *opt);
 void hts_mirror_process_user_interaction(htsmoduleStruct *str,
                                          htsmoduleStructExtended *stre);
 
-/* Apply the --control commands, as a user interaction does, with nothing
-   else of it. Crawl thread only. */
+/* Apply the front end's rules and the --control commands, as a user
+   interaction does, with nothing else of it. Crawl thread only. */
 void hts_mirror_apply_control(htsmoduleStruct *str,
                               htsmoduleStructExtended *stre);
 

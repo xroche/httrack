@@ -310,7 +310,7 @@ typedef enum hts_add_result {
   HTS_ADD_MIME,           /* its type is refused */
   HTS_ADD_NO_MEMORY,
   HTS_ADD_NOT_APPLIED,   /* the run ended first */
-  HTS_ADD_ROBOTS_QUEUED, /* its host's robots.txt is queued: tried again */
+  HTS_ADD_ROBOTS_QUEUED, /* waits for its host's robots.txt */
   HTS_ADD_RESULT_COUNT
 } hts_add_result;
 

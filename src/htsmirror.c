@@ -936,8 +936,8 @@ void hts_mirror_apply_control(htsmoduleStruct *str,
                               htsmoduleStructExtended *stre) {
   add_url_ctx control = {.str = str, .stre = stre, .clamp = HTS_TRUE};
 
-  hts_control_apply((httrackp *) str->opt, (struct_back *) str->sback,
-                    *str->ptr_, add_url_control, &control);
+  hts_apply_user_changes((httrackp *) str->opt, (struct_back *) str->sback,
+                         *str->ptr_, add_url_control, &control);
 }
 
 /*

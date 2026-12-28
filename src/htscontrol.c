@@ -125,9 +125,19 @@ static const char *const pause_cause_names[CONTROL_PAUSE_CHALLENGE + 1] = {
     [CONTROL_PAUSE_CHALLENGE] = "challenge"};
 
 static const char *const add_result_names[HTS_ADD_RESULT_COUNT] = {
-    "added",          "exists",    "envelope",    "robots",
-    "robots_pending", "filtered",  "bad_url",     "max_links",
-    "mime",           "no_memory", "not_applied", "robots_pending"};
+    [HTS_ADD_ADDED] = "added",
+    [HTS_ADD_EXISTS] = "exists",
+    [HTS_ADD_ENVELOPE] = "envelope",
+    [HTS_ADD_ROBOTS] = "robots",
+    [HTS_ADD_ROBOTS_PENDING] = "robots_pending",
+    [HTS_ADD_FILTERED] = "filtered",
+    [HTS_ADD_BAD_URL] = "bad_url",
+    [HTS_ADD_MAX_LINKS] = "max_links",
+    [HTS_ADD_MIME] = "mime",
+    [HTS_ADD_NO_MEMORY] = "no_memory",
+    [HTS_ADD_NOT_APPLIED] = "not_applied",
+    /* written only when the run ends first */
+    [HTS_ADD_ROBOTS_QUEUED] = "robots_pending"};
 
 /* ------------------------------------------------------------ */
 /* The strict JSON reader                                       */
@@ -2160,7 +2170,7 @@ static void control_pending_free(control_pending *p) {
 
 /* Write the applied event of an add_url p, or keep it waiting while one of its
    URLs waits for a robots.txt. */
-static void control_add_done(hts_control *st, control_pending *p) {
+static void control_add_settle(hts_control *st, control_pending *p) {
   size_t i;
 
   for (i = 0; p->list[i] != NULL; i++) {
@@ -2200,7 +2210,7 @@ static void control_retry_waiting(httrackp *opt, hts_control *st,
     for (i = 0; p->list[i] != NULL; i++)
       if (p->results[i] == HTS_ADD_ROBOTS_QUEUED && !hts_run_is_ending(opt))
         p->results[i] = add(arg, p->list[i]);
-    control_add_done(st, p);
+    control_add_settle(st, p);
   }
 }
 
@@ -2577,7 +2587,7 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       for (i = 0; i < n; i++)
         p->results[i] =
             hts_run_is_ending(opt) ? HTS_ADD_NOT_APPLIED : add(arg, p->list[i]);
-      control_add_done(st, p);
+      control_add_settle(st, p);
     } else {
       const int first = opt->wizard_filters + opt->user_filters;
       const hts_live_counts counts =

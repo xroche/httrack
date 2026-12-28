@@ -812,7 +812,7 @@ From
 an added URL whose host has no robots.txt read yet waits, and so does one
 that redirects to such a host.
 HTTrack fetches that robots.txt and judges the URL once it answers.
-A robots.txt that fails or redirects leaves the URL
+A robots.txt that fails or redirects, or a run that ends first, leaves the URL
 .IR robots_pending .
 HTTrack does not connect to a local address (private, loopback, link-local,
 multicast, reserved, or an IPv6 form of one) unless
