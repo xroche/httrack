@@ -4731,13 +4731,11 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
    wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded. */
-static hts_boolean script_guess_kept(httrackp *const opt,
-                                     hash_struct *const hash,
-                                     const hts_guess_miss *const prior_miss,
-                                     const lien_adrfil *const guess,
-                                     const lien_adrfilsave *const afs,
-                                     const hts_delayed_reply *const waited) {
+   recorded and warned about, citing FROM, the page or script it came from. */
+static hts_boolean script_guess_kept(
+    httrackp *const opt, hash_struct *const hash, const lien_url *const from,
+    const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
+    const lien_adrfilsave *const afs, const hts_delayed_reply *const waited) {
   hts_guess_miss BIGSTK miss;
 
   if (prior_miss != NULL)
@@ -4752,11 +4750,12 @@ static hts_boolean script_guess_kept(httrackp *const opt,
   miss.guess = *guess;
   miss.afs = *afs;
   hash_guess_miss_add(hash, &miss);
-  hts_log_print(opt, LOG_INFO,
-                "script string kept as is, as its guess did not hold "
-                "(status %d, type %s): %s%s",
-                miss.reply.statuscode, miss.reply.contenttype,
-                adr_nologin(opt, guess->adr), guess->fil);
+  hts_log_print(opt, LOG_WARNING,
+                "link guessed from a script in %s%s failed (status %d, type "
+                "%s), so its text is kept: %s%s",
+                adr_nologin(opt, from->adr), from->fil, miss.reply.statuscode,
+                miss.reply.contenttype, adr_nologin(opt, guess->adr),
+                guess->fil);
   return HTS_TRUE;
 }
 
@@ -5880,8 +5879,8 @@ static capture_link_status capture_link(parse_state *const ps,
           }
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
-          keep_text = script_guess_kept(opt, pg->hash, prior_miss, &guess, &afs,
-                                        &reply);
+          keep_text = script_guess_kept(opt, pg->hash, heap_at(opt, ptr),
+                                        prior_miss, &guess, &afs, &reply);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */
