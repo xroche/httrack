@@ -1,0 +1,110 @@
+#!/bin/bash
+# A <script> or <link> written as a link to the mirror's copy loses its
+# integrity=, because httrack may rewrite that copy. A link to the origin
+# keeps it.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_sri.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+site="${tmpdir}/docroot/sri"
+mkdir -p "$site"
+cat >"${site}/index.html" <<'EOF'
+<html><head>
+<script integrity="sha384-AAA" src="a.js" crossorigin="anonymous"></script>
+<script src="b.js" integrity='sha384-BBB'></script>
+<link rel="stylesheet" href="s.css" integrity=sha384-CCC>
+<link rel="modulepreload" href="a.js" integrity="sha384-PRE">
+<script integrity="sha384-TIGHT"src="d.js"></script>
+<script src="c.js" integrity="" integrity="sha384-DUP"></script>
+<script src=b.js integrity="sha384-LINK/e.html"></script>
+<script INTEGRITY="sha384-ONL" onload="init('e.html')" src="d.js"></script>
+<script src="https://cdn.invalid/x.js" integrity="sha384-EXT"></script>
+<script integrity="sha384-INLINE">var x = 1;</script>
+<img src="i.gif" integrity="sha384-IMG">
+</head><body>
+<iframe srcdoc="&lt;script src=&quot;c.js&quot; integrity=&quot;sha384-SRCONE&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script integrity=&quot;sha384-SRCTWO&quot; src=&quot;a.js&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script data-src=e.html integrity=sha384-SRCTHREE src=b.js&gt;&lt;/script&gt;"></iframe>
+</body></html>
+EOF
+# \v is no HTML space, so the space before integrity= must stay
+printf '<script src=a.js integrity="sha384-VT"\vdefer></script>\n' >>"${site}/index.html"
+for f in a b c d; do
+    echo 'var a = "e.html";' >"${site}/${f}.js"
+done
+echo 'body { background: url(i.gif) }' >"${site}/s.css"
+printf 'GIF89a' >"${site}/i.gif"
+echo '<p>e</p>' >"${site}/e.html"
+
+local_server_start --root "$(nativepath "${tmpdir}/docroot")"
+require_httrack
+
+# crawl <mode> <httrack option>...: mirror the page into ${tmpdir}/<mode>
+crawl() {
+    local mode=$1
+    shift
+    local_crawl --log "${tmpdir}/${mode}.log" -O "${tmpdir}/${mode}" --quiet \
+        --robots=0 --timeout=30 --retries=0 "$@" "${BASEURL}/sri/index.html" ||
+        fail "crawl $mode failed: $(<"${tmpdir}/${mode}.log")"
+    page="${tmpdir}/${mode}/127.0.0.1_${SRV_PORT}/sri/index.html"
+    test -f "$page" || fail "no mirrored page for $mode"
+}
+
+# has <yes|no> <fixed string>: is the string in the mirrored page?
+has() {
+    printf '[%s %s: %s] ..\t' "$mode" "$1" "$2"
+    if grep -qF -- "$2" "$page"; then
+        test "$1" = yes || fail "found"
+    else
+        test "$1" = no || fail "missing"
+    fi
+    echo OK
+}
+
+mode=relative
+crawl "$mode"
+has yes '<script src="a.js" crossorigin="anonymous"></script>'
+has yes '<script src="b.js"></script>'
+has yes '<link rel="stylesheet" href="s.css">'
+has yes '<link rel="modulepreload" href="a.js">'
+has yes '<script src="d.js"></script>'
+has yes '<script src=b.js></script>'
+# a drop would bring the second one into force
+has yes '<script src="c.js" integrity="" integrity="sha384-DUP"></script>'
+has yes "$(printf '<script src=a.js \vdefer></script>')"
+has yes "<script onload=\"init('e.html')\" src=\"d.js\"></script>"
+has yes '&lt;script src=&quot;c.js&quot;&gt;&lt;/script&gt;'
+has yes '&lt;script src=&quot;a.js&quot;&gt;&lt;/script&gt;'
+has yes '&lt;script data-src=e.html src=b.js&gt;&lt;/script&gt;'
+has yes 'src="https://cdn.invalid/x.js" integrity="sha384-EXT"'
+has yes '<script integrity="sha384-INLINE">'
+has yes '<img src="i.gif" integrity="sha384-IMG">'
+for h in AAA BBB CCC PRE TIGHT VT LINK ONL SRCONE SRCTWO SRCTHREE; do
+    has no "sha384-$h"
+done
+
+# -K3, -K5 and -%M link the copy too
+for mode in K3 K5; do
+    crawl "$mode" "-$mode"
+    has no 'sha384-AAA'
+done
+mode=M
+crawl "$mode" -%M
+page="${tmpdir}/${mode}/index.mht"
+has no 'sha384-AAA'
+has yes 'sha384-EXT'
+
+# -K and -K4 link the origin's copy, which the integrity still matches
+for mode in K K4; do
+    crawl "$mode" "-$mode"
+    for h in AAA BBB CCC PRE TIGHT VT LINK ONL SRCONE SRCTWO SRCTHREE EXT INLINE IMG; do
+        has yes "sha384-$h"
+    done
+done

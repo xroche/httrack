@@ -60,6 +60,9 @@ struct hts_events {
   LLint refusals;  /* every refusal, listed or not */
   LLint over_cap;  /* refusals of URLs past the cap */
   LLint reasons[HTS_REFUSAL_COUNT];
+  coucal js_seen;   /* kind and text of each js_unresolved line written */
+  LLint js_lines;   /* js_unresolved lines written */
+  LLint js_dropped; /* js_unresolved lines past a cap */
   FILE *fp;
   hts_boolean failed; /* the file could not be written, so stop trying */
 };
@@ -79,6 +82,8 @@ hts_events *hts_events_new(size_t max_urls) {
 
   ev->slots = coucal_new(0);
   coucal_set_name(ev->slots, "events");
+  ev->js_seen = coucal_new(0);
+  coucal_set_name(ev->js_seen, "events-js");
   ev->max_urls = max_urls;
   return ev;
 }
@@ -89,6 +94,7 @@ void hts_events_free(hts_events **ev) {
   if ((*ev)->fp != NULL)
     fclose((*ev)->fp);
   coucal_delete(&(*ev)->slots);
+  coucal_delete(&(*ev)->js_seen);
   TypedArrayFree((*ev)->tallies);
   freet(*ev);
 }
@@ -207,6 +213,11 @@ void hts_events_summary(hts_events *ev, String *line) {
   hts_json_field_number(line, "urls", (LLint) coucal_nitems(ev->slots));
   hts_json_field_number(line, "over_cap", ev->over_cap);
   hts_events_reasons_field(line, ev->reasons);
+  /* left out at zero, so a crawl without scripts keeps its old line */
+  if (ev->js_lines != 0 || ev->js_dropped != 0) {
+    hts_json_field_number(line, "js_unresolved", ev->js_lines);
+    hts_json_field_number(line, "js_unresolved_dropped", ev->js_dropped);
+  }
   StringCat(*line, ",\"top\":[");
   for (i = 0; i < ntop; i++) {
     if (i != 0)
@@ -328,6 +339,64 @@ void hts_events_line(httrackp *opt, const char *event, const String *fields) {
   StringCat(line, "}\n");
   events_write(opt, ev, &line);
   StringFree(line);
+}
+
+/* The dedup key of a js_unresolved line: kind, a tab, the clipped text. */
+static void js_key(hts_buf out, const char *kind, hts_span text) {
+  const hts_span clipped =
+      hts_span_at(text.p, hts_min_size(text.len, HTS_EVENTS_JS_TEXT));
+
+  hts_buf_printf_clip(out, "%s\t%.*s", kind, (int) clipped.len, clipped.p);
+}
+
+hts_boolean hts_events_js_wanted(httrackp *opt, const char *kind, hts_span text,
+                                 unsigned file_lines) {
+  const hts_events *const ev = (const hts_events *) opt->events_state;
+  char key[HTS_EVENTS_JS_TEXT + 32];
+
+  if (!opt->events)
+    return HTS_FALSE;
+  if (ev == NULL)
+    return HTS_TRUE;
+  js_key(HTS_BUF(key), kind, text);
+  return !coucal_exists(ev->js_seen, key) &&
+         file_lines < HTS_EVENTS_JS_PER_FILE &&
+         ev->js_lines < HTS_EVENTS_JS_MAX;
+}
+
+void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
+                              unsigned *file_lines) {
+  hts_events *ev;
+  char key[HTS_EVENTS_JS_TEXT + 32];
+  char text[HTS_EVENTS_JS_TEXT + 1];
+  String fields = STRING_EMPTY;
+
+  if (!opt->events || (ev = events_open(opt)) == NULL)
+    return;
+  js_key(HTS_BUF(key), e->kind, e->text);
+  if (coucal_exists(ev->js_seen, key))
+    return;
+  if (*file_lines >= HTS_EVENTS_JS_PER_FILE ||
+      ev->js_lines >= HTS_EVENTS_JS_MAX) {
+    ev->js_dropped++;
+    return;
+  }
+  coucal_write(ev->js_seen, key, 0);
+  ev->js_lines++;
+  (*file_lines)++;
+  (void) !hts_buf_put_span_clip(
+      HTS_BUF(text),
+      hts_span_at(e->text.p, hts_min_size(e->text.len, HTS_EVENTS_JS_TEXT)));
+  hts_json_field_string(&fields, "kind", e->kind);
+  hts_json_field_string(&fields, "file", e->file);
+  hts_json_field_number(&fields, "line", e->line);
+  hts_json_field_number(&fields, "col", e->col);
+  hts_json_field_string(&fields, "text", text);
+  hts_json_field_string(&fields, "prefix", e->prefix);
+  hts_json_field_string(&fields, "suffix", e->suffix);
+  hts_json_field_string(&fields, "prefix_url", e->prefix_url);
+  hts_events_line(opt, "js_unresolved", &fields);
+  StringFree(fields);
 }
 
 LLint hts_events_refusals(const httrackp *opt) {

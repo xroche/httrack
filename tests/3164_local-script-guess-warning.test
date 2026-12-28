@@ -1,0 +1,30 @@
+#!/bin/bash
+#
+# A failed script guess logs one warning, counted on the finish line.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+# [[:space:]]* before $ absorbs the CR ending a Windows log line
+w='Warning:[[:space:]]+link guessed from a script in [^ ]+'
+ok=(--log-not-found 'guessed .*/lib/(ok|hit2)\.js'
+    --log-found "$w/jsguess/guess\\.js failed \\(status 404, type text/javascript\\), so its text is kept: [^ ]+/jsguess/lib/jsfail\\.js[[:space:]]*\$"
+    --log-found "$w/jsguess/index\\.html failed \\(status 404, type text/html\\), so its text is kept: [^ ]+/jsguess/lib/click\\.js[[:space:]]*\$")
+
+# 12 distinct misses plus the security warning: a repeated guess warns once
+crawl "${ok[@]}" --log-found ': 7 errors, 13 warnings;' \
+    httrack 'BASEURL/jsguess/index.html'
+
+# the update asks each miss again and warns once per miss still failing
+crawl --rerun "${ok[@]}" --log-found ': 7 errors, 11 warnings;' \
+    --log-not-found 'guessed .*/lib/(once|moved)\.js' \
+    httrack 'BASEURL/jsguess/index.html'
+
+crawl --rerun --log-found ': no errors, 2 warnings;' \
+    --log-found "$w/jsmore/n1\\.html failed .* kept: [^ ]+/jsmore/b\\.php[[:space:]]*\$" \
+    httrack 'BASEURL/jsmore/n1.html' -%N1

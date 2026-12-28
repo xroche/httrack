@@ -745,14 +745,9 @@ static const char *page_charset(const htsmoduleStruct *str,
   return *declared ? charset : "iso-8859-1";
 }
 
-/* Is s exactly an HTTP method token, in any case? XHR.open's first argument
-   is a method, not a URL (#218). */
-static hts_boolean is_http_method(hts_span s) {
-  static const char *const methods[] = {"GET",    "POST",  "PUT",
-                                        "DELETE", "HEAD",  "OPTIONS",
-                                        "PATCH",  "TRACE", NULL};
-
-  return hts_span_index_ci(s, methods) >= 0;
+/* Can c be part of a cache, database or window name? */
+static hts_boolean js_name_char(char c) {
+  return hts_isalnum((unsigned char) c) || c == '_' || c == '-' || c == ' ';
 }
 
 /* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
@@ -1409,10 +1404,17 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
         i++;
       }
     }
-    // XHR.open's "GET" etc. is a method, not a URL
-    if (a != NULL && (flags & JS_KW_OPEN) &&
-        is_http_method(hts_span_at(a, (size_t) (c - a + 1))))
-      a = NULL;
+    // xhr.open("GET"), caches.open("v1") and indexedDB.open("my-db") take a
+    // method or a name made of word characters, not a URL (#218)
+    if (a != NULL && (flags & JS_KW_OPEN)) {
+      const hts_span arg = hts_span_at(a, (size_t) (c - a + 1));
+      size_t i;
+
+      for (i = 0; i < arg.len && js_name_char(arg.p[i]); i++)
+        ;
+      if (i == arg.len)
+        a = NULL;
+    }
     // "jquery" names a module the loader resolves, never a file
     if (a != NULL && (flags & JS_KW_SPECIFIER) && !js_specifier_is_url(a))
       a = NULL;
@@ -1675,6 +1677,19 @@ static void sink_set_size(parse_sink *const sink, const size_t size) {
     TypedArraySize(sink->buf) = size;
   } else {
     sink->oom = HTS_TRUE;
+  }
+}
+
+/* Remove the len bytes at offset at, which must be in the sink. */
+static void sink_cut(parse_sink *const sink, const size_t at,
+                     const size_t len) {
+  char *const buf = TypedArrayElts(sink->buf);
+  const size_t size = TypedArraySize(sink->buf);
+
+  assertf(at <= size && len <= size - at);
+  if (len != 0) {
+    memmove(buf + at, buf + at + len, size - at - len);
+    sink_set_size(sink, size - len);
   }
 }
 
@@ -2612,6 +2627,10 @@ typedef struct parse_tag {
   const char *refresh_at;  /* name of the content= of a refresh meta */
   uint64_t seen;           /* the roles read in this tag, by attr_role_bit */
   hts_boolean as_text;     /* a browser reads this tag as text */
+  hts_span sri;            /* integrity= of a <script> or <link>, or empty */
+  hts_boolean sri_drop;    /* sri is left out of the output */
+  size_t sri_at;           /* sink offset where the copy of sri starts */
+  size_t sri_end;          /* and ends; equal when none was copied */
 } parse_tag;
 
 /* parse_state keeps here what it knows of one document, the page or a srcdoc
@@ -2688,6 +2707,10 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
+    const char *js_line_at;      /* start of line js_line */
+    const char *js_scan_at;      /* lines are counted up to here */
+    LLint js_line;               /* line of js_scan_at, from 1 */
+    unsigned js_lines;           /* js_unresolved lines this page wrote */
   } page;
 
   parse_sink sink;      /* output HTML */
@@ -2803,8 +2826,8 @@ static void srcdoc_escape_tail(parse_state *const ps) {
 
 /* Append the page bytes [FROM, TO) as served, never the hidden text. In a
    srcdoc, FROM and TO are in its decoded bytes, and the page's are copied. */
-static void sink_add_page(parse_state *const ps, const htsblk *const r,
-                          const char *from, const char *to) {
+static size_t sink_add_page_bytes(parse_state *const ps, const htsblk *const r,
+                                  const char *from, const char *to) {
   const char *served = ps->served;
   const char *adr = r->adr;
 
@@ -2817,10 +2840,40 @@ static void sink_add_page(parse_state *const ps, const htsblk *const r,
     served = top->outer.served;
     adr = top->outer.adr;
   }
+  const size_t at = TypedArraySize(ps->sink.buf);
+
   sink_add_n(&ps->sink,
              hts_span_at(served != NULL ? served + (from - adr) : from,
                          (size_t) (to - from)));
   ps->plain_from = TypedArraySize(ps->sink.buf);
+  return at;
+}
+
+/* As sink_add_page_bytes, but leave out a dropped integrity=, and note where
+   a copied one lands, so that a later drop can take it out. */
+static void sink_add_page(parse_state *const ps, const htsblk *const r,
+                          const char *const from, const char *const to) {
+  const char *const s = ps->tag.sri.p;
+  const char *const e = ps->tag.sri.len != 0 ? hts_span_end(ps->tag.sri) : s;
+
+  if (ps->tag.sri.len == 0 || from >= e || s >= to) {
+    (void) sink_add_page_bytes(ps, r, from, to);
+    return;
+  }
+  if (from < s)
+    (void) sink_add_page_bytes(ps, r, from, s);
+  if (!ps->tag.sri_drop) {
+    // copied in pieces: whatever lands between them is inside sri too
+    const size_t at =
+        sink_add_page_bytes(ps, r, from > s ? from : s, to < e ? to : e);
+
+    assertf(from <= s || ps->tag.sri_end != 0); // the first piece starts at s
+    if (from <= s)
+      ps->tag.sri_at = at;
+    ps->tag.sri_end = TypedArraySize(ps->sink.buf);
+  }
+  if (e < to)
+    (void) sink_add_page_bytes(ps, r, e, to);
 }
 
 /* Free what f holds. */
@@ -3137,11 +3190,43 @@ static hts_boolean overruns_rcdata(const parse_state *const ps,
          tag->all.p + tag->all.len > close;
 }
 
+/* Return the integrity= of a <script> or <link>, or an empty span when it has
+   none, or more than one, whose second one a drop would bring into force. */
+static hts_span sri_span(const hts_tag *const tag) {
+  const hts_span none = hts_span_at(tag->all.p, 0);
+  hts_tag_attr at, other;
+  hts_span rest = tag->attrs;
+  int count = 0;
+  const char *s, *e;
+
+  if (tag->kind != HTS_TAG_START || tag->cut ||
+      !(hts_tag_is(tag, "script") || hts_tag_is(tag, "link")) ||
+      !hts_tag_find(tag, "integrity", &at))
+    return none;
+  while (hts_tag_attr_next(&rest, &other))
+    count += hts_span_eq_ci(other.name, hts_span_of("integrity")) ? 1 : 0;
+  if (count != 1)
+    return none;
+  s = at.name.p;
+  e = at.quote == HTS_TAG_NO_VALUE ? hts_span_end(at.name)
+                                   : hts_span_end(at.value);
+  if (at.quote == HTS_TAG_DOUBLE || at.quote == HTS_TAG_SINGLE)
+    e++;
+  // the space before goes only if one still separates what follows
+  if (hts_is_html_space(*e) || *e == '>')
+    while (s > tag->attrs.p && hts_is_html_space(s[-1]))
+      s--;
+  return hts_span_at(s, (size_t) (e - s));
+}
+
 /* Open the tag the reader read at this '<', or the comment it opens, and emit
    the footer at the first <head>, <body> or <meta>, and at </html>. */
 static void tag_enter(parse_state *const ps, httrackp *const opt,
                       const htsblk *const r, const int ptr,
                       char *const codebase, const hts_tag *const tag) {
+  ps->tag.sri = sri_span(tag);
+  ps->tag.sri_drop = HTS_FALSE;
+  ps->tag.sri_at = ps->tag.sri_end = 0;
   ps->tag.intag_start = ps->html;
   ps->tag.intag_name = ps->html + 1;
   ps->tag.intag_start_valid = 1;
@@ -3551,6 +3636,308 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
     // last byte seen by the parseall scan
     ps->doc.parseall_lastc = *ps->html;
   }
+}
+
+/* Is c a byte RFC 3986 allows in a URL, brackets aside? */
+static hts_boolean js_url_byte(unsigned char c) {
+  return hts_isalnum(c) ||
+         (c != '\0' && strchr("-._~:/?#@!$&'()*+,;=%", c) != NULL);
+}
+
+/* Is c a byte of a path segment? */
+static hts_boolean js_path_byte(unsigned char c) {
+  return hts_isalnum(c) || (c != '\0' && strchr("-._~%", c) != NULL);
+}
+
+/* A script string as js_note_unresolved() reads it. */
+typedef struct js_literal {
+  hts_span text;              /* between the quotes */
+  hts_span prefix;            /* before the first ${, or the whole text */
+  hts_span suffix;            /* after the last ${...}, or empty */
+  hts_boolean subst;          /* holds a ${...} */
+  hts_boolean url_bytes_only; /* outside ${...} */
+  char after;                 /* first non-blank byte after the closing quote */
+} js_literal;
+
+/* Read the string whose quote is at q. HTS_FALSE when it does not close
+   before end within HTS_URLMAXSIZE bytes, or holds a NUL. */
+static hts_boolean js_read_literal(const char *const q, const char *const end,
+                                   js_literal *const lit) {
+  const char quote = *q;
+  const char *const from = q + 1;
+  const char *const limit =
+      end - from > HTS_URLMAXSIZE ? from + HTS_URLMAXSIZE : end;
+  const char *a = from;
+  const char *first_subst = NULL;
+  const char *last_subst_end = NULL;
+  size_t depth = 0; // braces open in a ${...}
+
+  lit->url_bytes_only = HTS_TRUE;
+  for (; a < limit; a++) {
+    const unsigned char c = (unsigned char) *a;
+
+    if (c == '\0')
+      return HTS_FALSE;
+    if (depth != 0) { // code, whose own strings are read on their own
+      if (c == '"' || c == '\'') { // a brace in a string closes nothing
+        const char q2 = (char) c;
+
+        for (a++; a < limit && *a != q2 && *a != '\0'; a++)
+          if (*a == '\\')
+            a++;
+        if (a >= limit || *a == '\0')
+          return HTS_FALSE;
+      } else if (c == '{') {
+        depth++;
+      } else if (c == '}' && --depth == 0) {
+        last_subst_end = a + 1;
+      }
+    } else if (c == (unsigned char) quote) {
+      break;
+    } else if (c == '\\') {
+      lit->url_bytes_only = HTS_FALSE;
+      a++;
+    } else if (quote != '`' && (c == '\n' || c == '\r')) {
+      return HTS_FALSE;
+    } else if (quote == '`' && c == '$' && a + 1 < limit && a[1] == '{') {
+      if (first_subst == NULL)
+        first_subst = a;
+      depth = 1;
+      a++;
+    } else if (!js_url_byte(c)) {
+      lit->url_bytes_only = HTS_FALSE;
+    }
+  }
+  if (a >= limit)
+    return HTS_FALSE;
+  lit->text = hts_span_between(from, a);
+  lit->subst = first_subst != NULL;
+  lit->prefix = lit->subst ? hts_span_between(from, first_subst) : lit->text;
+  lit->suffix = last_subst_end != NULL ? hts_span_between(last_subst_end, a)
+                                       : hts_span_at(a, 0);
+  for (a++; a < end && is_taborspace(*a); a++)
+    ;
+  lit->after = a < end ? *a : '\0';
+  return HTS_TRUE;
+}
+
+/* Does the static text before a substitution look like the start of a URL,
+   as in "/img/", "./", "https://" or "static/js/"? */
+static hts_boolean js_prefix_is_urlish(const hts_span p) {
+  static const char *const starts[] = {"http://", "https://", "//",
+                                       "./",      "../",      NULL};
+  size_t i, slashes = 0;
+
+  for (i = 0; starts[i] != NULL; i++)
+    if (hts_span_starts_with(p, hts_span_of(starts[i])))
+      return HTS_TRUE;
+  if (p.len >= 2 && p.p[0] == '/')
+    return js_path_byte((unsigned char) p.p[1]);
+  // a relative path of two segments or more, ending in '/'
+  if (p.len == 0 || !hts_isalnum((unsigned char) p.p[0]) ||
+      p.p[p.len - 1] != '/')
+    return HTS_FALSE;
+  for (i = 0; i < p.len; i++) {
+    if (p.p[i] == '/')
+      slashes++;
+    else if (!js_path_byte((unsigned char) p.p[i]))
+      return HTS_FALSE;
+  }
+  return slashes >= 2;
+}
+
+/* Does the static text after a substitution end in a known extension, as in
+   ".chunk.js" or "/b.png?v=1"? */
+static hts_boolean js_suffix_has_ext(httrackp *const opt, const hts_span s) {
+  char name[HTS_URLMAXSIZE + 1];
+  const size_t len = hts_span_find_any(s, "?#");
+  const char *dot;
+
+  if (!hts_span_copy(hts_span_at(s.p, len), name, sizeof(name)))
+    return HTS_FALSE;
+  dot = strrchr(name, '.');
+  return dot != NULL && dot[1] != '\0' && strchr(dot, '/') == NULL &&
+         (is_knowntype(opt, name) || is_dyntype(hts_span_of(dot + 1)));
+}
+
+/* Is the argument of a dynamic import() at p something other than a plain
+   string, as in import(name)? Sets arg to it. */
+static hts_boolean js_read_import(const char *const p, const char *const end,
+                                  const char *const buffer,
+                                  hts_span *const arg) {
+  const char *a = p + 6;
+  const char *from;
+  size_t depth = 1;
+
+  if (end - p < 8 || strncmp(p, "import", 6) != 0 ||
+      js_glues_keyword(p, buffer))
+    return HTS_FALSE;
+  while (a < end && is_realspace(*a))
+    a++;
+  if (a >= end || *a != '(')
+    return HTS_FALSE;
+  for (a++; a < end && is_realspace(*a); a++)
+    ;
+  if (a >= end || strchr("'\"`)", *a) != NULL)
+    return HTS_FALSE;
+  from = a;
+  const char *const limit =
+      end - from > HTS_URLMAXSIZE ? from + HTS_URLMAXSIZE : end;
+
+  for (; a < limit; a++) {
+    if (*a == '\0' || *a == ';' || *a == '\n' || *a == '\r')
+      return HTS_FALSE;
+    if (*a == '"' || *a == '\'' ||
+        *a == '`') { // a ')' in a string ends nothing
+      const char q = *a;
+
+      for (a++; a < limit && *a != q && *a != '\0' && *a != '\n' && *a != '\r';
+           a++)
+        if (*a == '\\')
+          a++;
+      if (a >= limit || *a != q)
+        return HTS_FALSE;
+    } else if (*a == '(') {
+      depth++;
+    } else if (*a == ')' && --depth == 0) {
+      break;
+    }
+  }
+  if (a >= limit || *a != ')')
+    return HTS_FALSE;
+  *arg = hts_span_between(from, a);
+  return HTS_TRUE;
+}
+
+/* What a js_unresolved line reports. An empty span is left out of it. */
+typedef struct js_found {
+  const char *kind;
+  hts_span text;
+  hts_span prefix;
+  hts_span suffix;
+} js_found;
+
+/* Write the js_unresolved line of F, whose string starts at ps->html. BASE
+   is the <base href>, or empty. Never changes the parse. */
+static void js_emit_unresolved(parse_state *const ps, httrackp *const opt,
+                               const htsblk *const r, const int ptr,
+                               const char *const base,
+                               const js_found *const f) {
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  char BIGSTK pre[HTS_URLMAXSIZE + 1] = "";
+  char BIGSTK suf[HTS_URLMAXSIZE + 1] = "";
+  char BIGSTK prefix_url[HTS_URLMAXSIZE * 2];
+  lien_adrfil BIGSTK af;
+  lien_adrfil BIGSTK page;
+  const char *const at = ps->html;
+  const char *p;
+  hts_js_unresolved e = {
+      .kind = f->kind, .text = f->text, .prefix = pre, .suffix = suf};
+
+  // a repeat, or a line past a cap, is only counted
+  if (!hts_events_js_wanted(opt, f->kind, f->text, ps->page.js_lines)) {
+    hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
+    return;
+  }
+  // count from the last event, so the page is read once; CR, LF, CRLF end a
+  // line
+  if (ps->page.js_scan_at == NULL) {
+    ps->page.js_scan_at = ps->page.js_line_at = r->adr;
+    ps->page.js_line = 1;
+  }
+  assertf(at >= ps->page.js_scan_at);
+  for (p = ps->page.js_scan_at; p < at; p++) {
+    if (*p == '\n' || (*p == '\r' && p[1] != '\n')) {
+      ps->page.js_line++;
+      ps->page.js_line_at = p + 1;
+    }
+  }
+  ps->page.js_scan_at = at;
+  hts_link_url_nologin(heap_adr(opt, ptr), heap_fil(opt, ptr), HTS_BUF(file));
+  e.file = file;
+  e.line = ps->page.js_line;
+  e.col = (LLint) (at - ps->page.js_line_at) + 1;
+  // a string is shorter than HTS_URLMAXSIZE, so neither copy clips
+  if (f->prefix.len != 0)
+    (void) !hts_span_copy(f->prefix, pre, sizeof(pre));
+  if (f->suffix.len != 0)
+    (void) !hts_span_copy(f->suffix, suf, sizeof(suf));
+  // a page's <base href> applies; no guess for a relative prefix, because
+  // a module resolves it on its own
+  if (base[0] == '\0' || ident_url_absolute(base, &page) < 0) {
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.adr), heap_adr(opt, ptr));
+    (void) !hts_buf_cpy_clip(HTS_BUF(page.fil), heap_fil(opt, ptr));
+  }
+  if ((pre[0] == '/' || hts_starts_with_ci(pre, "http://") ||
+       hts_starts_with_ci(pre, "https://")) &&
+      ident_url_relatif(pre, page.adr, page.fil, &af) >= 0) {
+    hts_link_url_nologin(af.adr, af.fil, HTS_BUF(prefix_url));
+    e.prefix_url = prefix_url;
+  }
+  hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
+}
+
+/* The quote that opens a string in state POS, or '\0' outside a string. */
+static char js_quote_of(const INSCRIPT pos) {
+  return pos == INSCRIPT_INQUOTE    ? '\''
+         : pos == INSCRIPT_INQUOTE2 ? '"'
+         : pos == INSCRIPT_TEMPLATE ? '`'
+                                    : '\0';
+}
+
+/* Under --events, report a string script code opens at this byte, where no
+   link was taken. Reads only, so the mirror never changes. */
+static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
+                               const htsblk *const r, const int ptr,
+                               const char *const base) {
+  const char *const end = r->adr + r->size;
+  const char quote = js_quote_of(ps->script.inscript_state_pos);
+  const char *const last = ps->script.brackets.last;
+  js_found f = {.kind = NULL};
+  js_literal lit;
+  hts_boolean urlish;
+
+  if (!ps->script.js_literals || ps->script.incss || ps->script.inscript_tag ||
+      ps->script.inscriptgen || ps->script.brackets.html_comment ||
+      in_srcdoc(ps))
+    return;
+  if (ps->script.inscript_state_pos == INSCRIPT_START) {
+    f.kind = "import";
+    if (*ps->html == 'i' &&
+        js_read_import(ps->html, end, ps->script.body, &f.text))
+      js_emit_unresolved(ps, opt, r, ptr, base, &f);
+    return;
+  }
+  // a quote, not the '}' that goes back into a template
+  if (quote == '\0' || *ps->html != quote ||
+      !js_read_literal(ps->html, end, &lit) || !lit.url_bytes_only)
+    return;
+  f.text = lit.text;
+  if (lit.subst) {
+    f.kind = "template";
+    f.prefix = lit.prefix;
+    f.suffix = lit.suffix;
+    urlish =
+        js_prefix_is_urlish(lit.prefix) || js_suffix_has_ext(opt, lit.suffix);
+  } else {
+    urlish = js_prefix_is_urlish(lit.text) || js_suffix_has_ext(opt, lit.text);
+    if (last != NULL && *last == '+') { // the tail of a concatenation
+      f.kind = "concat";
+      f.suffix = lit.text;
+      // a bare ".js" says nothing of where, and one line would stand for all
+      urlish = urlish && hts_span_find(lit.text, '/') < lit.text.len;
+    } else if (lit.after == '+') { // the head of a concatenation
+      f.kind = "concat";
+      f.prefix = lit.text;
+    } else {
+      f.kind = "context";
+      f.prefix = lit.text;
+      urlish =
+          urlish || hts_dirty_link_is_url(opt, lit.text, lit.after, HTS_TRUE);
+    }
+  }
+  if (urlish)
+    js_emit_unresolved(ps, opt, r, ptr, base, &f);
 }
 
 /* A media link list (in_media): one link per line for LNK, or each
@@ -4084,6 +4471,9 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
   const hts_attr *const row = attr_row(at->name);
   const int bit = attr_role_bit(ps, row);
 
+  if (ps->tag.sri.len != 0 && at->name.p >= ps->tag.sri.p &&
+      at->name.p < hts_span_end(ps->tag.sri))
+    return HTS_TRUE; // a hash, never a link
   if (bit >= 0) {
     if (tag_seen(ps, bit)) // a browser reads only the first, copy this one
       return HTS_TRUE;
@@ -4343,13 +4733,11 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
    wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded. */
-static hts_boolean script_guess_kept(httrackp *const opt,
-                                     hash_struct *const hash,
-                                     const hts_guess_miss *const prior_miss,
-                                     const lien_adrfil *const guess,
-                                     const lien_adrfilsave *const afs,
-                                     const hts_delayed_reply *const waited) {
+   recorded and warned about, citing FROM, the page or script it came from. */
+static hts_boolean script_guess_kept(
+    httrackp *const opt, hash_struct *const hash, const lien_url *const from,
+    const hts_guess_miss *const prior_miss, const lien_adrfil *const guess,
+    const lien_adrfilsave *const afs, const hts_delayed_reply *const waited) {
   hts_guess_miss BIGSTK miss;
 
   if (prior_miss != NULL)
@@ -4364,11 +4752,12 @@ static hts_boolean script_guess_kept(httrackp *const opt,
   miss.guess = *guess;
   miss.afs = *afs;
   hash_guess_miss_add(hash, &miss);
-  hts_log_print(opt, LOG_INFO,
-                "script string kept as is, as its guess did not hold "
-                "(status %d, type %s): %s%s",
-                miss.reply.statuscode, miss.reply.contenttype,
-                adr_nologin(opt, guess->adr), guess->fil);
+  hts_log_print(opt, LOG_WARNING,
+                "link guessed from a script in %s%s failed (status %d, type "
+                "%s), so its text is kept: %s%s",
+                adr_nologin(opt, from->adr), from->fil, miss.reply.statuscode,
+                miss.reply.contenttype, adr_nologin(opt, guess->adr),
+                guess->fil);
   return HTS_TRUE;
 }
 
@@ -4409,6 +4798,21 @@ static hts_boolean js_keeps_root_link(const parse_state *const ps,
   return page > 0 && page < opt->lien_tot &&
          strcmp(afs->af.adr, heap_adr(opt, page)) == 0 &&
          saved_at_url_path(opt, afs->save, afs->af.fil);
+}
+
+/* Drop the tag's integrity= once its link is the mirror's copy, which
+   httrack may rewrite. */
+static void sri_drop_if_copied(parse_state *const ps) {
+  if (!ps->tag.open || ps->tag.sri.len == 0 ||
+      !((tag_name_is(ps, "script") && attr_is(ps, "src")) ||
+        (tag_name_is(ps, "link") && attr_is(ps, "href"))))
+    return;
+  ps->tag.sri_drop = HTS_TRUE;
+  sink_cut(&ps->sink, ps->tag.sri_at, ps->tag.sri_end - ps->tag.sri_at);
+  // the copy sits below plain_from, which page copies leave at the sink end
+  assertf(ps->plain_from >= ps->tag.sri_end);
+  ps->plain_from -= ps->tag.sri_end - ps->tag.sri_at;
+  ps->tag.sri_at = ps->tag.sri_end = 0;
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -4558,10 +4962,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     sink_add(&ps->sink, "cid:");
     make_content_id(afs->af.adr, afs->af.fil, HTS_BUF(cid));
     sink_add_htmlescaped(&ps->sink, cid);
+    sri_drop_if_copied(ps);
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
     sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
+    sri_drop_if_copied(ps);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
@@ -4613,6 +5019,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         sink_add_url_htmlescaped(&ps->sink, pos);
       }
     }
+    sri_drop_if_copied(ps);
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_RELATIVE) {
@@ -4626,6 +5033,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
     if (built) {
+      sri_drop_if_copied(ps);
       if (keep_root)
         hts_engine_of(opt)->needs_server.root_links++;
       clean_urls_link(opt, HTS_BUF(tempo));
@@ -5473,8 +5881,8 @@ static capture_link_status capture_link(parse_state *const ps,
           }
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
-          keep_text = script_guess_kept(opt, pg->hash, prior_miss, &guess, &afs,
-                                        &reply);
+          keep_text = script_guess_kept(opt, pg->hash, heap_at(opt, ptr),
+                                        prior_miss, &guess, &afs, &reply);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */
@@ -5843,6 +6251,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           lk.p = 0;
           lk.valid_p = 0;
         }
+        if (opt->events && ptr > 0 && ps->script.inscript &&
+            inscript_state_pos_prev == INSCRIPT_START && lk.p == 0 &&
+            !lk.valid_p)
+          js_note_unresolved(ps, opt, r, ptr, base);
 
         if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
           // a module specifier takes the script's own base even in a .js
