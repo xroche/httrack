@@ -195,4 +195,24 @@ for mode in 0 1 2; do
     test "$(requested w5.pdf)" = 0 || fail "win -%N${mode}: w5.pdf: $(<"$SRV_LOG")"
     test "$(asked w3.html)" = 1 || fail "win -%N${mode}: w3.html: $(<"$SRV_LOG")"
 done
-ok "a queued breakpoint held the link, its redirect target, an added URL and a link met during a pause, a refused one named the rule, a cleared one never fired, and an add ran before a later setfilters"
+# A setfilters sent while a queued breakpoint holds a slash script guess,
+# before the wait for its reply, refuses it.
+: >"$SRV_LOG"
+ctl="${tmpdir}/ctlguess.jsonl"
+out="${tmpdir}/outguess"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    "${BASEURL}/bp/guess.html"
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"g","on":"queued","url":"*/cal/y/"}' \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"g",'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/cal/y/*"]}'
+control_await_applied '"s"'
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_event "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/cal/y/\",\"reason\":\"filter\""
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "guess: httrack exited ${rc}: $(<"${out}.log")"
+test "$(asked cal/y/)" = 0 || fail "guess: cal/y/ was fetched: $(<"$SRV_LOG")"
+ok "a queued breakpoint held the link, its redirect target, an added URL, a slash script guess and a link met during a pause, a refused one named the rule, a cleared one never fired, and an add ran before a later setfilters"

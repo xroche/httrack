@@ -5207,7 +5207,7 @@ typedef struct capture_page {
 /* How script_guess_wait_reply() ended. */
 typedef enum script_guess_wait {
   SCRIPT_GUESS_WAIT_DONE,      /* REPLY holds the headers, if any arrived */
-  SCRIPT_GUESS_WAIT_CANCELLED, /* a skip or a stop: leave the link online */
+  SCRIPT_GUESS_WAIT_CANCELLED, /* a skip, a stop or a filter: leave it online */
   SCRIPT_GUESS_WAIT_ABORTED    /* the loop callback asked to abort */
 } script_guess_wait;
 
@@ -5226,6 +5226,16 @@ static script_guess_wait script_guess_wait_reply(
     hts_control_queued(opt, afs->af.adr, afs->af.fil);
     if (!hts_wait_available_socket(pg->sback, opt, pg->cache, ptr))
       return SCRIPT_GUESS_WAIT_ABORTED;
+    if (hts_is_exiting(opt))
+      return SCRIPT_GUESS_WAIT_CANCELLED;
+    // a pause can hold the guess while setfilters refuses it
+    const char *const rule =
+        hts_control_refusing_rule(opt, afs->af.adr, afs->af.fil);
+    if (rule != NULL) {
+      hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_FILTER,
+                       rule);
+      return SCRIPT_GUESS_WAIT_CANCELLED;
+    }
     if (back_add_if_not_exists(pg->sback, opt, pg->cache, afs->af.adr,
                                afs->af.fil, afs->save, heap_adr(opt, ptr),
                                heap_fil(opt, ptr), 0, fetch) == -1 ||

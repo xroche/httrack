@@ -5486,6 +5486,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_bp(self):
         path = self.path.split("?")[0]
+        if path == "/bp/guess.html":
+            self.send_html('<script>f("cal/y/");</script>')
+            return
         if path in self.BP_LINKS:
             links = self.BP_LINKS[path]
             if "%d" in links:
