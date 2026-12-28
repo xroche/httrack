@@ -55,11 +55,12 @@ STORAGE_PAGE = """<!DOCTYPE html>
         var q = new URLSearchParams({status: status, local: local || "",
             idb: idb || ""});
         var sent = fetch("/storage/report?" + q.toString());
-        // the login ends on /storage/saved, so both stores are written by then
+        // leave only after the writes, so a close on load cannot cut them
         if (marker) {
-            sent.then(function () {
+            var leave = function () {
                 location.href = "/storage/saved";
-            });
+            };
+            sent.then(leave, leave);
         }
     }
     try {
