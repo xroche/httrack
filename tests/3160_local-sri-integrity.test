@@ -1,0 +1,83 @@
+#!/bin/bash
+# A <script> or <link> written as a link to the mirror's copy loses its
+# integrity=, because httrack may rewrite that copy. Others keep theirs.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_sri.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+site="${tmpdir}/docroot/sri"
+mkdir -p "$site"
+cat >"${site}/index.html" <<'EOF'
+<html><head>
+<script integrity="sha384-AAA" src="a.js" crossorigin="anonymous"></script>
+<script src="b.js" integrity='sha384-BBB'></script>
+<link rel="stylesheet" href="s.css" integrity=sha384-CCC>
+<script INTEGRITY="sha384-ONL" onload="init('e.html')" src="d.js"></script>
+<script src="https://cdn.invalid/x.js" integrity="sha384-EXT"></script>
+<script integrity="sha384-INLINE">var x = 1;</script>
+<img src="i.gif" integrity="sha384-IMG">
+</head><body>
+<iframe srcdoc="&lt;script src=&quot;c.js&quot; integrity=&quot;sha384-SRCDOC&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script integrity=&quot;sha384-SRCDOC2&quot; src=&quot;a.js&quot;&gt;&lt;/script&gt;"></iframe>
+</body></html>
+EOF
+for f in a b c d; do
+    echo 'var a = "e.html";' >"${site}/${f}.js"
+done
+echo 'body { background: url(i.gif) }' >"${site}/s.css"
+printf 'GIF89a' >"${site}/i.gif"
+echo '<p>e</p>' >"${site}/e.html"
+
+local_server_start --root "$(nativepath "${tmpdir}/docroot")"
+require_httrack
+
+# crawl <mode> <httrack option>...: mirror the page into ${tmpdir}/<mode>
+crawl() {
+    local mode=$1
+    shift
+    local_crawl --log "${tmpdir}/${mode}.log" -O "${tmpdir}/${mode}" --quiet \
+        --robots=0 --timeout=30 --retries=0 "$@" "${BASEURL}/sri/index.html" ||
+        fail "crawl $mode failed: $(<"${tmpdir}/${mode}.log")"
+    page="${tmpdir}/${mode}/127.0.0.1_${SRV_PORT}/sri/index.html"
+    test -f "$page" || fail "no mirrored page for $mode"
+}
+
+# has <yes|no> <fixed string>: is the string in the mirrored page?
+has() {
+    printf '[%s %s: %s] ..\t' "$mode" "$1" "$2"
+    if grep -qF -- "$2" "$page"; then
+        test "$1" = yes || fail "found"
+    else
+        test "$1" = no || fail "missing"
+    fi
+    echo OK
+}
+
+mode=relative
+crawl "$mode"
+has yes '<script src="a.js" crossorigin="anonymous"></script>'
+has yes '<script src="b.js"></script>'
+has yes '<link rel="stylesheet" href="s.css">'
+has yes "<script onload=\"init('e.html')\" src=\"d.js\"></script>"
+has yes '&lt;script src=&quot;c.js&quot;&gt;&lt;/script&gt;'
+has yes '&lt;script src=&quot;a.js&quot;&gt;&lt;/script&gt;'
+has yes 'src="https://cdn.invalid/x.js" integrity="sha384-EXT"'
+has yes '<script integrity="sha384-INLINE">'
+has yes '<img src="i.gif" integrity="sha384-IMG">'
+for h in AAA BBB CCC ONL SRCDOC SRCDOC2; do
+    has no "sha384-$h"
+done
+
+# -K links the origin's copy, which the integrity still matches
+mode=absolute
+crawl "$mode" -K
+for h in AAA BBB CCC ONL SRCDOC SRCDOC2 EXT INLINE IMG; do
+    has yes "sha384-$h"
+done

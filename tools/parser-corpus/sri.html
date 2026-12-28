@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><title>subresource integrity</title>
+<script integrity="sha384-first" src="sri-a.js" crossorigin="anonymous"></script>
+<script src="sri-b.js" integrity='sha384-after'></script>
+<link rel="stylesheet" href="sri.css" integrity=sha384-bare>
+<link rel="modulepreload" href="sri-a.js" integrity="sha384-preload">
+<script integrity="sha384-handler" onload="go('sri-c.js')" src="sri-c.js"></script>
+<script src="http://sri.invalid/x.js" integrity="sha384-external"></script>
+<script integrity="sha384-inline">var s = 1;</script>
+<img src="sri.gif" integrity="sha384-img">
+</head><body>
+<iframe srcdoc="<script integrity=&quot;sha384-srcdoc&quot; src=&quot;sri-b.js&quot;></script>"></iframe>
+</body></html>

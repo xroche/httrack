@@ -2571,6 +2571,12 @@ typedef struct parse_tag {
   const char *refresh_at;  /* name of the content= of a refresh meta */
   uint64_t seen;           /* the roles read in this tag, by attr_role_bit */
   hts_boolean as_text;     /* a browser reads this tag as text */
+  hts_span sri;            /* integrity= of a <script> or <link>, or empty */
+  hts_boolean sri_drop;    /* sri is left out of the output */
+  hts_boolean sri_out;     /* sri was copied to the sink from sri_at on */
+  const char *sri_next;    /* the first byte of sri not copied yet */
+  size_t sri_at;
+  size_t sri_out_len;
 } parse_tag;
 
 /* parse_state keeps here what it knows of one document, the page or a srcdoc
@@ -2762,8 +2768,8 @@ static void srcdoc_escape_tail(parse_state *const ps) {
 
 /* Append the page bytes [FROM, TO) as served, never the hidden text. In a
    srcdoc, FROM and TO are in its decoded bytes, and the page's are copied. */
-static void sink_add_page(parse_state *const ps, const htsblk *const r,
-                          const char *from, const char *to) {
+static void sink_add_page_bytes(parse_state *const ps, const htsblk *const r,
+                                const char *from, const char *to) {
   const char *served = ps->served;
   const char *adr = r->adr;
 
@@ -2780,6 +2786,43 @@ static void sink_add_page(parse_state *const ps, const htsblk *const r,
              hts_span_at(served != NULL ? served + (from - adr) : from,
                          (size_t) (to - from)));
   ps->plain_from = TypedArraySize(ps->sink.buf);
+}
+
+/* As sink_add_page_bytes, but leave out a dropped integrity=, and note where
+   one copied lands, so that a later drop can take it out. */
+static void sink_add_page(parse_state *const ps, const htsblk *const r,
+                          const char *const from, const char *const to) {
+  const char *const s = ps->tag.sri.p;
+  const char *const e = ps->tag.sri.len != 0 ? hts_span_end(ps->tag.sri) : s;
+
+  if (ps->tag.sri.len == 0 || from >= e || s >= to) {
+    sink_add_page_bytes(ps, r, from, to);
+    return;
+  }
+  if (from < s)
+    sink_add_page_bytes(ps, r, from, s);
+  if (!ps->tag.sri_drop) {
+    const char *const a = from > s ? from : s;
+    size_t size;
+
+    if (in_srcdoc(ps))
+      srcdoc_escape_tail(ps); // so that the sink ends where the copy starts
+    size = TypedArraySize(ps->sink.buf);
+
+    // the parser copies it in pieces, which must follow one another
+    if (a == s) {
+      ps->tag.sri_at = size;
+      ps->tag.sri_out = HTS_TRUE;
+    } else {
+      ps->tag.sri_out = ps->tag.sri_out && a == ps->tag.sri_next &&
+                        size == ps->tag.sri_at + ps->tag.sri_out_len;
+    }
+    sink_add_page_bytes(ps, r, a, to < e ? to : e);
+    ps->tag.sri_next = to < e ? to : e;
+    ps->tag.sri_out_len = TypedArraySize(ps->sink.buf) - ps->tag.sri_at;
+  }
+  if (e < to)
+    sink_add_page_bytes(ps, r, e, to);
 }
 
 /* Free what f holds. */
@@ -3096,11 +3139,33 @@ static hts_boolean overruns_rcdata(const parse_state *const ps,
          tag->all.p + tag->all.len > close;
 }
 
+/* Return the integrity= of a <script> or <link>, from the space before its
+   name to its end, or an empty span. */
+static hts_span sri_span(const hts_tag *const tag) {
+  hts_tag_attr at;
+  const char *s, *e;
+
+  if (tag->kind != HTS_TAG_START || tag->cut ||
+      !(hts_tag_is(tag, "script") || hts_tag_is(tag, "link")) ||
+      !hts_tag_find(tag, "integrity", &at))
+    return hts_span_at(tag->all.p, 0);
+  s = at.name.p;
+  while (s > tag->attrs.p && is_realspace(s[-1]))
+    s--;
+  e = at.quote == HTS_TAG_NO_VALUE ? hts_span_end(at.name)
+                                   : hts_span_end(at.value);
+  if (at.quote == HTS_TAG_DOUBLE || at.quote == HTS_TAG_SINGLE)
+    e++;
+  return hts_span_at(s, (size_t) (e - s));
+}
+
 /* Open the tag the reader read at this '<', or the comment it opens, and emit
    the footer at the first <head>, <body> or <meta>, and at </html>. */
 static void tag_enter(parse_state *const ps, httrackp *const opt,
                       const htsblk *const r, const int ptr,
                       char *const codebase, const hts_tag *const tag) {
+  ps->tag.sri = sri_span(tag);
+  ps->tag.sri_drop = ps->tag.sri_out = HTS_FALSE;
   ps->tag.intag_start = ps->html;
   ps->tag.intag_name = ps->html + 1;
   ps->tag.intag_start_valid = 1;
@@ -4368,6 +4433,29 @@ static hts_boolean js_keeps_root_link(const parse_state *const ps,
          saved_at_url_path(opt, afs->save, afs->af.fil);
 }
 
+/* Leave out the tag's integrity= once its script or stylesheet is written as
+   the mirror's copy, which httrack may have rewritten. */
+static void sri_drop_for_copy(parse_state *const ps) {
+  if (!ps->tag.open || ps->tag.sri.len == 0 || ps->tag.sri_drop ||
+      !((tag_name_is(ps, "script") && attr_is(ps, "src")) ||
+        (tag_name_is(ps, "link") && attr_is(ps, "href"))))
+    return;
+  ps->tag.sri_drop = HTS_TRUE;
+  if (ps->tag.sri_out) { // what was written goes, the rest is skipped
+    char *const buf = TypedArrayElts(ps->sink.buf);
+    const size_t size = TypedArraySize(ps->sink.buf);
+    const size_t at = ps->tag.sri_at, len = ps->tag.sri_out_len;
+
+    // the sink only grew since, so the copy is still at sri_at
+    if (at <= size && len <= size - at && ps->plain_from >= at + len) {
+      memmove(buf + at, buf + at + len, size - at - len);
+      sink_set_size(&ps->sink, size - len);
+      ps->plain_from -= len;
+    }
+    ps->tag.sri_out = HTS_FALSE;
+  }
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -4515,10 +4603,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     sink_add(&ps->sink, "cid:");
     make_content_id(afs->af.adr, afs->af.fil, HTS_BUF(cid));
     sink_add_htmlescaped(&ps->sink, cid);
+    sri_drop_for_copy(ps);
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
     sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
+    sri_drop_for_copy(ps);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
@@ -4570,6 +4660,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         sink_add_url_htmlescaped(&ps->sink, pos);
       }
     }
+    sri_drop_for_copy(ps);
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_RELATIVE) {
@@ -4583,6 +4674,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
     if (built) {
+      sri_drop_for_copy(ps);
       clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
