@@ -2631,15 +2631,27 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   jump_if_done:
     mirror_robots_answered(opt, ptr, &robots, &r);
-    /* a robots.txt the main loop is done with counts as answered */
-    if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
-        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0)
-      robots_answered(&robots, heap_adr(opt, ptr));
     // libérer les liens
     if (r.adr) {
       freet(r.adr);
       r.adr = NULL;
     }                           // libérer la mémoire!
+    /* a robots.txt the main loop is done with counts as answered */
+    if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
+        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0) {
+      robots_answered(&robots, heap_adr(opt, ptr));
+      /* an add waiting for it goes in before the loop can end */
+      if (hts_control_awaits_robots(opt)) {
+        char BIGSTK buff_err_msg[1024];
+        htsmoduleStruct BIGSTK str;
+        htsmoduleStructExtended BIGSTK stre;
+
+        mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
+        mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                           &cancelled, &end);
+        hts_mirror_apply_control(&str, &stre);
+      }
+    }
 
     ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);

@@ -827,10 +827,12 @@ static hts_add_result add_url_envelope(add_url_ctx *ctx,
   /* a host's unread robots.txt forbids nothing, so judge once it is read */
   if (!hts_control_robots_unread(opt, af->adr))
     return HTS_ADD_ADDED;
+  if (robots_unreadable((const robots_wizard *) opt->robotsptr, af->adr))
+    return HTS_ADD_ROBOTS_PENDING;
   if (!hts_record_robots_txt(opt, af->adr, *ctx->str->ptr_,
                              ctx->str->numero_passe))
     return hts_maxlinks_no_room(opt) ? HTS_ADD_MAX_LINKS : HTS_ADD_NO_MEMORY;
-  return HTS_ADD_ROBOTS_PENDING;
+  return HTS_ADD_ROBOTS_QUEUED;
 }
 
 /* Add url as a new root with the full depth, as a user's add does. With
@@ -928,6 +930,14 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
 /* hts_control_add_fn for --control's add_url. */
 static hts_add_result add_url_control(void *arg, const char *url) {
   return add_url_one((add_url_ctx *) arg, url);
+}
+
+void hts_mirror_apply_control(htsmoduleStruct *str,
+                              htsmoduleStructExtended *stre) {
+  add_url_ctx control = {.str = str, .stre = stre, .clamp = HTS_TRUE};
+
+  hts_apply_user_changes((httrackp *) str->opt, (struct_back *) str->sback,
+                         *str->ptr_, add_url_control, &control);
 }
 
 /*

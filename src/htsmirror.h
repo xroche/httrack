@@ -66,6 +66,11 @@ HTS_CHECK_RESULT hts_boolean hts_poll_abort_request(httrackp *opt);
 void hts_mirror_process_user_interaction(htsmoduleStruct *str,
                                          htsmoduleStructExtended *stre);
 
+/* Apply the front end's rules and the --control commands, as a user
+   interaction does, with nothing else of it. Crawl thread only. */
+void hts_mirror_apply_control(htsmoduleStruct *str,
+                              htsmoduleStructExtended *stre);
+
 /* What hts_mirror_wait_for_next_file() tells its caller to do with the link. */
 typedef enum hts_next_file {
   HTS_NEXT_FILE_CONTINUE, /**< go on with it (also when an exit is asked) */

@@ -156,7 +156,7 @@ const hts_optrow hts_optalias[] = {
    "(about/), for a mirror served by a web server", HTS_OPTDANGER_HARMLESS},
   {"control", "-@C", HTS_OPT_PARAM1,
    "read JSON commands from this file: pause, resume, stop, status, add_url, "
-   "setfilters", HTS_OPTDANGER_DANGEROUS},
+   "setfilters, step, breakpoint, clear_breakpoint", HTS_OPTDANGER_DANGEROUS},
   {"control-hosts", "-@H", HTS_OPT_PARAM1,
    "the hosts --control commands may reach, comma-separated, host or "
    "host:port", HTS_OPTDANGER_HARMLESS},

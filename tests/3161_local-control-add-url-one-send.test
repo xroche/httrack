@@ -1,0 +1,106 @@
+#!/bin/bash
+#
+# --control: one add_url, sent before robots.txt is read, is judged once it
+# answers, even when the crawl has nothing else left to fetch.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+require_httrack
+printf '<p>no links</p>\n' >"${root}/index.html"
+printf 'new\n' >"${root}/new.html"
+requested() { count_matching_lines "\"GET /$1 " "$SRV_LOG"; }
+
+# one_add NAME UA BASE WANT_SITEMAP WANT_NEW: add sitemap.xml and new.html of
+# BASE once, at the paused start, and check the single applied line.
+one_add() {
+    local name=$1 ua=$2 base=$3 rc=0 applied ctl out
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${name}.jsonl"
+    out="${tmpdir}/${name}"
+    control_start "$out" "$ctl" -c1 -s2 -T2 -R0 -F "Mozilla/5.0 ${ua}" \
+        --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+        --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    control_send "$ctl" \
+        "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${base}/sitemap.xml\",\"${base}/new.html\"]}" \
+        '{"v":1,"id":"r","cmd":"resume"}'
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "${name}: httrack exited ${rc}: $(<"${out}.log")"
+    applied=$(grep -F '"event":"applied","id":"a",' "$CONTROL_EVENTS" || true)
+    test "$(grep -c . <<<"$applied")" = 1 || fail "${name}: applied lines: ${applied}"
+    assert_match "sitemap.xml\",\"status\":\"$4\"\\},\\{\"url\":\"[^\"]*/new.html\",\"status\":\"$5\"" \
+        "$applied" "${name}: one add"
+}
+
+# robots.txt read: its rules refuse sitemap.xml and allow new.html.
+one_add read denysitemap "$BASEURL" robots added
+test "$(requested new.html)" = 1 || fail "read: new.html was not fetched"
+test "$(requested sitemap.xml)" = 0 || fail "read: a disallowed add was fetched"
+
+# robots.txt answers 404, which sets no rules.
+one_add missing errorrobots "$BASEURL" added added
+test "$(requested new.html)" = 1 || fail "missing: new.html was not fetched"
+
+# A second host, which no link reaches.
+one_add second denysitemap "http://localhost:${SRV_PORT}" robots added
+test "$(requested new.html)" = 1 || fail "second: new.html was not fetched"
+
+# The same, sent once a step of one file has fetched the start page, so the
+# second host's robots.txt is the last link of the crawl.
+: >"$SRV_LOG"
+ctl="${tmpdir}/last.jsonl"
+out="${tmpdir}/last"
+control_start "$out" "$ctl" -c1 -s2 -F 'Mozilla/5.0 errorrobots' \
+    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" '{"v":1,"id":"s","cmd":"step","files":1}'
+control_await_event '"event":"paused","cause":"step","id":"s",'
+control_send "$ctl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://localhost:${SRV_PORT}/new.html\"]}" \
+    '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "last: httrack exited ${rc}: $(<"${out}.log")"
+applied=$(grep -F '"event":"applied","id":"a",' "$CONTROL_EVENTS" || true)
+test "$(grep -c . <<<"$applied")" = 1 || fail "last: applied lines: ${applied}"
+assert_match 'new.html","status":"added"' "$applied" "last: one add"
+test "$(requested new.html)" = 1 || fail "last: new.html was not fetched"
+
+# A stop while robots.txt hangs: the add is robots_pending at the run's end.
+: >"$SRV_LOG"
+ctl="${tmpdir}/stop.jsonl"
+out="${tmpdir}/stop"
+control_start "$out" "$ctl" -c1 -s2 -F 'Mozilla/5.0 robotshang' \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}" \
+    '{"v":1,"id":"r","cmd":"resume"}'
+control_await '"r"'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"stop"}'
+wait_bounded "$crawlpid" "$(crawl_deadline)" || true
+crawlpid=
+applied=$(grep -F '"event":"applied","id":"a",' "$CONTROL_EVENTS" || true)
+test "$(grep -c . <<<"$applied")" = 1 || fail "stop: applied lines: ${applied}"
+assert_match 'new.html","status":"robots_pending"' "$applied" "stop: one add"
+
+# robots.txt answers 503: the add cannot be judged, and nothing is fetched.
+one_add failed robots503 "$BASEURL" robots_pending robots_pending
+test "$(requested new.html)" = 0 || fail "failed: new.html was fetched"
+
+ok "one add_url is judged once robots.txt answers"

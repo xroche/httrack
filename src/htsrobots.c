@@ -392,6 +392,21 @@ hts_boolean robots_loaded(const robots_wizard *robots, const char *adr) {
   return node != NULL && node->loaded;
 }
 
+hts_boolean robots_unreadable(const robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && !node->pending && !node->loaded;
+}
+
+size_t robots_settled(const robots_wizard *robots) {
+  size_t n = 0;
+
+  for (robots = robots->next; robots != NULL; robots = robots->next)
+    if (robots->loaded || !robots->pending)
+      n++;
+  return n;
+}
+
 void checkrobots_free(robots_wizard * robots) {
   if (robots->next) {
     checkrobots_free(robots->next);
