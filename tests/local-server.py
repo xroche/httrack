@@ -1375,19 +1375,27 @@ class Handler(SimpleHTTPRequestHandler):
         sys.stderr.flush()
         if rest in ("", "index.html"):
             self.send_html(
-                '<script>f("api/user/"); f("api/ok/"); f("api/js/");'
-                ' f("api/rf/"); f("api/rx/");</script>\n'
+                '<a href="api/moved.php">moved</a><script>f("api/missing/");'
+                ' f("api/html/"); f("api/json/"); f("api/redir-json/");'
+                ' f("api/redir-html/");</script>\n'
             )
-        elif rest == "api/ok/":
+        elif rest == "api/html/":
             self.send_html("real api page")
-        elif rest in ("api/js/", "api/file.json"):
+        elif rest in ("api/json/", "api/file.json"):
             self.send_raw(b"{}\n", "application/json")
-        elif rest == "api/rf/":
+        elif rest == "api/redir-json/":
             self.send_redirect("/jsslash/api/file.json")
-        elif rest == "api/rx/":
-            self.send_redirect("/jsslash/api/rx/target")
-        elif rest == "api/rx/target":
+        elif rest == "api/redir-html/":
+            self.send_redirect("/jsslash/api/redir-html/target")
+        elif rest == "api/redir-html/target":
             self.send_html("redirect target")
+        # a guess of api/moved.php maps onto the page it moved to
+        elif rest == "api/moved.php":
+            self.send_redirect("/jsslash/api/moved/")
+        elif rest == "api/moved/":
+            self.send_html('<a href="/jsslash/late.html">late</a>')
+        elif rest == "late.html":
+            self.send_html('<script>f("api/moved.php");</script>')
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 

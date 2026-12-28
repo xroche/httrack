@@ -99,6 +99,12 @@ static inline HTS_UNUSED hts_boolean back_holds_transfer(const lien_back *b) {
   return back_status(b) >= STATUS_READY;
 }
 
+/* Is the slot still connecting, or waiting for its reply headers? */
+static inline HTS_UNUSED hts_boolean back_awaits_headers(const lien_back *b) {
+  const int status = back_status(b);
+  return status >= STATUS_WAIT_HEADERS && status <= STATUS_SSL_WAIT_HANDSHAKE;
+}
+
 /* Slot carrying a transfer of ours. An FTP one is its worker thread's, which
    owns socket and slot, so no sweep may touch it. */
 static inline HTS_UNUSED hts_boolean back_is_live(const int status) {

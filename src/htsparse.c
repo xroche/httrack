@@ -5204,8 +5204,8 @@ typedef struct capture_page {
   const script_automate *saut;
 } capture_page;
 
-/* Queue AFS under the name it has and wait for its reply headers, so that a
-   guess named without a type test is judged without being renamed. */
+/* Fetch AFS under its current name until its headers arrive, and fill REPLY
+   from them. REPLY is left untouched when no headers arrived. */
 static void script_guess_wait_reply(const capture_page *const pg,
                                     const lien_adrfilsave *const afs,
                                     hts_fetch_meta *const fetch,
@@ -5221,10 +5221,9 @@ static void script_guess_wait_reply(const capture_page *const pg,
                              heap_fil(opt, ptr), 0, fetch) == -1 ||
       (b = back_index(opt, pg->sback, afs->af.adr, afs->af.fil, afs->save)) < 0)
     return;
-  back[b].early_add = 1; // kept for the parser, as hts_wait_delayed() does
+  back[b].early_add = 1; // the later fetch of this link reuses the slot
   back_set_locked(pg->sback, b);
-  while (back_status(&back[b]) >= STATUS_WAIT_HEADERS &&
-         back_status(&back[b]) <= STATUS_SSL_WAIT_HANDSHAKE) {
+  while (back_awaits_headers(&back[b])) {
     back_wait(pg->sback, opt, pg->cache, 0);
     back_fillmax(pg->sback, opt, pg->cache, ptr, pg->numero_passe);
     if (!hts_loop_tick(pg->sback, opt, b, ptr) || !back_checkmirror(opt) ||
@@ -5232,7 +5231,7 @@ static void script_guess_wait_reply(const capture_page *const pg,
       break;
   }
   back_set_unlocked(pg->sback, b);
-  if (back_status(&back[b]) < STATUS_WAIT_HEADERS) {
+  if (!back_awaits_headers(&back[b])) {
     reply->statuscode = back[b].r.statuscode;
     strcpybuff(reply->contenttype, back[b].r.contenttype);
   }
@@ -5796,15 +5795,19 @@ static capture_link_status capture_link(parse_state *const ps,
         const hts_boolean waits =
             r_sv != -1 && !link_role_is_base(lk->p_type) &&
             forbidden_url == 0 && IS_DELAYED_EXT(afs.save);
+        // -u1 (the default) names a slash URL index.html untested, so wait
+        // under that name unless a page already holds it
+        const hts_boolean slash_guess_waits =
+            new_guess && r_sv != -1 && forbidden_url == 0 && !just_test_it &&
+            opt->check_type == 1 &&
+            opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
+            hts_lastchar(afs.af.fil) == '/' &&
+            hash_read(pg->hash, afs.save, NULL, HASH_STRUCT_FILENAME) < 0;
         if (waits)
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
-        // -u1 names a slash URL index.html untested, so wait under that name
-        else if (new_guess && r_sv != -1 && forbidden_url == 0 &&
-                 !just_test_it && opt->check_type == 1 &&
-                 opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
-                 hts_lastchar(afs.af.fil) == '/')
+        else if (slash_guess_waits)
           script_guess_wait_reply(pg, &afs, ln->link_fetch, &reply);
         opt->delayed_cached = delayed_cached;
         if (waits) {
