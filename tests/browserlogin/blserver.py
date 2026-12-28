@@ -54,7 +54,13 @@ STORAGE_PAGE = """<!DOCTYPE html>
         document.title = out.textContent;
         var q = new URLSearchParams({status: status, local: local || "",
             idb: idb || ""});
-        fetch("/storage/report?" + q.toString());
+        var sent = fetch("/storage/report?" + q.toString());
+        // the login ends on /storage/saved, so both stores are written by then
+        if (marker) {
+            sent.then(function () {
+                location.href = "/storage/saved";
+            });
+        }
     }
     try {
         if (marker) {
@@ -381,6 +387,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, '<p id="ok">CLOSING</p><script>window.close();</script>')
         elif path == "/storage":
             self.storage(query)
+        elif path == "/storage/saved":
+            self.send(200, '<p id="ok">STORAGE-SAVED</p>')
         elif path == "/storage/report":
             seen = {k: query.get(k, [""])[0] for k in ("status", "local", "idb")}
             with self.state.lock:
