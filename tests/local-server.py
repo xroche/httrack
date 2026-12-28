@@ -1368,6 +1368,18 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
+    # 3166: a trailing-slash script guess waits for its reply like any other
+    def route_jsslash(self):
+        rest = urlsplit(self.path).path[len("/jsslash/") :]
+        sys.stderr.write("JSSLASH-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html('<script>f("api/user/"); f("api/ok/");</script>\n')
+        elif rest == "api/ok/":
+            self.send_html("real api page")
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
     def route_jsmime(self):
         path = urlsplit(self.path).path
         rest = path[len("/jsmime/") :]
@@ -7485,6 +7497,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsmore/"):
             self.route_jsmore()
+            return True
+        if path.startswith("/jsslash/"):
+            self.route_jsslash()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

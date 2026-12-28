@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# A trailing-slash script guess keeps its text when the server answers 404.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+slash=(--file-matches 'jsslash/index.html' 'f\("api/user/"\); f\("api/ok/index\.html"\)'
+    --not-found 'jsslash/api/user/index.html' --found 'jsslash/api/ok/index.html')
+crawl "${slash[@]}" --server-log-count 'JSSLASH-GET api/user/$' 1 \
+    httrack 'BASEURL/jsslash/index.html'
+crawl --rerun "${slash[@]}" httrack 'BASEURL/jsslash/index.html'

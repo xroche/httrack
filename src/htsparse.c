@@ -5654,6 +5654,7 @@ static capture_link_status capture_link(parse_state *const ps,
                       : NULL;
         lien_adrfil guess; // the URL as guessed, before any redirect
         const hts_boolean delayed_cached = opt->delayed_cached;
+        const hts_boolean check_type = opt->check_type;
         // write the string back unchanged, because its guess failed
         hts_boolean keep_text = HTS_FALSE;
 
@@ -5684,6 +5685,10 @@ static capture_link_status capture_link(parse_state *const ps,
         if (new_guess && prior_miss == NULL &&
             script_guess_asked_again(opt, pg->cache, &afs.af))
           opt->delayed_cached = HTS_FALSE;
+        // -u1 names a slash URL index.html untested, so a guess tests as -u2
+        if (new_guess && opt->check_type &&
+            opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE)
+          opt->check_type = 2;
         if (!link_role_is_base(lk->p_type)) {
           if (forbidden_url != 1) {
             char BIGSTK last_adr[HTS_URLMAXSIZE * 2];
@@ -5767,6 +5772,7 @@ static capture_link_status capture_link(parse_state *const ps,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
         opt->delayed_cached = delayed_cached;
+        opt->check_type = check_type;
         if (waits) {
           time_t t;
 
