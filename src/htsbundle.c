@@ -1283,7 +1283,8 @@ static hts_boolean bundle_reload(httrackp *opt, hts_buf err) {
   if (!ok)
     hts_buf_cpy(err, "out of memory");
   else {
-    if (old->named != NULL)
+    // only with a saved copy, so a failed load can put the records back
+    if (saved != NULL && old->named != NULL)
       jar_remove_keys(opt->cookie, old->named);
     // a NULL jar file lets the bundle's records replace the jar's
     ok = hts_bundle_load_all(opt, NULL, err);
