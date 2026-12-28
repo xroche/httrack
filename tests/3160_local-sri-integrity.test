@@ -1,6 +1,7 @@
 #!/bin/bash
 # A <script> or <link> written as a link to the mirror's copy loses its
-# integrity=, because httrack may rewrite that copy. Others keep theirs.
+# integrity=, because httrack may rewrite that copy. A link to the origin
+# keeps it.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -19,13 +20,17 @@ cat >"${site}/index.html" <<'EOF'
 <script integrity="sha384-AAA" src="a.js" crossorigin="anonymous"></script>
 <script src="b.js" integrity='sha384-BBB'></script>
 <link rel="stylesheet" href="s.css" integrity=sha384-CCC>
+<link rel="modulepreload" href="a.js" integrity="sha384-PRE">
+<script integrity="sha384-TIGHT"src="d.js"></script>
+<script src=b.js integrity="sha384-LINK/e.html"></script>
 <script INTEGRITY="sha384-ONL" onload="init('e.html')" src="d.js"></script>
 <script src="https://cdn.invalid/x.js" integrity="sha384-EXT"></script>
 <script integrity="sha384-INLINE">var x = 1;</script>
 <img src="i.gif" integrity="sha384-IMG">
 </head><body>
-<iframe srcdoc="&lt;script src=&quot;c.js&quot; integrity=&quot;sha384-SRCDOC&quot;&gt;&lt;/script&gt;"></iframe>
-<iframe srcdoc="&lt;script integrity=&quot;sha384-SRCDOC2&quot; src=&quot;a.js&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script src=&quot;c.js&quot; integrity=&quot;sha384-SRCONE&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script integrity=&quot;sha384-SRCTWO&quot; src=&quot;a.js&quot;&gt;&lt;/script&gt;"></iframe>
+<iframe srcdoc="&lt;script data-src=e.html integrity=sha384-SRCTHREE src=b.js&gt;&lt;/script&gt;"></iframe>
 </body></html>
 EOF
 for f in a b c d; do
@@ -65,19 +70,35 @@ crawl "$mode"
 has yes '<script src="a.js" crossorigin="anonymous"></script>'
 has yes '<script src="b.js"></script>'
 has yes '<link rel="stylesheet" href="s.css">'
+has yes '<link rel="modulepreload" href="a.js">'
+has yes '<script src="d.js"></script>'
+has yes '<script src=b.js></script>'
 has yes "<script onload=\"init('e.html')\" src=\"d.js\"></script>"
 has yes '&lt;script src=&quot;c.js&quot;&gt;&lt;/script&gt;'
 has yes '&lt;script src=&quot;a.js&quot;&gt;&lt;/script&gt;'
+has yes '&lt;script data-src=e.html src=b.js&gt;&lt;/script&gt;'
 has yes 'src="https://cdn.invalid/x.js" integrity="sha384-EXT"'
 has yes '<script integrity="sha384-INLINE">'
 has yes '<img src="i.gif" integrity="sha384-IMG">'
-for h in AAA BBB CCC ONL SRCDOC SRCDOC2; do
+for h in AAA BBB CCC PRE TIGHT LINK ONL SRCONE SRCTWO SRCTHREE; do
     has no "sha384-$h"
 done
 
-# -K links the origin's copy, which the integrity still matches
-mode=absolute
-crawl "$mode" -K
-for h in AAA BBB CCC ONL SRCDOC SRCDOC2 EXT INLINE IMG; do
-    has yes "sha384-$h"
+# -K3, -K5 and -%M link the copy too
+for mode in K3 K5; do
+    crawl "$mode" "-$mode"
+    has no 'sha384-AAA'
+done
+mode=M
+crawl "$mode" -%M
+page="${tmpdir}/${mode}/index.mht"
+has no 'sha384-AAA'
+has yes 'sha384-EXT'
+
+# -K and -K4 link the origin's copy, which the integrity still matches
+for mode in K K4; do
+    crawl "$mode" "-$mode"
+    for h in AAA BBB CCC PRE TIGHT LINK ONL SRCONE SRCTWO SRCTHREE EXT INLINE IMG; do
+        has yes "sha384-$h"
+    done
 done
