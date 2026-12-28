@@ -1283,6 +1283,7 @@ class Handler(SimpleHTTPRequestHandler):
             body = (
                 'caches.open("v1");\n'
                 'indexedDB.open("mydb");\n'
+                'caches.open("store-x");\n'
                 'window.open("docs/guide");\n'
                 'window.open("page.html");\n'
                 'window.open("http://%s/jsopen/abs/y");\n' % self.headers["Host"]

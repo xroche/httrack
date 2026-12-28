@@ -385,7 +385,7 @@ static const struct jsscan_word {
   char sep;              /* byte that must follow the keyword, 0 for none */
   const char *ends;      /* what may close it, NULL for the default */
   hts_boolean no_mime;   /* window.open("text/html") is a type, not a URL */
-  hts_boolean no_name;   /* caches.open("v1"): a name is not a URL */
+  hts_boolean no_name;   /* caches.open("v1"): a word is not a URL */
   hts_boolean url_only;  /* from "jquery" names a module, not a file */
   jsscan_guard guard;
 } jsscan_words[] = {
@@ -553,9 +553,11 @@ matched:
     }
   }
   if (w->no_name) {
-    for (i = 0; i < len && a[i] != '/' && a[i] != '.'; i++)
+    for (i = 0; i < (size_t) len && (hts_isalnum((unsigned char) a[i]) ||
+                                     a[i] == '_' || a[i] == '-' || a[i] == ' ');
+         i++)
       ;
-    if (i == len)
+    if (i == (size_t) len)
       return HTS_FALSE;
   }
 
@@ -718,6 +720,9 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       /* nor is a name, but a path is a URL */
       {"c.open(\"v1\")", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"w.open(\"docs/guide\")", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 7, 10},
+      {"c.open(\"store-x\")", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open(\"?p=2\")", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 7, 4},
+      {"w.open('docs&#x2F;page')", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 7, 14},
       /* CSS lets url() drop the quotes, JavaScript's URL(x) does not */
       {"url(pic.png)", 0, HTS_FALSE, HTS_TRUE, HTS_TRUE, 4, 7},
       {"url(pic.png)", 0, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},

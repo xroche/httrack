@@ -737,6 +737,11 @@ static const char *page_charset(const htsmoduleStruct *str,
   return *declared ? charset : "iso-8859-1";
 }
 
+/* Can c be part of a cache, database or window name? */
+static hts_boolean js_name_char(char c) {
+  return hts_isalnum((unsigned char) c) || c == '_' || c == '-' || c == ' ';
+}
+
 /* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
    is a protocol name in code, not a link. */
 static hts_boolean dirty_scheme_names_host(const char *s) {
@@ -1358,12 +1363,15 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
         i++;
       }
     }
-    // with no "/" or ".", xhr.open("GET"), caches.open("v1") and
-    // indexedDB.open("mydb") take a method or a name, not a URL (#218)
+    // xhr.open("GET"), caches.open("v1") and indexedDB.open("my-db") take a
+    // method or a name made of word characters, not a URL (#218)
     if (a != NULL && (flags & JS_KW_OPEN)) {
       const hts_span arg = hts_span_at(a, (size_t) (c - a + 1));
+      size_t i;
 
-      if (hts_span_find_any(arg, "/.") == arg.len)
+      for (i = 0; i < arg.len && js_name_char(arg.p[i]); i++)
+        ;
+      if (i == arg.len)
         a = NULL;
     }
     // "jquery" names a module the loader resolves, never a file
