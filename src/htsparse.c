@@ -2649,7 +2649,7 @@ typedef struct parse_state {
     hts_boolean warned_relative; /* "Error building relative" already warned */
     const char *js_line_at;      /* start of line js_line, NULL for the first */
     LLint js_line;               /* line of the last js_unresolved, from 1 */
-    unsigned js_events;          /* js_unresolved lines this page wrote */
+    unsigned js_lines;           /* js_unresolved lines this page wrote */
   } page;
 
   parse_sink sink;      /* output HTML */
@@ -3526,12 +3526,12 @@ static hts_boolean js_path_byte(unsigned char c) {
 
 /* A script string as js_note_unresolved() reads it. */
 typedef struct js_literal {
-  hts_span text;     /* between the quotes */
-  hts_span prefix;   /* before the first ${, or the whole text */
-  hts_span suffix;   /* after the last ${...}, or empty */
-  hts_boolean subst; /* holds a ${...} */
-  hts_boolean clean; /* only URL bytes outside ${...} */
-  char after;        /* first non-blank byte after the closing quote */
+  hts_span text;              /* between the quotes */
+  hts_span prefix;            /* before the first ${, or the whole text */
+  hts_span suffix;            /* after the last ${...}, or empty */
+  hts_boolean subst;          /* holds a ${...} */
+  hts_boolean url_bytes_only; /* outside ${...} */
+  char after;                 /* first non-blank byte after the closing quote */
 } js_literal;
 
 /* Read the string whose quote is at q. HTS_FALSE when it does not close
@@ -3547,14 +3547,22 @@ static hts_boolean js_read_literal(const char *const q, const char *const end,
   const char *last_subst_end = NULL;
   size_t depth = 0; // braces open in a ${...}
 
-  lit->clean = HTS_TRUE;
+  lit->url_bytes_only = HTS_TRUE;
   for (; a < limit; a++) {
     const unsigned char c = (unsigned char) *a;
 
     if (c == '\0')
       return HTS_FALSE;
     if (depth != 0) { // code, whose own strings are read on their own
-      if (c == '{') {
+      if (c == '"' || c == '\'') { // a brace in a string closes nothing
+        const char q2 = (char) c;
+
+        for (a++; a < limit && *a != q2 && *a != '\0'; a++)
+          if (*a == '\\')
+            a++;
+        if (a >= limit || *a == '\0')
+          return HTS_FALSE;
+      } else if (c == '{') {
         depth++;
       } else if (c == '}' && --depth == 0) {
         last_subst_end = a + 1;
@@ -3562,7 +3570,7 @@ static hts_boolean js_read_literal(const char *const q, const char *const end,
     } else if (c == (unsigned char) quote) {
       break;
     } else if (c == '\\') {
-      lit->clean = HTS_FALSE;
+      lit->url_bytes_only = HTS_FALSE;
       a++;
     } else if (quote != '`' && (c == '\n' || c == '\r')) {
       return HTS_FALSE;
@@ -3572,7 +3580,7 @@ static hts_boolean js_read_literal(const char *const q, const char *const end,
       depth = 1;
       a++;
     } else if (!js_url_byte(c)) {
-      lit->clean = HTS_FALSE;
+      lit->url_bytes_only = HTS_FALSE;
     }
   }
   if (a >= limit)
@@ -3624,7 +3632,7 @@ static hts_boolean js_suffix_has_ext(httrackp *const opt, const hts_span s) {
     return HTS_FALSE;
   dot = strrchr(name, '.');
   return dot != NULL && dot[1] != '\0' && strchr(dot, '/') == NULL &&
-         is_knowntype(opt, name);
+         (is_knowntype(opt, name) || is_dyntype(hts_span_of(dot + 1)));
 }
 
 /* Is the argument of a dynamic import() at p something other than a plain
@@ -3645,7 +3653,7 @@ static hts_boolean js_read_import(const char *const p, const char *const end,
     return HTS_FALSE;
   for (a++; a < end && is_realspace(*a); a++)
     ;
-  if (a >= end || strchr("'\"`)", *a) != NULL || *a == '\0')
+  if (a >= end || strchr("'\"`)", *a) != NULL)
     return HTS_FALSE;
   for (from = a; a < end && a - from < HTS_URLMAXSIZE; a++) {
     if (*a == '\0' || *a == ';' || *a == '\n' || *a == '\r')
@@ -3661,26 +3669,35 @@ static hts_boolean js_read_import(const char *const p, const char *const end,
   return HTS_TRUE;
 }
 
-/* Write the js_unresolved line of TEXT, found at AT, with its kind and static
-   parts. Never changes the parse. */
+/* What a js_unresolved line reports. An empty span is left out of it. */
+typedef struct js_found {
+  const char *kind;
+  hts_span text;
+  hts_span prefix;
+  hts_span suffix;
+} js_found;
+
+/* Write the js_unresolved line of F, whose string starts at ps->html. Never
+   changes the parse. */
 static void js_emit_unresolved(parse_state *const ps, httrackp *const opt,
                                const htsblk *const r, const int ptr,
-                               const char *const kind, const char *const at,
-                               const hts_span text, const hts_span prefix,
-                               const hts_span suffix) {
+                               const js_found *const f) {
   char BIGSTK file[HTS_URLMAXSIZE * 2];
-  char BIGSTK pre[HTS_URLMAXSIZE + 1];
-  char BIGSTK suf[HTS_URLMAXSIZE + 1];
+  char BIGSTK pre[HTS_URLMAXSIZE + 1] = "";
+  char BIGSTK suf[HTS_URLMAXSIZE + 1] = "";
   char BIGSTK prefix_url[HTS_URLMAXSIZE * 2];
   lien_adrfil BIGSTK af;
+  const char *const at = ps->html;
   const char *line_at =
       ps->page.js_line_at != NULL ? ps->page.js_line_at : r->adr;
   const char *nl;
-  hts_js_unresolved e = {.kind = kind, .text = text};
+  hts_js_unresolved e = {
+      .kind = f->kind, .text = f->text, .prefix = pre, .suffix = suf};
 
-  if (hts_events_js_seen(opt, kind, text))
+  if (hts_events_js_seen(opt, f->kind, f->text))
     return;
   // count the lines from the last event, so the whole page is read once
+  assertf(at >= line_at);
   if (ps->page.js_line == 0)
     ps->page.js_line = 1;
   while ((nl = memchr(line_at, '\n', (size_t) (at - line_at))) != NULL) {
@@ -3692,71 +3709,82 @@ static void js_emit_unresolved(parse_state *const ps, httrackp *const opt,
   e.file = file;
   e.line = ps->page.js_line;
   e.col = (LLint) (at - line_at) + 1;
-  e.prefix = hts_span_copy(prefix, pre, sizeof(pre)) ? pre : NULL;
-  e.suffix = hts_span_copy(suffix, suf, sizeof(suf)) ? suf : NULL;
-  // a relative prefix resolves against the module or the page: no guess
-  if (e.prefix != NULL &&
-      (e.prefix[0] == '/' || hts_starts_with_ci(e.prefix, "http://") ||
-       hts_starts_with_ci(e.prefix, "https://")) &&
-      ident_url_relatif(e.prefix, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                        &af) >= 0) {
+  // a string is shorter than HTS_URLMAXSIZE, so neither copy clips
+  if (f->prefix.len != 0)
+    (void) !hts_span_copy(f->prefix, pre, sizeof(pre));
+  if (f->suffix.len != 0)
+    (void) !hts_span_copy(f->suffix, suf, sizeof(suf));
+  // no guess for a relative prefix, because a module resolves it on its own
+  if ((pre[0] == '/' || hts_starts_with_ci(pre, "http://") ||
+       hts_starts_with_ci(pre, "https://")) &&
+      ident_url_relatif(pre, heap_adr(opt, ptr), heap_fil(opt, ptr), &af) >=
+          0) {
     hts_link_url_nologin(af.adr, af.fil, HTS_BUF(prefix_url));
     e.prefix_url = prefix_url;
   }
-  hts_events_js_unresolved(opt, &e, &ps->page.js_events);
+  hts_events_js_unresolved(opt, &e, &ps->page.js_lines);
 }
 
-/* Under --events, report a string that script code opens at this byte when
-   no link was taken here: a template with ${, a string next to '+', a URL
-   the scans skipped, or a computed import(). Reads only, so the mirror never
-   changes. POS_PREV is the automaton state before this byte. */
+/* The quote that opens a string in state POS, or '\0' outside a string. */
+static char js_quote_of(const INSCRIPT pos) {
+  return pos == INSCRIPT_INQUOTE    ? '\''
+         : pos == INSCRIPT_INQUOTE2 ? '"'
+         : pos == INSCRIPT_TEMPLATE ? '`'
+                                    : '\0';
+}
+
+/* Under --events, report a string script code opens at this byte, where no
+   link was taken. Reads only, so the mirror never changes. */
 static void js_note_unresolved(parse_state *const ps, httrackp *const opt,
-                               const htsblk *const r, const int ptr,
-                               const INSCRIPT pos_prev) {
+                               const htsblk *const r, const int ptr) {
   const char *const end = r->adr + r->size;
-  const INSCRIPT pos = ps->script.inscript_state_pos;
-  const char c = *ps->html;
+  const char quote = js_quote_of(ps->script.inscript_state_pos);
+  const char *const last = ps->script.brackets.last;
+  js_found f = {.kind = NULL};
   js_literal lit;
-  hts_span arg;
+  hts_boolean urlish;
 
   if (!ps->script.js_literals || ps->script.incss || ps->script.inscript_tag ||
       ps->script.inscriptgen || ps->script.brackets.html_comment ||
-      ps->page.in_media || in_srcdoc(ps) || pos_prev != INSCRIPT_START)
+      in_srcdoc(ps))
     return;
-  if (pos == INSCRIPT_START) {
-    if (c == 'i' && js_read_import(ps->html, end, ps->script.body, &arg))
-      js_emit_unresolved(ps, opt, r, ptr, "import", ps->html, arg,
-                         hts_span_at(arg.p, 0), hts_span_at(arg.p, 0));
+  if (ps->script.inscript_state_pos == INSCRIPT_START) {
+    f.kind = "import";
+    if (*ps->html == 'i' &&
+        js_read_import(ps->html, end, ps->script.body, &f.text))
+      js_emit_unresolved(ps, opt, r, ptr, &f);
     return;
   }
   // a quote, not the '}' that goes back into a template
-  if (!((pos == INSCRIPT_INQUOTE && c == '\'') ||
-        (pos == INSCRIPT_INQUOTE2 && c == '"') ||
-        (pos == INSCRIPT_TEMPLATE && c == '`')) ||
-      !js_read_literal(ps->html, end, &lit) || !lit.clean ||
-      lit.text.len == 0) {
+  if (quote == '\0' || *ps->html != quote ||
+      !js_read_literal(ps->html, end, &lit) || !lit.url_bytes_only)
     return;
-  }
-  const char *const last = ps->script.brackets.last;
-  const hts_boolean plus_before = last != NULL && *last == '+';
-
+  f.text = lit.text;
   if (lit.subst) {
-    if (js_prefix_is_urlish(lit.prefix) || js_suffix_has_ext(opt, lit.suffix))
-      js_emit_unresolved(ps, opt, r, ptr, "template", ps->html, lit.text,
-                         lit.prefix, lit.suffix);
-  } else if (plus_before) { // the tail of a concatenation
-    if (js_suffix_has_ext(opt, lit.text) || js_prefix_is_urlish(lit.text))
-      js_emit_unresolved(ps, opt, r, ptr, "concat", ps->html, lit.text,
-                         hts_span_at(lit.text.p, 0), lit.text);
-  } else if (lit.after == '+') { // the head of a concatenation
-    if (js_prefix_is_urlish(lit.text) || js_suffix_has_ext(opt, lit.text))
-      js_emit_unresolved(ps, opt, r, ptr, "concat", ps->html, lit.text,
-                         lit.text, hts_span_at(lit.text.p, 0));
-  } else if (js_prefix_is_urlish(lit.text) ||
-             hts_dirty_link_is_url(opt, lit.text, lit.after, HTS_TRUE)) {
-    js_emit_unresolved(ps, opt, r, ptr, "context", ps->html, lit.text, lit.text,
-                       hts_span_at(lit.text.p, 0));
+    f.kind = "template";
+    f.prefix = lit.prefix;
+    f.suffix = lit.suffix;
+    urlish =
+        js_prefix_is_urlish(lit.prefix) || js_suffix_has_ext(opt, lit.suffix);
+  } else {
+    urlish = js_prefix_is_urlish(lit.text) || js_suffix_has_ext(opt, lit.text);
+    if (last != NULL && *last == '+') { // the tail of a concatenation
+      f.kind = "concat";
+      f.suffix = lit.text;
+      // a bare ".js" says nothing of where, and one line would stand for all
+      urlish = urlish && hts_span_find(lit.text, '/') < lit.text.len;
+    } else if (lit.after == '+') { // the head of a concatenation
+      f.kind = "concat";
+      f.prefix = lit.text;
+    } else {
+      f.kind = "context";
+      f.prefix = lit.text;
+      urlish =
+          urlish || hts_dirty_link_is_url(opt, lit.text, lit.after, HTS_TRUE);
+    }
   }
+  if (urlish)
+    js_emit_unresolved(ps, opt, r, ptr, &f);
 }
 
 /* A media link list (in_media): one link per line for LNK, or each
@@ -6049,7 +6077,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         if (opt->events && ptr > 0 && ps->script.inscript &&
             inscript_state_pos_prev == INSCRIPT_START && lk.p == 0 &&
             !lk.valid_p)
-          js_note_unresolved(ps, opt, r, ptr, inscript_state_pos_prev);
+          js_note_unresolved(ps, opt, r, ptr);
 
         if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
           // a module specifier takes the script's own base even in a .js

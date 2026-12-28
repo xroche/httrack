@@ -227,8 +227,8 @@ slow transfer.</li>
 part of a link, at a place where HTTrack took no link. The script builds the
 real URL when it runs, so a program can guess it from the line and add it with
 <tt>add_url</tt>. A file writes at most 50 of these lines and the crawl at most
-2,000. Past that they are only counted. The same kind and text get one line in
-the whole crawl, so a script copied on many pages is listed once. The line has
+2,000. Past that they are only counted. A kind and the first 256 bytes of its
+text get one line per crawl. So a script copied on many pages is listed once. The line has
 these fields:</p>
 <ul>
 <li><tt>kind</tt>: <tt>template</tt> for a template string with
@@ -241,8 +241,8 @@ in the file as the server sent it.</li>
 <li><tt>text</tt>: the string as written, cut to 256 bytes.</li>
 <li><tt>prefix</tt> and <tt>suffix</tt>: the fixed text before the first
 <tt>${</tt> and after the last substitution. For <tt>concat</tt>, the string
-is the prefix when it is before the <tt>+</tt>, and the suffix when it is
-after it.</li>
+is the prefix if it comes before the <tt>+</tt>, else the suffix. A suffix
+with no <tt>/</tt>, such as <tt>".js"</tt>, is not reported.</li>
 <li><tt>prefix_url</tt>: the prefix as a full URL, only when the prefix
 starts with <tt>/</tt> or with a scheme. HTTrack does not guess a relative
 one, because a module resolves it against its own URL.</li>
@@ -260,8 +260,8 @@ Each has its <tt>count</tt> and its <tt>reasons</tt>, which splits that
 count by reason. The <tt>refused</tt>
 line of a URL names only the reason of its first refusal.</li>
 <li><tt>js_unresolved</tt> and <tt>js_unresolved_dropped</tt>: the
-<tt>js_unresolved</tt> lines written, and those only counted. Both are left
-out when both are zero.</li>
+<tt>js_unresolved</tt> lines written, and the strings past a cap, counted
+each time they are seen. Both are left out when both are zero.</li>
 </ul>
 
 <h2 id="control">The control file: --control</h2>

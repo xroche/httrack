@@ -1,7 +1,6 @@
 #!/bin/bash
-# --events writes a js_unresolved line for each script string that looks like
-# a link httrack could not take, capped and deduplicated, and the mirror stays
-# the same.
+# --events writes capped, deduplicated js_unresolved lines, and the mirror
+# does not change.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -24,7 +23,12 @@ var a = "/img/a-" + n;
 var m = {1: "/chunks/a.js", 2: "/chunks/b.js"};
 var ok = "ok.json"; fetch("ok2.json");
 var q = "/dup/" + x; var r = ["/dup/"];
-</script>'
+var neg = ["/", "text/html", "GET", "a b c", "/[0-9]+/"]; // "/in/comment.png"
+import(name); var t = "x" + ".js"; var u = base + "/img/b.png";
+var w = `/tpl/${a["}"]}/x.json`;
+<!-- var hc = "/hc/" + x;
+</script>
+<style>p::after { content: "/css/a/b/" }</style>'
 # page2 repeats the script, so it writes no line
 printf '<html><body>\n%s\n<script src="cap.js"></script>\n<a href="page2.html">2</a>\n</body></html>\n' \
     "$script" >"${root}/index.html"
@@ -83,8 +87,11 @@ context /index.html 5 13 /chunks/a.js /chunks/a.js - B/chunks/a.js
 context /index.html 5 32 /chunks/b.js /chunks/b.js - B/chunks/b.js
 concat /index.html 7 9 /dup/ /dup/ - B/dup/
 context /index.html 7 31 /dup/ /dup/ - B/dup/
+import /index.html 9 1 name - - -
+concat /index.html 9 51 /img/b.png - /img/b.png -
+template /index.html 10 9 /tpl/${a["}"]}/x.json /tpl/ /x.json B/tpl/
 cap.js: 50 concat /cap/0/ 50
-summary: 56 10
+summary: 59 10
 EOF2
 )" || fail_dump "unexpected events: ${got}" "$events"
 echo "js_unresolved OK"

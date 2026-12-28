@@ -341,8 +341,7 @@ void hts_events_line(httrackp *opt, const char *event, const String *fields) {
   StringFree(line);
 }
 
-/* Write into `out` the dedup key of a js_unresolved line: kind, a tab, then
-   the text clipped as the line clips it. */
+/* The dedup key of a js_unresolved line: kind, a tab, the clipped text. */
 static void js_key(hts_buf out, const char *kind, hts_span text) {
   const hts_span clipped =
       hts_span_at(text.p, hts_min_size(text.len, HTS_EVENTS_JS_TEXT));
@@ -380,7 +379,6 @@ void hts_events_js_unresolved(httrackp *opt, const hts_js_unresolved *e,
   coucal_write(ev->js_seen, key, 0);
   ev->js_lines++;
   (*file_lines)++;
-  /* the clip is the documented cap */
   (void) !hts_buf_put_span_clip(
       HTS_BUF(text),
       hts_span_at(e->text.p, hts_min_size(e->text.len, HTS_EVENTS_JS_TEXT)));
