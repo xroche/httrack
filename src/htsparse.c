@@ -5204,6 +5204,40 @@ typedef struct capture_page {
   const script_automate *saut;
 } capture_page;
 
+/* Queue AFS under the name it has and wait for its reply headers, so that a
+   guess named without a type test is judged without being renamed. */
+static void script_guess_wait_reply(const capture_page *const pg,
+                                    const lien_adrfilsave *const afs,
+                                    hts_fetch_meta *const fetch,
+                                    hts_delayed_reply *const reply) {
+  httrackp *const opt = pg->opt;
+  const int ptr = pg->ptr;
+  lien_back *const back = pg->sback->lnk;
+  int b;
+
+  if (!hts_wait_available_socket(pg->sback, opt, pg->cache, ptr) ||
+      back_add_if_not_exists(pg->sback, opt, pg->cache, afs->af.adr,
+                             afs->af.fil, afs->save, heap_adr(opt, ptr),
+                             heap_fil(opt, ptr), 0, fetch) == -1 ||
+      (b = back_index(opt, pg->sback, afs->af.adr, afs->af.fil, afs->save)) < 0)
+    return;
+  back[b].early_add = 1; // kept for the parser, as hts_wait_delayed() does
+  back_set_locked(pg->sback, b);
+  while (back_status(&back[b]) >= STATUS_WAIT_HEADERS &&
+         back_status(&back[b]) <= STATUS_SSL_WAIT_HANDSHAKE) {
+    back_wait(pg->sback, opt, pg->cache, 0);
+    back_fillmax(pg->sback, opt, pg->cache, ptr, pg->numero_passe);
+    if (!hts_loop_tick(pg->sback, opt, b, ptr) || !back_checkmirror(opt) ||
+        hts_is_exiting(opt))
+      break;
+  }
+  back_set_unlocked(pg->sback, b);
+  if (back_status(&back[b]) < STATUS_WAIT_HEADERS) {
+    reply->statuscode = back[b].r.statuscode;
+    strcpybuff(reply->contenttype, back[b].r.contenttype);
+  }
+}
+
 /* The link value capture_link() cuts, and where it reports back. */
 typedef struct capture_link_ctx {
   hts_boolean from_parent; /* resolve against the parent page, not the script */
@@ -5654,7 +5688,6 @@ static capture_link_status capture_link(parse_state *const ps,
                       : NULL;
         lien_adrfil guess; // the URL as guessed, before any redirect
         const hts_boolean delayed_cached = opt->delayed_cached;
-        const hts_boolean check_type = opt->check_type;
         // write the string back unchanged, because its guess failed
         hts_boolean keep_text = HTS_FALSE;
 
@@ -5685,10 +5718,6 @@ static capture_link_status capture_link(parse_state *const ps,
         if (new_guess && prior_miss == NULL &&
             script_guess_asked_again(opt, pg->cache, &afs.af))
           opt->delayed_cached = HTS_FALSE;
-        // -u1 names a slash URL index.html untested, so a guess tests as -u2
-        if (new_guess && opt->check_type &&
-            opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE)
-          opt->check_type = 2;
         if (!link_role_is_base(lk->p_type)) {
           if (forbidden_url != 1) {
             char BIGSTK last_adr[HTS_URLMAXSIZE * 2];
@@ -5771,8 +5800,13 @@ static capture_link_status capture_link(parse_state *const ps,
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
+        // -u1 names a slash URL index.html untested, so wait under that name
+        else if (new_guess && r_sv != -1 && forbidden_url == 0 &&
+                 !just_test_it && opt->check_type == 1 &&
+                 opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
+                 hts_lastchar(afs.af.fil) == '/')
+          script_guess_wait_reply(pg, &afs, ln->link_fetch, &reply);
         opt->delayed_cached = delayed_cached;
-        opt->check_type = check_type;
         if (waits) {
           time_t t;
 

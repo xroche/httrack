@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# A trailing-slash script guess keeps its text when the server answers 404.
+# A trailing-slash script guess keeps its text on a 404, and its -u1 name
+# index.html on any other reply, whatever its type or redirect.
 
 set -euo pipefail
 
@@ -10,8 +11,11 @@ crawl() {
     bash "$top_srcdir/tests/local-crawl.sh" "$@"
 }
 
-slash=(--file-matches 'jsslash/index.html' 'f\("api/user/"\); f\("api/ok/index\.html"\)'
-    --not-found 'jsslash/api/user/index.html' --found 'jsslash/api/ok/index.html')
+slash=(--file-matches 'jsslash/index.html' 'f\("api/user/"\); f\("api/ok/index\.html"\); f\("api/js/index\.html"\); f\("api/rf/index\.html"\); f\("api/rx/index\.html"\)'
+    --not-found 'jsslash/api/user/index.html' --found 'jsslash/api/ok/index.html'
+    --found 'jsslash/api/js/index.html' --found 'jsslash/api/rf/index.html'
+    --found 'jsslash/api/rx/index.html')
 crawl "${slash[@]}" --server-log-count 'JSSLASH-GET api/user/$' 1 \
+    --server-log-count 'JSSLASH-GET api/rf/$' 1 \
     httrack 'BASEURL/jsslash/index.html'
 crawl --rerun "${slash[@]}" httrack 'BASEURL/jsslash/index.html'

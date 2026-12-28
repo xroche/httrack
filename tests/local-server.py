@@ -1368,15 +1368,26 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
-    # 3166: a trailing-slash script guess waits for its reply like any other
+    # 3166: a trailing-slash script guess waits for its reply, keeping its name
     def route_jsslash(self):
         rest = urlsplit(self.path).path[len("/jsslash/") :]
         sys.stderr.write("JSSLASH-GET %s\n" % rest)
         sys.stderr.flush()
         if rest in ("", "index.html"):
-            self.send_html('<script>f("api/user/"); f("api/ok/");</script>\n')
+            self.send_html(
+                '<script>f("api/user/"); f("api/ok/"); f("api/js/");'
+                ' f("api/rf/"); f("api/rx/");</script>\n'
+            )
         elif rest == "api/ok/":
             self.send_html("real api page")
+        elif rest in ("api/js/", "api/file.json"):
+            self.send_raw(b"{}\n", "application/json")
+        elif rest == "api/rf/":
+            self.send_redirect("/jsslash/api/file.json")
+        elif rest == "api/rx/":
+            self.send_redirect("/jsslash/api/rx/target")
+        elif rest == "api/rx/target":
+            self.send_html("redirect target")
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
