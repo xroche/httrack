@@ -29,4 +29,4 @@ while IFS= read -r line; do
 done < <(grep -h "selfhosted-linux" "$wfdir"/*.yml || true)
 
 # Floor at today's count, so a lost routing line is noticed too.
-[ "$routed" -ge 13 ] || fail "expected at least 13 jobs routed to self-hosted runners, found $routed"
+[ "$routed" -ge 14 ] || fail "expected at least 14 jobs routed to self-hosted runners, found $routed"
