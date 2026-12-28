@@ -55,12 +55,11 @@ STORAGE_PAGE = """<!DOCTYPE html>
         var q = new URLSearchParams({status: status, local: local || "",
             idb: idb || ""});
         var sent = fetch("/storage/report?" + q.toString());
-        // leave only after the writes, so a close on load cannot cut them
+        // leave once the report is in, so a close on load cannot cut the writes
         if (marker) {
-            var leave = function () {
+            sent.then(function () {
                 location.href = "/storage/saved";
-            };
-            sent.then(leave, leave);
+            });
         }
     }
     try {
