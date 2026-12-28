@@ -584,6 +584,13 @@ saved, so it does not count.</li>
 <li><tt>refused</tt>: every refusal, as the events summary counts it. Only
 <tt>--events</tt> counts refusals, so the field is absent without it.</li>
 <li><tt>bytes_received</tt>: the bytes read from the network.</li>
+<li><tt>needs_server</tt>, only when the mirror needs a web server: a browser
+refuses part of it when it is opened from disk (<tt>file://</tt>), so serve the
+mirror folder over http. Its counts give the reasons:
+<tt>module_scripts</tt> (<tt>&lt;script type="module"&gt;</tt> tags),
+<tt>fetch_calls</tt> (quoted <tt>fetch()</tt> arguments in scripts) and
+<tt>root_links</tt> (links such as <tt>/img/x.png</tt> that a shared script
+keeps as written). The log file ends with the same note.</li>
 </ul>
 
 <h2 id="example">Example</h2>

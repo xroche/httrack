@@ -162,6 +162,25 @@ static void field_time(String *out, const char *name, time_t t) {
     hts_json_field_string(out, name, stamp);
 }
 
+/* Does `n` hold a reason the mirror needs a web server? */
+static hts_boolean needs_server_any(const hts_needs_server *n) {
+  return n->module_scripts > 0 || n->fetch_calls > 0 || n->root_links > 0;
+}
+
+hts_boolean hts_needs_server_note(const hts_needs_server *n, hts_buf dst) {
+  if (dst.size == 0)
+    return HTS_FALSE;
+  dst.p[0] = '\0';
+  if (!needs_server_any(n))
+    return HTS_FALSE;
+  hts_buf_printf_clip(dst,
+                      "This mirror needs a web server, because a browser "
+                      "refuses part of it from disk (%d module scripts, %d "
+                      "fetch calls, %d root-relative links in scripts).",
+                      n->module_scripts, n->fetch_calls, n->root_links);
+  return HTS_TRUE;
+}
+
 void hts_run_serialize(const hts_run_record *rec, String *out) {
   StringSprintf(*out, "{\"v\":%d", HTS_RUN_SCHEMA);
   hts_json_field_string(out, "outcome", hts_run_outcome_name(rec->outcome));
@@ -178,6 +197,13 @@ void hts_run_serialize(const hts_run_record *rec, String *out) {
     if (rec->refused >= 0)
       hts_json_field_number(out, "refused", rec->refused);
     hts_json_field_number(out, "bytes_received", rec->bytes_received);
+    if (needs_server_any(&rec->needs_server))
+      StringCatPrintf(*out,
+                      ",\"needs_server\":{\"module_scripts\":%d,"
+                      "\"fetch_calls\":%d,\"root_links\":%d}",
+                      rec->needs_server.module_scripts,
+                      rec->needs_server.fetch_calls,
+                      rec->needs_server.root_links);
   }
   StringCat(*out, "}\n");
 }

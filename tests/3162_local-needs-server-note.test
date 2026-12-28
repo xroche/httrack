@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# A mirror with module scripts, fetch() calls or kept root-relative script
+# links says in hts-run.json and the log that it needs a web server.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3162.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="$tmpdir/root"
+mkdir -p "$root/a" "$root/b"
+local_server_start --root "$root"
+require_httrack
+
+# Counted: one module tag, a quoted and a template fetch(), one kept root link.
+# Not counted: a glued name, a comment, a string, and a non-JS script body.
+cat >"$root/a/index.html" <<'EOF'
+<!DOCTYPE html><html><head><title>a</title>
+<script type=" Module " src="m.js"></script>
+<script type="text/plain">fetch("p.json")</script>
+<script>var s = "fetch('s.json')";</script>
+</head><body></body></html>
+EOF
+cat >"$root/a/m.js" <<'EOF'
+fetch("data.json");
+for (const id of [1]) fetch(`/a/item-${id}.json`);
+prefetch("y.json");
+// fetch("c.json")
+var i = new Image(); i.src = "/a/x.png";
+EOF
+printf '{}\n' >"$root/a/data.json"
+printf 'png\n' >"$root/a/x.png"
+
+cat >"$root/b/index.html" <<'EOF'
+<!DOCTYPE html><html><head><title>b</title>
+<script>var i = new Image(); i.src = "x.png";</script>
+</head><body><a href="c.html">c</a></body></html>
+EOF
+printf '<html><body>c</body></html>\n' >"$root/b/c.html"
+printf 'png\n' >"$root/b/x.png"
+
+# needs OUTDIR: print hts-run.json's needs_server counts, or "-".
+needs() {
+    test -s "$1/hts-run.json" || fail "$1: no hts-run.json"
+    "$python" - "$(nativepath "$1/hts-run.json")" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    n = json.loads(fp.read()).get("needs_server")
+print("-" if n is None else "%(module_scripts)d %(fetch_calls)d %(root_links)d" % n)
+EOF
+}
+
+note='This mirror needs a web server'
+for site in a b; do
+    out="$tmpdir/out-$site"
+    local_crawl --log "$tmpdir/crawl-$site.log" -O "$out" -q -%v0 -r4 \
+        --manifest "${BASEURL}/$site/index.html" ||
+        fail "crawl $site failed: $(<"$tmpdir/crawl-$site.log")"
+    test -s "$out/hts-log.txt" || fail "$site: no hts-log.txt"
+    log=$(<"$out/hts-log.txt")
+    got=$(needs "$out")
+    if test "$site" = a; then
+        test "$got" = "1 2 1" || fail "a: needs_server is '$got'"
+        grep -qF "(${note}, because a browser refuses part of it from disk (1 module scripts, 2 fetch calls, 1 root-relative links in scripts).)" <<<"$log" ||
+            fail "a: no note in the log: $log"
+    else
+        test "$got" = "-" || fail "b: needs_server is '$got'"
+        if grep -qF "$note" <<<"$log"; then
+            fail "b: unexpected note: $log"
+        fi
+    fi
+done
