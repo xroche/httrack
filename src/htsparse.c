@@ -3656,17 +3656,22 @@ static hts_boolean js_read_import(const char *const p, const char *const end,
     ;
   if (a >= end || strchr("'\"`)", *a) != NULL)
     return HTS_FALSE;
-  for (from = a; a < end && a - from < HTS_URLMAXSIZE; a++) {
+  from = a;
+  const char *const limit =
+      end - from > HTS_URLMAXSIZE ? from + HTS_URLMAXSIZE : end;
+
+  for (; a < limit; a++) {
     if (*a == '\0' || *a == ';' || *a == '\n' || *a == '\r')
       return HTS_FALSE;
     if (*a == '"' || *a == '\'' ||
         *a == '`') { // a ')' in a string ends nothing
       const char q = *a;
 
-      for (a++; a < end && *a != q && *a != '\0'; a++)
+      for (a++; a < limit && *a != q && *a != '\0' && *a != '\n' && *a != '\r';
+           a++)
         if (*a == '\\')
           a++;
-      if (a >= end || *a == '\0')
+      if (a >= limit || *a != q)
         return HTS_FALSE;
     } else if (*a == '(') {
       depth++;
@@ -3674,7 +3679,7 @@ static hts_boolean js_read_import(const char *const p, const char *const end,
       break;
     }
   }
-  if (a >= end || *a != ')')
+  if (a >= limit || *a != ')')
     return HTS_FALSE;
   *arg = hts_span_between(from, a);
   return HTS_TRUE;

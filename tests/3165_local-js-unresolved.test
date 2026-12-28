@@ -30,7 +30,7 @@ var w = `/tpl/${a["}"]}/x.json`;
 </script>
 <style>p::after { content: "/css/a/b/" }</style>'
 # page2 repeats the script, so it writes no line
-printf '<html><body>\n%s\n<script src="cap.js"></script><script src="cr.js"></script>\n<a href="page2.html">2</a> <a href="page3.html">3</a> <a href="page4.html">4</a>\n</body></html>\n' \
+printf '<html><body>\n%s\n<script src="cap.js"></script><script src="cr.js"></script><script src="crlf.js"></script>\n<a href="page2.html">2</a> <a href="page3.html">3</a> <a href="page4.html">4</a>\n</body></html>\n' \
     "$script" >"${root}/index.html"
 printf '<html><body>\n%s\n<script>var p2 = "/p2/" + k;</script>\n</body></html>\n' \
     "$script" >"${root}/page2.html"
@@ -55,14 +55,16 @@ var r14 = `${a}/q.php?v=1`;
 var r15 = `${a}/x.zzq`;
 var r16 = "abcd/" + v;
 var r17 = "ab/cd/ef" + v;
+var r18 = `/tq/${b['}']}/y.json`;
 </script>
 <script type="text/template">var t = "/tmpl/" + q;</script>
 </body></html>
 EOF2
 # a prefix resolves against <base href>, and a ')' in a string ends no import(
-printf '<html><head><base href="http://cdn.invalid/x/"></head><body><script>var z = "/b3/" + y; import(f(")") + n);</script></body></html>\n' >"${root}/page3.html"
+printf '<html><head><base href="http://cdn.invalid/x/"></head><body><script>var z = "/b3/" + y; import(f(")") + n); import(g(\x27)\x27) + m);</script></body></html>\n' >"${root}/page3.html"
 # lines end in a bare CR
 printf 'var a = 1;\rvar b = "/cr/" + x;\r' >"${root}/cr.js"
+printf 'var a = 1;\r\nvar b = "/crlf/" + x;\r\n' >"${root}/crlf.js"
 printf '{}\n' >"${root}/ok.json"
 printf '{}\n' >"${root}/ok2.json"
 # 60 distinct strings in one file, past the cap of 50
@@ -84,7 +86,7 @@ listing() {
     (cd "$1" && find . -path ./hts-cache -prune -o -type f ! -name 'hts-*' -print | sort)
 }
 test "$(listing "${tmpdir}/plain")" == "$(listing "$out")" || fail "--events changed the file list"
-for f in index.html page2.html page3.html page4.html cap.js cr.js ok.json ok2.json; do
+for f in index.html page2.html page3.html page4.html cap.js cr.js crlf.js ok.json ok2.json; do
     # the footer carries the time of the crawl
     grep -v 'Mirrored from' "${tmpdir}/plain/${host}/${f}" >"${tmpdir}/a"
     grep -v 'Mirrored from' "${out}/${host}/${f}" >"${tmpdir}/b"
@@ -125,9 +127,11 @@ import /index.html 9 1 name - - -
 concat /index.html 9 51 /img/b.png - /img/b.png -
 template /index.html 10 9 /tpl/${a["}"]}/x.json /tpl/ /x.json B/tpl/
 concat /cr.js 2 9 /cr/ /cr/ - B/cr/
+concat /crlf.js 2 9 /crlf/ /crlf/ - B/crlf/
 concat /page2.html 14 18 /p2/ /p2/ - B/p2/
 concat /page3.html 1 77 /b3/ /b3/ - http://cdn.invalid/b3/
 import /page3.html 1 89 f(")") + n - - -
+import /page3.html 1 109 g(')') + m - - -
 concat /page4.html 2 10 https://cdn.x/lib/ https://cdn.x/lib/ - https://cdn.x/lib/
 concat /page4.html 3 10 static/js/ static/js/ - -
 concat /page4.html 4 10 ./a/ ./a/ - -
@@ -138,8 +142,9 @@ concat /page4.html 9 16 /t/p.php?v=1 - /t/p.php?v=1 -
 template /page4.html 12 11 /a/${x y} /a/ - B/a/
 template /page4.html 14 11 /d/${a}/${b}.json /d/ .json B/d/
 template /page4.html 15 11 ${a}/q.php?v=1 - /q.php?v=1 -
+template /page4.html 19 11 /tq/${b['}']}/y.json /tq/ /y.json B/tq/
 cap.js: 50 concat /cap/0/ 50
-summary: 73 10
+summary: 76 10
 EOF2
 )" || fail_dump "unexpected events: ${got}" "$events"
 echo "js_unresolved OK"
