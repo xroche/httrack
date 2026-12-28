@@ -1379,12 +1379,12 @@ not counted (--stats-patterns[=0])</p></td></tr>
 
 
 <p>read JSON commands (pause, resume, stop, status,
-add_url, setfilters) from a file outside the folders the
-crawl writes. No link deeper in the mirror may lead to its
-folder. Each line runs once by its id, and the answer goes
-to hts-events.jsonl, so the option turns on --events. The
-crawl starts paused (--control /tmp/agent.jsonl) (--control
-&lt;param&gt;)</p> </td></tr>
+add_url, setfilters, step, breakpoint, clear_breakpoint)
+from a file outside the folders the crawl writes. No link
+deeper in the mirror may lead to its folder. Each line runs
+once by its id, and the answer goes to hts-events.jsonl, so
+the option turns on --events. The crawl starts paused
+(--control /tmp/agent.jsonl) (--control &lt;param&gt;)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
@@ -2780,62 +2780,62 @@ would otherwise fire on every later poll. <i><br>
 --control &lt;file&gt;</i></p>
 
 <p style="margin-left:18%;">A program writes JSON commands
-to this file, one per line, to pause, resume, stop or query
-the crawl, add URLs to it or change its filters. The engine
-answers each one in <i>hts-events.jsonl</i>, so the option
-turns on <i>--events</i>. The file must be outside the
-folders the crawl writes. These are the <i>-O</i> folders,
-the folders that links right inside them lead to, and the
-folders of <i>--warc-file</i> and <i>--cookies-file</i>.
-With <i>-%i</i>, they also include the folder above the
-mirror. Folders are compared by identity, not by name,
-except on Windows, where names are compared and links are
-not followed. It must not be the <i>--cookies-file</i> jar,
-a debug file, or a file that a link right inside an
-<i>-O</i> folder leads to. Links deeper in the mirror are
-not checked, so none of them must lead to the folder of the
-file. On Linux the default sandbox blocks a write through
-such a link, but not under /tmp. Without the sandbox, and on
-macOS and Windows, nothing blocks it. It must be a plain
-file with one name, holding only valid commands. A link, a
-FIFO, a folder, a second hard link or any other content is
-refused and left as it was. A run that fails after the
-start, for example on its log, has already emptied a file of
-commands. The crawl starts paused, and the engine empties
-the file, so a command left there before never runs. The
-engine reads the file again when it changes, and at least
-once a second. It runs each complete line whose id it has
-not seen in this run, even after the file was emptied. A
-line with no usable id is answered once per run, so resend
-it with an id. So a program can append its commands, or
-overwrite the file with one command at a time, waiting for
-each reply. A file over 1 MiB runs nothing until it is
-emptied. A crawl left paused with no command for
-<i>--control-idle</i> seconds stops and keeps its cache. If
-no file was saved yet, the run fails. The <i>paused</i>
-field of a status reply does not see a pause from
-<i>hts-stop.lock</i>. Added URLs and filters cannot take the
-crawl past its envelope. The envelope is the start hosts,
-widened by <i>-d</i>, <i>-l</i> or <i>-e</i>, or the hosts
-of <i>--control-hosts</i>. The filters given at launch stay,
-and robots.txt is obeyed even at <i>-s1</i>. From
-<i>-s1</i>, an added URL whose host has no robots.txt read
-yet is not added, nor is one that redirects to such a host.
-HTTrack fetches that robots.txt and answers
-<i>robots_pending</i>, so send the URL again. A robots.txt
-that fails or redirects leaves the URL pending. HTTrack does
-not connect to a local address (private, loopback,
-link-local, multicast, reserved, or an IPv6 form of one)
-unless a start URL resolved to it, and reports such a link
-as <i>private_address</i>. A connection to a proxy is not
-checked. A resume read together with earlier commands takes
-effect before they apply. A step lets the crawl fetch a
-number of files or bytes, or run for some seconds, and then
-pauses it. A breakpoint pauses the crawl when a fetched,
-queued or refused link matches it. Each of these pauses
-writes a paused line, and then an idle line once no transfer
-is left. The time of a pause still counts against <i>-E</i>.
-The commands and replies are described in
+to this file, one per line, to pause, resume, stop, step or
+query the crawl, add URLs to it, change its filters or set
+breakpoints. The engine answers each one in
+<i>hts-events.jsonl</i>, so the option turns on
+<i>--events</i>. The file must be outside the folders the
+crawl writes. These are the <i>-O</i> folders, the folders
+that links right inside them lead to, and the folders of
+<i>--warc-file</i> and <i>--cookies-file</i>. With
+<i>-%i</i>, they also include the folder above the mirror.
+Folders are compared by identity, not by name, except on
+Windows, where names are compared and links are not
+followed. It must not be the <i>--cookies-file</i> jar, a
+debug file, or a file that a link right inside an <i>-O</i>
+folder leads to. Links deeper in the mirror are not checked,
+so none of them must lead to the folder of the file. On
+Linux the default sandbox blocks a write through such a
+link, but not under /tmp. Without the sandbox, and on macOS
+and Windows, nothing blocks it. It must be a plain file with
+one name, holding only valid commands. A link, a FIFO, a
+folder, a second hard link or any other content is refused
+and left as it was. A run that fails after the start, for
+example on its log, has already emptied a file of commands.
+The crawl starts paused, and the engine empties the file, so
+a command left there before never runs. The engine reads the
+file again when it changes, and at least once a second. It
+runs each complete line whose id it has not seen in this
+run, even after the file was emptied. A line with no usable
+id is answered once per run, so resend it with an id. So a
+program can append its commands, or overwrite the file with
+one command at a time, waiting for each reply. A file over 1
+MiB runs nothing until it is emptied. A crawl left paused
+with no command for <i>--control-idle</i> seconds stops and
+keeps its cache. If no file was saved yet, the run fails.
+The <i>paused</i> field of a status reply does not see a
+pause from <i>hts-stop.lock</i>. Added URLs and filters
+cannot take the crawl past its envelope. The envelope is the
+start hosts, widened by <i>-d</i>, <i>-l</i> or <i>-e</i>,
+or the hosts of <i>--control-hosts</i>. The filters given at
+launch stay, and robots.txt is obeyed even at <i>-s1</i>.
+From <i>-s1</i>, an added URL whose host has no robots.txt
+read yet waits, and so does one that redirects to such a
+host. HTTrack fetches that robots.txt and judges the URL
+once it answers. A robots.txt that fails or redirects, or a
+run that ends first, leaves the URL <i>robots_pending</i>.
+HTTrack does not connect to a local address (private,
+loopback, link-local, multicast, reserved, or an IPv6 form
+of one) unless a start URL resolved to it, and reports such
+a link as <i>private_address</i>. A connection to a proxy is
+not checked. A resume read together with earlier commands
+takes effect before they apply. A step lets the crawl fetch
+a number of files or bytes, or run for some seconds, and
+then pauses it. A breakpoint pauses the crawl when a
+fetched, queued or refused link matches it. Each of these
+pauses writes a paused line, and then an idle line once no
+transfer is left. The time of a pause still counts against
+<i>-E</i>. The commands and replies are described in
 <i>output.html</i>.</p>
 
 <p style="margin-left:9%;"><i>--control-hosts

@@ -303,13 +303,14 @@ typedef enum hts_add_result {
   HTS_ADD_EXISTS,         /* already known to the crawl */
   HTS_ADD_ENVELOPE,       /* on a host --control may not reach */
   HTS_ADD_ROBOTS,         /* robots.txt forbids it */
-  HTS_ADD_ROBOTS_PENDING, /* its host's robots.txt is queued: send it again */
+  HTS_ADD_ROBOTS_PENDING, /* its host's robots.txt failed, or never answered */
   HTS_ADD_FILTERED,       /* a rule given at launch refuses it */
   HTS_ADD_BAD_URL,        /* not a URL */
   HTS_ADD_MAX_LINKS,      /* -#L is reached */
   HTS_ADD_MIME,           /* its type is refused */
   HTS_ADD_NO_MEMORY,
-  HTS_ADD_NOT_APPLIED, /* the run ended first */
+  HTS_ADD_NOT_APPLIED,   /* the run ended first */
+  HTS_ADD_ROBOTS_QUEUED, /* waits for its host's robots.txt */
   HTS_ADD_RESULT_COUNT
 } hts_add_result;
 
@@ -318,9 +319,10 @@ typedef hts_add_result (*hts_control_add_fn)(void *arg, const char *url);
 
 /* Apply the add_url and setfilters commands queued, in order, dropping the
    queued links after ptr that new rules refuse, and write an applied event for
-   each. With add NULL, stop at the first add_url. Nothing is applied once
-   the run is stopping: the URLs of an add_url not tried yet are not_applied.
-   Crawl thread only. */
+   each. An add_url with a URL whose robots.txt is queued writes it once that
+   robots.txt answers. With add NULL, stop at the first add_url. Nothing is
+   applied once the run is stopping: the URLs of an add_url not tried yet are
+   not_applied. Crawl thread only. */
 void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg);
 
@@ -376,6 +378,9 @@ HTS_CHECK_RESULT int hts_control_rules_below(const httrackp *opt);
 HTS_CHECK_RESULT const char *hts_control_refusing_rule(const httrackp *opt,
                                                        const char *adr,
                                                        const char *fil);
+
+/* Does an add_url wait for a robots.txt? Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_control_awaits_robots(const httrackp *opt);
 
 /* Is an add from --control in progress? Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_control_in_add(const httrackp *opt);

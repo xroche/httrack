@@ -31,7 +31,7 @@ jobs:
   # A pull request builds x64 only, unless ci-scope asks for every platform.
   scope:
     name: scope (pull-request subset or full)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     permissions:
       contents: read
       pull-requests: read

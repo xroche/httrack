@@ -93,6 +93,11 @@ void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr);
 /* Are the rules of `adr` known? HTS_FALSE until robots_mark_loaded(). */
 HTS_CHECK_RESULT hts_boolean robots_loaded(const robots_wizard *robots,
                                            const char *adr);
+/* Did the robots.txt of `adr` answer without its rules becoming known? */
+HTS_CHECK_RESULT hts_boolean robots_unreadable(const robots_wizard *robots,
+                                               const char *adr);
+/* How many hosts have their robots.txt answered or read? */
+HTS_CHECK_RESULT size_t robots_settled(const robots_wizard *robots);
 /* Parse robots.txt `body` for `adr`, storing the HTTrack group's rules; `info`
    (size 0: none) gets a summary of the disallows actually kept,
    `keep_root_disallow` FALSE drops "Disallow: /", and `sitemaps` (size 0:

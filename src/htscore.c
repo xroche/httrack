@@ -1885,6 +1885,7 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   rec.updated = opt->is_update ? HTS_STAT.stat_updated_files : -1;
   rec.errors = fspc_get(opt, "error");
   rec.bytes_received = hts_stat_recv_get();
+  rec.needs_server = hts_engine_of(opt)->needs_server;
   /* an engine error outranks the lost record */
   if (!hts_run_write(opt, &rec) && rec.outcome != HTS_RUN_ERROR) {
     opt->run_outcome = HTS_RUN_ERROR;
@@ -1968,6 +1969,8 @@ static void mirror_run_reset(httrackp *opt) {
   opt->conn_ipv4 = 0;
   opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
+  memset(&hts_engine_of(opt)->needs_server, 0,
+         sizeof(hts_engine_of(opt)->needs_server));
   opt->maxlinks_reached = HTS_FALSE;
   opt->run_outcome = HTS_RUN_RUNNING;
   opt->run_reason = HTS_RUN_REASON_NONE;
@@ -2631,15 +2634,27 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   jump_if_done:
     mirror_robots_answered(opt, ptr, &robots, &r);
-    /* a robots.txt the main loop is done with counts as answered */
-    if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
-        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0)
-      robots_answered(&robots, heap_adr(opt, ptr));
     // libérer les liens
     if (r.adr) {
       freet(r.adr);
       r.adr = NULL;
     }                           // libérer la mémoire!
+    /* a robots.txt the main loop is done with counts as answered */
+    if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
+        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0) {
+      robots_answered(&robots, heap_adr(opt, ptr));
+      /* an add waiting for it goes in before the loop can end */
+      if (hts_control_awaits_robots(opt)) {
+        char BIGSTK buff_err_msg[1024];
+        htsmoduleStruct BIGSTK str;
+        htsmoduleStructExtended BIGSTK stre;
+
+        mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
+        mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                           &cancelled, &end);
+        hts_mirror_apply_control(&str, &stre);
+      }
+    }
 
     ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);
@@ -2748,12 +2763,16 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
 cleanup:
   /* single exit: every bailout jumps here, so the closes below always run */
-  /* the summary above is skipped by every bailout, so the note goes here */
+  /* the summary above is skipped by every bailout, so the notes go here */
   if (opt->log != NULL) {
     char BIGSTK upperNote[256];
+    char BIGSTK serverNote[256];
 
     if (hts_upper_links_note(opt, HTS_BUF(upperNote)))
       fprintf(opt->log, "(%s)" LF, upperNote);
+    if (hts_needs_server_note(&hts_engine_of(opt)->needs_server,
+                              HTS_BUF(serverNote)))
+      fprintf(opt->log, "(%s)" LF, serverNote);
   }
   /* Set the verdict first, because XH_uninit below fires the end callback that
      reads it. Nothing below this label assigns `completed`. */

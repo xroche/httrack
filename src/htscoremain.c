@@ -4407,6 +4407,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
         if (hts_upper_links_note(opt, HTS_BUF(note)))
           printf("%s\n", note);
+        if (hts_needs_server_note(&hts_engine_of(opt)->needs_server,
+                                  HTS_BUF(note)))
+          printf("%s\n", note);
       }
     }
     hts_mutexlock(&opt->state.lock);
