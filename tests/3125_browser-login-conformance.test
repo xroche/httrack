@@ -157,7 +157,7 @@ info-after-finish|normal|accept-language,big-request,browser-gone,close-unknown-
 info-before-open|normal|accept-language,big-request,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: a callback came before on_open
 info-only-done|normal|big-request,browser-gone,close-unknown-mode,configure,discard,early-close,end-no-pump,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,queued-close,reentrancy,renderer-crash,screenshot,two-sessions,window|^FAIL big-request: on_info: user-agent came
 info-ua|normal|accept-language,big-request,browser-gone,close-unknown-mode,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,queued-close,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL big-request: on_info: user-agent is
-keep-drops-storage|normal|keep|^FAIL keep: KEEP: localStorage marker status EMPTY, want PRESENT
+keep-drops-storage|normal|keep|^FAIL keep: KEEP: storage marker status EMPTY \(local= idb=\), want PRESENT
 keep-forgets-cookies|normal|keep|^FAIL keep: KEEP: the next session did not send the kept persist cookie
 lang-ignored|normal|accept-language|^FAIL accept-language: accept_language: the request for
 lang-unsupported|normal|accept-language|^FAIL accept-language: accept_language answered UNSUPPORTED outside the fake row of allowed skips

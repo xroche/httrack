@@ -854,15 +854,16 @@ static void browser_headers(char *extra, size_t size) {
              cfg.accept_language);
 }
 
-/* The server's storage page: sets then reads localStorage, then reports. */
-static void storage_page(session *s, const bl_url *u, const char *body) {
+/* The server's storage page: sets then reads localStorage, then reports.
+   Returns 1 when it set a marker, so the page goes on to /storage/saved. */
+static int storage_page(session *s, const bl_url *u, const char *body) {
   const char *m = strstr(body, "var marker = ");
   char marker[64] = "", report[512], cookies[4096];
   bl_url r;
   bl_resp resp;
 
   if (m == NULL)
-    return;
+    return 0;
   m += strlen("var marker = ");
   if (*m == '"' && sscanf(m + 1, "%63[0-9a-f]", marker) == 1) {
     freet(s->prof->marker);
@@ -874,11 +875,12 @@ static void storage_page(session *s, const bl_url *u, const char *body) {
            s->prof->marker != NULL ? s->prof->marker : "",
            s->prof->marker != NULL ? s->prof->marker : "");
   if (!bl_url_resolve(u, report, &r))
-    return;
+    return 0;
   cookie_header(s->prof, &r, cookies, sizeof(cookies) - 512);
   browser_headers(cookies, sizeof(cookies));
   if (bl_http("GET", &r, cookies, NULL, &resp))
     bl_resp_free(&resp);
+  return marker[0] != '\0';
 }
 
 static void nav_step(session *s) {
@@ -915,8 +917,12 @@ static void nav_step(session *s) {
   s->nav_pending = 0;
   s->redirects = 0;
   if (strncmp(u.path, "/storage", 8) == 0 &&
-      strncmp(u.path, "/storage/", 9) != 0)
-    storage_page(s, &u, resp.body);
+      strncmp(u.path, "/storage/", 9) != 0 && storage_page(s, &u, resp.body) &&
+      bl_url_resolve(&u, "/storage/saved", &s->nav)) {
+    bl_resp_free(&resp);
+    s->nav_pending = 1;
+    return;
+  }
   if (cfg.done_prefix != NULL &&
       (is_mutant("done-prefix-exact")
            ? strcmp(url_text, cfg.done_prefix) == 0

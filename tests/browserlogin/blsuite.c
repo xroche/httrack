@@ -3432,7 +3432,7 @@ static void login_with_storage(int32_t mode, const char *profile) {
   int32_t r;
 
   url_of(url, sizeof(url), "https_bl", "/login?next=%2Fstorage%3Fset%3D1");
-  url_of(done, sizeof(done), "https_bl", "/storage?set=1");
+  url_of(done, sizeof(done), "https_bl", "/storage/saved");
   server_reset();
   configure(done, NULL, 0);
   r = session(
@@ -3472,10 +3472,15 @@ static int storage_saw(const jnode *state, const char *value) {
   return path_saw(state, "/storage", value);
 }
 
-static const char *storage_status(const jnode *state) {
-  const char *st = jstr(jget(state, "storage_seen"), "status");
+/* Returns field KEY (status, local, idb) of the last storage report. */
+static const char *storage_field(const jnode *state, const char *key) {
+  const char *st = jstr(jget(state, "storage_seen"), key);
 
   return st != NULL ? st : "(no report)";
+}
+
+static const char *storage_status(const jnode *state) {
+  return storage_field(state, "status");
 }
 
 /* What a cookies() call handed over: "name=value" per cookie, and a budget
@@ -3785,8 +3790,9 @@ static void case_keep(void) {
   check(storage_saw(st, persist),
         "KEEP: the next session did not send the kept persist cookie");
   check(strcmp(storage_status(st), "PRESENT") == 0,
-        "KEEP: localStorage marker status %s, want PRESENT",
-        storage_status(st));
+        "KEEP: storage marker status %s (local=%s idb=%s), want PRESENT",
+        storage_status(st), storage_field(st, "local"),
+        storage_field(st, "idb"));
   jfree(st);
 
   set_case("too-small");
