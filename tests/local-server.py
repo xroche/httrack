@@ -1274,6 +1274,43 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
     # --- A guess's fetch on an update, and at download time ----------------
+    # --- An SPA fallback answers every unknown path with its app shell -------
+    # gz/ serves the same site gzip-coded. An update gets 304.
+    def route_jsspa(self):
+        rest = urlsplit(self.path).path[len("/jsspa/") :]
+        sys.stderr.write("JSSPA-GET %s\n" % rest)
+        sys.stderr.flush()
+        gz = rest.startswith("gz/")
+        rest = rest[3:] if gz else rest
+        base = "/jsspa/gz/" if gz else "/jsspa/"
+        ctype = "text/html; charset=utf-8"
+        if rest == "app.js":
+            ctype = "text/javascript"
+            body = (
+                'caches.open("v1");\n'
+                'location.href = "%sabout";\n'
+                'var r = f("http://%s%sapp/route");\n'
+                'var d = f("http://%s%sdocs/guide");\n'
+                % (base, self.headers["Host"], base, self.headers["Host"], base)
+            )
+        elif rest == "about":
+            body = PAGE.format(body="<p>about us</p>")
+        elif rest == "docs/guide":
+            body = PAGE.format(body="<p>the guide</p>")
+        else:
+            body = PAGE.format(body='<script src="%sapp.js"></script>' % base)
+        lastmod = "Mon, 01 Jan 2024 00:00:00 GMT"
+        if self.headers.get("If-Modified-Since") == lastmod:
+            self.send_response(304)
+            self.end_headers()
+            return
+        data = body.encode()
+        headers = [("Last-Modified", lastmod)]
+        if gz:
+            data = gzip.compress(data, mtime=0)
+            headers.append(("Content-Encoding", "gzip"))
+        self.send_raw(data, ctype, extra_headers=headers)
+
     jsmore_seen = set()
 
     def route_jsmore(self):
@@ -7476,6 +7513,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsguess/"):
             self.route_jsguess()
+            return True
+        if path.startswith("/jsspa/"):
+            self.route_jsspa()
             return True
         if path.startswith("/jsorphan/"):
             self.route_jsorphan()

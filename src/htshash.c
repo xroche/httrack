@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsglobal.h"
 #include "htscore.h"
 #include "coucal.h"
+#include "htsmd5.h"
 /* END specific definitions */
 
 // GESTION DES TABLES DE HACHAGE
@@ -360,6 +361,9 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->guess_miss_saves = coucal_new(0);
   hts_set_hash_handler(hash->guess_miss_saves, opt);
   coucal_set_name(hash->guess_miss_saves, "hash->guess_miss_saves");
+  hash->page_digests = coucal_new(0);
+  hts_set_hash_handler(hash->page_digests, opt);
+  coucal_set_name(hash->page_digests, "hash->page_digests");
   hash->ban_rules = coucal_new(0);
   hts_set_hash_handler(hash->ban_rules, opt);
   coucal_set_name(hash->ban_rules, "hash->ban_rules");
@@ -413,6 +417,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->savename_next);
     coucal_delete(&hash->guess_misses);
     coucal_delete(&hash->guess_miss_saves);
+    coucal_delete(&hash->page_digests);
     coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
     freet(hash->host_alias);
@@ -451,6 +456,26 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
 hts_boolean hash_savename_taken(const hash_struct *hash, const char *save) {
   return hash_read(hash, save, NULL, HASH_STRUCT_FILENAME) >= 0 ||
          hash_savename_held_by_miss(hash, save);
+}
+
+/* see htshash.h */
+void hash_page_body_add(hash_struct *hash, hts_span body) {
+  char key[33];
+
+  if (body.len == 0)
+    return;
+  domd5mem(body, HTS_BUF(key), HTS_TRUE);
+  coucal_write(hash->page_digests, key, 1);
+}
+
+/* see htshash.h */
+hts_boolean hash_page_body_seen(const hash_struct *hash, hts_span body) {
+  char key[33];
+
+  if (body.len == 0)
+    return HTS_FALSE;
+  domd5mem(body, HTS_BUF(key), HTS_TRUE);
+  return coucal_exists(hash->page_digests, key) != 0;
 }
 
 /* see htshash.h */

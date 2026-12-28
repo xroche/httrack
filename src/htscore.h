@@ -159,6 +159,8 @@ struct lien_adrfilsave {
 typedef struct hts_delayed_reply {
   int statuscode;                      /**< 0 when no reply was read */
   char contenttype[HTS_MIMETYPE_SIZE]; /**< its MIME type, or empty */
+  hts_boolean shell_check; /**< in: wait for a whole 200 page to compare */
+  hts_boolean shell;       /**< its body equals a page parsed earlier */
 } hts_delayed_reply;
 
 /** A script string guess whose fetch proved it wrong, and where it landed. */
@@ -286,6 +288,8 @@ struct hash_struct {
   coucal guess_misses;
   /* save names of failed guesses, which the collision walk treats as taken */
   coucal guess_miss_saves;
+  /* hex MD5 of each page body the parser read */
+  coucal page_digests;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;
   /* effective urlhack sub-flags: www.==host / // collapse / query-arg sort */

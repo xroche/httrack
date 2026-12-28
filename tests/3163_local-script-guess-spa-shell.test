@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# A script link that an SPA fallback answers with its app shell keeps its text.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+# gz/ serves the same site gzip-coded
+for d in jsspa jsspa/gz; do
+    spa=(--file-matches "$d/app.js" 'caches\.open\("v1"\)'
+        --file-matches "$d/app.js" "f\\(\"http://127\\.0\\.0\\.1:[0-9]+/$d/app/route\"\\)"
+        --not-found "$d/v1.html" --not-found "$d/app/route.html"
+        --file-matches "$d/app.js" 'location\.href = "about\.html"'
+        --file-matches "$d/about.html" 'about us'
+        --file-matches "$d/app.js" 'f\("docs/guide\.html"\)'
+        --file-matches "$d/docs/guide.html" 'the guide')
+    crawl "${spa[@]}" httrack "BASEURL/$d/index.html"
+    # the update asks the server again, as only a fresh body can be compared
+    crawl --rerun "${spa[@]}" httrack "BASEURL/$d/index.html"
+done

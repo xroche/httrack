@@ -2058,6 +2058,7 @@ typedef struct parse_link {
   int module_base;           /* module-relative: resolve against the script */
   int module_specifier;      /* module-relative, in code: write a "./" */
   hts_boolean script_guess;  /* a -%P string or module specifier in code */
+  hts_boolean page_guess;    /* a script keyword link, which a page answers */
   int ending_p;              /* the quote that ends the value, or 0 */
   const char *value_end;     /* where a tag attribute's value ends, or NULL */
   const char *scan_end; /* a script or -%P link must end before this, or NULL */
@@ -4187,6 +4188,7 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
       lk->module_base = jslink.is_module;
       // a page can never stand in for a module
       lk->script_guess = jslink.is_module;
+      lk->page_guess = !jslink.is_module && !ps->script.incss;
       lk->module_specifier =
           jslink.is_module && !ps->script.brackets.html_comment;
       lk->escape_parens = jslink.escape_parens;
@@ -4263,12 +4265,16 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   }
 }
 
-/* Did the guess FIL fail? It did when REPLY is an error, or when REPLY is a
-   page and FIL names a known non-page. A redirect the wait did not follow is a
-   hit. */
+/* Did the guess FIL fail? It did when REPLY is a copy of a page read earlier,
+   as an SPA fallback serves its app shell. Unless PAGE_ONLY, it also did when
+   REPLY is an error, or a page while FIL names a known non-page. A redirect the
+   wait did not follow is a hit. */
 static hts_boolean script_guess_missed(httrackp *const opt,
                                        const char *const fil,
-                                       const hts_delayed_reply *const reply) {
+                                       const hts_delayed_reply *const reply,
+                                       const hts_boolean page_only) {
+  if (reply->shell || page_only)
+    return reply->shell;
   return (reply->statuscode != 0 && HTTP_IS_ERROR(reply->statuscode)) ||
          (!HTTP_IS_REDIRECT(reply->statuscode) && ishtml(opt, fil) == 0 &&
           (hts_streq_ci(reply->contenttype, "text/html") ||
@@ -4276,10 +4282,12 @@ static hts_boolean script_guess_missed(httrackp *const opt,
 }
 
 /* Should an update ask the server again for the guess AF, rather than take its
-   type from the cache? It should unless the cache holds a hit. */
+   type from the cache? It should unless the cache holds a hit. PAGE_ONLY is
+   as for script_guess_missed(). */
 static hts_boolean script_guess_asked_again(httrackp *const opt,
                                             cache_back *const cache,
-                                            const lien_adrfil *const af) {
+                                            const lien_adrfil *const af,
+                                            const hts_boolean page_only) {
   htsblk cached;
   hts_delayed_reply reply;
 
@@ -4293,30 +4301,35 @@ static hts_boolean script_guess_asked_again(httrackp *const opt,
                                        hts_buf_none(), hts_buf_none());
   if (cached.statuscode == -1)
     return HTS_TRUE;
+  // only a fresh body tells a page from an app shell
+  if (ishtml(opt, af->fil) < 0 && is_html_mime_type(cached.contenttype))
+    return HTS_TRUE;
   reply.statuscode = cached.statuscode;
   strcpybuff(reply.contenttype, cached.contenttype);
-  return script_guess_missed(opt, af->fil, &reply);
+  reply.shell = HTS_FALSE;
+  return script_guess_missed(opt, af->fil, &reply, page_only);
 }
 
 /* Should the string guessing GUESS keep its text? AFS and WAITED come from its
-   wait. PRIOR_MISS is an earlier miss of the URL, or NULL. A new miss is
-   recorded. */
+   wait. PRIOR_MISS is an earlier miss of the URL, or NULL. PAGE_ONLY is as for
+   script_guess_missed(). A new miss is recorded. */
 static hts_boolean script_guess_kept(httrackp *const opt,
                                      hash_struct *const hash,
                                      const hts_guess_miss *const prior_miss,
                                      const lien_adrfil *const guess,
                                      const lien_adrfilsave *const afs,
-                                     const hts_delayed_reply *const waited) {
+                                     const hts_delayed_reply *const waited,
+                                     const hts_boolean page_only) {
   hts_guess_miss BIGSTK miss;
 
   if (prior_miss != NULL)
-    return script_guess_missed(opt, guess->fil, &prior_miss->reply);
+    return script_guess_missed(opt, guess->fil, &prior_miss->reply, page_only);
   // keep a redirect onto an earlier miss while no link saves its page
-  if (hash_guess_miss(hash, afs->af.adr, afs->af.fil) != NULL &&
+  if (!page_only && hash_guess_miss(hash, afs->af.adr, afs->af.fil) != NULL &&
       !hts_savename_claimed(opt, afs->save))
     return HTS_TRUE;
   miss.reply = *waited;
-  if (!script_guess_missed(opt, guess->fil, &miss.reply))
+  if (!script_guess_missed(opt, guess->fil, &miss.reply, page_only))
     return HTS_FALSE;
   miss.guess = *guess;
   miss.afs = *afs;
@@ -5294,7 +5307,7 @@ static capture_link_status capture_link(parse_state *const ps,
         hts_delayed_reply reply;
         // a guess of a link the run does not hold yet, and may fetch
         const hts_boolean new_guess =
-            lk->script_guess && forbidden_url != 1 &&
+            (lk->script_guess || lk->page_guess) && forbidden_url != 1 &&
             hash_read(pg->hash, afs.af.adr, afs.af.fil, HASH_STRUCT_ADR_PATH) <
                 0;
         // a guess of this URL failed earlier in the run
@@ -5311,6 +5324,9 @@ static capture_link_status capture_link(parse_state *const ps,
 
         reply.statuscode = 0;
         reply.contenttype[0] = '\0';
+        // a page with no known extension may be an SPA fallback's app shell
+        reply.shell_check = new_guess && ishtml(opt, afs.af.fil) < 0;
+        reply.shell = HTS_FALSE;
         if (new_guess) {
           strcpybuff(guess.adr, afs.af.adr);
           strcpybuff(guess.fil, afs.af.fil);
@@ -5331,7 +5347,8 @@ static capture_link_status capture_link(parse_state *const ps,
         // an update asks the server again, as -%D0 does,
         // unless the cache holds a hit
         if (new_guess && prior_miss == NULL &&
-            script_guess_asked_again(opt, pg->cache, &afs.af))
+            script_guess_asked_again(opt, pg->cache, &afs.af,
+                                     !lk->script_guess))
           opt->delayed_cached = HTS_FALSE;
         if (!link_role_is_base(lk->p_type)) {
           if (forbidden_url != 1) {
@@ -5429,7 +5446,7 @@ static capture_link_status capture_link(parse_state *const ps,
         }
         if (new_guess && r_sv != -1 && forbidden_url != 1)
           keep_text = script_guess_kept(opt, pg->hash, prior_miss, &guess, &afs,
-                                        &reply);
+                                        &reply, !lk->script_guess);
         // record!
         if (r_sv != -1 && !keep_text) {
           /* log */
@@ -5539,6 +5556,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     }
   }
   assertf(r->adr != NULL); // for the analyzer: the caller always holds a page
+  if (is_html_mime_type(r->contenttype))
+    hash_page_body_add(hash, hts_blk_body(r));
   if (RUN_CALLBACK4(opt, check_html, r->adr, (int) r->size, heap_adr(opt, ptr),
                     heap_fil(opt, ptr))) {
     FILE *fp = NULL; // file written locally
@@ -5698,6 +5717,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.module_base = 0;
         lk.module_specifier = 0;
         lk.script_guess = HTS_FALSE;
+        lk.page_guess = HTS_FALSE;
         lk.ending_p = '\0';
         lk.value_end = NULL;
         lk.scan_end = NULL;
