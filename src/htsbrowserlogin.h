@@ -113,7 +113,8 @@ typedef struct hts_browser_login_cookie {
 /* Callbacks. Each one runs on the thread that called open(), from the host's message loop
    or from run(), never inside open() itself. The test on_trace is the exception: it may also
    run inside open(), cookies() and forget(), and an open() made from such an on_trace answers
-   BUSY. The pointers a callback receives live only for that call.
+   BUSY. An open() that fails calls no callback, on_trace included. The pointers a callback
+   receives live only for that call.
    - One session's callbacks never overlap: each runs only after the previous one returned.
    - A callback never runs a nested event loop or shows a modal dialog. To show UI, the host
      posts it to its own loop and returns.

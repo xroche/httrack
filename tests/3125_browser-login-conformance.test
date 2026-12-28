@@ -297,6 +297,7 @@ r5-refused-onopen|normal|bad-request,force-absent,forget-live,forget-live-keep,r
 r5-refused-info|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL force-absent: a run\(\) refused NO_RUNTIME made 1 callback
 r5-refused-cookie-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_cookie came for an open\(\) or run\(\) that was refused
 r5-refused-help-late|normal|big-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL big-request: on_help came for an open\(\) or run\(\) that was refused
+refused-open-traces|normal|bad-request,force-absent,forget-live,forget-live-keep,reentrancy|^FAIL bad-request: an open\(\) refused BAD_REQUEST called on_trace
 refcookies-absent-late|normal|force-absent|^FAIL force-absent: cookies\(\): an on_cookie call came after it returned
 refcookies-absent-late|absent|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
 refcookies-absent-late|absent-qt|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
@@ -398,7 +399,7 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 227 || fail "only $killed mutant runs failed, want 227"
+test "$killed" -ge 228 || fail "only $killed mutant runs failed, want 228"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
@@ -414,5 +415,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 218 || fail "COVERAGE.md names only $listed mutants, want 218"
+test "$listed" -ge 219 || fail "COVERAGE.md names only $listed mutants, want 219"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

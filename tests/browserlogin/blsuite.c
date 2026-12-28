@@ -736,6 +736,7 @@ typedef struct cookie_rec {
 static event events[MAX_EVENTS];
 static size_t event_count;
 static int events_dropped;
+static int gui_traces; /* every on_trace call on the GUI thread */
 static cookie_rec cookies[MAX_COOKIES];
 static size_t cookie_count;
 static int cookies_dropped;
@@ -1332,6 +1333,16 @@ static int callbacks_of(sess *s) {
   return n;
 }
 
+/* How many on_trace calls ran on the GUI thread? */
+static int traces_on_gui(void) {
+  int n;
+
+  lock();
+  n = gui_traces;
+  unlock();
+  return n;
+}
+
 /* Marks S refused: it had BEFORE callbacks when the refused call began. */
 static void refused_call(sess *s, const char *call, int32_t r, int before) {
   int n;
@@ -1368,11 +1379,17 @@ static int32_t bl_run(hts_browser_login_request *req) {
 static hts_browser_login_id open_req(hts_browser_login_request *req,
                                      int32_t *result) {
   int before = callbacks_of(req->ctx);
+  int traced = traces_on_gui();
   hts_browser_login_id id = bl_open(req, result);
+  int32_t r = result != NULL ? *result : HTS_BL_RESULT_NONE;
 
-  if (id == 0)
-    refused_call(req->ctx, "an open()",
-                 result != NULL ? *result : HTS_BL_RESULT_NONE, before);
+  if (id == 0) {
+    refused_call(req->ctx, "an open()", r, before);
+    /* Traces run on the thread that called open(), so only the GUI's count. */
+    if (same_tid(self_tid(), gui))
+      check(traces_on_gui() == traced, "an open() refused %s called on_trace",
+            result_name(r));
+  }
   return id;
 }
 
@@ -1460,6 +1477,8 @@ static void HTS_BL_CALL cb_trace(void *ctx, hts_browser_login_id id, int32_t ev,
   lock();
   if (ctx != th.ctx)
     th.stale++;
+  if (same_tid(self_tid(), gui))
+    gui_traces++;
   if (noisy && id != nav_id) {
     nav_id = id;
     nav_count = 0;
