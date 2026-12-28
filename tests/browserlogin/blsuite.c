@@ -736,7 +736,7 @@ typedef struct cookie_rec {
 static event events[MAX_EVENTS];
 static size_t event_count;
 static int events_dropped;
-static int gui_traces; /* every on_trace call on the GUI thread */
+static int gui_traces; /* helper threads close() sessions, so count the GUI's */
 static cookie_rec cookies[MAX_COOKIES];
 static size_t cookie_count;
 static int cookies_dropped;
@@ -1333,8 +1333,7 @@ static int callbacks_of(sess *s) {
   return n;
 }
 
-/* How many on_trace calls ran on the GUI thread? */
-static int traces_on_gui(void) {
+static int gui_traces_so_far(void) {
   int n;
 
   lock();
@@ -1343,8 +1342,10 @@ static int traces_on_gui(void) {
   return n;
 }
 
-/* Marks S refused: it had BEFORE callbacks when the refused call began. */
-static void refused_call(sess *s, const char *call, int32_t r, int before) {
+/* Marks S refused: it had BEFORE callbacks and TRACED traces when the refused
+   call began. */
+static void refused_call(sess *s, const char *call, int32_t r, int before,
+                         int traced) {
   int n;
 
   lock();
@@ -1352,6 +1353,8 @@ static void refused_call(sess *s, const char *call, int32_t r, int before) {
   n = s->callbacks - before;
   unlock();
   check(n == 0, "%s refused %s made %d callback(s)", call, result_name(r), n);
+  check(gui_traces_so_far() == traced, "%s refused %s called on_trace", call,
+        result_name(r));
 }
 
 /* open() and run() with a fresh ticket as ctx, so REQ keeps its sess. */
@@ -1379,17 +1382,12 @@ static int32_t bl_run(hts_browser_login_request *req) {
 static hts_browser_login_id open_req(hts_browser_login_request *req,
                                      int32_t *result) {
   int before = callbacks_of(req->ctx);
-  int traced = traces_on_gui();
+  int traced = gui_traces_so_far();
   hts_browser_login_id id = bl_open(req, result);
-  int32_t r = result != NULL ? *result : HTS_BL_RESULT_NONE;
 
-  if (id == 0) {
-    refused_call(req->ctx, "an open()", r, before);
-    /* Traces run on the thread that called open(), so only the GUI's count. */
-    if (same_tid(self_tid(), gui))
-      check(traces_on_gui() == traced, "an open() refused %s called on_trace",
-            result_name(r));
-  }
+  if (id == 0)
+    refused_call(req->ctx, "an open()",
+                 result != NULL ? *result : HTS_BL_RESULT_NONE, before, traced);
   return id;
 }
 
@@ -1453,11 +1451,12 @@ static int32_t cookies_call(const char *profile, int32_t mode,
 /* A run() answering a refusal had no session, so it called nothing. */
 static int32_t run_req(hts_browser_login_request *req) {
   int before = callbacks_of(req->ctx);
+  int traced = gui_traces_so_far();
   int32_t r = bl_run(req);
 
   if (r == HTS_BL_RESULT_BAD_REQUEST || r == HTS_BL_RESULT_NO_RUNTIME ||
       r == HTS_BL_RESULT_BUSY)
-    refused_call(req->ctx, "a run()", r, before);
+    refused_call(req->ctx, "a run()", r, before, traced);
   return r;
 }
 
