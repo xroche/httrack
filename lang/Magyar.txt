@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 A böngésző nem adott vissza sütiket, ezért semmi sem lett mentve. A projekt korábbi bejelentkezése megmarad.
 Enter a web address, or choose a URL list file.
 Írjon be egy webcímet, vagy válasszon egy URL-listafájlt.
+Move this project and its downloaded files to the trash?
+Áthelyezi a kukába ezt a projektet és a letöltött fájljait?
+Move to Trash
+Áthelyezés a kukába
+This project cannot go to the trash. Delete its files for good?
+Ez a projekt nem helyezhető a kukába. Véglegesen törli a fájljait?
+Delete
+Törlés
+Stop the mirror? Downloaded files are kept.
+Leállítja a tükrözést? A letöltött fájlok megmaradnak.
+Continue
+Folytatás
+Discard the web addresses and options you changed?
+Elveti a módosított webcímeket és beállításokat?
+Discard
+Elvetés
+Hours
+Óra
+Minutes
+Perc
+Seconds
+Másodperc
+Paused (select [Mirror]/[Pause transfer] to continue)
+Szüneteltetve (a folytatáshoz válassza a [Tükrözés]/[Átvitel szüneteltetése] parancsot)
+Projects
+Projektek
+Pause
+Szünet
+Resume
+Folytatás
+Mirror resumed.
+A tükrözés folytatódik.
+Skip %s
+%s kihagyása
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Ez a projekt nyitva van, ezért nem törölhető. Kattintson a Mégse gombra, vagy várja meg a tükrözés végét, majd próbálja újra.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+A projekt néhány fájlját nem sikerült eltávolítani. Zárja be az ezeket használó programokat, majd próbálja újra.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Írja be az alap útvonalat: azt a mappát, ahová a HTTraQt a projektjeit menti.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Ezt a mappát nem sikerült létrehozni:\n%1\nVálasszon másik alap útvonalat, vagy ellenőrizze, hogy van-e írási joga oda.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Ez nem webcím:\n%1\nÍrjon be teljes címet, például https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+A Webcímek mező nem tartalmaz olyan címet, amelyet a HTTrack használni tud. Soronként egy címet írjon be, például https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Ebben a projektben nincs folytatható megszakadt tükrözés. Válasszon másik műveletet, például: Webhely(ek) letöltése.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+A futó tükrözés nem fogadta el az új címeket, ezért nem lettek hozzáadva. Várjon egy kicsit, majd adja hozzá őket újra.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+A Bejelentkezés böngészővel funkcióhoz a Microsoft Edge WebView2 Runtime szükséges, de nincs telepítve. Telepítse a Microsofttól, majd próbálja újra.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Nincs telepítve böngésző a bejelentkezéshez. Telepítse újra a HTTraQt programot a böngészőfájljaival együtt, majd próbálja újra.
+The login window could not open. Close some windows, then try again.
+A bejelentkezési ablakot nem sikerült megnyitni. Zárjon be néhány ablakot, majd próbálja újra.
+The browser for the login did not start. Restart HTTraQt, then try again.
+A bejelentkezéshez használt böngésző nem indult el. Indítsa újra a HTTraQt programot, majd próbálja újra.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+A böngésző a HTTraQt hibája miatt nem nyílt meg (kód: %d). Kérjük, jelentse a hibát.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+A HTTrack nem tudta beolvasni a projektbeállításokat. Ellenőrizze a proxy címét és portját, és minden beállítás maradjon 32000 bájt alatt.
+About HTTraQt Website Copier
+HTTraQt webhely másoló névjegye
+Check program updates
+Új verzió keresése
+Contents
+Tartalomjegyzék
+Step by step
+Lépésről lépésre
+Modify options...
+Opciók módosítása...
+Set options...
+Beállítások...
+Options...
+Beállítások...
+Accept headers...
+Accept fejlécek...
+Link detected
+Hivatkozás található
+Seconds left before the mirror starts: %d
+A tükrözés indulásáig hátralévő másodpercek: %d
+(characters not shown: %1)
+(nem látható karakterek: %1)
+Cookies left out, because the engine would not read them: %d
+Kimaradt sütik, mert a HTTrack nem tudta beolvasni őket: %d
+Login:
+Felhasználó:
+Password:
+Jelszó:
+URL list (.txt):
+URL-lista (.txt):
+HTTrack project
+HTTrack projekt
+HTTrack settings
+HTTrack beállítások
+Cookies file
+Sütifájl
+All files
+Minden fájl
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Visszaállítja az összes beállítást a program alapértékeire?\nEz a mentett alapértelmezett beállításokat is lecseréli.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTipp: Kattintson a [Hibanapló megjelenítése] gombra a figyelmeztetések vagy hibaüzenetek megtekintéséhez
+The clipboard holds no web address. Copy an address, then try again.
+A vágólapon nincs webcím. Másoljon ki egy címet, majd próbálja újra.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Ennek a tükrözésnek nincs index.html fájlja itt: %s, ezért nincs megnyitható oldal. Nyissa meg a mappát, és válasszon egy oldalt.
+The language file could not be opened, so HTTraQt uses English.
+A nyelvi fájlt nem sikerült megnyitni, ezért a HTTraQt az angolt használja.
+From %1 to %2
+%1 és %2 között
+Delete local files that were removed from the site
+A webhelyről eltávolított fájlok helyi törlése
+On an update, delete the local copies of files that the site no longer has
+Frissítéskor törli azoknak a fájloknak a helyi másolatát, amelyek már nincsenek a webhelyen
+Cache
+Gyorsítótár
+Indexes
+Mutatók
+Web archives
+Webarchívumok
+Connections
+Kapcsolatok
+Timeouts and retries
+Időtúllépések és újrapróbálkozások
+Speed
+Sebesség
+Requests
+Kérések
+Finding links
+Hivatkozások keresése
+Cookies
+Sütik
+File names and folders
+Fájlnevek és mappák
+Page content
+Oldaltartalom
+Updates
+Frissítések

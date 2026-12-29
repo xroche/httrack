@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Der Browser hat keine Cookies zurückgegeben, daher wurde nichts gespeichert. Eine frühere Anmeldung des Projekts bleibt erhalten.
 Enter a web address, or choose a URL list file.
 Web-Adresse eintragen oder eine Datei mit URL-Liste wählen.
+Move this project and its downloaded files to the trash?
+Dieses Projekt und seine heruntergeladenen Dateien in den Papierkorb verschieben?
+Move to Trash
+In den Papierkorb
+This project cannot go to the trash. Delete its files for good?
+Dieses Projekt kann nicht in den Papierkorb verschoben werden. Seine Dateien endgültig löschen?
+Delete
+Löschen
+Stop the mirror? Downloaded files are kept.
+Kopiervorgang stoppen? Heruntergeladene Dateien bleiben erhalten.
+Continue
+Fortsetzen
+Discard the web addresses and options you changed?
+Die geänderten Web-Adressen und Optionen verwerfen?
+Discard
+Verwerfen
+Hours
+Stunden
+Minutes
+Minuten
+Seconds
+Sekunden
+Paused (select [Mirror]/[Pause transfer] to continue)
+Angehalten (fortfahren mit [Site-Kopie]/[Übertragung anhalten])
+Projects
+Projekte
+Pause
+Anhalten
+Resume
+Fortsetzen
+Mirror resumed.
+Kopiervorgang fortgesetzt.
+Skip %s
+%s auslassen
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Dieses Projekt ist geöffnet und kann daher nicht gelöscht werden. Klicken Sie auf Abbrechen oder warten Sie, bis der Kopiervorgang beendet ist, und versuchen Sie es dann erneut.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Einige Dateien dieses Projekts konnten nicht entfernt werden. Schließen Sie alle Programme, die sie verwenden, und versuchen Sie es dann erneut.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Geben Sie ein Basisverzeichnis ein: den Ordner, in dem HTTraQt Ihre Projekte speichert.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Dieser Ordner konnte nicht erstellt werden:\n%1\nWählen Sie ein anderes Basisverzeichnis oder prüfen Sie, ob Sie dort schreiben dürfen.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Dies ist keine Web-Adresse:\n%1\nGeben Sie eine vollständige Adresse ein, zum Beispiel https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Das Feld Web-Adressen enthält keine Adresse, die HTTrack verwenden kann. Geben Sie eine Adresse pro Zeile ein, zum Beispiel https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Dieses Projekt hat keinen unterbrochenen Kopiervorgang, der fortgesetzt werden könnte. Wählen Sie eine andere Aktion, zum Beispiel Automatische Web-Site-Kopie.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Der laufende Kopiervorgang hat die neuen Adressen nicht übernommen, sie wurden daher nicht hinzugefügt. Warten Sie einen Moment und fügen Sie sie dann erneut hinzu.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+„Mit einem Browser anmelden“ benötigt die Microsoft Edge WebView2 Runtime, die nicht installiert ist. Installieren Sie sie von Microsoft und versuchen Sie es dann erneut.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Es ist kein Browser für die Anmeldung installiert. Installieren Sie HTTraQt erneut mit seinen Browserdateien und versuchen Sie es dann erneut.
+The login window could not open. Close some windows, then try again.
+Das Anmeldefenster konnte nicht geöffnet werden. Schließen Sie einige Fenster und versuchen Sie es dann erneut.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Der Browser für die Anmeldung wurde nicht gestartet. Starten Sie HTTraQt neu und versuchen Sie es dann erneut.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Der Browser wurde wegen eines Fehlers in HTTraQt nicht geöffnet (Code %d). Bitte melden Sie den Fehler.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack konnte die Projekteinstellungen nicht lesen. Prüfen Sie Adresse und Port des Proxys und halten Sie jede Einstellung unter 32000 Byte.
+About HTTraQt Website Copier
+Über HTTraQt Website Copier
+Check program updates
+Nach neuer Version suchen
+Contents
+Inhalt
+Step by step
+Schritt für Schritt
+Modify options...
+Optionen ändern...
+Set options...
+Einstellungen...
+Options...
+Optionen...
+Accept headers...
+Accept-Header...
+Link detected
+Verknüpfung gefunden
+Seconds left before the mirror starts: %d
+Sekunden bis zum Start des Kopiervorgangs: %d
+(characters not shown: %1)
+(nicht angezeigte Zeichen: %1)
+Cookies left out, because the engine would not read them: %d
+Ausgelassene Cookies, weil HTTrack sie nicht lesen konnte: %d
+Login:
+Benutzername (Login):
+Password:
+Passwort:
+URL list (.txt):
+URL-Liste (.txt):
+HTTrack project
+HTTrack-Projekt
+HTTrack settings
+HTTrack-Einstellungen
+Cookies file
+Cookie-Datei
+All files
+Alle Dateien
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Alle Optionen auf die Standardwerte des Programms zurücksetzen?\nDies ersetzt auch die von Ihnen gespeicherten Standardeinstellungen.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTipp: Ein Klick auf [Fehlerprotokoll anzeigen] zeigt Warnungen und Fehlermeldungen an
+The clipboard holds no web address. Copy an address, then try again.
+Die Zwischenablage enthält keine Web-Adresse. Kopieren Sie eine Adresse und versuchen Sie es dann erneut.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Diese Kopie enthält keine Datei index.html in %s, daher gibt es keine Seite zum Öffnen. Öffnen Sie den Ordner und wählen Sie stattdessen eine Seite aus.
+The language file could not be opened, so HTTraQt uses English.
+Die Sprachdatei konnte nicht geöffnet werden, daher verwendet HTTraQt Englisch.
+From %1 to %2
+Von %1 bis %2
+Delete local files that were removed from the site
+Lokale Dateien löschen, die von der Website entfernt wurden
+On an update, delete the local copies of files that the site no longer has
+Bei einer Aktualisierung die lokalen Kopien von Dateien löschen, die es auf der Website nicht mehr gibt
+Cache
+Cache
+Indexes
+Indizes
+Web archives
+Web-Archive
+Connections
+Verbindungen
+Timeouts and retries
+Timeouts und Wiederholungen
+Speed
+Geschwindigkeit
+Requests
+Anfragen
+Finding links
+Suche nach Verknüpfungen
+Cookies
+Cookies
+File names and folders
+Dateinamen und Ordner
+Page content
+Seiteninhalt
+Updates
+Aktualisierungen

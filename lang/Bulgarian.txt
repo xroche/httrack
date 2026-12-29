@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Браузърът не върна 'бисквитки', затова нищо не беше запазено. По-ранният вход на проекта остава.
 Enter a web address, or choose a URL list file.
 Въведете уеб адрес или изберете файл с URL списък.
+Move this project and its downloaded files to the trash?
+Да се преместят ли този проект и свалените му файлове в кошчето?
+Move to Trash
+Премести в кошчето
+This project cannot go to the trash. Delete its files for good?
+Този проект не може да бъде преместен в кошчето. Да се изтрият ли файловете му окончателно?
+Delete
+Изтрий
+Stop the mirror? Downloaded files are kept.
+Да се спре ли огледалото? Свалените файлове се запазват.
+Continue
+Продължи
+Discard the web addresses and options you changed?
+Да се отхвърлят ли адресите и опциите, които променихте?
+Discard
+Отхвърли
+Hours
+Часове
+Minutes
+Минути
+Seconds
+Секунди
+Paused (select [Mirror]/[Pause transfer] to continue)
+Пауза (изберете [Огледало]/[Пауза на трансфера], за да продължите)
+Projects
+Проекти
+Pause
+Пауза
+Resume
+Възобнови
+Mirror resumed.
+Огледалото е възобновено.
+Skip %s
+Пропусни %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Този проект е отворен, затова не може да бъде изтрит. Натиснете „Отказ“ или изчакайте огледалото да завърши, след това опитайте отново.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Някои файлове на този проект не можаха да бъдат премахнати. Затворете програмите, които ги използват, след това опитайте отново.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Въведете основен път: директорията, в която HTTraQt записва вашите проекти.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Тази директория не можа да бъде създадена:\n%1\nИзберете друг основен път или проверете дали можете да записвате там.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Това не е уеб адрес:\n%1\nВъведете пълен адрес, например https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Полето „Адреси“ не съдържа адрес, който HTTrack може да използва. Въведете по един адрес на ред, например https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Този проект няма прекъснато огледало за продължаване. Изберете друго действие, например „Свали сайта(сайтовете)“.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Работещото огледало не прие новите адреси, затова те не бяха добавени. Изчакайте малко, след това ги добавете отново.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+„Вход през браузър“ изисква Microsoft Edge WebView2 Runtime, който не е инсталиран. Инсталирайте го от Microsoft, след това опитайте отново.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Не е инсталиран браузър за входа. Инсталирайте отново HTTraQt заедно с файловете на браузъра, след това опитайте отново.
+The login window could not open. Close some windows, then try again.
+Прозорецът за вход не можа да се отвори. Затворете някои прозорци, след това опитайте отново.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Браузърът за входа не се стартира. Рестартирайте HTTraQt, след това опитайте отново.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Браузърът не се отвори поради грешка в HTTraQt (код %d). Моля, съобщете за нея.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack не можа да прочете опциите на проекта. Проверете адреса и порта на проксито и дръжте всяка опция под 32000 байта.
+About HTTraQt Website Copier
+За HTTraQt Website Copier
+Check program updates
+Провери за обновления на програмата
+Contents
+Съдържание
+Step by step
+Стъпка по стъпка
+Modify options...
+Промени опциите...
+Set options...
+Настрой опции...
+Options...
+Опции...
+Accept headers...
+Заглавки Accept...
+Link detected
+Намерена връзка
+Seconds left before the mirror starts: %d
+Секунди до започване на огледалото: %d
+(characters not shown: %1)
+(непоказани знаци: %1)
+Cookies left out, because the engine would not read them: %d
+Пропуснати 'бисквитки', защото HTTrack не би могъл да ги прочете: %d
+Login:
+Идентификатор:
+Password:
+Парола:
+URL list (.txt):
+URL списък (.txt):
+HTTrack project
+Проект на HTTrack
+HTTrack settings
+Настройки на HTTrack
+Cookies file
+Файл с 'бисквитки'
+All files
+Всички файлове
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Да се върнат ли всички опции към стойностите по подразбиране на програмата?\nТова заменя и основните опции, които сте запазили.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nСъвет: Кликни [Виж log-а за грешки] за предупредителните съобщения или съобщенията за грешки
+The clipboard holds no web address. Copy an address, then try again.
+В клипборда няма уеб адрес. Копирайте адрес, след това опитайте отново.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Това огледало няма файл index.html в %s, затова няма страница за отваряне. Отворете директорията и изберете страница.
+The language file could not be opened, so HTTraQt uses English.
+Езиковият файл не можа да бъде отворен, затова HTTraQt използва английски.
+From %1 to %2
+От %1 до %2
+Delete local files that were removed from the site
+Изтривай локалните файлове, премахнати от сайта
+On an update, delete the local copies of files that the site no longer has
+При обновление изтривай локалните копия на файловете, които вече ги няма на сайта
+Cache
+Кеш
+Indexes
+Индекси
+Web archives
+Уеб архиви
+Connections
+Връзки
+Timeouts and retries
+Време за изчакване и повторни опити
+Speed
+Скорост
+Requests
+Заявки
+Finding links
+Откриване на препратки
+Cookies
+Бисквитки
+File names and folders
+Имена на файлове и директории
+Page content
+Съдържание на страниците
+Updates
+Обновления

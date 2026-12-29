@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Brauzer hech qanday cookie qaytarmadi, shuning uchun hech narsa saqlanmadi. Loyihaning avvalgi kirish ma’lumotlari o’z holicha qoladi.
 Enter a web address, or choose a URL list file.
 Veb manzilni kiriting yoki URLlar ro’yxati faylini tanlang.
+Move this project and its downloaded files to the trash?
+Ushbu loyiha va uning ko’chirib olingan fayllari savatga o’tkazilsinmi?
+Move to Trash
+Savatga o’tkazmoq
+This project cannot go to the trash. Delete its files for good?
+Bu loyihani savatga o’tkazib bo’lmaydi. Uning fayllari butunlay o’chirilsinmi?
+Delete
+O’chirmoq
+Stop the mirror? Downloaded files are kept.
+Ko’zgu yaratish to’xtatilsinmi? Ko’chirib olingan fayllar saqlanib qoladi.
+Continue
+Davom etmoq
+Discard the web addresses and options you changed?
+Siz o’zgartirgan veb manzillar va parametrlar tashlab yuborilsinmi?
+Discard
+Tashlab yubormoq
+Hours
+Soat
+Minutes
+Daqiqa
+Seconds
+Soniya
+Paused (select [Mirror]/[Pause transfer] to continue)
+To’xtatib turildi (davom etish uchun [Ko’zgu]/[Ko’chirishni to’xtatib turish]ni tanlang)
+Projects
+Loyihalar
+Pause
+Pauza
+Resume
+Davom ettirmoq
+Mirror resumed.
+Ko’zgu yaratish davom ettirildi.
+Skip %s
+O’tkazib yuborish: %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Bu loyiha ochiq, shuning uchun uni o’chirib bo’lmaydi. Bekor qilmoq tugmasini bosing yoki ko’zgu yaratish tugashini kuting, so’ngra qayta urinib ko’ring.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Bu loyihaning ba’zi fayllarini o’chirib bo’lmadi. Ulardan foydalanayotgan dasturlarni yoping, so’ngra qayta urinib ko’ring.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Jildni kiriting: HTTraQt loyihalaringizni saqlaydigan jild.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Bu jildni yaratib bo’lmadi:\n%1\nBoshqa jildni tanlang yoki u yerga yozish huquqingiz borligini tekshiring.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Bu veb manzil emas:\n%1\nTo’liq manzilni kiriting, masalan https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Veb manzil maydonida HTTrack foydalana oladigan manzil yo’q. Har bir qatorga bitta manzil kiriting, masalan https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Bu loyihada davom ettirish uchun uzilgan ko’zgu yo’q. Boshqa amalni tanlang, masalan Sayt(lar)ni ko’chirib olish.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Ishlayotgan ko’zgu yangi manzillarni qabul qilmadi, shuning uchun ular qo’shilmadi. Biroz kuting, so’ngra ularni qayta qo’shing.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Brauzer orqali kirish uchun Microsoft Edge WebView2 Runtime kerak, lekin u o’rnatilmagan. Uni Microsoft saytidan o’rnating, so’ngra qayta urinib ko’ring.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Kirish uchun brauzer o’rnatilmagan. HTTraQt dasturini brauzer fayllari bilan qayta o’rnating, so’ngra qayta urinib ko’ring.
+The login window could not open. Close some windows, then try again.
+Kirish oynasini ochib bo’lmadi. Ba’zi oynalarni yoping, so’ngra qayta urinib ko’ring.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Kirish uchun brauzer ishga tushmadi. HTTraQt dasturini qayta ishga tushiring, so’ngra qayta urinib ko’ring.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+HTTraQt dasturidagi xatolik sababli brauzer ochilmadi (kod %d). Iltimos, bu haqda xabar bering.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Dastur yadrosi loyiha parametrlarini o’qiy olmadi. Proksi manzili va portini tekshiring hamda har bir parametrni 32000 baytdan kichik saqlang.
+About HTTraQt Website Copier
+HTTraQt Website Copier haqida
+Check program updates
+Dastur yangilanishlarini tekshirish
+Contents
+Mundarija
+Step by step
+Qadamma-qadam
+Modify options...
+Parametrlarni o’zgartirish...
+Set options...
+Parametrlarni moslamoq...
+Options...
+Tanlovlar...
+Accept headers...
+Accept sarlavhalari...
+Link detected
+Havola topildi
+Seconds left before the mirror starts: %d
+Ko’zgu yaratish boshlanishiga qolgan soniyalar: %d
+(characters not shown: %1)
+(ko’rsatilmagan belgilar: %1)
+Cookies left out, because the engine would not read them: %d
+Chetda qoldirilgan cookies, chunki HTTrack ularni o’qiy olmadi: %d
+Login:
+Login:
+Password:
+Parol:
+URL list (.txt):
+URLlar ro’yxati (.txt):
+HTTrack project
+HTTrack loyihasi
+HTTrack settings
+HTTrack parametrlari
+Cookies file
+Cookies fayli
+All files
+Barcha fayllar
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Barcha parametrlar dasturning sukut bo’yicha qiymatlariga qaytarilsinmi?\nBu siz saqlagan sukut bo’yicha parametrlarni ham almashtiradi.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nMaslahat: Xatolik va ogohlantirishlar haqidagi xabarni ko’rish uchun [Log xatolarni ko’rmoq]ni bosing
+The clipboard holds no web address. Copy an address, then try again.
+Almashish buferida veb manzil yo’q. Manzilni nusxalang, so’ngra qayta urinib ko’ring.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Bu ko’zguda %s ichida index.html fayli yo’q, shuning uchun ochiladigan sahifa yo’q. Jildni oching va sahifani tanlang.
+The language file could not be opened, so HTTraQt uses English.
+Til faylini ochib bo’lmadi, shuning uchun HTTraQt ingliz tilidan foydalanadi.
+From %1 to %2
+%1 dan %2 gacha
+Delete local files that were removed from the site
+Saytdan olib tashlangan mahalliy fayllarni o’chirish
+On an update, delete the local copies of files that the site no longer has
+Yangilashda saytda endi yo’q fayllarning mahalliy nusxalarini o’chirish
+Cache
+Kesh
+Indexes
+Indekslar
+Web archives
+Veb arxivlar
+Connections
+Bog’lanishlar
+Timeouts and retries
+Taym-outlar va qayta urinishlar
+Speed
+Tezlik
+Requests
+So’rovlar
+Finding links
+Havolalarni topish
+Cookies
+Cookies
+File names and folders
+Fayl va jild nomlari
+Page content
+Sahifa mazmuni
+Updates
+Yangilanishlar

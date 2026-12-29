@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Браўзэр не вярнуў cookies, таму нічога не захавана. Ранейшы ўваход праекта застаецца.
 Enter a web address, or choose a URL list file.
 Увядзіце вэб адрас або выберыце файл са спісам URL'аў.
+Move this project and its downloaded files to the trash?
+Перамясціць гэты праект і яго запампаваныя файлы ў сметніцу?
+Move to Trash
+Перамясціць у сметніцу
+This project cannot go to the trash. Delete its files for good?
+Гэты праект нельга перамясціць у сметніцу. Выдаліць яго файлы назаўсёды?
+Delete
+Выдаліць
+Stop the mirror? Downloaded files are kept.
+Спыніць люстраванне? Запампаваныя файлы застануцца.
+Continue
+Працягнуць
+Discard the web addresses and options you changed?
+Адкінуць вэб адрасы і налады, якія вы змянілі?
+Discard
+Адкінуць
+Hours
+Гадзіны
+Minutes
+Хвіліны
+Seconds
+Секунды
+Paused (select [Mirror]/[Pause transfer] to continue)
+Паўза (каб працягнуць, выберыце [Люстэрка]/[Прыпыніць запампоўку])
+Projects
+Праекты
+Pause
+Паўза
+Resume
+Працягнуць
+Mirror resumed.
+Люстраванне працягваецца.
+Skip %s
+Прапусціць %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Гэты праект адкрыты, таму яго нельга выдаліць. Націсніце «Адмена» або дачакайцеся заканчэння люстравання, потым паспрабуйце зноў.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Некаторыя файлы гэтага праекта не ўдалося выдаліць. Зачыніце праграмы, якія іх выкарыстоўваюць, потым паспрабуйце зноў.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Увядзіце каталог: тэчку, у якой HTTraQt захоўвае вашы праекты.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Не ўдалося стварыць гэту тэчку:\n%1\nВыберыце іншы каталог або праверце, ці можаце вы туды запісваць.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Гэта не вэб адрас:\n%1\nУвядзіце поўны адрас, напрыклад https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+У полі «Вэб адрасы» няма адраса, які HTTrack можа выкарыстаць. Увядзіце па адным адрасе ў радку, напрыклад https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+У гэтым праекце няма перапыненага люстравання, якое можна працягнуць. Выберыце іншае дзеянне, напрыклад «Загрузіць сайт(ы)».
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Запушчанае люстраванне не прыняло новыя адрасы, таму яны не былі дададзены. Пачакайце крыху, потым дадайце іх зноў.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Функцыі «Увайсці праз браўзэр» патрэбны Microsoft Edge WebView2 Runtime, які не ўсталяваны. Усталюйце яго з сайта Microsoft, потым паспрабуйце зноў.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Браўзэр для ўваходу не ўсталяваны. Пераўсталюйце HTTraQt разам з файламі браўзэра, потым паспрабуйце зноў.
+The login window could not open. Close some windows, then try again.
+Не ўдалося адкрыць акно ўваходу. Зачыніце некалькі вокнаў, потым паспрабуйце зноў.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Браўзэр для ўваходу не запусціўся. Перазапусціце HTTraQt, потым паспрабуйце зноў.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Браўзэр не адкрыўся з-за памылкі ў HTTraQt (код %d). Калі ласка, паведаміце пра яе.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Рухавік не змог прачытаць налады праекта. Праверце адрас і порт проксі і сачыце, каб кожная налада была меншая за 32000 байтаў.
+About HTTraQt Website Copier
+Аб праграме HTTraQt Website Copier
+Check program updates
+Праверыць наяўнасць абнаўленняў праграмы
+Contents
+Змест
+Step by step
+Крок за крокам
+Modify options...
+Змяніць налады...
+Set options...
+Задаць параметры...
+Options...
+Налады...
+Accept headers...
+Загалоўкі Accept...
+Link detected
+Знойдзены лінк
+Seconds left before the mirror starts: %d
+Секунд да пачатку люстравання: %d
+(characters not shown: %1)
+(не паказана знакаў: %1)
+Cookies left out, because the engine would not read them: %d
+Прапушчана cookies, бо рухавік не змог бы іх прачытаць: %d
+Login:
+Лагін:
+Password:
+Пароль:
+URL list (.txt):
+Спіс URL'аў (.txt):
+HTTrack project
+Праект HTTrack
+HTTrack settings
+Налады HTTrack
+Cookies file
+Файл cookies
+All files
+Усе файлы
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Скінуць усе налады да значэнняў праграмы па змаўчанні?\nГэта таксама заменіць налады па змаўчанні, якія вы захавалі.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nПадказка: Для прагляду паведамленняў пра памылкі і папярэджанні націсніце [Праглядзець лог памылак]
+The clipboard holds no web address. Copy an address, then try again.
+У буферы абмену няма вэб адраса. Скапіруйце адрас, потым паспрабуйце зноў.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+У гэтым люстэрку няма файла index.html у %s, таму няма старонкі, якую можна адкрыць. Адкрыйце тэчку і выберыце старонку.
+The language file could not be opened, so HTTraQt uses English.
+Не ўдалося адкрыць моўны файл, таму HTTraQt выкарыстоўвае англійскую мову.
+From %1 to %2
+Ад %1 да %2
+Delete local files that were removed from the site
+Выдаляць лакальныя файлы, выдаленыя з сайта
+On an update, delete the local copies of files that the site no longer has
+Пры абнаўленні выдаляць лакальныя копіі файлаў, якіх больш няма на сайце
+Cache
+Кэш
+Indexes
+Індэксы
+Web archives
+Вэб-архівы
+Connections
+Злучэнні
+Timeouts and retries
+Тайм-аўты і паўторныя спробы
+Speed
+Хуткасць
+Requests
+Запыты
+Finding links
+Пошук спасылак
+Cookies
+Cookies
+File names and folders
+Імёны файлаў і тэчкі
+Page content
+Змест старонак
+Updates
+Абнаўленні

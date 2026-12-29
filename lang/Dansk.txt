@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Browseren returnerede ingen cookies, så intet blev gemt. Et tidligere login for projektet bevares.
 Enter a web address, or choose a URL list file.
 Indtast en webadresse, eller vælg en fil med en URL-liste.
+Move this project and its downloaded files to the trash?
+Vil du flytte dette projekt og dets downloadede filer til papirkurven?
+Move to Trash
+Flyt til papirkurven
+This project cannot go to the trash. Delete its files for good?
+Dette projekt kan ikke flyttes til papirkurven. Vil du slette dets filer permanent?
+Delete
+Slet
+Stop the mirror? Downloaded files are kept.
+Vil du stoppe spejlkopieringen? Downloadede filer bevares.
+Continue
+Fortsæt
+Discard the web addresses and options you changed?
+Vil du kassere de webadresser og valgmuligheder, du har ændret?
+Discard
+Kassér
+Hours
+Timer
+Minutes
+Minutter
+Seconds
+Sekunder
+Paused (select [Mirror]/[Pause transfer] to continue)
+Sat på pause (vælg [Spejlkopiér]/[Pause overførsel] for at fortsætte)
+Projects
+Projekter
+Pause
+Pause
+Resume
+Genoptag
+Mirror resumed.
+Spejlkopieringen er genoptaget.
+Skip %s
+Spring over %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Dette projekt er åbent, så det kan ikke slettes. Klik på Annullér, eller vent til spejlkopieringen er færdig, og prøv igen.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Nogle af projektets filer kunne ikke fjernes. Luk de programmer, der bruger dem, og prøv igen.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Skriv en sti til projekt: den mappe, hvor HTTraQt gemmer dine projekter.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Denne mappe kunne ikke oprettes:\n%1\nVælg en anden sti til projekt, eller kontrollér, at du kan skrive der.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Dette er ikke en webadresse:\n%1\nSkriv en fuld adresse, for eksempel https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Feltet Webadresser indeholder ingen adresse, som HTTrack kan bruge. Skriv én adresse pr. linje, for eksempel https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Dette projekt har ingen afbrudt spejlkopiering at fortsætte. Vælg en anden handling, for eksempel Download websted(er).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Den igangværende spejlkopiering tog ikke imod de nye adresser, så de blev ikke tilføjet. Vent et øjeblik, og tilføj dem igen.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Log ind med en browser kræver Microsoft Edge WebView2 Runtime, som ikke er installeret. Installér den fra Microsoft, og prøv igen.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Der er ikke installeret nogen browser til login. Installér HTTraQt igen med dets browserfiler, og prøv igen.
+The login window could not open. Close some windows, then try again.
+Loginvinduet kunne ikke åbnes. Luk nogle vinduer, og prøv igen.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Browseren til login startede ikke. Genstart HTTraQt, og prøv igen.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Browseren blev ikke åbnet på grund af en fejl i HTTraQt (kode %d). Rapportér venligst fejlen.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack kunne ikke læse projektets indstillinger. Kontrollér proxyens adresse og port, og hold hver indstilling under 32000 byte.
+About HTTraQt Website Copier
+Om HTTraQt Website Copier
+Check program updates
+Søg efter opdateringer
+Contents
+Indhold
+Step by step
+Trin for trin
+Modify options...
+Rediger valgmuligheder...
+Set options...
+Angiv valgmuligheder...
+Options...
+Valgmuligheder...
+Accept headers...
+Accept-headere...
+Link detected
+Link fundet
+Seconds left before the mirror starts: %d
+Sekunder, før spejlkopieringen starter: %d
+(characters not shown: %1)
+(tegn, der ikke vises: %1)
+Cookies left out, because the engine would not read them: %d
+Cookies udeladt, fordi HTTrack ikke kunne læse dem: %d
+Login:
+Brugernavn:
+Password:
+Adgangskode:
+URL list (.txt):
+URL-liste (.txt):
+HTTrack project
+HTTrack-projekt
+HTTrack settings
+HTTrack-indstillinger
+Cookies file
+Cookiefil
+All files
+Alle filer
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Vil du nulstille alle valgmuligheder til programmets standarder?\nDette erstatter også de standard-valgmuligheder, du har gemt.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: klik på [Vis fejllog] for at se advarsels- og fejlmeddelelser
+The clipboard holds no web address. Copy an address, then try again.
+Udklipsholderen indeholder ingen webadresse. Kopiér en adresse, og prøv igen.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Denne spejlkopi har ingen index.html-fil i %s, så der er ingen side at åbne. Åbn mappen, og vælg en side i stedet.
+The language file could not be opened, so HTTraQt uses English.
+Sprogfilen kunne ikke åbnes, så HTTraQt bruger engelsk.
+From %1 to %2
+Fra %1 til %2
+Delete local files that were removed from the site
+Slet lokale filer, der er fjernet fra webstedet
+On an update, delete the local copies of files that the site no longer has
+Ved en opdatering slettes de lokale kopier af filer, som webstedet ikke længere har
+Cache
+Cache
+Indexes
+Indekser
+Web archives
+Webarkiver
+Connections
+Forbindelser
+Timeouts and retries
+Timeouts og nye forsøg
+Speed
+Hastighed
+Requests
+Forespørgsler
+Finding links
+Søgning efter links
+Cookies
+Cookies
+File names and folders
+Filnavne og mapper
+Page content
+Sideindhold
+Updates
+Opdateringer

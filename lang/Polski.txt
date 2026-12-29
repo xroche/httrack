@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Przeglądarka nie zwróciła żadnych ciasteczek (cookies), więc nic nie zapisano. Wcześniejsze dane logowania projektu pozostają bez zmian.
 Enter a web address, or choose a URL list file.
 Podaj adres strony w Sieci lub wybierz plik z listą URL'i.
+Move this project and its downloaded files to the trash?
+Przenieść ten projekt i jego pobrane pliki do kosza?
+Move to Trash
+Przenieś do kosza
+This project cannot go to the trash. Delete its files for good?
+Tego projektu nie można przenieść do kosza. Usunąć jego pliki na stałe?
+Delete
+Usuń
+Stop the mirror? Downloaded files are kept.
+Zatrzymać lustro? Pobrane pliki zostaną zachowane.
+Continue
+Kontynuuj
+Discard the web addresses and options you changed?
+Odrzucić zmienione adresy stron w Sieci i opcje?
+Discard
+Odrzuć
+Hours
+Godziny
+Minutes
+Minuty
+Seconds
+Sekundy
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pauza (wybierz [Lustro]/[Pauzuj transfer], aby kontynuować)
+Projects
+Projekty
+Pause
+Pauzuj
+Resume
+Wznów
+Mirror resumed.
+Wznowiono tworzenie lustra.
+Skip %s
+Pomiń %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Ten projekt jest otwarty, więc nie można go usunąć. Kliknij Anuluj albo poczekaj na zakończenie tworzenia lustra, a potem spróbuj ponownie.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Nie udało się usunąć niektórych plików tego projektu. Zamknij programy, które ich używają, a potem spróbuj ponownie.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Wpisz ścieżkę bazową: folder, w którym HTTraQt zapisuje Twoje projekty.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Nie udało się utworzyć tego folderu:\n%1\nWybierz inną ścieżkę bazową albo sprawdź, czy możesz tam zapisywać.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+To nie jest adres strony w Sieci:\n%1\nWpisz pełny adres, na przykład https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Pole Adres strony w Sieci nie zawiera żadnego adresu, którego HTTrack może użyć. Wpisz jeden adres w każdym wierszu, na przykład https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Ten projekt nie ma przerwanego lustra, które można wznowić. Wybierz inną akcję, na przykład Pobierz stronę(y) Web.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Tworzone lustro nie przyjęło nowych adresów, więc nie zostały dodane. Poczekaj chwilę, a potem dodaj je ponownie.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Funkcja "Zaloguj się w przeglądarce" wymaga składnika Microsoft Edge WebView2 Runtime, który nie jest zainstalowany. Zainstaluj go ze strony Microsoft, a potem spróbuj ponownie.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Nie zainstalowano przeglądarki do logowania. Zainstaluj ponownie HTTraQt razem z plikami przeglądarki, a potem spróbuj ponownie.
+The login window could not open. Close some windows, then try again.
+Nie udało się otworzyć okna logowania. Zamknij kilka okien, a potem spróbuj ponownie.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Przeglądarka do logowania nie uruchomiła się. Uruchom ponownie HTTraQt, a potem spróbuj ponownie.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Przeglądarka nie otworzyła się z powodu błędu w HTTraQt (kod %d). Zgłoś go, proszę.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack nie mógł odczytać ustawień projektu. Sprawdź adres i port proxy oraz zadbaj, aby każde ustawienie miało mniej niż 32000 bajtów.
+About HTTraQt Website Copier
+O HTTraQt Website Copier
+Check program updates
+Znajdź nowszą wersję programu
+Contents
+Zawartość
+Step by step
+Krok po kroku
+Modify options...
+Modyfikacja opcji...
+Set options...
+Ustaw opcje...
+Options...
+Opcje...
+Accept headers...
+Nagłówki Accept...
+Link detected
+Wykryłem łącze
+Seconds left before the mirror starts: %d
+Sekundy do rozpoczęcia tworzenia lustra: %d
+(characters not shown: %1)
+(niepokazane znaki: %1)
+Cookies left out, because the engine would not read them: %d
+Pominięte ciasteczka, ponieważ HTTrack nie mógł ich odczytać: %d
+Login:
+Login:
+Password:
+Hasło (pass):
+URL list (.txt):
+Lista URL'i (.txt):
+HTTrack project
+Projekt HTTrack
+HTTrack settings
+Ustawienia HTTrack
+Cookies file
+Plik ciasteczek
+All files
+Wszystkie pliki
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Przywrócić wszystkie opcje do domyślnych ustawień programu?\nZastąpi to też zapisane przez Ciebie opcje domyślne.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: Kliknij [Pokaż raport błędów], aby zobaczyć informacje o błędach i ostrzeżeniach
+The clipboard holds no web address. Copy an address, then try again.
+Schowek nie zawiera adresu strony w Sieci. Skopiuj adres, a potem spróbuj ponownie.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+To lustro nie ma pliku index.html w %s, więc nie ma strony do otwarcia. Otwórz folder i wybierz stronę.
+The language file could not be opened, so HTTraQt uses English.
+Nie udało się otworzyć pliku języka, więc HTTraQt używa angielskiego.
+From %1 to %2
+Od %1 do %2
+Delete local files that were removed from the site
+Usuwaj lokalne pliki usunięte ze strony
+On an update, delete the local copies of files that the site no longer has
+Podczas uaktualnienia usuwaj lokalne kopie plików, których strona już nie ma
+Cache
+Cache
+Indexes
+Indeksy
+Web archives
+Archiwa Web
+Connections
+Połączenia
+Timeouts and retries
+Limity czasu i ponowienia
+Speed
+Szybkość
+Requests
+Żądania
+Finding links
+Wyszukiwanie łączy
+Cookies
+Ciasteczka
+File names and folders
+Nazwy plików i foldery
+Page content
+Zawartość stron
+Updates
+Uaktualnienia

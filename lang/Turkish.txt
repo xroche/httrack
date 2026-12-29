@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Tarayıcı hiç çerez döndürmedi, bu yüzden hiçbir şey kaydedilmedi. Projenin önceki oturum açma bilgileri korunur.
 Enter a web address, or choose a URL list file.
 Bir web adresi girin veya bir URL listesi dosyası seçin.
+Move this project and its downloaded files to the trash?
+Bu proje ve indirilen dosyaları çöp kutusuna taşınsın mı?
+Move to Trash
+Çöp kutusuna taşı
+This project cannot go to the trash. Delete its files for good?
+Bu proje çöp kutusuna taşınamıyor. Dosyaları kalıcı olarak silinsin mi?
+Delete
+Sil
+Stop the mirror? Downloaded files are kept.
+Yansı durdurulsun mu? İndirilen dosyalar korunur.
+Continue
+Devam et
+Discard the web addresses and options you changed?
+Değiştirdiğiniz web adresleri ve seçenekler atılsın mı?
+Discard
+At
+Hours
+Saat
+Minutes
+Dakika
+Seconds
+Saniye
+Paused (select [Mirror]/[Pause transfer] to continue)
+Duraklatıldı (devam etmek için [Yansı]/[Aktarımı duraklat]'ı seçin)
+Projects
+Projeler
+Pause
+Duraklat
+Resume
+Sürdür
+Mirror resumed.
+Yansı sürdürülüyor.
+Skip %s
+Atla: %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Bu proje açık olduğu için silinemiyor. Vazgeç'e tıklayın veya yansının bitmesini bekleyin, sonra yeniden deneyin.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Bu projenin bazı dosyaları kaldırılamadı. Onları kullanan programları kapatın, sonra yeniden deneyin.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Bir ana konum yazın: HTTraQt'nin projelerinizi kaydettiği klasör.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Bu klasör oluşturulamadı:\n%1\nBaşka bir ana konum seçin veya oraya yazma izniniz olup olmadığını kontrol edin.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Bu bir web adresi değil:\n%1\nTam bir adres yazın, örneğin https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Web Adresleri kutusunda HTTrack'in kullanabileceği bir adres yok. Her satıra bir adres yazın, örneğin https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Bu projede devam edilecek yarım kalmış bir yansı yok. Başka bir işlem seçin, örneğin Web sitelerini indir.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Çalışan yansı yeni adresleri almadı, bu yüzden adresler eklenmedi. Biraz bekleyin, sonra adresleri yeniden ekleyin.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Tarayıcıyla oturum açmak için Microsoft Edge WebView2 Runtime gerekir, ancak yüklü değil. Microsoft'tan yükleyin, sonra yeniden deneyin.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Oturum açmak için yüklü bir tarayıcı yok. HTTraQt'yi tarayıcı dosyalarıyla birlikte yeniden yükleyin, sonra yeniden deneyin.
+The login window could not open. Close some windows, then try again.
+Oturum açma penceresi açılamadı. Birkaç pencereyi kapatın, sonra yeniden deneyin.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Oturum açma tarayıcısı başlamadı. HTTraQt'yi yeniden başlatın, sonra yeniden deneyin.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+HTTraQt'deki bir hata nedeniyle tarayıcı açılmadı (kod %d). Lütfen bu hatayı bildirin.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Motor proje ayarlarını okuyamadı. Vekil sunucu adresini ve bağlantı noktasını kontrol edin ve her ayarı 32000 baytın altında tutun.
+About HTTraQt Website Copier
+HTTraQt Website Copier Hakkında
+Check program updates
+Program güncellemelerini kontrol et
+Contents
+İçindekiler
+Step by step
+Adım adım
+Modify options...
+Seçenekleri değiştir...
+Set options...
+Ayarlar...
+Options...
+Seçenekler...
+Accept headers...
+Accept başlıkları...
+Link detected
+Bağlantı bulundu
+Seconds left before the mirror starts: %d
+Yansının başlamasına kalan saniye: %d
+(characters not shown: %1)
+(gösterilmeyen karakter sayısı: %1)
+Cookies left out, because the engine would not read them: %d
+HTTrack okuyamayacağı için dışarıda bırakılan çerez sayısı: %d
+Login:
+Kullanıcı Adı:
+Password:
+Parola:
+URL list (.txt):
+URL listesi (.txt):
+HTTrack project
+HTTrack projesi
+HTTrack settings
+HTTrack ayarları
+Cookies file
+Çerez dosyası
+All files
+Tüm dosyalar
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Tüm seçenekler programın varsayılanlarına sıfırlansın mı?\nBu, kaydettiğiniz varsayılan ayarların da yerine geçer.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nİpucu: Hata ve uyarı mesajlarını görmek için [Hata kaydını göster]'e tıklayın
+The clipboard holds no web address. Copy an address, then try again.
+Panoda web adresi yok. Bir adres kopyalayın, sonra yeniden deneyin.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Bu yansının %s içinde index.html dosyası yok, bu yüzden açılacak sayfa yok. Bunun yerine klasörü açıp bir sayfa seçin.
+The language file could not be opened, so HTTraQt uses English.
+Dil dosyası açılamadı, bu yüzden HTTraQt İngilizce kullanıyor.
+From %1 to %2
+%1 ile %2 arası
+Delete local files that were removed from the site
+Siteden kaldırılan yerel dosyaları sil
+On an update, delete the local copies of files that the site no longer has
+Güncellemede, sitede artık bulunmayan dosyaların yerel kopyalarını sil
+Cache
+Önbellek
+Indexes
+Dizinler
+Web archives
+Web arşivleri
+Connections
+Bağlantılar
+Timeouts and retries
+Zaman aşımları ve yeniden denemeler
+Speed
+Hız
+Requests
+İstekler
+Finding links
+Bağlantı bulma
+Cookies
+Çerezler
+File names and folders
+Dosya adları ve klasörler
+Page content
+Sayfa içeriği
+Updates
+Güncellemeler

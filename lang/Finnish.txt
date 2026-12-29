@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Selain ei palauttanut evästeitä, joten mitään ei tallennettu. Projektin aiempi kirjautuminen säilyy.
 Enter a web address, or choose a URL list file.
 Kirjoita nettiosoite tai valitse URL-luettelotiedosto.
+Move this project and its downloaded files to the trash?
+Siirretäänkö tämä projekti ja sen ladatut tiedostot roskakoriin?
+Move to Trash
+Siirrä roskakoriin
+This project cannot go to the trash. Delete its files for good?
+Tätä projektia ei voi siirtää roskakoriin. Poistetaanko sen tiedostot pysyvästi?
+Delete
+Poista
+Stop the mirror? Downloaded files are kept.
+Pysäytetäänkö peilaus? Ladatut tiedostot säilytetään.
+Continue
+Jatka
+Discard the web addresses and options you changed?
+Hylätäänkö muuttamasi nettiosoitteet ja valinnat?
+Discard
+Hylkää
+Hours
+Tunnit
+Minutes
+Minuutit
+Seconds
+Sekunnit
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pysäytetty (valitse [Peili]/[Pysäytä siirto] jatkaaksesi)
+Projects
+Projektit
+Pause
+Tauko
+Resume
+Jatka
+Mirror resumed.
+Peilaus jatkuu.
+Skip %s
+Ohita %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Tämä projekti on auki, joten sitä ei voi poistaa. Napsauta Peruuta tai odota, että peilaus päättyy, ja yritä sitten uudelleen.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Joitakin tämän projektin tiedostoja ei voitu poistaa. Sulje niitä käyttävät ohjelmat ja yritä sitten uudelleen.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Kirjoita peruspolku: kansio, johon HTTraQt tallentaa projektisi.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Tätä kansiota ei voitu luoda:\n%1\nValitse toinen peruspolku tai tarkista, että sinulla on kirjoitusoikeus siihen.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Tämä ei ole nettiosoite:\n%1\nKirjoita täydellinen osoite, esimerkiksi https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Nettiosoitteet-ruudussa ei ole yhtään osoitetta, jota HTTrack voi käyttää. Kirjoita yksi osoite riville, esimerkiksi https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Tässä projektissa ei ole keskeytynyttä peilausta, jota voisi jatkaa. Valitse toinen toiminto, esimerkiksi Imuroi nettisivut.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Käynnissä oleva peilaus ei ottanut uusia osoitteita vastaan, joten niitä ei lisätty. Odota hetki ja lisää ne sitten uudelleen.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Kirjaudu sisään selaimella -toiminto tarvitsee Microsoft Edge WebView2 Runtime -ohjelmiston, jota ei ole asennettu. Asenna se Microsoftilta ja yritä sitten uudelleen.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Kirjautumiseen tarvittavaa selainta ei ole asennettu. Asenna HTTraQt uudelleen selaintiedostoineen ja yritä sitten uudelleen.
+The login window could not open. Close some windows, then try again.
+Kirjautumisikkunaa ei voitu avata. Sulje joitakin ikkunoita ja yritä sitten uudelleen.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Kirjautumiseen käytettävä selain ei käynnistynyt. Käynnistä HTTraQt uudelleen ja yritä sitten uudelleen.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Selain ei avautunut HTTraQt-ohjelman virheen vuoksi (koodi %d). Ilmoita virheestä.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Moottori ei voinut lukea projektin asetuksia. Tarkista välityspalvelimen osoite ja portti ja pidä jokainen asetus alle 32000 tavun kokoisena.
+About HTTraQt Website Copier
+Tietoja HTTraQt Website Copier
+Check program updates
+Tarkista ohjelman päivitykset
+Contents
+Ohjeen aiheet
+Step by step
+Vaihe vaiheelta
+Modify options...
+Muokkaa valintoja...
+Set options...
+Asetukset...
+Options...
+Valinnat...
+Accept headers...
+Accept-otsakkeet...
+Link detected
+Linkki havaittu
+Seconds left before the mirror starts: %d
+Sekunteja peilauksen alkuun: %d
+(characters not shown: %1)
+(näyttämättä jääneitä merkkejä: %1)
+Cookies left out, because the engine would not read them: %d
+Evästeitä jätetty pois, koska moottori ei lukisi niitä: %d
+Login:
+Kirjaudu:
+Password:
+Salasana:
+URL list (.txt):
+URL-luettelo (.txt):
+HTTrack project
+HTTrack-projekti
+HTTrack settings
+HTTrack-asetukset
+Cookies file
+Evästetiedosto
+All files
+Kaikki tiedostot
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Palautetaanko kaikki asetukset ohjelman vakioasetuksiin?\nTämä korvaa myös tallentamasi vakioasetukset.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nVinkki: Paina [Näytä virheloki] nähdäksesi varoitus- ja virheviestit
+The clipboard holds no web address. Copy an address, then try again.
+Leikepöydällä ei ole nettiosoitetta. Kopioi osoite ja yritä sitten uudelleen.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Tässä peilissä ei ole index.html-tiedostoa kansiossa %s, joten avattavaa sivua ei ole. Avaa kansio ja valitse sivu itse.
+The language file could not be opened, so HTTraQt uses English.
+Kielitiedostoa ei voitu avata, joten HTTraQt käyttää englantia.
+From %1 to %2
+Välillä %1–%2
+Delete local files that were removed from the site
+Poista paikalliset tiedostot, jotka on poistettu sivustolta
+On an update, delete the local copies of files that the site no longer has
+Poista päivityksessä niiden tiedostojen paikalliset kopiot, joita sivustolla ei enää ole
+Cache
+Välimuisti
+Indexes
+Indeksit
+Web archives
+Verkkoarkistot
+Connections
+Yhteydet
+Timeouts and retries
+Aikakatkaisut ja uudelleenyritykset
+Speed
+Nopeus
+Requests
+Pyynnöt
+Finding links
+Linkkien etsintä
+Cookies
+Evästeet
+File names and folders
+Tiedostonimet ja kansiot
+Page content
+Sivujen sisältö
+Updates
+Päivitykset

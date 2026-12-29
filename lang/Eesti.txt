@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Brauser ei tagastanud ühtegi küpsist, seega midagi ei salvestatud. Projekti varasem sisselogimine jääb alles.
 Enter a web address, or choose a URL list file.
 Sisesta veebiaadress või vali URL-ide nimekirja fail.
+Move this project and its downloaded files to the trash?
+Kas teisaldada see projekt ja selle tiritud failid prügikasti?
+Move to Trash
+Teisalda prügikasti
+This project cannot go to the trash. Delete its files for good?
+Seda projekti ei saa prügikasti teisaldada. Kas kustutada selle failid jäädavalt?
+Delete
+Kustuta
+Stop the mirror? Downloaded files are kept.
+Kas peatada kopeerimine? Tiritud failid jäävad alles.
+Continue
+Jätka
+Discard the web addresses and options you changed?
+Kas hüljata muudetud veebiaadressid ja seaded?
+Discard
+Hülga
+Hours
+Tunnid
+Minutes
+Minutid
+Seconds
+Sekundid
+Paused (select [Mirror]/[Pause transfer] to continue)
+Paus (jätkamiseks vali [Saidikopeerimine]/[Peata ülekanne])
+Projects
+Projektid
+Pause
+Paus
+Resume
+Jätka
+Mirror resumed.
+Kopeerimine jätkub.
+Skip %s
+Jäta vahele %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+See projekt on avatud, seega ei saa seda kustutada. Kliki Loobu või oota kopeerimise lõppu ja proovi siis uuesti.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Mõnda selle projekti faili ei õnnestunud eemaldada. Sulge neid kasutavad programmid ja proovi siis uuesti.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Sisesta baas-asukoht: kaust, kuhu HTTraQt sinu projektid salvestab.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Seda kausta ei õnnestunud luua:\n%1\nVali teine baas-asukoht või kontrolli, et sul on sinna kirjutamisõigus.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+See ei ole veebiaadress:\n%1\nSisesta täielik aadress, näiteks https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Väljal Veebiaadressid ei ole ühtegi aadressi, mida HTTrack saaks kasutada. Sisesta üks aadress rea kohta, näiteks https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Sellel projektil ei ole katkestatud kopeerimist, mida jätkata. Vali mõni teine tegevus, näiteks Tiri veebisaidid.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Käimasolev kopeerimine ei võtnud uusi aadresse vastu, seega neid ei lisatud. Oota hetk ja lisa need siis uuesti.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Brauseriga sisselogimiseks on vaja tarkvara Microsoft Edge WebView2 Runtime, mis ei ole paigaldatud. Paigalda see Microsofti lehelt ja proovi siis uuesti.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Sisselogimiseks vajalik brauser ei ole paigaldatud. Paigalda HTTraQt uuesti koos brauserifailidega ja proovi siis uuesti.
+The login window could not open. Close some windows, then try again.
+Sisselogimisakent ei õnnestunud avada. Sulge mõned aknad ja proovi siis uuesti.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Sisselogimise brauser ei käivitunud. Taaskäivita HTTraQt ja proovi siis uuesti.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Brauser ei avanenud programmi HTTraQt vea tõttu (kood %d). Palun teata sellest.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Mootor ei saanud projekti seadeid lugeda. Kontrolli proxy aadressi ja porti ning hoia iga seade alla 32000 baidi.
+About HTTraQt Website Copier
+Info HTTraQt Website Copier'i kohta
+Check program updates
+Leia uuemat versiooni
+Contents
+Indeks
+Step by step
+Samm-sammult
+Modify options...
+Muuda seadeid...
+Set options...
+Defineeri seaded...
+Options...
+Seaded...
+Accept headers...
+Accept-päised...
+Link detected
+Leitud link
+Seconds left before the mirror starts: %d
+Sekundeid kopeerimise alguseni: %d
+(characters not shown: %1)
+(näitamata märke: %1)
+Cookies left out, because the engine would not read them: %d
+Välja jäetud küpsised, sest mootor ei lugenud neid: %d
+Login:
+Kasutajanimi:
+Password:
+Parool:
+URL list (.txt):
+URL-ide nimekiri (.txt):
+HTTrack project
+HTTracki projekt
+HTTrack settings
+HTTracki seaded
+Cookies file
+Küpsiste fail
+All files
+Kõik failid
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Kas taastada kõik seaded programmi vaikeväärtustele?\nSee asendab ka sinu salvestatud vaikimisi seaded.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nVihje: Hoiatuste ja veateadete nägemiseks kliki [Vaata vealogi]
+The clipboard holds no web address. Copy an address, then try again.
+Lõikelaual ei ole veebiaadressi. Kopeeri aadress ja proovi siis uuesti.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Sellel koopial ei ole kaustas %s faili index.html, seega ei ole lehte, mida avada. Ava kaust ja vali leht ise.
+The language file could not be opened, so HTTraQt uses English.
+Keelefaili ei õnnestunud avada, seega kasutab HTTraQt inglise keelt.
+From %1 to %2
+%1 kuni %2
+Delete local files that were removed from the site
+Kustuta kohalikud failid, mis on saidilt eemaldatud
+On an update, delete the local copies of files that the site no longer has
+Uuendamisel kustuta nende failide kohalikud koopiad, mida saidil enam ei ole
+Cache
+Cache
+Indexes
+Indeksid
+Web archives
+Veebiarhiivid
+Connections
+Ühendused
+Timeouts and retries
+Ooteajad ja kordused
+Speed
+Kiirus
+Requests
+Päringud
+Finding links
+Linkide otsimine
+Cookies
+Küpsised
+File names and folders
+Failinimed ja kaustad
+Page content
+Lehtede sisu
+Updates
+Uuendused

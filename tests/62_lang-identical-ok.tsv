@@ -1,6 +1,7 @@
 # Catalog values allowed to equal their English msgid, one per catalog and msgid.
 # 62_lang-integrity.test fails on any other identical value, and on a row here
 # that no longer matches one. Columns: catalog, msgid, reason.
+Belarussian	Cookies	technical term, kept in English in this catalog
 Belarussian	HTTraQt	program name, never translated
 Belarussian	Multipath TCP:	protocol name, kept as is
 Belarussian	URL	column header; the catalog writes URL
@@ -12,6 +13,7 @@ Bulgarian	OK	Latin OK is the standard button label in Bulgarian Windows
 Bulgarian	URL	column header; the catalog writes URL
 Bulgarian	URL:	URL is the international abbreviation, used as-is in this language
 Castellano	Audio	true cognate: Audio is the word in this language
+Castellano	Cookies	technical term, kept in English in this catalog
 Castellano	Error	Error is the Spanish word
 Castellano	HTTraQt	program name, never translated
 Castellano	Manual	true cognate: Manual is the word in this language
@@ -24,6 +26,8 @@ Castellano	Scripts	scripts is the usual loanword in this language
 Castellano	URL	column header; the catalog writes URL
 Castellano	URLs	plural URLs is the usual form in this language
 Castellano	error	error is the Spanish word
+Cesky	Cache	technical term, kept in English in this catalog
+Cesky	Cookies	technical term, kept in English in this catalog
 Cesky	HTTraQt	program name, never translated
 Cesky	Multipath TCP:	protocol name, kept as is
 Cesky	OK	OK is the standard dialog button label in this locale
@@ -31,9 +35,11 @@ Cesky	Proxy	catalog already uses the English word proxy (Proxy settings/address/
 Cesky	Start	Start is the word in this language
 Cesky	URL	column header; the catalog writes URL
 Cesky	Video	true cognate: Video is the word in this language
+Chinese-BIG5	Cookies	technical term, kept in English in this catalog
 Chinese-BIG5	HTTraQt	program name, never translated
 Chinese-BIG5	Multipath TCP:	protocol name, kept as is
 Chinese-BIG5	URL	column header; the catalog writes URL
+Chinese-Simplified	Cookies	technical term, kept in English in this catalog
 Chinese-Simplified	HTTraQt	program name, never translated
 Chinese-Simplified	Multipath TCP:	protocol name, kept as is
 Chinese-Simplified	URL	column header; the catalog writes URL
@@ -42,12 +48,15 @@ Croatian	Multipath TCP:	protocol name, kept as is
 Croatian	URL	column header; the catalog writes URL
 Croatian	URL:	URL is the international abbreviation, used as-is in this language
 Croatian	Video	true cognate: Video is the word in this language
+Dansk	Cache	technical term, kept in English in this catalog
+Dansk	Cookies	technical term, kept in English in this catalog
 Dansk	HTTraQt	program name, never translated
 Dansk	Links	links is the usual word in this language
 Dansk	Log	log is the usual word for a log file in this language
 Dansk	Multimedia	true cognate: Multimedia is the word in this language
 Dansk	Multipath TCP:	protocol name, kept as is
 Dansk	OK	OK is the standard dialog button label in this locale
+Dansk	Pause	the same word in this language
 Dansk	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
 Dansk	Scripts	scripts is the usual loanword in this language
 Dansk	Start	Start is the word in this language
@@ -56,6 +65,8 @@ Dansk	Stop?	Stop is the Danish word
 Dansk	URL	column header; the catalog writes URL
 Dansk	Video	true cognate: Video is the word in this language
 Deutsch	Audio	true cognate: Audio is the word in this language
+Deutsch	Cache	technical term, kept in English in this catalog
+Deutsch	Cookies	technical term, kept in English in this catalog
 Deutsch	Frames	HTML frames keep the English term in this language
 Deutsch	HTTraQt	program name, never translated
 Deutsch	Multimedia	true cognate: Multimedia is the word in this language
@@ -67,6 +78,7 @@ Deutsch	URL	column header; the catalog writes URL
 Deutsch	URL:	URL is the international abbreviation, used as-is in this language
 Deutsch	URLs	plural URLs is the usual form in this language
 Deutsch	Video	true cognate: Video is the word in this language
+Eesti	Cache	technical term, kept in English in this catalog
 Eesti	HTTraQt	program name, never translated
 Eesti	Multipath TCP:	protocol name, kept as is
 Eesti	OK	OK is the standard dialog button label in this locale
@@ -85,16 +97,22 @@ Finnish	Video	true cognate: Video is the word in this language
 Francais	Action:	French word, identical on purpose (httraqt peer)
 Francais	Archives	French word, identical on purpose (httraqt peer)
 Francais	Audio	French word, identical on purpose (httraqt peer)
+Francais	Cache	technical term, kept in English in this catalog
+Francais	Cookies	technical term, kept in English in this catalog
 Francais	Documents	French word (plural of document), same spelling
 Francais	HTTraQt	program name, never translated
 Francais	Images	French word, identical on purpose (httraqt peer)
 Francais	Infos	common French short form of informations
+Francais	Minutes	the same word in this language
 Francais	OK	OK is the standard dialog button label in this locale
 Francais	Options	French word, identical on purpose (httraqt peer)
+Francais	Options...	the same word in this language
 Francais	Pages	French word, identical on purpose (httraqt peer)
 Francais	Question	French word, identical on purpose (httraqt peer)
 Francais	Scripts	French word, identical on purpose (httraqt peer)
 Francais	URL	column header; the catalog writes URL
+Greek	Cache	technical term, kept in English in this catalog
+Greek	Cookies	technical term, kept in English in this catalog
 Greek	HTTraQt	program name, never translated
 Greek	Links	the catalog writes links in Latin (57 times, one Greek)
 Greek	Multipath TCP:	protocol name, kept as is
@@ -102,10 +120,12 @@ Greek	Proxy	catalog already uses the English word proxy (Proxy settings/address/
 Greek	URL	column header; the catalog writes URL
 Greek	URL:	URL is the international abbreviation, used as-is in this language
 Italiano	Audio	true cognate: Audio is the word in this language
+Italiano	Cache	technical term, kept in English in this catalog
 Italiano	File	File is the standard Italian menu name
 Italiano	HTTraQt	program name, never translated
 Italiano	Log	log is the usual word for a log file in this language
 Italiano	Login	login is the usual word for the user-name field in this language
+Italiano	Login:	login is the usual word for the user-name field in this language
 Italiano	Mirror	the catalog writes "mirror" for a mirror (Fine del mirror, Mirror in pausa)
 Italiano	Multimedia	true cognate: Multimedia is the word in this language
 Italiano	Multipath TCP:	protocol name, kept as is
@@ -113,6 +133,7 @@ Italiano	NO	NO is the Spanish/Italian word
 Italiano	No	No is the Spanish/Italian word
 Italiano	Ok	HTTraQt OK button, standard label in this locale
 Italiano	Password	password is the standard Italian term
+Italiano	Password:	the usual word for the password field in this language
 Italiano	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
 Italiano	Spider	Italian uses the loanword spider for a web crawler
 Italiano	Spider:	Italian uses the loanword spider for a web crawler
@@ -135,11 +156,14 @@ Magyar	Proxy port:	catalog uses proxy elsewhere and port is the native word
 Magyar	URL	column header; the catalog writes URL
 Magyar	URL:	URL is the international abbreviation, used as-is in this language
 Nederlands	Audio	true cognate: Audio is the word in this language
+Nederlands	Cache	technical term, kept in English in this catalog
+Nederlands	Cookies	technical term, kept in English in this catalog
 Nederlands	Frames	HTML frames keep the English term in this language
 Nederlands	HTTraQt	program name, never translated
 Nederlands	Help	Help is the standard Dutch menu name
 Nederlands	Links	links is the usual word in this language
 Nederlands	Login	login is the usual word for the user-name field in this language
+Nederlands	Login:	login is the usual word for the user-name field in this language
 Nederlands	Multimedia	true cognate: Multimedia is the word in this language
 Nederlands	Multipath TCP:	protocol name, kept as is
 Nederlands	OK	OK is the standard dialog button label in this locale
@@ -148,32 +172,43 @@ Nederlands	Scripts	scripts is the usual loanword in this language
 Nederlands	Start	Start is the word in this language
 Nederlands	URL	column header; the catalog writes URL
 Nederlands	URL:	URL is the international abbreviation, used as-is in this language
+Nederlands	Updates	the same word in this language
 Nederlands	Video	true cognate: Video is the word in this language
+Norsk	Cache	technical term, kept in English in this catalog
+Norsk	Cookies	technical term, kept in English in this catalog
 Norsk	HTTraQt	program name, never translated
 Norsk	Multimedia	true cognate: Multimedia is the word in this language
 Norsk	Multipath TCP:	protocol name, kept as is
 Norsk	OK	OK is the standard dialog button label in this locale
+Norsk	Pause	the same word in this language
 Norsk	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
 Norsk	Start	Start is the word in this language
 Norsk	URL	column header; the catalog writes URL
 Norsk	URL:	URL is the international abbreviation, used as-is in this language
 Norsk	Video	true cognate: Video is the word in this language
+Polski	Cache	technical term, kept in English in this catalog
 Polski	HTTraQt	program name, never translated
 Polski	Login	login is the usual word for the user-name field in this language
+Polski	Login:	login is the usual word for the user-name field in this language
 Polski	Multimedia	true cognate: Multimedia is the word in this language
 Polski	Multipath TCP:	protocol name, kept as is
 Polski	OK	OK is the standard dialog button label in this locale
 Polski	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
 Polski	Start	Start is the word in this language
 Polski	URL	column header; the catalog writes URL
+Portugues	Cache	technical term, kept in English in this catalog
+Portugues	Cookies	technical term, kept in English in this catalog
 Portugues	HTTraQt	program name, never translated
 Portugues	Login	login is the usual word for the user-name field in this language
+Portugues	Login:	login is the usual word for the user-name field in this language
 Portugues	Manual	true cognate: Manual is the word in this language
 Portugues	Multipath TCP:	protocol name, kept as is
 Portugues	OK	OK is the standard dialog button label in this locale
 Portugues	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
 Portugues	Scripts	scripts is the usual loanword in this language
 Portugues	URL	column header; the catalog writes URL
+Portugues-Brasil	Cache	technical term, kept in English in this catalog
+Portugues-Brasil	Cookies	technical term, kept in English in this catalog
 Portugues-Brasil	HTTraQt	program name, never translated
 Portugues-Brasil	Links	links is the usual word in this language
 Portugues-Brasil	Manual	true cognate: Manual is the word in this language
@@ -185,6 +220,7 @@ Portugues-Brasil	URL	column header; the catalog writes URL
 Portugues-Brasil	URL:	URL is the international abbreviation, used as-is in this language
 Portugues-Brasil	URLs	plural URLs is the usual form in this language
 Romanian	Audio	true cognate: Audio is the word in this language
+Romanian	Cache	technical term, kept in English in this catalog
 Romanian	HTTraQt	program name, never translated
 Romanian	Manual	true cognate: Manual is the word in this language
 Romanian	Multimedia	true cognate: Multimedia is the word in this language
@@ -195,13 +231,17 @@ Romanian	Start	Start is the word in this language
 Romanian	URL	column header; the catalog writes URL
 Romanian	URL:	URL is the international abbreviation, used as-is in this language
 Romanian	Video	true cognate: Video is the word in this language
+Russian	Cookies	technical term, kept in English in this catalog
 Russian	HTTraQt	program name, never translated
 Russian	Multipath TCP:	protocol name, kept as is
 Russian	OK	the catalog writes OK in Latin (нажмите кнопку OK)
 Russian	URL	column header; the catalog writes URL
 Russian	URL:	URL is the international abbreviation, used as-is in this language
+Slovak	Cache	technical term, kept in English in this catalog
+Slovak	Cookies	technical term, kept in English in this catalog
 Slovak	HTTraQt	program name, never translated
 Slovak	Login	the catalog says login elsewhere (Vložiť login proxy)
+Slovak	Login:	login is the usual word for the user-name field in this language
 Slovak	Multipath TCP:	protocol name, kept as is
 Slovak	OK	OK is the standard dialog button label in this locale
 Slovak	Proxy	catalog already uses the English word proxy (Proxy settings/address/type)
@@ -214,6 +254,8 @@ Slovenian	Proxy	catalog already uses the English word proxy (Proxy settings/addr
 Slovenian	URL	column header; the catalog writes URL
 Slovenian	URL:	URL is the international abbreviation, used as-is in this language
 Slovenian	Video	true cognate: Video is the word in this language
+Svenska	Cache	technical term, kept in English in this catalog
+Svenska	Cookies	technical term, kept in English in this catalog
 Svenska	HTTraQt	program name, never translated
 Svenska	Information	Information is the Swedish word
 Svenska	Multimedia	true cognate: Multimedia is the word in this language
@@ -228,13 +270,16 @@ Turkish	Multipath TCP:	protocol name, kept as is
 Turkish	URL	column header; the catalog writes URL
 Turkish	URL:	URL is the international abbreviation, used as-is in this language
 Turkish	Video	true cognate: Video is the word in this language
+Ukrainian	Cookies	technical term, kept in English in this catalog
 Ukrainian	HTTraQt	program name, never translated
 Ukrainian	Multipath TCP:	protocol name, kept as is
 Ukrainian	URL	column header; the catalog writes URL
 Uzbek	Audio	true cognate: Audio is the word in this language
+Uzbek	Cookies	technical term, kept in English in this catalog
 Uzbek	HTTraQt	program name, never translated
 Uzbek	Log	the catalog writes Log in Latin everywhere (Log fayllar)
 Uzbek	Login	login is the usual word for the user-name field in this language
+Uzbek	Login:	login is the usual word for the user-name field in this language
 Uzbek	Multimedia	true cognate: Multimedia is the word in this language
 Uzbek	Multipath TCP:	protocol name, kept as is
 Uzbek	OK	OK is the standard dialog button label in this locale

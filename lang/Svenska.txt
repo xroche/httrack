@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Webbläsaren returnerade inga cookies, så inget sparades. En tidigare inloggning för projektet finns kvar.
 Enter a web address, or choose a URL list file.
 Skriv in en webb-adress eller välj en fil med URL-lista.
+Move this project and its downloaded files to the trash?
+Flytta detta projekt och dess nedladdade filer till papperskorgen?
+Move to Trash
+Flytta till papperskorgen
+This project cannot go to the trash. Delete its files for good?
+Detta projekt kan inte flyttas till papperskorgen. Radera dess filer permanent?
+Delete
+Radera
+Stop the mirror? Downloaded files are kept.
+Stoppa kopieringen? Nedladdade filer behålls.
+Continue
+Fortsätt
+Discard the web addresses and options you changed?
+Förkasta de webbadresser och inställningar som du har ändrat?
+Discard
+Förkasta
+Hours
+Timmar
+Minutes
+Minuter
+Seconds
+Sekunder
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pausad (välj [Kopiera webbsidor]/[Pausa överföring] för att fortsätta)
+Projects
+Projekt
+Pause
+Pausa
+Resume
+Återuppta
+Mirror resumed.
+Kopieringen har återupptagits.
+Skip %s
+Hoppa över %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Detta projekt är öppet och kan därför inte raderas. Klicka på Annullera eller vänta tills kopieringen är klar och försök sedan igen.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Vissa filer i detta projekt kunde inte tas bort. Stäng de program som använder dem och försök sedan igen.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Ange en fast sökväg: mappen där HTTraQt sparar dina projekt.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Mappen kunde inte skapas:\n%1\nVälj en annan fast sökväg eller kontrollera att du kan skriva där.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Detta är ingen webbadress:\n%1\nSkriv en fullständig adress, till exempel https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Fältet Webb-adress innehåller ingen adress som HTTrack kan använda. Skriv en adress per rad, till exempel https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Detta projekt har ingen avbruten kopiering att fortsätta. Välj en annan åtgärd, till exempel Ladda ner webbplats(er).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Den pågående kopieringen tog inte emot de nya adresserna, så de lades inte till. Vänta en stund och lägg sedan till dem igen.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Logga in med en webbläsare kräver Microsoft Edge WebView2 Runtime, som inte är installerat. Installera det från Microsoft och försök sedan igen.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Ingen webbläsare för inloggningen är installerad. Installera om HTTraQt med dess webbläsarfiler och försök sedan igen.
+The login window could not open. Close some windows, then try again.
+Inloggningsfönstret kunde inte öppnas. Stäng några fönster och försök sedan igen.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Webbläsaren för inloggningen startade inte. Starta om HTTraQt och försök sedan igen.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Webbläsaren öppnades inte på grund av ett fel i HTTraQt (kod %d). Rapportera gärna felet.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Motorn kunde inte läsa projektets inställningar. Kontrollera proxyadressen och porten, och håll varje inställning under 32000 byte.
+About HTTraQt Website Copier
+Om HTTraQt Website Copier
+Check program updates
+Kontrollera program uppdateringar
+Contents
+Innehåll
+Step by step
+Steg för steg
+Modify options...
+Ändra inställningarna...
+Set options...
+Bestäm inställningar...
+Options...
+Inställningar...
+Accept headers...
+Accept-huvuden...
+Link detected
+Länk funnen
+Seconds left before the mirror starts: %d
+Sekunder kvar innan kopieringen startar: %d
+(characters not shown: %1)
+(tecken som inte visas: %1)
+Cookies left out, because the engine would not read them: %d
+Utelämnade cookies, eftersom HTTrack inte kunde läsa dem: %d
+Login:
+Användarnamn:
+Password:
+Lösenord:
+URL list (.txt):
+URL-lista (.txt):
+HTTrack project
+HTTrack-projekt
+HTTrack settings
+HTTrack-inställningar
+Cookies file
+Cookie-fil
+All files
+Alla filer
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Återställ alla inställningar till programmets standardvärden?\nDetta ersätter också de standardinställningar som du har sparat.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTips: Klicka på [Visa felloggen] för att se varnings- eller felmeddelanden
+The clipboard holds no web address. Copy an address, then try again.
+Urklippet innehåller ingen webbadress. Kopiera en adress och försök sedan igen.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Den här kopian har ingen index.html-fil i %s, så det finns ingen sida att öppna. Öppna mappen och välj en sida i stället.
+The language file could not be opened, so HTTraQt uses English.
+Språkfilen kunde inte öppnas, så HTTraQt använder engelska.
+From %1 to %2
+Från %1 till %2
+Delete local files that were removed from the site
+Radera lokala filer som har tagits bort från webbplatsen
+On an update, delete the local copies of files that the site no longer has
+Vid en uppdatering raderas de lokala kopiorna av filer som webbplatsen inte längre har
+Cache
+Cache
+Indexes
+Index
+Web archives
+Webbarkiv
+Connections
+Förbindelser
+Timeouts and retries
+Timeout och nya försök
+Speed
+Hastighet
+Requests
+Förfrågningar
+Finding links
+Hitta länkar
+Cookies
+Cookies
+File names and folders
+Filnamn och mappar
+Page content
+Sidinnehåll
+Updates
+Uppdateringar
