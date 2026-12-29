@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Vnesite največ 1023 bajtov vzdevkov gostitelja. Črka s strešico ali naglasom zasede dva bajta.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Brskalnik ni vrnil nobenih piškotov, zato ni bilo nič shranjeno. Prejšnja prijava projekta ostane.
+Enter a web address, or choose a URL list file.
+Vnesite spletni naslov ali izberite datoteko s seznamom URL-jev.

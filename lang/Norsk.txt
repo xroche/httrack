@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Skriv inn høyst 1023 byte med vertsaliaser. Bokstaver som æ, ø og å og bokstaver med aksent tar to byte.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Nettleseren returnerte ingen informasjonskapsler (cookies), så ingenting ble lagret. En tidligere innlogging for prosjektet beholdes.
+Enter a web address, or choose a URL list file.
+Skriv inn en webadresse, eller velg en fil med URL-liste.

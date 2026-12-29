@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Въведете не повече от 1023 байта псевдоними на хоста. Буква на кирилица или буква с ударение заема два байта.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Браузърът не върна 'бисквитки', затова нищо не беше запазено. По-ранният вход на проекта остава.
+Enter a web address, or choose a URL list file.
+Въведете уеб адрес или изберете файл с URL списък.

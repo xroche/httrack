@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Ange högst 1023 byte värdaliaser. Bokstäver som å, ä och ö och bokstäver med accent tar två byte.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Webbläsaren returnerade inga cookies, så inget sparades. En tidigare inloggning för projektet finns kvar.
+Enter a web address, or choose a URL list file.
+Skriv in en webb-adress eller välj en fil med URL-lista.

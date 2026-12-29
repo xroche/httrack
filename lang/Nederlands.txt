@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Voer niet meer dan 1023 bytes aan host-aliassen in. Een letter met een accent neemt twee bytes in beslag.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 De browser heeft geen cookies teruggegeven, dus er is niets opgeslagen. Een eerdere aanmelding van het project blijft behouden.
+Enter a web address, or choose a URL list file.
+Geef een webadres in of kies een bestand met een URL lijst.

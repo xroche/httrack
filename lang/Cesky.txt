@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Zadej nejvýše 1023 bajtů aliasů hostitele. Písmeno s diakritikou zabírá dva bajty.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Prohlížeč nevrátil žádné cookies, takže se nic neuložilo. Dřívější přihlášení projektu zůstává.
+Enter a web address, or choose a URL list file.
+Vlož adresu WWW nebo vyber soubor se seznamem URL.

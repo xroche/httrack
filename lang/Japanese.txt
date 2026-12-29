@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 ホストの別名は 1023 バイト以内で入力してください。アクセント付きの文字は 2 バイト、日本語の文字は 3 バイトになります。
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 ブラウザからクッキーが返されなかったため、何も保存されませんでした。このプロジェクトの以前のログイン情報はそのまま残ります。
+Enter a web address, or choose a URL list file.
+Webアドレスを入力するか、URL リストのファイルを選択してください。

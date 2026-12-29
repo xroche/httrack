@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Увядзіце не больш за 1023 байты псеўданімаў хастоў. Кірылічная літара або літара з дыякрытычным знакам займае два байты.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Браўзэр не вярнуў cookies, таму нічога не захавана. Ранейшы ўваход праекта застаецца.
+Enter a web address, or choose a URL list file.
+Увядзіце вэб адрас або выберыце файл са спісам URL'аў.

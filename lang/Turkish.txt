@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 En fazla 1023 bayt sunucu takma adı girin. Aksanlı harfler ve ç, ğ, ş gibi harfler iki bayt yer tutar.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Tarayıcı hiç çerez döndürmedi, bu yüzden hiçbir şey kaydedilmedi. Projenin önceki oturum açma bilgileri korunur.
+Enter a web address, or choose a URL list file.
+Bir web adresi girin veya bir URL listesi dosyası seçin.

@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Wpisz nie więcej niż 1023 bajty aliasów hostów. Litera ze znakiem diakrytycznym zajmuje dwa bajty.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Przeglądarka nie zwróciła żadnych ciasteczek (cookies), więc nic nie zapisano. Wcześniejsze dane logowania projektu pozostają bez zmian.
+Enter a web address, or choose a URL list file.
+Podaj adres strony w Sieci lub wybierz plik z listą URL'i.
