@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Saisissez au plus 1023 octets d'alias d'hôtes. Une lettre accentuée occupe deux octets.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Le navigateur n'a renvoyé aucun cookie, rien n'a donc été enregistré. Une connexion enregistrée auparavant pour ce projet est conservée.
+Enter a web address, or choose a URL list file.
+Entrez une adresse Web, ou choisissez un fichier de liste d'URLs.

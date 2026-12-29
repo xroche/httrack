@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Внесете најмногу 1023 бајти алијаси на хостот. Кирилична буква или буква со акцент зафаќа два бајти.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Прелистувачот не врати колачиња (cookies), па ништо не е зачувано. Претходната најава на проектот останува.
+Enter a web address, or choose a URL list file.
+Внеси веб адреса или избери датотека со URL листа.

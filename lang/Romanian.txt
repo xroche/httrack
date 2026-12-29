@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Introduceţi cel mult 1023 de octeţi de alias-uri gazdă. O literă cu diacritice ocupă doi octeţi.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Browserul nu a returnat cookies, aşa că nu s-a salvat nimic. O autentificare anterioară a proiectului rămâne.
+Enter a web address, or choose a URL list file.
+Introduceţi o adresă Web sau alegeţi un fişier cu lista URL.

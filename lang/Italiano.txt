@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Inserisci al massimo 1023 byte di alias host. Una lettera accentata occupa due byte.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Il browser non ha restituito alcun cookie, quindi non è stato salvato nulla. Un accesso precedente del progetto viene mantenuto.
+Enter a web address, or choose a URL list file.
+Inserisci un indirizzo Web o scegli un file con la lista degli URL.

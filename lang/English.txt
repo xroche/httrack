@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Enter no more than 1023 bytes of host aliases. A letter with an accent takes two bytes.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
+Enter a web address, or choose a URL list file.
+Enter a web address, or choose a URL list file.

@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Xost taxalluslarini 1023 baytdan oshirmay kiriting. Diakritik belgili harf ikki bayt egallaydi.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Brauzer hech qanday cookie qaytarmadi, shuning uchun hech narsa saqlanmadi. Loyihaning avvalgi kirish ma’lumotlari o’z holicha qoladi.
+Enter a web address, or choose a URL list file.
+Veb manzilni kiriting yoki URLlar ro’yxati faylini tanlang.

@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 主機別名最多輸入 1023 個位元組. 帶重音符號的字母佔兩個位元組, 一個中文字佔三個位元組.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 瀏覽器沒有傳回任何 cookies，因此沒有儲存任何內容。此專案先前的登入資訊會保留。
+Enter a web address, or choose a URL list file.
+請輸入Web網址，或選擇一個URL 表檔案。

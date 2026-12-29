@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Unesite najviše 1023 bajta aliasa poslužitelja. Slovo s dijakritičkim znakom zauzima dva bajta.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Preglednik nije vratio nijedan kolačić, pa ništa nije spremljeno. Ranija prijava projekta ostaje.
+Enter a web address, or choose a URL list file.
+Unesite mrežnu adresu ili odaberite datoteku sa spiskom URL-a.

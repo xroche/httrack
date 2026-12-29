@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 Anna enintään 1023 tavua palvelimen aliaksia. Tarkkeellinen kirjain, kuten ä tai ö, vie kaksi tavua.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Selain ei palauttanut evästeitä, joten mitään ei tallennettu. Projektin aiempi kirjautuminen säilyy.
+Enter a web address, or choose a URL list file.
+Kirjoita nettiosoite tai valitse URL-luettelotiedosto.

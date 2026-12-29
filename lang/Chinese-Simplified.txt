@@ -1442,3 +1442,5 @@ Enter no more than 1023 bytes of host aliases. A letter with an accent takes two
 主机别名最多输入 1023 个字节. 带重音符号的字母占两个字节, 一个汉字占三个字节.
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 浏览器没有返回任何 cookies，因此没有保存任何内容。工程先前的登录信息会保留。
+Enter a web address, or choose a URL list file.
+请输入Web地址，或选择一个URL列表文件。
