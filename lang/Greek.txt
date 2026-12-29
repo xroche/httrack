@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Το πρόγραμμα περιήγησης δεν επέστρεψε cookies, οπότε δεν αποθηκεύτηκε τίποτα. Μια προηγούμενη σύνδεση της εργασίας διατηρείται.
 Enter a web address, or choose a URL list file.
 Τοποθετήστε μια διεύθυνση Web ή επιλέξτε ένα αρχείο λίστας URL.
+Move this project and its downloaded files to the trash?
+Μεταφορά αυτής της εργασίας και των κατεβασμένων αρχείων της στον κάδο απορριμμάτων;
+Move to Trash
+Μεταφορά στον κάδο
+This project cannot go to the trash. Delete its files for good?
+Αυτή η εργασία δεν μπορεί να μεταφερθεί στον κάδο απορριμμάτων. Να σβηστούν οριστικά τα αρχεία της;
+Delete
+Σβήσιμο
+Stop the mirror? Downloaded files are kept.
+Να σταματήσει η αντιγραφή; Τα κατεβασμένα αρχεία διατηρούνται.
+Continue
+Συνέχεια
+Discard the web addresses and options you changed?
+Απόρριψη των διευθύνσεων Web και των επιλογών που αλλάξατε;
+Discard
+Απόρριψη
+Hours
+Ώρες
+Minutes
+Λεπτά
+Seconds
+Δευτερόλεπτα
+Paused (select [Mirror]/[Pause transfer] to continue)
+Σε παύση (επιλέξτε [Αντίγραφο]/[Παύση μεταφοράς] για συνέχεια)
+Projects
+Εργασίες
+Pause
+Παύση
+Resume
+Συνέχιση
+Mirror resumed.
+Η αντιγραφή συνεχίζεται.
+Skip %s
+Παράλειψη %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Αυτή η εργασία είναι ανοιχτή, γι' αυτό δεν μπορεί να σβηστεί. Κάντε κλικ στο Άκυρο ή περιμένετε να τελειώσει η αντιγραφή και δοκιμάστε ξανά.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Ορισμένα αρχεία αυτής της εργασίας δεν ήταν δυνατό να σβηστούν. Κλείστε όσα προγράμματα τα χρησιμοποιούν και δοκιμάστε ξανά.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Πληκτρολογήστε μια αρχική διαδρομή: τον φάκελο όπου το HTTraQt αποθηκεύει τις εργασίες σας.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Δεν ήταν δυνατή η δημιουργία αυτού του φακέλου:\n%1\nΕπιλέξτε άλλη αρχική διαδρομή ή ελέγξτε ότι μπορείτε να γράψετε εκεί.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Αυτό δεν είναι διεύθυνση Web:\n%1\nΠληκτρολογήστε μια πλήρη διεύθυνση, για παράδειγμα https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Το πλαίσιο Διευθύνσεις Web δεν περιέχει καμία διεύθυνση που να μπορεί να χρησιμοποιήσει το HTTrack. Πληκτρολογήστε μία διεύθυνση ανά γραμμή, για παράδειγμα https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Αυτή η εργασία δεν έχει διακοπείσα αντιγραφή για συνέχιση. Επιλέξτε άλλη ενέργεια, για παράδειγμα Κατέβασμα τοποθεσίας(ών).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Η αντιγραφή που εκτελείται δεν δέχτηκε τις νέες διευθύνσεις, γι' αυτό δεν προστέθηκαν. Περιμένετε λίγο και προσθέστε τις ξανά.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Η Σύνδεση με πρόγραμμα περιήγησης χρειάζεται το Microsoft Edge WebView2 Runtime, που δεν είναι εγκατεστημένο. Εγκαταστήστε το από τη Microsoft και δοκιμάστε ξανά.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Δεν είναι εγκατεστημένο πρόγραμμα περιήγησης για τη σύνδεση. Εγκαταστήστε ξανά το HTTraQt μαζί με τα αρχεία του προγράμματος περιήγησης και δοκιμάστε ξανά.
+The login window could not open. Close some windows, then try again.
+Το παράθυρο σύνδεσης δεν μπόρεσε να ανοίξει. Κλείστε μερικά παράθυρα και δοκιμάστε ξανά.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Το πρόγραμμα περιήγησης για τη σύνδεση δεν ξεκίνησε. Επανεκκινήστε το HTTraQt και δοκιμάστε ξανά.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Το πρόγραμμα περιήγησης δεν άνοιξε, λόγω σφάλματος στο HTTraQt (κωδικός %d). Παρακαλούμε αναφέρετέ το.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Το HTTrack δεν μπόρεσε να διαβάσει τις ρυθμίσεις της εργασίας. Ελέγξτε τη διεύθυνση και το port του proxy και κρατήστε κάθε ρύθμιση κάτω από 32000 bytes.
+About HTTraQt Website Copier
+Σχετικά με το HTTraQt Website Copier
+Check program updates
+Έλεγχος για νέα έκδοση του προγράμματος
+Contents
+Περιεχόμενα
+Step by step
+Βήμα προς βήμα
+Modify options...
+Τροποποίηση επιλογών...
+Set options...
+Τοποθέτηση ρυθμίσεων...
+Options...
+Επιλογές...
+Accept headers...
+Κεφαλίδες Accept...
+Link detected
+Ανακαλύφθηκε link
+Seconds left before the mirror starts: %d
+Δευτερόλεπτα μέχρι να αρχίσει η αντιγραφή: %d
+(characters not shown: %1)
+(χαρακτήρες που δεν εμφανίζονται: %1)
+Cookies left out, because the engine would not read them: %d
+Cookies που παραλείφθηκαν, επειδή το HTTrack δεν θα τα διάβαζε: %d
+Login:
+Όνομα χρήστη:
+Password:
+Κωδικός:
+URL list (.txt):
+Λίστα URL (.txt):
+HTTrack project
+Εργασία HTTrack
+HTTrack settings
+Ρυθμίσεις HTTrack
+Cookies file
+Αρχείο cookies
+All files
+Όλα τα αρχεία
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Επαναφορά όλων των επιλογών στις προεπιλογές του προγράμματος;\nΑυτό αντικαθιστά και τις προεπιλεγμένες επιλογές που αποθηκεύσατε.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nΣυμβουλή: Κλικ στο [Προβολή λαθών] για να δείτε μηνύματα προειδοποιήσεων ή λαθών
+The clipboard holds no web address. Copy an address, then try again.
+Το πρόχειρο δεν περιέχει διεύθυνση Web. Αντιγράψτε μια διεύθυνση και δοκιμάστε ξανά.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Αυτό το αντίγραφο δεν έχει αρχείο index.html στο %s, γι' αυτό δεν υπάρχει σελίδα για άνοιγμα. Ανοίξτε τον φάκελο και επιλέξτε μια σελίδα.
+The language file could not be opened, so HTTraQt uses English.
+Το αρχείο γλώσσας δεν μπόρεσε να ανοίξει, γι' αυτό το HTTraQt χρησιμοποιεί Αγγλικά.
+From %1 to %2
+Από %1 έως %2
+Delete local files that were removed from the site
+Σβήσιμο των τοπικών αρχείων που αφαιρέθηκαν από την τοποθεσία
+On an update, delete the local copies of files that the site no longer has
+Σε μια ενημέρωση, σβήσιμο των τοπικών αντιγράφων των αρχείων που η τοποθεσία δεν έχει πια
+Cache
+Cache
+Indexes
+Ευρετήρια
+Web archives
+Αρχειοθήκες Web
+Connections
+Συνδέσεις
+Timeouts and retries
+Χρονικά περιθώρια και προσπάθειες
+Speed
+Ταχύτητα
+Requests
+Αιτήματα
+Finding links
+Εύρεση links
+Cookies
+Cookies
+File names and folders
+Ονόματα αρχείων και φάκελοι
+Page content
+Περιεχόμενο σελίδων
+Updates
+Ενημερώσεις

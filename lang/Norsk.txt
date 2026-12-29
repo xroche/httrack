@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Nettleseren returnerte ingen informasjonskapsler (cookies), så ingenting ble lagret. En tidligere innlogging for prosjektet beholdes.
 Enter a web address, or choose a URL list file.
 Skriv inn en webadresse, eller velg en fil med URL-liste.
+Move this project and its downloaded files to the trash?
+Vil du flytte dette prosjektet og de nedlastede filene til papirkurven?
+Move to Trash
+Flytt til papirkurven
+This project cannot go to the trash. Delete its files for good?
+Dette prosjektet kan ikke flyttes til papirkurven. Vil du slette filene for godt?
+Delete
+Slett
+Stop the mirror? Downloaded files are kept.
+Vil du stoppe kopieringen? Nedlastede filer beholdes.
+Continue
+Fortsett
+Discard the web addresses and options you changed?
+Vil du forkaste webadressene og innstillingene du har endret?
+Discard
+Forkast
+Hours
+Timer
+Minutes
+Minutter
+Seconds
+Sekunder
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pause (velg [Kopier webside]/[Pause kopiering] for å fortsette)
+Projects
+Prosjekter
+Pause
+Pause
+Resume
+Fortsett
+Mirror resumed.
+Kopieringen fortsetter.
+Skip %s
+Hopp over %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Dette prosjektet er åpent, så det kan ikke slettes. Klikk på Avbryt, eller vent til kopieringen er ferdig, og prøv igjen.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Noen filer i dette prosjektet kunne ikke fjernes. Lukk programmer som bruker dem, og prøv igjen.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Skriv inn en lagringsbane: mappen der HTTraQt lagrer prosjektene dine.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Denne mappen kunne ikke opprettes:\n%1\nVelg en annen lagringsbane, eller kontroller at du kan skrive der.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Dette er ikke en webadresse:\n%1\nSkriv inn en fullstendig adresse, for eksempel https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Feltet Webadresser inneholder ingen adresse som HTTrack kan bruke. Skriv inn én adresse per linje, for eksempel https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Dette prosjektet har ingen avbrutt kopiering å fortsette. Velg en annen handling, for eksempel Last ned webside(r).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Kopieringen som pågår, tok ikke imot de nye adressene, så de ble ikke lagt til. Vent litt, og legg dem til igjen.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Logg inn med en nettleser krever Microsoft Edge WebView2 Runtime, som ikke er installert. Installer den fra Microsoft, og prøv igjen.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Ingen nettleser for innloggingen er installert. Installer HTTraQt på nytt med nettleserfilene, og prøv igjen.
+The login window could not open. Close some windows, then try again.
+Innloggingsvinduet kunne ikke åpnes. Lukk noen vinduer, og prøv igjen.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Nettleseren for innloggingen startet ikke. Start HTTraQt på nytt, og prøv igjen.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Nettleseren åpnet seg ikke på grunn av en feil i HTTraQt (kode %d). Vennligst rapporter den.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack kunne ikke lese prosjektinnstillingene. Kontroller proxyadressen og proxyporten, og hold hver innstilling under 32000 byte.
+About HTTraQt Website Copier
+Om HTTraQt Website Copier
+Check program updates
+Se etter programoppdateringer (krever internett-tilkobling)
+Contents
+Hjelp (engelsk)
+Step by step
+Trinn for trinn
+Modify options...
+Endre innstillinger...
+Set options...
+Velg innstillinger...
+Options...
+Innstillinger...
+Accept headers...
+Accept-hoder...
+Link detected
+Link oppdaget
+Seconds left before the mirror starts: %d
+Sekunder til kopieringen starter: %d
+(characters not shown: %1)
+(tegn som ikke vises: %1)
+Cookies left out, because the engine would not read them: %d
+Cookies som ble utelatt, fordi HTTrack ikke kunne lese dem: %d
+Login:
+Brukernavn:
+Password:
+Passord:
+URL list (.txt):
+URL-liste (.txt):
+HTTrack project
+HTTrack-prosjekt
+HTTrack settings
+HTTrack-innstillinger
+Cookies file
+Cookies-fil
+All files
+Alle filer
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Vil du tilbakestille alle innstillinger til programmets standardverdier?\nDette erstatter også standardinnstillingene du har lagret.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTips: Klikk på [Vis feillogg] for å se advarsler og feilmeldinger
+The clipboard holds no web address. Copy an address, then try again.
+Utklippstavlen inneholder ingen webadresse. Kopier en adresse, og prøv igjen.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Denne kopien har ingen index.html-fil i %s, så det finnes ingen side å åpne. Åpne mappen og velg en side i stedet.
+The language file could not be opened, so HTTraQt uses English.
+Språkfilen kunne ikke åpnes, så HTTraQt bruker engelsk.
+From %1 to %2
+Fra %1 til %2
+Delete local files that were removed from the site
+Slett lokale filer som er fjernet fra nettstedet
+On an update, delete the local copies of files that the site no longer has
+Ved oppdatering, slett de lokale kopiene av filer som nettstedet ikke lenger har
+Cache
+Cache
+Indexes
+Indekser
+Web archives
+Webarkiver
+Connections
+Forbindelser
+Timeouts and retries
+Time-out og nye forsøk
+Speed
+Hastighet
+Requests
+Forespørsler
+Finding links
+Finne linker
+Cookies
+Cookies
+File names and folders
+Filnavn og mapper
+Page content
+Sideinnhold
+Updates
+Oppdateringer

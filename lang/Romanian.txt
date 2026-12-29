@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Browserul nu a returnat cookies, aşa că nu s-a salvat nimic. O autentificare anterioară a proiectului rămâne.
 Enter a web address, or choose a URL list file.
 Introduceţi o adresă Web sau alegeţi un fişier cu lista URL.
+Move this project and its downloaded files to the trash?
+Mut acest proiect şi fişierele sale descărcate în coşul de gunoi?
+Move to Trash
+Mută în coşul de gunoi
+This project cannot go to the trash. Delete its files for good?
+Acest proiect nu poate fi mutat în coşul de gunoi. Şterg definitiv fişierele sale?
+Delete
+Şterge
+Stop the mirror? Downloaded files are kept.
+Opresc clonarea? Fişierele descărcate sunt păstrate.
+Continue
+Continuă
+Discard the web addresses and options you changed?
+Elimin adresele web şi opţiunile pe care le-aţi modificat?
+Discard
+Elimină
+Hours
+Ore
+Minutes
+Minute
+Seconds
+Secunde
+Paused (select [Mirror]/[Pause transfer] to continue)
+În pauză (selectaţi [Clonare (copiere sit)]/[Suspendă transfer] pentru a continua)
+Projects
+Proiecte
+Pause
+Suspendă
+Resume
+Reia
+Mirror resumed.
+Clonarea a fost reluată.
+Skip %s
+Sari peste %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Acest proiect este deschis, deci nu poate fi şters. Daţi click pe Anulează sau aşteptaţi terminarea clonării, apoi încercaţi din nou.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Unele fişiere ale acestui proiect nu au putut fi şterse. Închideţi programele care le folosesc, apoi încercaţi din nou.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Introduceţi o cale de bază: dosarul în care HTTraQt salvează proiectele dumneavoastră.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Acest dosar nu a putut fi creat:\n%1\nAlegeţi altă cale de bază sau verificaţi dacă aveţi drept de scriere acolo.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Aceasta nu este o adresă web:\n%1\nIntroduceţi o adresă completă, de exemplu https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Caseta Adrese Web nu conţine nicio adresă pe care HTTrack o poate folosi. Introduceţi câte o adresă pe linie, de exemplu https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Acest proiect nu are nicio clonare întreruptă de continuat. Alegeţi altă acţiune, de exemplu Descarcă site(-uri) web.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Clonarea în curs nu a preluat noile adrese, deci acestea nu au fost adăugate. Aşteptaţi puţin, apoi adăugaţi-le din nou.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Autentificarea cu un browser necesită Microsoft Edge WebView2 Runtime, care nu este instalat. Instalaţi-l de la Microsoft, apoi încercaţi din nou.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Nu este instalat niciun browser pentru autentificare. Reinstalaţi HTTraQt împreună cu fişierele browserului, apoi încercaţi din nou.
+The login window could not open. Close some windows, then try again.
+Fereastra de autentificare nu a putut fi deschisă. Închideţi câteva ferestre, apoi încercaţi din nou.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Browserul pentru autentificare nu a pornit. Reporniţi HTTraQt, apoi încercaţi din nou.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Browserul nu s-a deschis din cauza unei erori în HTTraQt (cod %d). Vă rugăm să o raportaţi.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Motorul nu a putut citi setările proiectului. Verificaţi adresa şi portul serverului proxy şi păstraţi fiecare setare sub 32000 de octeţi.
+About HTTraQt Website Copier
+Despre HTTraQt Website Copier
+Check program updates
+Verifică actualizările programului
+Contents
+Conţinut
+Step by step
+Pas cu pas
+Modify options...
+Modifică opţiuni...
+Set options...
+Setează opţiuni...
+Options...
+Opţiuni...
+Accept headers...
+Antete Accept...
+Link detected
+S-a detectat un link
+Seconds left before the mirror starts: %d
+Secunde rămase până la pornirea clonării: %d
+(characters not shown: %1)
+(caractere neafişate: %1)
+Cookies left out, because the engine would not read them: %d
+Cookie-uri lăsate deoparte, deoarece HTTrack nu le-a putut citi: %d
+Login:
+Nume utilizator (Login):
+Password:
+Parola:
+URL list (.txt):
+Lista URL (.txt):
+HTTrack project
+Proiect HTTrack
+HTTrack settings
+Setări HTTrack
+Cookies file
+Fişier de cookie-uri
+All files
+Toate fişierele
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Resetez toate opţiunile la valorile implicite ale programului?\nAceasta înlocuieşte şi opţiunile implicite pe care le-aţi salvat.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nSfat: Apăsaţi [Vezi fişierul jurnal cu erori] pentru a vedea mesajele de avertizare sau de eroare
+The clipboard holds no web address. Copy an address, then try again.
+Clipboardul nu conţine nicio adresă web. Copiaţi o adresă, apoi încercaţi din nou.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Această clonă nu are niciun fişier index.html în %s, deci nu există nicio pagină de deschis. Deschideţi dosarul şi alegeţi o pagină.
+The language file could not be opened, so HTTraQt uses English.
+Fişierul de limbă nu a putut fi deschis, deci HTTraQt foloseşte limba engleză.
+From %1 to %2
+De la %1 la %2
+Delete local files that were removed from the site
+Şterge fişierele locale eliminate de pe site
+On an update, delete the local copies of files that the site no longer has
+La o actualizare, şterge copiile locale ale fişierelor care nu mai există pe site
+Cache
+Cache
+Indexes
+Indexuri
+Web archives
+Arhive web
+Connections
+Conexiuni
+Timeouts and retries
+Timeout-uri şi reîncercări
+Speed
+Viteză
+Requests
+Cereri
+Finding links
+Căutarea linkurilor
+Cookies
+Cookie-uri
+File names and folders
+Nume de fişiere şi dosare
+Page content
+Conţinutul paginilor
+Updates
+Actualizări

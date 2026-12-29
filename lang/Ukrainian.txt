@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Браузер не повернув cookies, тому нічого не збережено. Попередні дані входу проекту залишаються.
 Enter a web address, or choose a URL list file.
 Введіть веб адресу або виберіть файл зі списком URL.
+Move this project and its downloaded files to the trash?
+Перемістити цей проект і завантажені файли до кошика?
+Move to Trash
+Перемістити до кошика
+This project cannot go to the trash. Delete its files for good?
+Цей проект не можна перемістити до кошика. Видалити його файли остаточно?
+Delete
+Видалити
+Stop the mirror? Downloaded files are kept.
+Зупинити створення дзеркала? Завантажені файли залишаться.
+Continue
+Продовжити
+Discard the web addresses and options you changed?
+Відкинути веб адреси та настроювання, які ви змінили?
+Discard
+Відкинути
+Hours
+Години
+Minutes
+Хвилини
+Seconds
+Секунди
+Paused (select [Mirror]/[Pause transfer] to continue)
+Призупинено (щоб продовжити, виберіть [Дзеркало]/[Призупинити завантаження])
+Projects
+Проекти
+Pause
+Пауза
+Resume
+Продовжити
+Mirror resumed.
+Створення дзеркала відновлено.
+Skip %s
+Пропустити %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Цей проект відкрито, тому його неможливо видалити. Натисніть «Скасувати» або дочекайтеся завершення створення дзеркала, потім спробуйте ще раз.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Деякі файли цього проекту не вдалося видалити. Закрийте програми, які їх використовують, потім спробуйте ще раз.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Вкажіть каталог: папку, в якій HTTraQt зберігає ваші проекти.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Не вдалося створити цю папку:\n%1\nВиберіть інший каталог або перевірте, чи маєте ви право запису до неї.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Це не веб адреса:\n%1\nВведіть повну адресу, наприклад https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Поле «Веб адреси» не містить жодної адреси, яку може використати HTTrack. Введіть по одній адресі в рядку, наприклад https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+У цьому проекті немає перерваного дзеркала, яке можна продовжити. Виберіть іншу дію, наприклад «Скачати сайт(и)».
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Запущене дзеркало не прийняло нові адреси, тому їх не додано. Зачекайте трохи, потім додайте їх знову.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Для входу через браузер потрібен Microsoft Edge WebView2 Runtime, а його не встановлено. Встановіть його з сайту Microsoft, потім спробуйте ще раз.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Браузер для входу не встановлено. Перевстановіть HTTraQt разом із файлами браузера, потім спробуйте ще раз.
+The login window could not open. Close some windows, then try again.
+Не вдалося відкрити вікно входу. Закрийте кілька вікон, потім спробуйте ще раз.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Браузер для входу не запустився. Перезапустіть HTTraQt, потім спробуйте ще раз.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Браузер не відкрився через помилку в HTTraQt (код %d). Будь ласка, повідомте про неї.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Рушій не зміг прочитати настроювання проекту. Перевірте адресу й порт проксі та стежте, щоб кожне настроювання було меншим за 32000 байтів.
+About HTTraQt Website Copier
+Про HTTraQt Website Copier
+Check program updates
+Перевірити наявність обновленої програми
+Contents
+Зміст
+Step by step
+Крок за кроком
+Modify options...
+Змінити настроювання...
+Set options...
+Задати параметри...
+Options...
+Настроювання...
+Accept headers...
+Заголовки Accept...
+Link detected
+Знайдений лінк
+Seconds left before the mirror starts: %d
+Секунд до початку створення дзеркала: %d
+(characters not shown: %1)
+(не показано символів: %1)
+Cookies left out, because the engine would not read them: %d
+Пропущено cookies, оскільки HTTrack не зміг би їх прочитати: %d
+Login:
+Логін:
+Password:
+Пароль:
+URL list (.txt):
+Список URL (.txt):
+HTTrack project
+Проект HTTrack
+HTTrack settings
+Настроювання HTTrack
+Cookies file
+Файл cookies
+All files
+Усі файли
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Скинути всі настроювання до значень програми за замовчуванням?\nЦе також замінить збережені вами значення за замовчуванням.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nПідказка: Для перегляду повідомлень про помилки і попереджень натисніть [Переглянути лог помилок]
+The clipboard holds no web address. Copy an address, then try again.
+У буфері обміну немає веб адреси. Скопіюйте адресу, потім спробуйте ще раз.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+У цьому дзеркалі немає файлу index.html у %s, тому немає сторінки для відкриття. Відкрийте папку та виберіть сторінку.
+The language file could not be opened, so HTTraQt uses English.
+Не вдалося відкрити мовний файл, тому HTTraQt використовує англійську мову.
+From %1 to %2
+Від %1 до %2
+Delete local files that were removed from the site
+Видаляти локальні файли, вилучені з сайту
+On an update, delete the local copies of files that the site no longer has
+Під час оновлення видаляти локальні копії файлів, яких уже немає на сайті
+Cache
+Кеш
+Indexes
+Індекси
+Web archives
+Веб-архіви
+Connections
+З'єднання
+Timeouts and retries
+Тайм-аути і повторні спроби
+Speed
+Швидкість
+Requests
+Запити
+Finding links
+Пошук посилань
+Cookies
+Cookies
+File names and folders
+Імена файлів і папок
+Page content
+Вміст сторінок
+Updates
+Оновлення

@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 ブラウザからクッキーが返されなかったため、何も保存されませんでした。このプロジェクトの以前のログイン情報はそのまま残ります。
 Enter a web address, or choose a URL list file.
 Webアドレスを入力するか、URL リストのファイルを選択してください。
+Move this project and its downloaded files to the trash?
+このプロジェクトとダウンロードしたファイルをゴミ箱に移動しますか?
+Move to Trash
+ゴミ箱に移動
+This project cannot go to the trash. Delete its files for good?
+このプロジェクトはゴミ箱に移動できません。ファイルを完全に削除しますか?
+Delete
+削除
+Stop the mirror? Downloaded files are kept.
+ミラーを停止しますか? ダウンロードしたファイルは残ります。
+Continue
+続行
+Discard the web addresses and options you changed?
+変更したWebアドレスとオプションを破棄しますか?
+Discard
+破棄
+Hours
+時
+Minutes
+分
+Seconds
+秒
+Paused (select [Mirror]/[Pause transfer] to continue)
+中断中 ([ミラー]/[転送を中断] を選択すると再開します)
+Projects
+プロジェクト
+Pause
+一時停止
+Resume
+再開
+Mirror resumed.
+ミラーを再開しました。
+Skip %s
+%s をスキップ
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+このプロジェクトは開いているため、削除できません。[キャンセル] をクリックするか、ミラーが終わるのを待ってから、もう一度試してください。\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+このプロジェクトの一部のファイルを削除できませんでした。それらを使用しているプログラムを閉じてから、もう一度試してください。\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+基準パスを入力してください: HTTraQt がプロジェクトを保存するフォルダです。
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+このフォルダを作成できませんでした:\n%1\n別の基準パスを選ぶか、そこに書き込めることを確認してください。
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+これはWebアドレスではありません:\n%1\n完全なアドレスを入力してください。例: https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Webアドレス欄に HTTrack が使えるアドレスがありません。1 行に 1 つずつアドレスを入力してください。例: https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+このプロジェクトには、継続できる中断されたミラーがありません。別の動作を選んでください。例: ウェブサイトの自動ダウンロード
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+実行中のミラーが新しいアドレスを受け付けなかったため、追加されませんでした。しばらく待ってから、もう一度追加してください。
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+「ブラウザでログイン」には Microsoft Edge WebView2 Runtime が必要ですが、インストールされていません。Microsoft から入手してインストールし、もう一度試してください。
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+ログイン用のブラウザがインストールされていません。HTTraQt をブラウザファイル付きで再インストールしてから、もう一度試してください。
+The login window could not open. Close some windows, then try again.
+ログインウィンドウを開けませんでした。ウィンドウをいくつか閉じてから、もう一度試してください。
+The browser for the login did not start. Restart HTTraQt, then try again.
+ログイン用のブラウザが起動しませんでした。HTTraQt を再起動してから、もう一度試してください。
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+HTTraQt のエラー (コード %d) のため、ブラウザを開けませんでした。報告をお願いします。
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack がプロジェクトの設定を読み取れませんでした。プロキシのアドレスとポートを確認し、各設定を 32000 バイト未満にしてください。
+About HTTraQt Website Copier
+HTTraQt Website Copier について
+Check program updates
+プログラム更新のチェック
+Contents
+ヘルプのコンテンツ
+Step by step
+ステップバイステップ
+Modify options...
+オプションを修正する...
+Set options...
+オプション設定...
+Options...
+オプション...
+Accept headers...
+Accept ヘッダ...
+Link detected
+リンクが検知されました
+Seconds left before the mirror starts: %d
+ミラー開始までの残り秒数: %d
+(characters not shown: %1)
+(表示されていない文字数: %1)
+Cookies left out, because the engine would not read them: %d
+HTTrack が読み取れないため除外したクッキーの数: %d
+Login:
+ログイン名:
+Password:
+パスワード:
+URL list (.txt):
+URL リスト (.txt):
+HTTrack project
+HTTrack プロジェクト
+HTTrack settings
+HTTrack 設定
+Cookies file
+クッキーファイル
+All files
+全てのファイル
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+全てのオプションをプログラムの既定値にリセットしますか?\n保存した既定のオプションも置き換えられます。
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nヒント: [エラーログを見る] をクリックすると警告とエラーを見ることができます。
+The clipboard holds no web address. Copy an address, then try again.
+クリップボードにWebアドレスがありません。アドレスをコピーしてから、もう一度試してください。
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+このミラーには %s に index.html ファイルがないため、開くページがありません。フォルダを開いてページを選んでください。
+The language file could not be opened, so HTTraQt uses English.
+言語ファイルを開けなかったため、HTTraQt は英語を使用します。
+From %1 to %2
+%1 から %2 まで
+Delete local files that were removed from the site
+サイトから削除されたファイルをローカルでも削除する
+On an update, delete the local copies of files that the site no longer has
+更新時に、サイトにもう存在しないファイルのローカルコピーを削除する
+Cache
+キャッシュ
+Indexes
+インデックス
+Web archives
+Webアーカイブ
+Connections
+接続
+Timeouts and retries
+タイムアウトと再試行
+Speed
+速度
+Requests
+リクエスト
+Finding links
+リンクの検出
+Cookies
+クッキー
+File names and folders
+ファイル名とフォルダ
+Page content
+ページの内容
+Updates
+更新

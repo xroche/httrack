@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Prehliadač nevrátil žiadne cookies, takže sa nič neuložilo. Predchádzajúce prihlásenie projektu zostáva.
 Enter a web address, or choose a URL list file.
 Vložte adresu www alebo vyberte súbor so zoznamom URL.
+Move this project and its downloaded files to the trash?
+Presunúť tento projekt a jeho stiahnuté súbory do koša?
+Move to Trash
+Presunúť do koša
+This project cannot go to the trash. Delete its files for good?
+Tento projekt sa nedá presunúť do koša. Vymazať jeho súbory natrvalo?
+Delete
+Vymazať
+Stop the mirror? Downloaded files are kept.
+Zastaviť kopírovanie? Stiahnuté súbory zostanú zachované.
+Continue
+Pokračovať
+Discard the web addresses and options you changed?
+Zahodiť webové adresy a nastavenia, ktoré ste zmenili?
+Discard
+Zahodiť
+Hours
+Hodiny
+Minutes
+Minúty
+Seconds
+Sekundy
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pozastavené (na pokračovanie zvoľte [Zrkadlo]/[Prestávka kopírovania])
+Projects
+Projekty
+Pause
+Pozastaviť
+Resume
+Pokračovať
+Mirror resumed.
+Kopírovanie pokračuje.
+Skip %s
+Preskočiť %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Tento projekt je otvorený, preto sa nedá vymazať. Kliknite na Zrušiť alebo počkajte na koniec kopírovania a potom to skúste znova.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Niektoré súbory tohto projektu sa nepodarilo odstrániť. Zatvorte programy, ktoré ich používajú, a potom to skúste znova.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Zadajte základnú cestu: adresár, do ktorého HTTraQt ukladá vaše projekty.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Tento adresár sa nepodarilo vytvoriť:\n%1\nZvoľte inú základnú cestu alebo skontrolujte, či tam môžete zapisovať.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Toto nie je webová adresa:\n%1\nZadajte úplnú adresu, napríklad https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Políčko Adresa www neobsahuje žiadnu adresu, ktorú môže HTTrack použiť. Zadajte jednu adresu na riadok, napríklad https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Tento projekt nemá žiadne prerušené kopírovanie, v ktorom by sa dalo pokračovať. Zvoľte inú akciu, napríklad Skopíruj web stránku(y).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Prebiehajúce kopírovanie neprijalo nové adresy, preto neboli pridané. Chvíľu počkajte a potom ich pridajte znova.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Prihlásenie v prehliadači vyžaduje Microsoft Edge WebView2 Runtime, ktorý nie je nainštalovaný. Nainštalujte ho od spoločnosti Microsoft a potom to skúste znova.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Nie je nainštalovaný žiadny prehliadač na prihlásenie. Nainštalujte HTTraQt znova aj so súbormi prehliadača a potom to skúste znova.
+The login window could not open. Close some windows, then try again.
+Prihlasovacie okno sa nepodarilo otvoriť. Zatvorte niektoré okná a potom to skúste znova.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Prehliadač na prihlásenie sa nespustil. Reštartujte HTTraQt a potom to skúste znova.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Prehliadač sa neotvoril pre chybu v HTTraQt (kód %d). Nahláste ju, prosím.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Jadro programu nedokázalo prečítať nastavenia projektu. Skontrolujte adresu a port proxy a udržte každé nastavenie pod 32000 bajtov.
+About HTTraQt Website Copier
+O HTTraQt Website Copier
+Check program updates
+Skontrolovať aktualizácie programu
+Contents
+Obsah
+Step by step
+Krok za krokom
+Modify options...
+Upraviť nastavenia...
+Set options...
+Nastaviť nastavenia...
+Options...
+Voľby...
+Accept headers...
+Hlavičky Accept...
+Link detected
+Nájdený link
+Seconds left before the mirror starts: %d
+Sekundy do spustenia kopírovania: %d
+(characters not shown: %1)
+(nezobrazené znaky: %1)
+Cookies left out, because the engine would not read them: %d
+Vynechané cookies, pretože ich HTTrack nedokázal prečítať: %d
+Login:
+Login:
+Password:
+Heslo:
+URL list (.txt):
+Zoznam URL (.txt):
+HTTrack project
+Projekt HTTrack
+HTTrack settings
+Nastavenia HTTrack
+Cookies file
+Súbor cookies
+All files
+Všetky súbory
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Obnoviť všetky nastavenia na základné hodnoty programu?\nNahradia sa tým aj základné nastavenia, ktoré ste si uložili.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: Kliknite na [Ukázať protokol chýb] a pozrite si upozornenia alebo chybové hlásenia
+The clipboard holds no web address. Copy an address, then try again.
+Schránka neobsahuje žiadnu webovú adresu. Skopírujte adresu a potom to skúste znova.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Toto zrkadlo nemá v %s súbor index.html, preto nie je čo otvoriť. Otvorte adresár a zvoľte stránku.
+The language file could not be opened, so HTTraQt uses English.
+Jazykový súbor sa nepodarilo otvoriť, preto HTTraQt používa angličtinu.
+From %1 to %2
+Od %1 do %2
+Delete local files that were removed from the site
+Vymazať lokálne súbory, ktoré boli zo stránky odstránené
+On an update, delete the local copies of files that the site no longer has
+Pri aktualizácii vymazať lokálne kópie súborov, ktoré už stránka nemá
+Cache
+Cache
+Indexes
+Indexy
+Web archives
+Webové archívy
+Connections
+Spojenia
+Timeouts and retries
+Intervaly čakania a opätovné pokusy
+Speed
+Rýchlosť
+Requests
+Požiadavky
+Finding links
+Hľadanie odkazov
+Cookies
+Cookies
+File names and folders
+Názvy súborov a adresárov
+Page content
+Obsah stránok
+Updates
+Aktualizácie

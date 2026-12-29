@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Brskalnik ni vrnil nobenih piškotov, zato ni bilo nič shranjeno. Prejšnja prijava projekta ostane.
 Enter a web address, or choose a URL list file.
 Vnesite spletni naslov ali izberite datoteko s seznamom URL-jev.
+Move this project and its downloaded files to the trash?
+Premaknem ta projekt in njegove prenesene datoteke v koš?
+Move to Trash
+Premakni v koš
+This project cannot go to the trash. Delete its files for good?
+Tega projekta ni mogoče premakniti v koš. Dokončno zbrišem njegove datoteke?
+Delete
+Zbriši
+Stop the mirror? Downloaded files are kept.
+Ustavim zrcaljenje? Prenesene datoteke ostanejo.
+Continue
+Nadaljuj
+Discard the web addresses and options you changed?
+Zavržem spletne naslove in možnosti, ki ste jih spremenili?
+Discard
+Zavrzi
+Hours
+Ure
+Minutes
+Minute
+Seconds
+Sekunde
+Paused (select [Mirror]/[Pause transfer] to continue)
+Pavza (za nadaljevanje izberite [Zrcaljena stran]/[Pavza med prenosom])
+Projects
+Projekti
+Pause
+Pavza
+Resume
+Nadaljuj
+Mirror resumed.
+Zrcaljenje se nadaljuje.
+Skip %s
+Preskoči %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Ta projekt je odprt, zato ga ni mogoče zbrisati. Kliknite Opusti ali počakajte, da se zrcaljenje konča, nato poskusite znova.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Nekaterih datotek tega projekta ni bilo mogoče odstraniti. Zaprite programe, ki jih uporabljajo, nato poskusite znova.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Vpišite osnovno pot: mapo, v katero HTTraQt shranjuje vaše projekte.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Te mape ni bilo mogoče ustvariti:\n%1\nIzberite drugo osnovno pot ali preverite, ali lahko pišete vanjo.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+To ni spletni naslov:\n%1\nVpišite celoten naslov, na primer https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Okence Spletni naslovi ne vsebuje nobenega naslova, ki bi ga HTTrack lahko uporabil. Vpišite en naslov v vsako vrstico, na primer https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Ta projekt nima prekinjenega zrcaljenja za nadaljevanje. Izberite drugo dejanje, na primer Prenos spletne (nih) strani.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Zrcaljenje, ki poteka, ni sprejelo novih naslovov, zato niso bili dodani. Počakajte trenutek, nato jih dodajte znova.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Prijava prek brskalnika potrebuje Microsoft Edge WebView2 Runtime, ki ni nameščen. Namestite ga z Microsoftove strani, nato poskusite znova.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Brskalnik za prijavo ni nameščen. Znova namestite HTTraQt skupaj z datotekami brskalnika, nato poskusite znova.
+The login window could not open. Close some windows, then try again.
+Okna za prijavo ni bilo mogoče odpreti. Zaprite nekaj oken, nato poskusite znova.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Brskalnik za prijavo se ni zagnal. Znova zaženite HTTraQt, nato poskusite znova.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Brskalnik se ni odprl zaradi napake v programu HTTraQt (koda %d). Prosimo, prijavite jo.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+Jedro programa ni moglo prebrati nastavitev projekta. Preverite naslov in vrata proxyja ter poskrbite, da bo vsaka nastavitev krajša od 32000 bajtov.
+About HTTraQt Website Copier
+O programu HTTraQt Website Copier
+Check program updates
+Preveri možnost nadgradnje programa
+Contents
+Vsebine
+Step by step
+Korak za korakom
+Modify options...
+Sprememba možnosti...
+Set options...
+Nastavi opcije...
+Options...
+Možnosti...
+Accept headers...
+Glave Accept...
+Link detected
+Ugotovljena povezava
+Seconds left before the mirror starts: %d
+Sekunde do začetka zrcaljenja: %d
+(characters not shown: %1)
+(neprikazani znaki: %1)
+Cookies left out, because the engine would not read them: %d
+Izpuščeni piškotki, ker jih HTTrack ne bi mogel prebrati: %d
+Login:
+Prijava:
+Password:
+Geslo:
+URL list (.txt):
+Seznam URL-jev (.txt):
+HTTrack project
+Projekt HTTrack
+HTTrack settings
+Nastavitve HTTrack
+Cookies file
+Datoteka s piškotki
+All files
+Vse datoteke
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Naj ponastavim vse možnosti na privzete vrednosti programa?\nS tem zamenjam tudi privzete možnosti, ki ste jih shranili.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nNamig: Kliknite na [Preglej zgodovino napak], kjer boste lahko prebrali opozorila in sporočila o napakah
+The clipboard holds no web address. Copy an address, then try again.
+V odložišču ni spletnega naslova. Kopirajte naslov, nato poskusite znova.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Ta zrcaljena stran nima datoteke index.html v %s, zato ni strani za odpiranje. Odprite mapo in izberite stran.
+The language file could not be opened, so HTTraQt uses English.
+Jezikovne datoteke ni bilo mogoče odpreti, zato HTTraQt uporablja angleščino.
+From %1 to %2
+Od %1 do %2
+Delete local files that were removed from the site
+Zbriši lokalne datoteke, ki so bile odstranjene s strani
+On an update, delete the local copies of files that the site no longer has
+Ob nadgradnji zbriši lokalne kopije datotek, ki jih na strani ni več
+Cache
+Predpomnilnik
+Indexes
+Indeksi
+Web archives
+Spletni arhivi
+Connections
+Povezave
+Timeouts and retries
+Časovne omejitve in ponovitve
+Speed
+Hitrost
+Requests
+Zahteve
+Finding links
+Iskanje povezav
+Cookies
+Piškotki
+File names and folders
+Imena datotek in map
+Page content
+Vsebina strani
+Updates
+Nadgradnje

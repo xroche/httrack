@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Prohlížeč nevrátil žádné cookies, takže se nic neuložilo. Dřívější přihlášení projektu zůstává.
 Enter a web address, or choose a URL list file.
 Vlož adresu WWW nebo vyber soubor se seznamem URL.
+Move this project and its downloaded files to the trash?
+Přesunout tento projekt a jeho stažené soubory do koše?
+Move to Trash
+Přesunout do koše
+This project cannot go to the trash. Delete its files for good?
+Tento projekt nelze přesunout do koše. Smazat jeho soubory natrvalo?
+Delete
+Smazat
+Stop the mirror? Downloaded files are kept.
+Zastavit stahování? Stažené soubory zůstanou zachovány.
+Continue
+Pokračovat
+Discard the web addresses and options you changed?
+Zahodit změněné adresy WWW a nastavení?
+Discard
+Zahodit
+Hours
+Hodiny
+Minutes
+Minuty
+Seconds
+Sekundy
+Paused (select [Mirror]/[Pause transfer] to continue)
+Přerušeno (pro pokračování zvol [Stahování]/[Přerušit přenos])
+Projects
+Projekty
+Pause
+Pozastavit
+Resume
+Pokračovat
+Mirror resumed.
+Stahování pokračuje.
+Skip %s
+Přeskočit %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Tento projekt je otevřený, takže jej nelze smazat. Klikni na Zrušit, nebo počkej na dokončení stahování, a pak to zkus znovu.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Některé soubory tohoto projektu se nepodařilo odstranit. Zavři programy, které je používají, a pak to zkus znovu.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Zadej základní cestu: složku, kam HTTraQt ukládá tvé projekty.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Tuto složku se nepodařilo vytvořit:\n%1\nZvol jinou základní cestu, nebo zkontroluj, že do ní můžeš zapisovat.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Toto není webová adresa:\n%1\nZadej úplnou adresu, například https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Pole Adresa WWW neobsahuje žádnou adresu, kterou HTTrack může použít. Zadej jednu adresu na řádek, například https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Tento projekt nemá žádné přerušené stahování, ve kterém by šlo pokračovat. Zvol jinou akci, například Stažení web stránek.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Běžící stahování nové adresy nepřijalo, takže nebyly přidány. Chvíli počkej a pak je přidej znovu.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Přihlášení v prohlížeči vyžaduje Microsoft Edge WebView2 Runtime, který není nainstalován. Nainstaluj jej od Microsoftu a pak to zkus znovu.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Není nainstalován žádný prohlížeč pro přihlášení. Nainstaluj HTTraQt znovu včetně souborů prohlížeče a pak to zkus znovu.
+The login window could not open. Close some windows, then try again.
+Přihlašovací okno se nepodařilo otevřít. Zavři některá okna a pak to zkus znovu.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Prohlížeč pro přihlášení se nespustil. Restartuj HTTraQt a pak to zkus znovu.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Prohlížeč se neotevřel kvůli chybě v HTTraQt (kód %d). Nahlas ji prosím.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack nedokázal přečíst nastavení projektu. Zkontroluj adresu a port proxy a udržuj každé nastavení pod 32000 bajtů.
+About HTTraQt Website Copier
+O programu HTTraQt Website Copier
+Check program updates
+Stažení novější verze
+Contents
+Obsah (Anglicky)
+Step by step
+Krok za krokem
+Modify options...
+Změna nastavení...
+Set options...
+Nastavení...
+Options...
+Nastavení...
+Accept headers...
+Hlavičky Accept...
+Link detected
+Odkaz detekován
+Seconds left before the mirror starts: %d
+Počet sekund do spuštění stahování: %d
+(characters not shown: %1)
+(nezobrazeno znaků: %1)
+Cookies left out, because the engine would not read them: %d
+Vynechané cookies, protože je HTTrack nedokázal přečíst: %d
+Login:
+Přihlášení:
+Password:
+Heslo:
+URL list (.txt):
+Seznam URL (.txt):
+HTTrack project
+Projekt HTTrack
+HTTrack settings
+Nastavení HTTrack
+Cookies file
+Soubor s cookies
+All files
+Všechny soubory
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Obnovit všechna nastavení na výchozí hodnoty programu?\nTím se nahradí i tvá uložená výchozí nastavení.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: Klikni [Zobrazit chybový protokol] pro zobrazení upozornění a chyb
+The clipboard holds no web address. Copy an address, then try again.
+Schránka neobsahuje žádnou webovou adresu. Zkopíruj adresu a pak to zkus znovu.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Stažené stránky nemají v %s žádný soubor index.html, takže není co otevřít. Otevři složku a vyber stránku.
+The language file could not be opened, so HTTraQt uses English.
+Jazykový soubor se nepodařilo otevřít, takže HTTraQt používá angličtinu.
+From %1 to %2
+Od %1 do %2
+Delete local files that were removed from the site
+Smazat místní soubory, které byly z webu odstraněny
+On an update, delete the local copies of files that the site no longer has
+Při aktualizaci smazat místní kopie souborů, které už na webu nejsou
+Cache
+Cache
+Indexes
+Rejstříky
+Web archives
+Webové archivy
+Connections
+Spojení
+Timeouts and retries
+Časové limity a opakování
+Speed
+Rychlost
+Requests
+Požadavky
+Finding links
+Hledání odkazů
+Cookies
+Cookies
+File names and folders
+Názvy souborů a složky
+Page content
+Obsah stránek
+Updates
+Aktualizace

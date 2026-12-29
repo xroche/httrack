@@ -6146,3 +6146,2103 @@ Svenska	Enter a web address, or choose a URL list file.	claude-fable-5-2+claude-
 Turkish	Enter a web address, or choose a URL list file.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Enter a web address, or choose a URL list file.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Enter a web address, or choose a URL list file.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Belarussian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Belarussian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Belarussian	Delete	claude-fable-5-2+claude-opus-5-5
+Belarussian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Continue	claude-fable-5-2+claude-opus-5-5
+Belarussian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Belarussian	Discard	claude-fable-5-2+claude-opus-5-5
+Belarussian	Hours	claude-fable-5-2+claude-opus-5-5
+Belarussian	Minutes	claude-fable-5-2+claude-opus-5-5
+Belarussian	Seconds	claude-fable-5-2+claude-opus-5-5
+Belarussian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Projects	claude-fable-5-2+claude-opus-5-5
+Belarussian	Pause	claude-fable-5-2+claude-opus-5-5
+Belarussian	Resume	claude-fable-5-2+claude-opus-5-5
+Belarussian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Belarussian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Belarussian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Belarussian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Belarussian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Belarussian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Belarussian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Belarussian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Belarussian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Belarussian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Belarussian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Belarussian	Contents	claude-fable-5-2+claude-opus-5-5
+Belarussian	Step by step	claude-fable-5-2+claude-opus-5-5
+Belarussian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Belarussian	Set options...	claude-fable-5-2+claude-opus-5-5
+Belarussian	Options...	claude-fable-5-2+claude-opus-5-5
+Belarussian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Belarussian	Link detected	claude-fable-5-2+claude-opus-5-5
+Belarussian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Belarussian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Belarussian	Login:	claude-fable-5-2+claude-opus-5-5
+Belarussian	Password:	claude-fable-5-2+claude-opus-5-5
+Belarussian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Belarussian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Belarussian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Belarussian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Belarussian	All files	claude-fable-5-2+claude-opus-5-5
+Belarussian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Belarussian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Belarussian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Belarussian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Belarussian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Belarussian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Belarussian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Belarussian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Belarussian	Cache	claude-fable-5-2+claude-opus-5-5
+Belarussian	Indexes	claude-fable-5-2+claude-opus-5-5
+Belarussian	Web archives	claude-fable-5-2+claude-opus-5-5
+Belarussian	Connections	claude-fable-5-2+claude-opus-5-5
+Belarussian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Belarussian	Speed	claude-fable-5-2+claude-opus-5-5
+Belarussian	Requests	claude-fable-5-2+claude-opus-5-5
+Belarussian	Finding links	claude-fable-5-2+claude-opus-5-5
+Belarussian	Cookies	claude-fable-5-2+claude-opus-5-5
+Belarussian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Belarussian	Page content	claude-fable-5-2+claude-opus-5-5
+Belarussian	Updates	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Delete	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Continue	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Discard	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Hours	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Minutes	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Seconds	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Projects	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Pause	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Resume	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Contents	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Step by step	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Set options...	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Options...	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Link detected	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Bulgarian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Login:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Password:	claude-fable-5-2+claude-opus-5-5
+Bulgarian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Bulgarian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Bulgarian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Bulgarian	All files	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Bulgarian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Cache	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Indexes	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Web archives	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Connections	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Speed	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Requests	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Finding links	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Cookies	claude-fable-5-2+claude-opus-5-5
+Bulgarian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Page content	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Updates	claude-fable-5-2+claude-opus-5-5
+Castellano	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Castellano	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Castellano	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Castellano	Delete	claude-fable-5-2+claude-opus-5-5
+Castellano	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Castellano	Continue	claude-fable-5-2+claude-opus-5-5
+Castellano	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Castellano	Discard	claude-fable-5-2+claude-opus-5-5
+Castellano	Hours	claude-fable-5-2+claude-opus-5-5
+Castellano	Minutes	claude-fable-5-2+claude-opus-5-5
+Castellano	Seconds	claude-fable-5-2+claude-opus-5-5
+Castellano	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Castellano	Projects	claude-fable-5-2+claude-opus-5-5
+Castellano	Pause	claude-fable-5-2+claude-opus-5-5
+Castellano	Resume	claude-fable-5-2+claude-opus-5-5
+Castellano	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Castellano	Skip %s	claude-fable-5-2+claude-opus-5-5
+Castellano	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Castellano	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Castellano	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Castellano	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Castellano	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Castellano	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Castellano	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Castellano	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Castellano	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Castellano	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Castellano	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Castellano	Check program updates	claude-fable-5-2+claude-opus-5-5
+Castellano	Contents	claude-fable-5-2+claude-opus-5-5
+Castellano	Step by step	claude-fable-5-2+claude-opus-5-5
+Castellano	Modify options...	claude-fable-5-2+claude-opus-5-5
+Castellano	Set options...	claude-fable-5-2+claude-opus-5-5
+Castellano	Options...	claude-fable-5-2+claude-opus-5-5
+Castellano	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Castellano	Link detected	claude-fable-5-2+claude-opus-5-5
+Castellano	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Castellano	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Castellano	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Castellano	Login:	claude-fable-5-2+claude-opus-5-5
+Castellano	Password:	claude-fable-5-2+claude-opus-5-5
+Castellano	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Castellano	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Castellano	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Castellano	Cookies file	claude-fable-5-2+claude-opus-5-5
+Castellano	All files	claude-fable-5-2+claude-opus-5-5
+Castellano	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Castellano	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Castellano	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Castellano	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Castellano	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Castellano	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Castellano	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Castellano	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Castellano	Cache	claude-fable-5-2+claude-opus-5-5
+Castellano	Indexes	claude-fable-5-2+claude-opus-5-5
+Castellano	Web archives	claude-fable-5-2+claude-opus-5-5
+Castellano	Connections	claude-fable-5-2+claude-opus-5-5
+Castellano	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Castellano	Speed	claude-fable-5-2+claude-opus-5-5
+Castellano	Requests	claude-fable-5-2+claude-opus-5-5
+Castellano	Finding links	claude-fable-5-2+claude-opus-5-5
+Castellano	Cookies	claude-fable-5-2+claude-opus-5-5
+Castellano	File names and folders	claude-fable-5-2+claude-opus-5-5
+Castellano	Page content	claude-fable-5-2+claude-opus-5-5
+Castellano	Updates	claude-fable-5-2+claude-opus-5-5
+Cesky	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Cesky	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Cesky	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Cesky	Delete	claude-fable-5-2+claude-opus-5-5
+Cesky	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Cesky	Continue	claude-fable-5-2+claude-opus-5-5
+Cesky	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Cesky	Discard	claude-fable-5-2+claude-opus-5-5
+Cesky	Hours	claude-fable-5-2+claude-opus-5-5
+Cesky	Minutes	claude-fable-5-2+claude-opus-5-5
+Cesky	Seconds	claude-fable-5-2+claude-opus-5-5
+Cesky	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Cesky	Projects	claude-fable-5-2+claude-opus-5-5
+Cesky	Pause	claude-fable-5-2+claude-opus-5-5
+Cesky	Resume	claude-fable-5-2+claude-opus-5-5
+Cesky	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Cesky	Skip %s	claude-fable-5-2+claude-opus-5-5
+Cesky	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Cesky	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Cesky	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Cesky	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Cesky	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Cesky	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Cesky	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Cesky	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Cesky	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Cesky	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Cesky	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Cesky	Check program updates	claude-fable-5-2+claude-opus-5-5
+Cesky	Contents	claude-fable-5-2+claude-opus-5-5
+Cesky	Step by step	claude-fable-5-2+claude-opus-5-5
+Cesky	Modify options...	claude-fable-5-2+claude-opus-5-5
+Cesky	Set options...	claude-fable-5-2+claude-opus-5-5
+Cesky	Options...	claude-fable-5-2+claude-opus-5-5
+Cesky	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Cesky	Link detected	claude-fable-5-2+claude-opus-5-5
+Cesky	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Cesky	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Cesky	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Cesky	Login:	claude-fable-5-2+claude-opus-5-5
+Cesky	Password:	claude-fable-5-2+claude-opus-5-5
+Cesky	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Cesky	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Cesky	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Cesky	Cookies file	claude-fable-5-2+claude-opus-5-5
+Cesky	All files	claude-fable-5-2+claude-opus-5-5
+Cesky	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Cesky	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Cesky	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Cesky	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Cesky	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Cesky	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Cesky	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Cesky	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Cesky	Cache	claude-fable-5-2+claude-opus-5-5
+Cesky	Indexes	claude-fable-5-2+claude-opus-5-5
+Cesky	Web archives	claude-fable-5-2+claude-opus-5-5
+Cesky	Connections	claude-fable-5-2+claude-opus-5-5
+Cesky	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Cesky	Speed	claude-fable-5-2+claude-opus-5-5
+Cesky	Requests	claude-fable-5-2+claude-opus-5-5
+Cesky	Finding links	claude-fable-5-2+claude-opus-5-5
+Cesky	Cookies	claude-fable-5-2+claude-opus-5-5
+Cesky	File names and folders	claude-fable-5-2+claude-opus-5-5
+Cesky	Page content	claude-fable-5-2+claude-opus-5-5
+Cesky	Updates	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Delete	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Continue	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Discard	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Hours	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Minutes	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Seconds	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Projects	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Pause	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Resume	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Skip %s	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Check program updates	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Contents	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Step by step	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Modify options...	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Set options...	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Options...	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Link detected	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Login:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Password:	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	All files	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Cache	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Indexes	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Web archives	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Connections	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Speed	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Requests	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Finding links	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	File names and folders	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Page content	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Updates	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Delete	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Continue	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Discard	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Hours	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Minutes	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Seconds	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Projects	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Pause	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Resume	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Skip %s	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Check program updates	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Contents	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Step by step	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Modify options...	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Set options...	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Options...	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Link detected	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Login:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Password:	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	All files	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Cache	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Indexes	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Web archives	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Connections	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Speed	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Requests	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Finding links	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Cookies	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	File names and folders	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Page content	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Updates	claude-fable-5-2+claude-opus-5-5
+Croatian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Croatian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Croatian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Croatian	Delete	claude-fable-5-2+claude-opus-5-5
+Croatian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Croatian	Continue	claude-fable-5-2+claude-opus-5-5
+Croatian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Croatian	Discard	claude-fable-5-2+claude-opus-5-5
+Croatian	Hours	claude-fable-5-2+claude-opus-5-5
+Croatian	Minutes	claude-fable-5-2+claude-opus-5-5
+Croatian	Seconds	claude-fable-5-2+claude-opus-5-5
+Croatian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Croatian	Projects	claude-fable-5-2+claude-opus-5-5
+Croatian	Pause	claude-fable-5-2+claude-opus-5-5
+Croatian	Resume	claude-fable-5-2+claude-opus-5-5
+Croatian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Croatian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Croatian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Croatian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Croatian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Croatian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Croatian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Croatian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Croatian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Croatian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Croatian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Croatian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Croatian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Croatian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Croatian	Contents	claude-fable-5-2+claude-opus-5-5
+Croatian	Step by step	claude-fable-5-2+claude-opus-5-5
+Croatian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Croatian	Set options...	claude-fable-5-2+claude-opus-5-5
+Croatian	Options...	claude-fable-5-2+claude-opus-5-5
+Croatian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Croatian	Link detected	claude-fable-5-2+claude-opus-5-5
+Croatian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Croatian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Croatian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Croatian	Login:	claude-fable-5-2+claude-opus-5-5
+Croatian	Password:	claude-fable-5-2+claude-opus-5-5
+Croatian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Croatian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Croatian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Croatian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Croatian	All files	claude-fable-5-2+claude-opus-5-5
+Croatian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Croatian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Croatian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Croatian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Croatian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Croatian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Croatian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Croatian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Croatian	Cache	claude-fable-5-2+claude-opus-5-5
+Croatian	Indexes	claude-fable-5-2+claude-opus-5-5
+Croatian	Web archives	claude-fable-5-2+claude-opus-5-5
+Croatian	Connections	claude-fable-5-2+claude-opus-5-5
+Croatian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Croatian	Speed	claude-fable-5-2+claude-opus-5-5
+Croatian	Requests	claude-fable-5-2+claude-opus-5-5
+Croatian	Finding links	claude-fable-5-2+claude-opus-5-5
+Croatian	Cookies	claude-fable-5-2+claude-opus-5-5
+Croatian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Croatian	Page content	claude-fable-5-2+claude-opus-5-5
+Croatian	Updates	claude-fable-5-2+claude-opus-5-5
+Dansk	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Dansk	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Dansk	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Dansk	Delete	claude-fable-5-2+claude-opus-5-5
+Dansk	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Dansk	Continue	claude-fable-5-2+claude-opus-5-5
+Dansk	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Dansk	Discard	claude-fable-5-2+claude-opus-5-5
+Dansk	Hours	claude-fable-5-2+claude-opus-5-5
+Dansk	Minutes	claude-fable-5-2+claude-opus-5-5
+Dansk	Seconds	claude-fable-5-2+claude-opus-5-5
+Dansk	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Dansk	Projects	claude-fable-5-2+claude-opus-5-5
+Dansk	Pause	claude-fable-5-2+claude-opus-5-5
+Dansk	Resume	claude-fable-5-2+claude-opus-5-5
+Dansk	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Dansk	Skip %s	claude-fable-5-2+claude-opus-5-5
+Dansk	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Dansk	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Dansk	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Dansk	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Dansk	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Dansk	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Dansk	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Dansk	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Dansk	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Dansk	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Dansk	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Dansk	Check program updates	claude-fable-5-2+claude-opus-5-5
+Dansk	Contents	claude-fable-5-2+claude-opus-5-5
+Dansk	Step by step	claude-fable-5-2+claude-opus-5-5
+Dansk	Modify options...	claude-fable-5-2+claude-opus-5-5
+Dansk	Set options...	claude-fable-5-2+claude-opus-5-5
+Dansk	Options...	claude-fable-5-2+claude-opus-5-5
+Dansk	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Dansk	Link detected	claude-fable-5-2+claude-opus-5-5
+Dansk	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Dansk	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Dansk	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Dansk	Login:	claude-fable-5-2+claude-opus-5-5
+Dansk	Password:	claude-fable-5-2+claude-opus-5-5
+Dansk	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Dansk	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Dansk	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Dansk	Cookies file	claude-fable-5-2+claude-opus-5-5
+Dansk	All files	claude-fable-5-2+claude-opus-5-5
+Dansk	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Dansk	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Dansk	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Dansk	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Dansk	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Dansk	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Dansk	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Dansk	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Dansk	Cache	claude-fable-5-2+claude-opus-5-5
+Dansk	Indexes	claude-fable-5-2+claude-opus-5-5
+Dansk	Web archives	claude-fable-5-2+claude-opus-5-5
+Dansk	Connections	claude-fable-5-2+claude-opus-5-5
+Dansk	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Dansk	Speed	claude-fable-5-2+claude-opus-5-5
+Dansk	Requests	claude-fable-5-2+claude-opus-5-5
+Dansk	Finding links	claude-fable-5-2+claude-opus-5-5
+Dansk	Cookies	claude-fable-5-2+claude-opus-5-5
+Dansk	File names and folders	claude-fable-5-2+claude-opus-5-5
+Dansk	Page content	claude-fable-5-2+claude-opus-5-5
+Dansk	Updates	claude-fable-5-2+claude-opus-5-5
+Deutsch	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Deutsch	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Deutsch	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Deutsch	Delete	claude-fable-5-2+claude-opus-5-5
+Deutsch	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Continue	claude-fable-5-2+claude-opus-5-5
+Deutsch	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Deutsch	Discard	claude-fable-5-2+claude-opus-5-5
+Deutsch	Hours	claude-fable-5-2+claude-opus-5-5
+Deutsch	Minutes	claude-fable-5-2+claude-opus-5-5
+Deutsch	Seconds	claude-fable-5-2+claude-opus-5-5
+Deutsch	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Projects	claude-fable-5-2+claude-opus-5-5
+Deutsch	Pause	claude-fable-5-2+claude-opus-5-5
+Deutsch	Resume	claude-fable-5-2+claude-opus-5-5
+Deutsch	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Skip %s	claude-fable-5-2+claude-opus-5-5
+Deutsch	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Deutsch	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Deutsch	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Deutsch	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Deutsch	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Deutsch	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Deutsch	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Deutsch	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Deutsch	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Deutsch	Check program updates	claude-fable-5-2+claude-opus-5-5
+Deutsch	Contents	claude-fable-5-2+claude-opus-5-5
+Deutsch	Step by step	claude-fable-5-2+claude-opus-5-5
+Deutsch	Modify options...	claude-fable-5-2+claude-opus-5-5
+Deutsch	Set options...	claude-fable-5-2+claude-opus-5-5
+Deutsch	Options...	claude-fable-5-2+claude-opus-5-5
+Deutsch	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Deutsch	Link detected	claude-fable-5-2+claude-opus-5-5
+Deutsch	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Deutsch	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Deutsch	Login:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Password:	claude-fable-5-2+claude-opus-5-5
+Deutsch	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Deutsch	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Deutsch	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Deutsch	Cookies file	claude-fable-5-2+claude-opus-5-5
+Deutsch	All files	claude-fable-5-2+claude-opus-5-5
+Deutsch	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Deutsch	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Deutsch	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Deutsch	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Deutsch	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Deutsch	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Deutsch	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Deutsch	Cache	claude-fable-5-2+claude-opus-5-5
+Deutsch	Indexes	claude-fable-5-2+claude-opus-5-5
+Deutsch	Web archives	claude-fable-5-2+claude-opus-5-5
+Deutsch	Connections	claude-fable-5-2+claude-opus-5-5
+Deutsch	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Deutsch	Speed	claude-fable-5-2+claude-opus-5-5
+Deutsch	Requests	claude-fable-5-2+claude-opus-5-5
+Deutsch	Finding links	claude-fable-5-2+claude-opus-5-5
+Deutsch	Cookies	claude-fable-5-2+claude-opus-5-5
+Deutsch	File names and folders	claude-fable-5-2+claude-opus-5-5
+Deutsch	Page content	claude-fable-5-2+claude-opus-5-5
+Deutsch	Updates	claude-fable-5-2+claude-opus-5-5
+Eesti	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Eesti	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Eesti	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Eesti	Delete	claude-fable-5-2+claude-opus-5-5
+Eesti	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Eesti	Continue	claude-fable-5-2+claude-opus-5-5
+Eesti	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Eesti	Discard	claude-fable-5-2+claude-opus-5-5
+Eesti	Hours	claude-fable-5-2+claude-opus-5-5
+Eesti	Minutes	claude-fable-5-2+claude-opus-5-5
+Eesti	Seconds	claude-fable-5-2+claude-opus-5-5
+Eesti	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Eesti	Projects	claude-fable-5-2+claude-opus-5-5
+Eesti	Pause	claude-fable-5-2+claude-opus-5-5
+Eesti	Resume	claude-fable-5-2+claude-opus-5-5
+Eesti	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Eesti	Skip %s	claude-fable-5-2+claude-opus-5-5
+Eesti	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Eesti	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Eesti	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Eesti	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Eesti	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Eesti	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Eesti	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Eesti	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Eesti	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Eesti	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Eesti	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Eesti	Check program updates	claude-fable-5-2+claude-opus-5-5
+Eesti	Contents	claude-fable-5-2+claude-opus-5-5
+Eesti	Step by step	claude-fable-5-2+claude-opus-5-5
+Eesti	Modify options...	claude-fable-5-2+claude-opus-5-5
+Eesti	Set options...	claude-fable-5-2+claude-opus-5-5
+Eesti	Options...	claude-fable-5-2+claude-opus-5-5
+Eesti	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Eesti	Link detected	claude-fable-5-2+claude-opus-5-5
+Eesti	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Eesti	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Eesti	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Eesti	Login:	claude-fable-5-2+claude-opus-5-5
+Eesti	Password:	claude-fable-5-2+claude-opus-5-5
+Eesti	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Eesti	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Eesti	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Eesti	Cookies file	claude-fable-5-2+claude-opus-5-5
+Eesti	All files	claude-fable-5-2+claude-opus-5-5
+Eesti	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Eesti	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Eesti	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Eesti	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Eesti	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Eesti	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Eesti	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Eesti	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Eesti	Cache	claude-fable-5-2+claude-opus-5-5
+Eesti	Indexes	claude-fable-5-2+claude-opus-5-5
+Eesti	Web archives	claude-fable-5-2+claude-opus-5-5
+Eesti	Connections	claude-fable-5-2+claude-opus-5-5
+Eesti	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Eesti	Speed	claude-fable-5-2+claude-opus-5-5
+Eesti	Requests	claude-fable-5-2+claude-opus-5-5
+Eesti	Finding links	claude-fable-5-2+claude-opus-5-5
+Eesti	Cookies	claude-fable-5-2+claude-opus-5-5
+Eesti	File names and folders	claude-fable-5-2+claude-opus-5-5
+Eesti	Page content	claude-fable-5-2+claude-opus-5-5
+Eesti	Updates	claude-fable-5-2+claude-opus-5-5
+Finnish	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Finnish	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Finnish	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Finnish	Delete	claude-fable-5-2+claude-opus-5-5
+Finnish	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Finnish	Continue	claude-fable-5-2+claude-opus-5-5
+Finnish	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Finnish	Discard	claude-fable-5-2+claude-opus-5-5
+Finnish	Hours	claude-fable-5-2+claude-opus-5-5
+Finnish	Minutes	claude-fable-5-2+claude-opus-5-5
+Finnish	Seconds	claude-fable-5-2+claude-opus-5-5
+Finnish	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Finnish	Projects	claude-fable-5-2+claude-opus-5-5
+Finnish	Pause	claude-fable-5-2+claude-opus-5-5
+Finnish	Resume	claude-fable-5-2+claude-opus-5-5
+Finnish	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Finnish	Skip %s	claude-fable-5-2+claude-opus-5-5
+Finnish	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Finnish	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Finnish	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Finnish	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Finnish	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Finnish	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Finnish	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Finnish	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Finnish	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Finnish	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Finnish	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Finnish	Check program updates	claude-fable-5-2+claude-opus-5-5
+Finnish	Contents	claude-fable-5-2+claude-opus-5-5
+Finnish	Step by step	claude-fable-5-2+claude-opus-5-5
+Finnish	Modify options...	claude-fable-5-2+claude-opus-5-5
+Finnish	Set options...	claude-fable-5-2+claude-opus-5-5
+Finnish	Options...	claude-fable-5-2+claude-opus-5-5
+Finnish	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Finnish	Link detected	claude-fable-5-2+claude-opus-5-5
+Finnish	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Finnish	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Finnish	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Finnish	Login:	claude-fable-5-2+claude-opus-5-5
+Finnish	Password:	claude-fable-5-2+claude-opus-5-5
+Finnish	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Finnish	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Finnish	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Finnish	Cookies file	claude-fable-5-2+claude-opus-5-5
+Finnish	All files	claude-fable-5-2+claude-opus-5-5
+Finnish	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Finnish	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Finnish	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Finnish	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Finnish	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Finnish	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Finnish	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Finnish	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Finnish	Cache	claude-fable-5-2+claude-opus-5-5
+Finnish	Indexes	claude-fable-5-2+claude-opus-5-5
+Finnish	Web archives	claude-fable-5-2+claude-opus-5-5
+Finnish	Connections	claude-fable-5-2+claude-opus-5-5
+Finnish	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Finnish	Speed	claude-fable-5-2+claude-opus-5-5
+Finnish	Requests	claude-fable-5-2+claude-opus-5-5
+Finnish	Finding links	claude-fable-5-2+claude-opus-5-5
+Finnish	Cookies	claude-fable-5-2+claude-opus-5-5
+Finnish	File names and folders	claude-fable-5-2+claude-opus-5-5
+Finnish	Page content	claude-fable-5-2+claude-opus-5-5
+Finnish	Updates	claude-fable-5-2+claude-opus-5-5
+Francais	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Francais	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Francais	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Francais	Delete	claude-fable-5-2+claude-opus-5-5
+Francais	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Francais	Continue	claude-fable-5-2+claude-opus-5-5
+Francais	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Francais	Discard	claude-fable-5-2+claude-opus-5-5
+Francais	Hours	claude-fable-5-2+claude-opus-5-5
+Francais	Minutes	claude-fable-5-2+claude-opus-5-5
+Francais	Seconds	claude-fable-5-2+claude-opus-5-5
+Francais	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Francais	Projects	claude-fable-5-2+claude-opus-5-5
+Francais	Pause	claude-fable-5-2+claude-opus-5-5
+Francais	Resume	claude-fable-5-2+claude-opus-5-5
+Francais	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Francais	Skip %s	claude-fable-5-2+claude-opus-5-5
+Francais	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Francais	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Francais	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Francais	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Francais	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Francais	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Francais	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Francais	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Francais	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Francais	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Francais	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Francais	Check program updates	claude-fable-5-2+claude-opus-5-5
+Francais	Contents	claude-fable-5-2+claude-opus-5-5
+Francais	Step by step	claude-fable-5-2+claude-opus-5-5
+Francais	Modify options...	claude-fable-5-2+claude-opus-5-5
+Francais	Set options...	claude-fable-5-2+claude-opus-5-5
+Francais	Options...	claude-fable-5-2+claude-opus-5-5
+Francais	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Francais	Link detected	claude-fable-5-2+claude-opus-5-5
+Francais	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Francais	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Francais	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Francais	Login:	claude-fable-5-2+claude-opus-5-5
+Francais	Password:	claude-fable-5-2+claude-opus-5-5
+Francais	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Francais	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Francais	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Francais	Cookies file	claude-fable-5-2+claude-opus-5-5
+Francais	All files	claude-fable-5-2+claude-opus-5-5
+Francais	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Francais	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Francais	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Francais	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Francais	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Francais	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Francais	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Francais	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Francais	Cache	claude-fable-5-2+claude-opus-5-5
+Francais	Indexes	claude-fable-5-2+claude-opus-5-5
+Francais	Web archives	claude-fable-5-2+claude-opus-5-5
+Francais	Connections	claude-fable-5-2+claude-opus-5-5
+Francais	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Francais	Speed	claude-fable-5-2+claude-opus-5-5
+Francais	Requests	claude-fable-5-2+claude-opus-5-5
+Francais	Finding links	claude-fable-5-2+claude-opus-5-5
+Francais	Cookies	claude-fable-5-2+claude-opus-5-5
+Francais	File names and folders	claude-fable-5-2+claude-opus-5-5
+Francais	Page content	claude-fable-5-2+claude-opus-5-5
+Francais	Updates	claude-fable-5-2+claude-opus-5-5
+Greek	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Greek	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Greek	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Greek	Delete	claude-fable-5-2+claude-opus-5-5
+Greek	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Greek	Continue	claude-fable-5-2+claude-opus-5-5
+Greek	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Greek	Discard	claude-fable-5-2+claude-opus-5-5
+Greek	Hours	claude-fable-5-2+claude-opus-5-5
+Greek	Minutes	claude-fable-5-2+claude-opus-5-5
+Greek	Seconds	claude-fable-5-2+claude-opus-5-5
+Greek	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Greek	Projects	claude-fable-5-2+claude-opus-5-5
+Greek	Pause	claude-fable-5-2+claude-opus-5-5
+Greek	Resume	claude-fable-5-2+claude-opus-5-5
+Greek	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Greek	Skip %s	claude-fable-5-2+claude-opus-5-5
+Greek	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Greek	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Greek	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Greek	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Greek	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Greek	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Greek	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Greek	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Greek	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Greek	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Greek	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Greek	Check program updates	claude-fable-5-2+claude-opus-5-5
+Greek	Contents	claude-fable-5-2+claude-opus-5-5
+Greek	Step by step	claude-fable-5-2+claude-opus-5-5
+Greek	Modify options...	claude-fable-5-2+claude-opus-5-5
+Greek	Set options...	claude-fable-5-2+claude-opus-5-5
+Greek	Options...	claude-fable-5-2+claude-opus-5-5
+Greek	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Greek	Link detected	claude-fable-5-2+claude-opus-5-5
+Greek	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Greek	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Greek	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Greek	Login:	claude-fable-5-2+claude-opus-5-5
+Greek	Password:	claude-fable-5-2+claude-opus-5-5
+Greek	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Greek	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Greek	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Greek	Cookies file	claude-fable-5-2+claude-opus-5-5
+Greek	All files	claude-fable-5-2+claude-opus-5-5
+Greek	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Greek	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Greek	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Greek	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Greek	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Greek	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Greek	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Greek	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Greek	Cache	claude-fable-5-2+claude-opus-5-5
+Greek	Indexes	claude-fable-5-2+claude-opus-5-5
+Greek	Web archives	claude-fable-5-2+claude-opus-5-5
+Greek	Connections	claude-fable-5-2+claude-opus-5-5
+Greek	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Greek	Speed	claude-fable-5-2+claude-opus-5-5
+Greek	Requests	claude-fable-5-2+claude-opus-5-5
+Greek	Finding links	claude-fable-5-2+claude-opus-5-5
+Greek	Cookies	claude-fable-5-2+claude-opus-5-5
+Greek	File names and folders	claude-fable-5-2+claude-opus-5-5
+Greek	Page content	claude-fable-5-2+claude-opus-5-5
+Greek	Updates	claude-fable-5-2+claude-opus-5-5
+Italiano	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Italiano	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Italiano	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Italiano	Delete	claude-fable-5-2+claude-opus-5-5
+Italiano	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Italiano	Continue	claude-fable-5-2+claude-opus-5-5
+Italiano	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Italiano	Discard	claude-fable-5-2+claude-opus-5-5
+Italiano	Hours	claude-fable-5-2+claude-opus-5-5
+Italiano	Minutes	claude-fable-5-2+claude-opus-5-5
+Italiano	Seconds	claude-fable-5-2+claude-opus-5-5
+Italiano	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Italiano	Projects	claude-fable-5-2+claude-opus-5-5
+Italiano	Pause	claude-fable-5-2+claude-opus-5-5
+Italiano	Resume	claude-fable-5-2+claude-opus-5-5
+Italiano	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Italiano	Skip %s	claude-fable-5-2+claude-opus-5-5
+Italiano	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Italiano	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Italiano	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Italiano	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Italiano	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Italiano	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Italiano	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Italiano	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Italiano	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Italiano	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Italiano	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Italiano	Check program updates	claude-fable-5-2+claude-opus-5-5
+Italiano	Contents	claude-fable-5-2+claude-opus-5-5
+Italiano	Step by step	claude-fable-5-2+claude-opus-5-5
+Italiano	Modify options...	claude-fable-5-2+claude-opus-5-5
+Italiano	Set options...	claude-fable-5-2+claude-opus-5-5
+Italiano	Options...	claude-fable-5-2+claude-opus-5-5
+Italiano	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Italiano	Link detected	claude-fable-5-2+claude-opus-5-5
+Italiano	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Italiano	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Italiano	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Italiano	Login:	claude-fable-5-2+claude-opus-5-5
+Italiano	Password:	claude-fable-5-2+claude-opus-5-5
+Italiano	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Italiano	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Italiano	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Italiano	Cookies file	claude-fable-5-2+claude-opus-5-5
+Italiano	All files	claude-fable-5-2+claude-opus-5-5
+Italiano	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Italiano	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Italiano	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Italiano	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Italiano	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Italiano	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Italiano	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Italiano	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Italiano	Cache	claude-fable-5-2+claude-opus-5-5
+Italiano	Indexes	claude-fable-5-2+claude-opus-5-5
+Italiano	Web archives	claude-fable-5-2+claude-opus-5-5
+Italiano	Connections	claude-fable-5-2+claude-opus-5-5
+Italiano	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Italiano	Speed	claude-fable-5-2+claude-opus-5-5
+Italiano	Requests	claude-fable-5-2+claude-opus-5-5
+Italiano	Finding links	claude-fable-5-2+claude-opus-5-5
+Italiano	Cookies	claude-fable-5-2+claude-opus-5-5
+Italiano	File names and folders	claude-fable-5-2+claude-opus-5-5
+Italiano	Page content	claude-fable-5-2+claude-opus-5-5
+Italiano	Updates	claude-fable-5-2+claude-opus-5-5
+Japanese	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Japanese	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Japanese	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Japanese	Delete	claude-fable-5-2+claude-opus-5-5
+Japanese	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Japanese	Continue	claude-fable-5-2+claude-opus-5-5
+Japanese	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Japanese	Discard	claude-fable-5-2+claude-opus-5-5
+Japanese	Hours	claude-fable-5-2+claude-opus-5-5
+Japanese	Minutes	claude-fable-5-2+claude-opus-5-5
+Japanese	Seconds	claude-fable-5-2+claude-opus-5-5
+Japanese	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Japanese	Projects	claude-fable-5-2+claude-opus-5-5
+Japanese	Pause	claude-fable-5-2+claude-opus-5-5
+Japanese	Resume	claude-fable-5-2+claude-opus-5-5
+Japanese	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Japanese	Skip %s	claude-fable-5-2+claude-opus-5-5
+Japanese	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Japanese	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Japanese	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Japanese	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Japanese	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Japanese	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Japanese	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Japanese	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Japanese	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Japanese	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Japanese	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Japanese	Check program updates	claude-fable-5-2+claude-opus-5-5
+Japanese	Contents	claude-fable-5-2+claude-opus-5-5
+Japanese	Step by step	claude-fable-5-2+claude-opus-5-5
+Japanese	Modify options...	claude-fable-5-2+claude-opus-5-5
+Japanese	Set options...	claude-fable-5-2+claude-opus-5-5
+Japanese	Options...	claude-fable-5-2+claude-opus-5-5
+Japanese	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Japanese	Link detected	claude-fable-5-2+claude-opus-5-5
+Japanese	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Japanese	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Japanese	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Japanese	Login:	claude-fable-5-2+claude-opus-5-5
+Japanese	Password:	claude-fable-5-2+claude-opus-5-5
+Japanese	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Japanese	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Japanese	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Japanese	Cookies file	claude-fable-5-2+claude-opus-5-5
+Japanese	All files	claude-fable-5-2+claude-opus-5-5
+Japanese	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Japanese	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Japanese	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Japanese	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Japanese	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Japanese	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Japanese	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Japanese	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Japanese	Cache	claude-fable-5-2+claude-opus-5-5
+Japanese	Indexes	claude-fable-5-2+claude-opus-5-5
+Japanese	Web archives	claude-fable-5-2+claude-opus-5-5
+Japanese	Connections	claude-fable-5-2+claude-opus-5-5
+Japanese	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Japanese	Speed	claude-fable-5-2+claude-opus-5-5
+Japanese	Requests	claude-fable-5-2+claude-opus-5-5
+Japanese	Finding links	claude-fable-5-2+claude-opus-5-5
+Japanese	Cookies	claude-fable-5-2+claude-opus-5-5
+Japanese	File names and folders	claude-fable-5-2+claude-opus-5-5
+Japanese	Page content	claude-fable-5-2+claude-opus-5-5
+Japanese	Updates	claude-fable-5-2+claude-opus-5-5
+Macedonian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Macedonian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Macedonian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Macedonian	Delete	claude-fable-5-2+claude-opus-5-5
+Macedonian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Continue	claude-fable-5-2+claude-opus-5-5
+Macedonian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Macedonian	Discard	claude-fable-5-2+claude-opus-5-5
+Macedonian	Hours	claude-fable-5-2+claude-opus-5-5
+Macedonian	Minutes	claude-fable-5-2+claude-opus-5-5
+Macedonian	Seconds	claude-fable-5-2+claude-opus-5-5
+Macedonian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Projects	claude-fable-5-2+claude-opus-5-5
+Macedonian	Pause	claude-fable-5-2+claude-opus-5-5
+Macedonian	Resume	claude-fable-5-2+claude-opus-5-5
+Macedonian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Macedonian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Macedonian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Macedonian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Macedonian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Macedonian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Macedonian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Macedonian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Macedonian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Macedonian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Macedonian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Macedonian	Contents	claude-fable-5-2+claude-opus-5-5
+Macedonian	Step by step	claude-fable-5-2+claude-opus-5-5
+Macedonian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Macedonian	Set options...	claude-fable-5-2+claude-opus-5-5
+Macedonian	Options...	claude-fable-5-2+claude-opus-5-5
+Macedonian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Macedonian	Link detected	claude-fable-5-2+claude-opus-5-5
+Macedonian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Macedonian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Macedonian	Login:	claude-fable-5-2+claude-opus-5-5
+Macedonian	Password:	claude-fable-5-2+claude-opus-5-5
+Macedonian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Macedonian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Macedonian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Macedonian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Macedonian	All files	claude-fable-5-2+claude-opus-5-5
+Macedonian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Macedonian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Macedonian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Macedonian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Macedonian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Macedonian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Macedonian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Macedonian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Macedonian	Cache	claude-fable-5-2+claude-opus-5-5
+Macedonian	Indexes	claude-fable-5-2+claude-opus-5-5
+Macedonian	Web archives	claude-fable-5-2+claude-opus-5-5
+Macedonian	Connections	claude-fable-5-2+claude-opus-5-5
+Macedonian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Macedonian	Speed	claude-fable-5-2+claude-opus-5-5
+Macedonian	Requests	claude-fable-5-2+claude-opus-5-5
+Macedonian	Finding links	claude-fable-5-2+claude-opus-5-5
+Macedonian	Cookies	claude-fable-5-2+claude-opus-5-5
+Macedonian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Macedonian	Page content	claude-fable-5-2+claude-opus-5-5
+Macedonian	Updates	claude-fable-5-2+claude-opus-5-5
+Magyar	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Magyar	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Magyar	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Magyar	Delete	claude-fable-5-2+claude-opus-5-5
+Magyar	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Magyar	Continue	claude-fable-5-2+claude-opus-5-5
+Magyar	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Magyar	Discard	claude-fable-5-2+claude-opus-5-5
+Magyar	Hours	claude-fable-5-2+claude-opus-5-5
+Magyar	Minutes	claude-fable-5-2+claude-opus-5-5
+Magyar	Seconds	claude-fable-5-2+claude-opus-5-5
+Magyar	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Magyar	Projects	claude-fable-5-2+claude-opus-5-5
+Magyar	Pause	claude-fable-5-2+claude-opus-5-5
+Magyar	Resume	claude-fable-5-2+claude-opus-5-5
+Magyar	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Magyar	Skip %s	claude-fable-5-2+claude-opus-5-5
+Magyar	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Magyar	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Magyar	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Magyar	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Magyar	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Magyar	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Magyar	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Magyar	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Magyar	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Magyar	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Magyar	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Magyar	Check program updates	claude-fable-5-2+claude-opus-5-5
+Magyar	Contents	claude-fable-5-2+claude-opus-5-5
+Magyar	Step by step	claude-fable-5-2+claude-opus-5-5
+Magyar	Modify options...	claude-fable-5-2+claude-opus-5-5
+Magyar	Set options...	claude-fable-5-2+claude-opus-5-5
+Magyar	Options...	claude-fable-5-2+claude-opus-5-5
+Magyar	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Magyar	Link detected	claude-fable-5-2+claude-opus-5-5
+Magyar	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Magyar	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Magyar	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Magyar	Login:	claude-fable-5-2+claude-opus-5-5
+Magyar	Password:	claude-fable-5-2+claude-opus-5-5
+Magyar	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Magyar	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Magyar	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Magyar	Cookies file	claude-fable-5-2+claude-opus-5-5
+Magyar	All files	claude-fable-5-2+claude-opus-5-5
+Magyar	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Magyar	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Magyar	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Magyar	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Magyar	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Magyar	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Magyar	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Magyar	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Magyar	Cache	claude-fable-5-2+claude-opus-5-5
+Magyar	Indexes	claude-fable-5-2+claude-opus-5-5
+Magyar	Web archives	claude-fable-5-2+claude-opus-5-5
+Magyar	Connections	claude-fable-5-2+claude-opus-5-5
+Magyar	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Magyar	Speed	claude-fable-5-2+claude-opus-5-5
+Magyar	Requests	claude-fable-5-2+claude-opus-5-5
+Magyar	Finding links	claude-fable-5-2+claude-opus-5-5
+Magyar	Cookies	claude-fable-5-2+claude-opus-5-5
+Magyar	File names and folders	claude-fable-5-2+claude-opus-5-5
+Magyar	Page content	claude-fable-5-2+claude-opus-5-5
+Magyar	Updates	claude-fable-5-2+claude-opus-5-5
+Nederlands	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Nederlands	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Nederlands	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Nederlands	Delete	claude-fable-5-2+claude-opus-5-5
+Nederlands	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Continue	claude-fable-5-2+claude-opus-5-5
+Nederlands	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Nederlands	Discard	claude-fable-5-2+claude-opus-5-5
+Nederlands	Hours	claude-fable-5-2+claude-opus-5-5
+Nederlands	Minutes	claude-fable-5-2+claude-opus-5-5
+Nederlands	Seconds	claude-fable-5-2+claude-opus-5-5
+Nederlands	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Projects	claude-fable-5-2+claude-opus-5-5
+Nederlands	Pause	claude-fable-5-2+claude-opus-5-5
+Nederlands	Resume	claude-fable-5-2+claude-opus-5-5
+Nederlands	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Skip %s	claude-fable-5-2+claude-opus-5-5
+Nederlands	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Nederlands	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Nederlands	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Nederlands	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Nederlands	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Nederlands	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Nederlands	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Nederlands	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Nederlands	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Nederlands	Check program updates	claude-fable-5-2+claude-opus-5-5
+Nederlands	Contents	claude-fable-5-2+claude-opus-5-5
+Nederlands	Step by step	claude-fable-5-2+claude-opus-5-5
+Nederlands	Modify options...	claude-fable-5-2+claude-opus-5-5
+Nederlands	Set options...	claude-fable-5-2+claude-opus-5-5
+Nederlands	Options...	claude-fable-5-2+claude-opus-5-5
+Nederlands	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Nederlands	Link detected	claude-fable-5-2+claude-opus-5-5
+Nederlands	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Nederlands	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Nederlands	Login:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Password:	claude-fable-5-2+claude-opus-5-5
+Nederlands	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Nederlands	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Nederlands	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Nederlands	Cookies file	claude-fable-5-2+claude-opus-5-5
+Nederlands	All files	claude-fable-5-2+claude-opus-5-5
+Nederlands	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Nederlands	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Nederlands	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Nederlands	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Nederlands	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Nederlands	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Nederlands	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Nederlands	Cache	claude-fable-5-2+claude-opus-5-5
+Nederlands	Indexes	claude-fable-5-2+claude-opus-5-5
+Nederlands	Web archives	claude-fable-5-2+claude-opus-5-5
+Nederlands	Connections	claude-fable-5-2+claude-opus-5-5
+Nederlands	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Nederlands	Speed	claude-fable-5-2+claude-opus-5-5
+Nederlands	Requests	claude-fable-5-2+claude-opus-5-5
+Nederlands	Finding links	claude-fable-5-2+claude-opus-5-5
+Nederlands	Cookies	claude-fable-5-2+claude-opus-5-5
+Nederlands	File names and folders	claude-fable-5-2+claude-opus-5-5
+Nederlands	Page content	claude-fable-5-2+claude-opus-5-5
+Nederlands	Updates	claude-fable-5-2+claude-opus-5-5
+Norsk	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Norsk	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Norsk	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Norsk	Delete	claude-fable-5-2+claude-opus-5-5
+Norsk	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Norsk	Continue	claude-fable-5-2+claude-opus-5-5
+Norsk	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Norsk	Discard	claude-fable-5-2+claude-opus-5-5
+Norsk	Hours	claude-fable-5-2+claude-opus-5-5
+Norsk	Minutes	claude-fable-5-2+claude-opus-5-5
+Norsk	Seconds	claude-fable-5-2+claude-opus-5-5
+Norsk	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Norsk	Projects	claude-fable-5-2+claude-opus-5-5
+Norsk	Pause	claude-fable-5-2+claude-opus-5-5
+Norsk	Resume	claude-fable-5-2+claude-opus-5-5
+Norsk	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Norsk	Skip %s	claude-fable-5-2+claude-opus-5-5
+Norsk	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Norsk	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Norsk	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Norsk	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Norsk	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Norsk	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Norsk	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Norsk	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Norsk	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Norsk	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Norsk	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Norsk	Check program updates	claude-fable-5-2+claude-opus-5-5
+Norsk	Contents	claude-fable-5-2+claude-opus-5-5
+Norsk	Step by step	claude-fable-5-2+claude-opus-5-5
+Norsk	Modify options...	claude-fable-5-2+claude-opus-5-5
+Norsk	Set options...	claude-fable-5-2+claude-opus-5-5
+Norsk	Options...	claude-fable-5-2+claude-opus-5-5
+Norsk	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Norsk	Link detected	claude-fable-5-2+claude-opus-5-5
+Norsk	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Norsk	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Norsk	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Norsk	Login:	claude-fable-5-2+claude-opus-5-5
+Norsk	Password:	claude-fable-5-2+claude-opus-5-5
+Norsk	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Norsk	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Norsk	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Norsk	Cookies file	claude-fable-5-2+claude-opus-5-5
+Norsk	All files	claude-fable-5-2+claude-opus-5-5
+Norsk	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Norsk	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Norsk	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Norsk	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Norsk	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Norsk	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Norsk	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Norsk	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Norsk	Cache	claude-fable-5-2+claude-opus-5-5
+Norsk	Indexes	claude-fable-5-2+claude-opus-5-5
+Norsk	Web archives	claude-fable-5-2+claude-opus-5-5
+Norsk	Connections	claude-fable-5-2+claude-opus-5-5
+Norsk	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Norsk	Speed	claude-fable-5-2+claude-opus-5-5
+Norsk	Requests	claude-fable-5-2+claude-opus-5-5
+Norsk	Finding links	claude-fable-5-2+claude-opus-5-5
+Norsk	Cookies	claude-fable-5-2+claude-opus-5-5
+Norsk	File names and folders	claude-fable-5-2+claude-opus-5-5
+Norsk	Page content	claude-fable-5-2+claude-opus-5-5
+Norsk	Updates	claude-fable-5-2+claude-opus-5-5
+Polski	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Polski	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Polski	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Polski	Delete	claude-fable-5-2+claude-opus-5-5
+Polski	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Polski	Continue	claude-fable-5-2+claude-opus-5-5
+Polski	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Polski	Discard	claude-fable-5-2+claude-opus-5-5
+Polski	Hours	claude-fable-5-2+claude-opus-5-5
+Polski	Minutes	claude-fable-5-2+claude-opus-5-5
+Polski	Seconds	claude-fable-5-2+claude-opus-5-5
+Polski	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Polski	Projects	claude-fable-5-2+claude-opus-5-5
+Polski	Pause	claude-fable-5-2+claude-opus-5-5
+Polski	Resume	claude-fable-5-2+claude-opus-5-5
+Polski	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Polski	Skip %s	claude-fable-5-2+claude-opus-5-5
+Polski	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Polski	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Polski	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Polski	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Polski	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Polski	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Polski	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Polski	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Polski	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Polski	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Polski	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Polski	Check program updates	claude-fable-5-2+claude-opus-5-5
+Polski	Contents	claude-fable-5-2+claude-opus-5-5
+Polski	Step by step	claude-fable-5-2+claude-opus-5-5
+Polski	Modify options...	claude-fable-5-2+claude-opus-5-5
+Polski	Set options...	claude-fable-5-2+claude-opus-5-5
+Polski	Options...	claude-fable-5-2+claude-opus-5-5
+Polski	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Polski	Link detected	claude-fable-5-2+claude-opus-5-5
+Polski	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Polski	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Polski	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Polski	Login:	claude-fable-5-2+claude-opus-5-5
+Polski	Password:	claude-fable-5-2+claude-opus-5-5
+Polski	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Polski	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Polski	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Polski	Cookies file	claude-fable-5-2+claude-opus-5-5
+Polski	All files	claude-fable-5-2+claude-opus-5-5
+Polski	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Polski	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Polski	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Polski	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Polski	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Polski	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Polski	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Polski	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Polski	Cache	claude-fable-5-2+claude-opus-5-5
+Polski	Indexes	claude-fable-5-2+claude-opus-5-5
+Polski	Web archives	claude-fable-5-2+claude-opus-5-5
+Polski	Connections	claude-fable-5-2+claude-opus-5-5
+Polski	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Polski	Speed	claude-fable-5-2+claude-opus-5-5
+Polski	Requests	claude-fable-5-2+claude-opus-5-5
+Polski	Finding links	claude-fable-5-2+claude-opus-5-5
+Polski	Cookies	claude-fable-5-2+claude-opus-5-5
+Polski	File names and folders	claude-fable-5-2+claude-opus-5-5
+Polski	Page content	claude-fable-5-2+claude-opus-5-5
+Polski	Updates	claude-fable-5-2+claude-opus-5-5
+Portugues	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Portugues	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Portugues	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Portugues	Delete	claude-fable-5-2+claude-opus-5-5
+Portugues	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Portugues	Continue	claude-fable-5-2+claude-opus-5-5
+Portugues	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Portugues	Discard	claude-fable-5-2+claude-opus-5-5
+Portugues	Hours	claude-fable-5-2+claude-opus-5-5
+Portugues	Minutes	claude-fable-5-2+claude-opus-5-5
+Portugues	Seconds	claude-fable-5-2+claude-opus-5-5
+Portugues	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Portugues	Projects	claude-fable-5-2+claude-opus-5-5
+Portugues	Pause	claude-fable-5-2+claude-opus-5-5
+Portugues	Resume	claude-fable-5-2+claude-opus-5-5
+Portugues	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Portugues	Skip %s	claude-fable-5-2+claude-opus-5-5
+Portugues	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Portugues	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Portugues	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Portugues	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Portugues	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Portugues	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Portugues	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Portugues	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Portugues	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Portugues	Check program updates	claude-fable-5-2+claude-opus-5-5
+Portugues	Contents	claude-fable-5-2+claude-opus-5-5
+Portugues	Step by step	claude-fable-5-2+claude-opus-5-5
+Portugues	Modify options...	claude-fable-5-2+claude-opus-5-5
+Portugues	Set options...	claude-fable-5-2+claude-opus-5-5
+Portugues	Options...	claude-fable-5-2+claude-opus-5-5
+Portugues	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Portugues	Link detected	claude-fable-5-2+claude-opus-5-5
+Portugues	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Portugues	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Portugues	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Portugues	Login:	claude-fable-5-2+claude-opus-5-5
+Portugues	Password:	claude-fable-5-2+claude-opus-5-5
+Portugues	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Portugues	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Portugues	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Portugues	Cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues	All files	claude-fable-5-2+claude-opus-5-5
+Portugues	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Portugues	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Portugues	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Portugues	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Portugues	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Portugues	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Portugues	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Portugues	Cache	claude-fable-5-2+claude-opus-5-5
+Portugues	Indexes	claude-fable-5-2+claude-opus-5-5
+Portugues	Web archives	claude-fable-5-2+claude-opus-5-5
+Portugues	Connections	claude-fable-5-2+claude-opus-5-5
+Portugues	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Portugues	Speed	claude-fable-5-2+claude-opus-5-5
+Portugues	Requests	claude-fable-5-2+claude-opus-5-5
+Portugues	Finding links	claude-fable-5-2+claude-opus-5-5
+Portugues	Cookies	claude-fable-5-2+claude-opus-5-5
+Portugues	File names and folders	claude-fable-5-2+claude-opus-5-5
+Portugues	Page content	claude-fable-5-2+claude-opus-5-5
+Portugues	Updates	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Delete	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Continue	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Discard	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Hours	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Minutes	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Seconds	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Projects	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Pause	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Resume	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Skip %s	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Check program updates	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Contents	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Step by step	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Modify options...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Set options...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Options...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Link detected	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Login:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Password:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	All files	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Cache	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Indexes	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Web archives	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Connections	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Speed	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Requests	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Finding links	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Cookies	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	File names and folders	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Page content	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Updates	claude-fable-5-2+claude-opus-5-5
+Romanian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Romanian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Romanian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Romanian	Delete	claude-fable-5-2+claude-opus-5-5
+Romanian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Romanian	Continue	claude-fable-5-2+claude-opus-5-5
+Romanian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Romanian	Discard	claude-fable-5-2+claude-opus-5-5
+Romanian	Hours	claude-fable-5-2+claude-opus-5-5
+Romanian	Minutes	claude-fable-5-2+claude-opus-5-5
+Romanian	Seconds	claude-fable-5-2+claude-opus-5-5
+Romanian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Romanian	Projects	claude-fable-5-2+claude-opus-5-5
+Romanian	Pause	claude-fable-5-2+claude-opus-5-5
+Romanian	Resume	claude-fable-5-2+claude-opus-5-5
+Romanian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Romanian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Romanian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Romanian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Romanian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Romanian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Romanian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Romanian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Romanian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Romanian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Romanian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Romanian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Romanian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Romanian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Romanian	Contents	claude-fable-5-2+claude-opus-5-5
+Romanian	Step by step	claude-fable-5-2+claude-opus-5-5
+Romanian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Romanian	Set options...	claude-fable-5-2+claude-opus-5-5
+Romanian	Options...	claude-fable-5-2+claude-opus-5-5
+Romanian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Romanian	Link detected	claude-fable-5-2+claude-opus-5-5
+Romanian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Romanian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Romanian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Romanian	Login:	claude-fable-5-2+claude-opus-5-5
+Romanian	Password:	claude-fable-5-2+claude-opus-5-5
+Romanian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Romanian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Romanian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Romanian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Romanian	All files	claude-fable-5-2+claude-opus-5-5
+Romanian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Romanian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Romanian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Romanian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Romanian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Romanian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Romanian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Romanian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Romanian	Cache	claude-fable-5-2+claude-opus-5-5
+Romanian	Indexes	claude-fable-5-2+claude-opus-5-5
+Romanian	Web archives	claude-fable-5-2+claude-opus-5-5
+Romanian	Connections	claude-fable-5-2+claude-opus-5-5
+Romanian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Romanian	Speed	claude-fable-5-2+claude-opus-5-5
+Romanian	Requests	claude-fable-5-2+claude-opus-5-5
+Romanian	Finding links	claude-fable-5-2+claude-opus-5-5
+Romanian	Cookies	claude-fable-5-2+claude-opus-5-5
+Romanian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Romanian	Page content	claude-fable-5-2+claude-opus-5-5
+Romanian	Updates	claude-fable-5-2+claude-opus-5-5
+Russian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Russian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Russian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Russian	Delete	claude-fable-5-2+claude-opus-5-5
+Russian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Russian	Continue	claude-fable-5-2+claude-opus-5-5
+Russian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Russian	Discard	claude-fable-5-2+claude-opus-5-5
+Russian	Hours	claude-fable-5-2+claude-opus-5-5
+Russian	Minutes	claude-fable-5-2+claude-opus-5-5
+Russian	Seconds	claude-fable-5-2+claude-opus-5-5
+Russian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Russian	Projects	claude-fable-5-2+claude-opus-5-5
+Russian	Pause	claude-fable-5-2+claude-opus-5-5
+Russian	Resume	claude-fable-5-2+claude-opus-5-5
+Russian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Russian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Russian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Russian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Russian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Russian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Russian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Russian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Russian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Russian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Russian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Russian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Russian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Russian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Russian	Contents	claude-fable-5-2+claude-opus-5-5
+Russian	Step by step	claude-fable-5-2+claude-opus-5-5
+Russian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Russian	Set options...	claude-fable-5-2+claude-opus-5-5
+Russian	Options...	claude-fable-5-2+claude-opus-5-5
+Russian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Russian	Link detected	claude-fable-5-2+claude-opus-5-5
+Russian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Russian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Russian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Russian	Login:	claude-fable-5-2+claude-opus-5-5
+Russian	Password:	claude-fable-5-2+claude-opus-5-5
+Russian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Russian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Russian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Russian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Russian	All files	claude-fable-5-2+claude-opus-5-5
+Russian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Russian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Russian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Russian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Russian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Russian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Russian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Russian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Russian	Cache	claude-fable-5-2+claude-opus-5-5
+Russian	Indexes	claude-fable-5-2+claude-opus-5-5
+Russian	Web archives	claude-fable-5-2+claude-opus-5-5
+Russian	Connections	claude-fable-5-2+claude-opus-5-5
+Russian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Russian	Speed	claude-fable-5-2+claude-opus-5-5
+Russian	Requests	claude-fable-5-2+claude-opus-5-5
+Russian	Finding links	claude-fable-5-2+claude-opus-5-5
+Russian	Cookies	claude-fable-5-2+claude-opus-5-5
+Russian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Russian	Page content	claude-fable-5-2+claude-opus-5-5
+Russian	Updates	claude-fable-5-2+claude-opus-5-5
+Slovak	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Slovak	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Slovak	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Slovak	Delete	claude-fable-5-2+claude-opus-5-5
+Slovak	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Slovak	Continue	claude-fable-5-2+claude-opus-5-5
+Slovak	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Slovak	Discard	claude-fable-5-2+claude-opus-5-5
+Slovak	Hours	claude-fable-5-2+claude-opus-5-5
+Slovak	Minutes	claude-fable-5-2+claude-opus-5-5
+Slovak	Seconds	claude-fable-5-2+claude-opus-5-5
+Slovak	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Slovak	Projects	claude-fable-5-2+claude-opus-5-5
+Slovak	Pause	claude-fable-5-2+claude-opus-5-5
+Slovak	Resume	claude-fable-5-2+claude-opus-5-5
+Slovak	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Slovak	Skip %s	claude-fable-5-2+claude-opus-5-5
+Slovak	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Slovak	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Slovak	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Slovak	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Slovak	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Slovak	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Slovak	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Slovak	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Slovak	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Slovak	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Slovak	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Slovak	Check program updates	claude-fable-5-2+claude-opus-5-5
+Slovak	Contents	claude-fable-5-2+claude-opus-5-5
+Slovak	Step by step	claude-fable-5-2+claude-opus-5-5
+Slovak	Modify options...	claude-fable-5-2+claude-opus-5-5
+Slovak	Set options...	claude-fable-5-2+claude-opus-5-5
+Slovak	Options...	claude-fable-5-2+claude-opus-5-5
+Slovak	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Slovak	Link detected	claude-fable-5-2+claude-opus-5-5
+Slovak	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Slovak	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Slovak	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Slovak	Login:	claude-fable-5-2+claude-opus-5-5
+Slovak	Password:	claude-fable-5-2+claude-opus-5-5
+Slovak	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Slovak	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Slovak	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Slovak	Cookies file	claude-fable-5-2+claude-opus-5-5
+Slovak	All files	claude-fable-5-2+claude-opus-5-5
+Slovak	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Slovak	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Slovak	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovak	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Slovak	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Slovak	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Slovak	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Slovak	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Slovak	Cache	claude-fable-5-2+claude-opus-5-5
+Slovak	Indexes	claude-fable-5-2+claude-opus-5-5
+Slovak	Web archives	claude-fable-5-2+claude-opus-5-5
+Slovak	Connections	claude-fable-5-2+claude-opus-5-5
+Slovak	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Slovak	Speed	claude-fable-5-2+claude-opus-5-5
+Slovak	Requests	claude-fable-5-2+claude-opus-5-5
+Slovak	Finding links	claude-fable-5-2+claude-opus-5-5
+Slovak	Cookies	claude-fable-5-2+claude-opus-5-5
+Slovak	File names and folders	claude-fable-5-2+claude-opus-5-5
+Slovak	Page content	claude-fable-5-2+claude-opus-5-5
+Slovak	Updates	claude-fable-5-2+claude-opus-5-5
+Slovenian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Slovenian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Slovenian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Slovenian	Delete	claude-fable-5-2+claude-opus-5-5
+Slovenian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Continue	claude-fable-5-2+claude-opus-5-5
+Slovenian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Slovenian	Discard	claude-fable-5-2+claude-opus-5-5
+Slovenian	Hours	claude-fable-5-2+claude-opus-5-5
+Slovenian	Minutes	claude-fable-5-2+claude-opus-5-5
+Slovenian	Seconds	claude-fable-5-2+claude-opus-5-5
+Slovenian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Projects	claude-fable-5-2+claude-opus-5-5
+Slovenian	Pause	claude-fable-5-2+claude-opus-5-5
+Slovenian	Resume	claude-fable-5-2+claude-opus-5-5
+Slovenian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Slovenian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Slovenian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Slovenian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Slovenian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Slovenian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Slovenian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Slovenian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Slovenian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Slovenian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Slovenian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Slovenian	Contents	claude-fable-5-2+claude-opus-5-5
+Slovenian	Step by step	claude-fable-5-2+claude-opus-5-5
+Slovenian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Slovenian	Set options...	claude-fable-5-2+claude-opus-5-5
+Slovenian	Options...	claude-fable-5-2+claude-opus-5-5
+Slovenian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Slovenian	Link detected	claude-fable-5-2+claude-opus-5-5
+Slovenian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Slovenian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Slovenian	Login:	claude-fable-5-2+claude-opus-5-5
+Slovenian	Password:	claude-fable-5-2+claude-opus-5-5
+Slovenian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Slovenian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Slovenian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Slovenian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Slovenian	All files	claude-fable-5-2+claude-opus-5-5
+Slovenian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Slovenian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Slovenian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Slovenian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Slovenian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Slovenian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Slovenian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Slovenian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Slovenian	Cache	claude-fable-5-2+claude-opus-5-5
+Slovenian	Indexes	claude-fable-5-2+claude-opus-5-5
+Slovenian	Web archives	claude-fable-5-2+claude-opus-5-5
+Slovenian	Connections	claude-fable-5-2+claude-opus-5-5
+Slovenian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Slovenian	Speed	claude-fable-5-2+claude-opus-5-5
+Slovenian	Requests	claude-fable-5-2+claude-opus-5-5
+Slovenian	Finding links	claude-fable-5-2+claude-opus-5-5
+Slovenian	Cookies	claude-fable-5-2+claude-opus-5-5
+Slovenian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Slovenian	Page content	claude-fable-5-2+claude-opus-5-5
+Slovenian	Updates	claude-fable-5-2+claude-opus-5-5
+Svenska	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Svenska	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Svenska	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Svenska	Delete	claude-fable-5-2+claude-opus-5-5
+Svenska	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Svenska	Continue	claude-fable-5-2+claude-opus-5-5
+Svenska	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Svenska	Discard	claude-fable-5-2+claude-opus-5-5
+Svenska	Hours	claude-fable-5-2+claude-opus-5-5
+Svenska	Minutes	claude-fable-5-2+claude-opus-5-5
+Svenska	Seconds	claude-fable-5-2+claude-opus-5-5
+Svenska	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Svenska	Projects	claude-fable-5-2+claude-opus-5-5
+Svenska	Pause	claude-fable-5-2+claude-opus-5-5
+Svenska	Resume	claude-fable-5-2+claude-opus-5-5
+Svenska	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Svenska	Skip %s	claude-fable-5-2+claude-opus-5-5
+Svenska	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Svenska	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Svenska	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Svenska	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Svenska	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Svenska	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Svenska	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Svenska	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Svenska	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Svenska	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Svenska	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Svenska	Check program updates	claude-fable-5-2+claude-opus-5-5
+Svenska	Contents	claude-fable-5-2+claude-opus-5-5
+Svenska	Step by step	claude-fable-5-2+claude-opus-5-5
+Svenska	Modify options...	claude-fable-5-2+claude-opus-5-5
+Svenska	Set options...	claude-fable-5-2+claude-opus-5-5
+Svenska	Options...	claude-fable-5-2+claude-opus-5-5
+Svenska	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Svenska	Link detected	claude-fable-5-2+claude-opus-5-5
+Svenska	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Svenska	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Svenska	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Svenska	Login:	claude-fable-5-2+claude-opus-5-5
+Svenska	Password:	claude-fable-5-2+claude-opus-5-5
+Svenska	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Svenska	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Svenska	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Svenska	Cookies file	claude-fable-5-2+claude-opus-5-5
+Svenska	All files	claude-fable-5-2+claude-opus-5-5
+Svenska	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Svenska	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Svenska	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Svenska	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Svenska	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Svenska	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Svenska	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Svenska	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Svenska	Cache	claude-fable-5-2+claude-opus-5-5
+Svenska	Indexes	claude-fable-5-2+claude-opus-5-5
+Svenska	Web archives	claude-fable-5-2+claude-opus-5-5
+Svenska	Connections	claude-fable-5-2+claude-opus-5-5
+Svenska	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Svenska	Speed	claude-fable-5-2+claude-opus-5-5
+Svenska	Requests	claude-fable-5-2+claude-opus-5-5
+Svenska	Finding links	claude-fable-5-2+claude-opus-5-5
+Svenska	Cookies	claude-fable-5-2+claude-opus-5-5
+Svenska	File names and folders	claude-fable-5-2+claude-opus-5-5
+Svenska	Page content	claude-fable-5-2+claude-opus-5-5
+Svenska	Updates	claude-fable-5-2+claude-opus-5-5
+Turkish	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Turkish	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Turkish	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Turkish	Delete	claude-fable-5-2+claude-opus-5-5
+Turkish	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Turkish	Continue	claude-fable-5-2+claude-opus-5-5
+Turkish	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Turkish	Discard	claude-fable-5-2+claude-opus-5-5
+Turkish	Hours	claude-fable-5-2+claude-opus-5-5
+Turkish	Minutes	claude-fable-5-2+claude-opus-5-5
+Turkish	Seconds	claude-fable-5-2+claude-opus-5-5
+Turkish	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Turkish	Projects	claude-fable-5-2+claude-opus-5-5
+Turkish	Pause	claude-fable-5-2+claude-opus-5-5
+Turkish	Resume	claude-fable-5-2+claude-opus-5-5
+Turkish	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Turkish	Skip %s	claude-fable-5-2+claude-opus-5-5
+Turkish	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Turkish	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Turkish	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Turkish	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Turkish	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Turkish	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Turkish	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Turkish	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Turkish	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Turkish	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Turkish	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Turkish	Check program updates	claude-fable-5-2+claude-opus-5-5
+Turkish	Contents	claude-fable-5-2+claude-opus-5-5
+Turkish	Step by step	claude-fable-5-2+claude-opus-5-5
+Turkish	Modify options...	claude-fable-5-2+claude-opus-5-5
+Turkish	Set options...	claude-fable-5-2+claude-opus-5-5
+Turkish	Options...	claude-fable-5-2+claude-opus-5-5
+Turkish	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Turkish	Link detected	claude-fable-5-2+claude-opus-5-5
+Turkish	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Turkish	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Turkish	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Turkish	Login:	claude-fable-5-2+claude-opus-5-5
+Turkish	Password:	claude-fable-5-2+claude-opus-5-5
+Turkish	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Turkish	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Turkish	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Turkish	Cookies file	claude-fable-5-2+claude-opus-5-5
+Turkish	All files	claude-fable-5-2+claude-opus-5-5
+Turkish	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Turkish	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Turkish	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Turkish	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Turkish	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Turkish	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Turkish	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Turkish	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Turkish	Cache	claude-fable-5-2+claude-opus-5-5
+Turkish	Indexes	claude-fable-5-2+claude-opus-5-5
+Turkish	Web archives	claude-fable-5-2+claude-opus-5-5
+Turkish	Connections	claude-fable-5-2+claude-opus-5-5
+Turkish	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Turkish	Speed	claude-fable-5-2+claude-opus-5-5
+Turkish	Requests	claude-fable-5-2+claude-opus-5-5
+Turkish	Finding links	claude-fable-5-2+claude-opus-5-5
+Turkish	Cookies	claude-fable-5-2+claude-opus-5-5
+Turkish	File names and folders	claude-fable-5-2+claude-opus-5-5
+Turkish	Page content	claude-fable-5-2+claude-opus-5-5
+Turkish	Updates	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Delete	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Continue	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Discard	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Hours	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Minutes	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Seconds	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Projects	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Pause	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Resume	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Skip %s	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Check program updates	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Contents	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Step by step	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Modify options...	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Set options...	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Options...	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Link detected	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Ukrainian	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Login:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Password:	claude-fable-5-2+claude-opus-5-5
+Ukrainian	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Ukrainian	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Ukrainian	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Cookies file	claude-fable-5-2+claude-opus-5-5
+Ukrainian	All files	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Ukrainian	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Cache	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Indexes	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Web archives	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Connections	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Speed	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Requests	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Finding links	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Cookies	claude-fable-5-2+claude-opus-5-5
+Ukrainian	File names and folders	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Page content	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Updates	claude-fable-5-2+claude-opus-5-5
+Uzbek	Move this project and its downloaded files to the trash?	claude-fable-5-2+claude-opus-5-5
+Uzbek	Move to Trash	claude-fable-5-2+claude-opus-5-5
+Uzbek	This project cannot go to the trash. Delete its files for good?	claude-fable-5-2+claude-opus-5-5
+Uzbek	Delete	claude-fable-5-2+claude-opus-5-5
+Uzbek	Stop the mirror? Downloaded files are kept.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Continue	claude-fable-5-2+claude-opus-5-5
+Uzbek	Discard the web addresses and options you changed?	claude-fable-5-2+claude-opus-5-5
+Uzbek	Discard	claude-fable-5-2+claude-opus-5-5
+Uzbek	Hours	claude-fable-5-2+claude-opus-5-5
+Uzbek	Minutes	claude-fable-5-2+claude-opus-5-5
+Uzbek	Seconds	claude-fable-5-2+claude-opus-5-5
+Uzbek	Paused (select [Mirror]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Projects	claude-fable-5-2+claude-opus-5-5
+Uzbek	Pause	claude-fable-5-2+claude-opus-5-5
+Uzbek	Resume	claude-fable-5-2+claude-opus-5-5
+Uzbek	Mirror resumed.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Skip %s	claude-fable-5-2+claude-opus-5-5
+Uzbek	This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Uzbek	Some files of this project could not be removed. Close any program that uses them, then try again.\n%1	claude-fable-5-2+claude-opus-5-5
+Uzbek	Type a base path: the folder where HTTraQt saves your projects.	claude-fable-5-2+claude-opus-5-5
+Uzbek	This folder could not be created:\n%1\nChoose another base path, or check that you can write there.	claude-fable-5-2+claude-opus-5-5
+Uzbek	This is not a web address:\n%1\nType a full address, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Uzbek	The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/	claude-fable-5-2+claude-opus-5-5
+Uzbek	This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).	claude-fable-5-2+claude-opus-5-5
+Uzbek	The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	No browser for the login is installed. Install HTTraQt again with its browser files, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The login window could not open. Close some windows, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The browser for the login did not start. Restart HTTraQt, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The browser did not open, because of an error in HTTraQt (code %d). Please report it.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.	claude-fable-5-2+claude-opus-5-5
+Uzbek	About HTTraQt Website Copier	claude-fable-5-2+claude-opus-5-5
+Uzbek	Check program updates	claude-fable-5-2+claude-opus-5-5
+Uzbek	Contents	claude-fable-5-2+claude-opus-5-5
+Uzbek	Step by step	claude-fable-5-2+claude-opus-5-5
+Uzbek	Modify options...	claude-fable-5-2+claude-opus-5-5
+Uzbek	Set options...	claude-fable-5-2+claude-opus-5-5
+Uzbek	Options...	claude-fable-5-2+claude-opus-5-5
+Uzbek	Accept headers...	claude-fable-5-2+claude-opus-5-5
+Uzbek	Link detected	claude-fable-5-2+claude-opus-5-5
+Uzbek	Seconds left before the mirror starts: %d	claude-fable-5-2+claude-opus-5-5
+Uzbek	(characters not shown: %1)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Cookies left out, because the engine would not read them: %d	claude-fable-5-2+claude-opus-5-5
+Uzbek	Login:	claude-fable-5-2+claude-opus-5-5
+Uzbek	Password:	claude-fable-5-2+claude-opus-5-5
+Uzbek	URL list (.txt):	claude-fable-5-2+claude-opus-5-5
+Uzbek	HTTrack project	claude-fable-5-2+claude-opus-5-5
+Uzbek	HTTrack settings	claude-fable-5-2+claude-opus-5-5
+Uzbek	Cookies file	claude-fable-5-2+claude-opus-5-5
+Uzbek	All files	claude-fable-5-2+claude-opus-5-5
+Uzbek	Reset all options to the program defaults?\nThis also replaces the default options you saved.	claude-fable-5-2+claude-opus-5-5
+Uzbek	\n\nTip: Click [View error log] to see warning or error messages	claude-fable-5-2+claude-opus-5-5
+Uzbek	The clipboard holds no web address. Copy an address, then try again.	claude-fable-5-2+claude-opus-5-5
+Uzbek	This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.	claude-fable-5-2+claude-opus-5-5
+Uzbek	The language file could not be opened, so HTTraQt uses English.	claude-fable-5-2+claude-opus-5-5
+Uzbek	From %1 to %2	claude-fable-5-2+claude-opus-5-5
+Uzbek	Delete local files that were removed from the site	claude-fable-5-2+claude-opus-5-5
+Uzbek	On an update, delete the local copies of files that the site no longer has	claude-fable-5-2+claude-opus-5-5
+Uzbek	Cache	claude-fable-5-2+claude-opus-5-5
+Uzbek	Indexes	claude-fable-5-2+claude-opus-5-5
+Uzbek	Web archives	claude-fable-5-2+claude-opus-5-5
+Uzbek	Connections	claude-fable-5-2+claude-opus-5-5
+Uzbek	Timeouts and retries	claude-fable-5-2+claude-opus-5-5
+Uzbek	Speed	claude-fable-5-2+claude-opus-5-5
+Uzbek	Requests	claude-fable-5-2+claude-opus-5-5
+Uzbek	Finding links	claude-fable-5-2+claude-opus-5-5
+Uzbek	Cookies	claude-fable-5-2+claude-opus-5-5
+Uzbek	File names and folders	claude-fable-5-2+claude-opus-5-5
+Uzbek	Page content	claude-fable-5-2+claude-opus-5-5
+Uzbek	Updates	claude-fable-5-2+claude-opus-5-5

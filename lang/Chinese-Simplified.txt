@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 浏览器没有返回任何 cookies，因此没有保存任何内容。工程先前的登录信息会保留。
 Enter a web address, or choose a URL list file.
 请输入Web地址，或选择一个URL列表文件。
+Move this project and its downloaded files to the trash?
+要将此工程及其已下载的文件移到回收站吗？
+Move to Trash
+移到回收站
+This project cannot go to the trash. Delete its files for good?
+此工程无法移到回收站。要永久删除其文件吗？
+Delete
+删除
+Stop the mirror? Downloaded files are kept.
+要停止镜像吗？已下载的文件会保留。
+Continue
+继续
+Discard the web addresses and options you changed?
+要放弃您更改的Web地址和选项吗？
+Discard
+放弃
+Hours
+小时
+Minutes
+分钟
+Seconds
+秒
+Paused (select [Mirror]/[Pause transfer] to continue)
+已暂停 (选择[镜像]/[暂停传输]以继续)
+Projects
+工程
+Pause
+暂停
+Resume
+继续
+Mirror resumed.
+镜像已继续。
+Skip %s
+跳过 %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+此工程已打开，因此无法删除。请点击“取消”，或等待镜像结束，然后重试。\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+此工程的部分文件无法删除。请关闭正在使用它们的程序，然后重试。\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+请输入总保存路径：即 HTTraQt 保存工程的文件夹。
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+无法创建此文件夹：\n%1\n请选择其他总保存路径，或检查您是否有写入权限。
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+这不是网址：\n%1\n请输入完整网址，例如 https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+“Web地址”框中没有 HTTrack 可以使用的地址。请每行输入一个地址，例如 https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+此工程没有可继续的中断镜像。请选择其他操作，例如“下载网站”。
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+正在运行的镜像未接受新地址，因此未添加。请稍候，然后重新添加。
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+“使用浏览器登录”需要 Microsoft Edge WebView2 Runtime，但尚未安装。请从 Microsoft 安装后重试。
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+未安装用于登录的浏览器。请重新安装 HTTraQt 及其浏览器文件，然后重试。
+The login window could not open. Close some windows, then try again.
+无法打开登录窗口。请关闭一些窗口，然后重试。
+The browser for the login did not start. Restart HTTraQt, then try again.
+用于登录的浏览器未能启动。请重新启动 HTTraQt，然后重试。
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+由于 HTTraQt 出错 (代码 %d)，浏览器未能打开。请报告此问题。
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack 无法读取工程设置。请检查代理地址和端口，并使每项设置小于 32000 字节。
+About HTTraQt Website Copier
+关于HTTraQt Website Copier
+Check program updates
+检查版本更新
+Contents
+内容
+Step by step
+逐步进行
+Modify options...
+修改选项...
+Set options...
+选项...
+Options...
+选项...
+Accept headers...
+Accept 头...
+Link detected
+检测到链接
+Seconds left before the mirror starts: %d
+距离镜像开始的剩余秒数：%d
+(characters not shown: %1)
+(未显示的字符数：%1)
+Cookies left out, because the engine would not read them: %d
+因 HTTrack 无法读取而被忽略的 cookies：%d
+Login:
+用户名：
+Password:
+口令：
+URL list (.txt):
+URL列表 (.txt)：
+HTTrack project
+HTTrack 工程
+HTTrack settings
+HTTrack 设置
+Cookies file
+Cookies 文件
+All files
+所有文件
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+将所有选项恢复为程序的缺省值吗？\n这也会替换您保存的缺省选项。
+\n\nTip: Click [View error log] to see warning or error messages
+\n\n提示：点击 [察看错误日志] 以察看警告或错误消息
+The clipboard holds no web address. Copy an address, then try again.
+剪贴板中没有网址。请复制一个网址，然后重试。
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+此镜像在 %s 中没有 index.html 文件，因此没有可打开的页面。请打开文件夹并选择一个页面。
+The language file could not be opened, so HTTraQt uses English.
+无法打开语言文件，因此 HTTraQt 使用英文。
+From %1 to %2
+从 %1 到 %2
+Delete local files that were removed from the site
+删除已从网站移除的本地文件
+On an update, delete the local copies of files that the site no longer has
+更新时，删除网站上已不存在的文件的本地副本
+Cache
+预存区
+Indexes
+索引
+Web archives
+网页归档
+Connections
+连接
+Timeouts and retries
+超时和重试
+Speed
+速度
+Requests
+请求
+Finding links
+查找链接
+Cookies
+Cookies
+File names and folders
+文件名和文件夹
+Page content
+页面内容
+Updates
+更新

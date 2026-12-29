@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 De browser heeft geen cookies teruggegeven, dus er is niets opgeslagen. Een eerdere aanmelding van het project blijft behouden.
 Enter a web address, or choose a URL list file.
 Geef een webadres in of kies een bestand met een URL lijst.
+Move this project and its downloaded files to the trash?
+Dit project en de gedownloade bestanden naar de prullenbak verplaatsen?
+Move to Trash
+Naar prullenbak
+This project cannot go to the trash. Delete its files for good?
+Dit project kan niet naar de prullenbak. De bestanden definitief wissen?
+Delete
+Wissen
+Stop the mirror? Downloaded files are kept.
+Spiegeling stoppen? Gedownloade bestanden blijven bewaard.
+Continue
+Doorgaan
+Discard the web addresses and options you changed?
+De webadressen en instellingen die je hebt gewijzigd verwerpen?
+Discard
+Verwerpen
+Hours
+Uren
+Minutes
+Minuten
+Seconds
+Seconden
+Paused (select [Mirror]/[Pause transfer] to continue)
+Gepauzeerd (kies [Spiegeling]/[Pauzeer transfer] om verder te gaan)
+Projects
+Projecten
+Pause
+Pauzeren
+Resume
+Hervatten
+Mirror resumed.
+Spiegeling hervat.
+Skip %s
+%s overslaan
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Dit project is geopend en kan dus niet worden gewist. Klik op Annuleren, of wacht tot de spiegeling klaar is, en probeer het dan opnieuw.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Sommige bestanden van dit project konden niet verwijderd worden. Sluit de programma's die ze gebruiken en probeer het dan opnieuw.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Typ een basispad: de map waarin HTTraQt je projecten opslaat.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Deze map kon niet worden gemaakt:\n%1\nKies een ander basispad, of controleer of je daar kunt schrijven.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Dit is geen webadres:\n%1\nTyp een volledig adres, bijvoorbeeld https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Het vak Webadres bevat geen adres dat HTTrack kan gebruiken. Typ één adres per regel, bijvoorbeeld https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Dit project heeft geen onderbroken spiegeling om verder te doen. Kies een andere actie, bijvoorbeeld Download web site(s).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+De lopende spiegeling heeft de nieuwe adressen niet aangenomen, dus zijn ze niet toegevoegd. Wacht even en voeg ze dan opnieuw toe.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Aanmelden met een browser vereist de Microsoft Edge WebView2 Runtime, die niet is geïnstalleerd. Installeer die van Microsoft en probeer het dan opnieuw.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Er is geen browser voor het aanmelden geïnstalleerd. Installeer HTTraQt opnieuw met de browserbestanden en probeer het dan opnieuw.
+The login window could not open. Close some windows, then try again.
+Het aanmeldvenster kon niet worden geopend. Sluit enkele vensters en probeer het dan opnieuw.
+The browser for the login did not start. Restart HTTraQt, then try again.
+De browser voor het aanmelden is niet gestart. Start HTTraQt opnieuw en probeer het dan opnieuw.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+De browser is niet geopend door een fout in HTTraQt (code %d). Meld dit alsjeblieft.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack kon de projectinstellingen niet lezen. Controleer het adres en de poort van de proxy, en houd elke instelling onder 32000 bytes.
+About HTTraQt Website Copier
+Over HTTraQt Website Copier
+Check program updates
+Verifieer programma updates
+Contents
+Inhoud
+Step by step
+Stap voor stap
+Modify options...
+Instellingen veranderen...
+Set options...
+Instellingen definiëren...
+Options...
+Instellingen...
+Accept headers...
+Accept-headers...
+Link detected
+Een link werd gevonden
+Seconds left before the mirror starts: %d
+Seconden tot de spiegeling start: %d
+(characters not shown: %1)
+(niet getoonde tekens: %1)
+Cookies left out, because the engine would not read them: %d
+Weggelaten cookies, omdat HTTrack ze niet kon lezen: %d
+Login:
+Login:
+Password:
+Wachtwoord:
+URL list (.txt):
+URL lijst (.txt):
+HTTrack project
+HTTrack-project
+HTTrack settings
+HTTrack-instellingen
+Cookies file
+Cookiebestand
+All files
+Alle bestanden
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Alle instellingen terugzetten naar de standaardwaarden van het programma?\nDit vervangt ook de standaardinstellingen die je hebt opgeslagen.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: Klik [Toon foutenprotocol] voor de fouten en mededelingen
+The clipboard holds no web address. Copy an address, then try again.
+Het klembord bevat geen webadres. Kopieer een adres en probeer het dan opnieuw.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Deze spiegeling heeft geen index.html-bestand in %s, dus er is geen pagina om te openen. Open de map en kies zelf een pagina.
+The language file could not be opened, so HTTraQt uses English.
+Het taalbestand kon niet worden geopend, dus HTTraQt gebruikt Engels.
+From %1 to %2
+Van %1 tot %2
+Delete local files that were removed from the site
+Lokale bestanden wissen die van de site zijn verwijderd
+On an update, delete the local copies of files that the site no longer has
+Bij een update de lokale kopieën wissen van bestanden die de site niet meer heeft
+Cache
+Cache
+Indexes
+Indexen
+Web archives
+Webarchieven
+Connections
+Verbindingen
+Timeouts and retries
+Timeouts en herhalingen
+Speed
+Snelheid
+Requests
+Verzoeken
+Finding links
+Links zoeken
+Cookies
+Cookies
+File names and folders
+Bestandsnamen en mappen
+Page content
+Pagina-inhoud
+Updates
+Updates

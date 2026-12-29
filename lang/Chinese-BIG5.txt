@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 瀏覽器沒有傳回任何 cookies，因此沒有儲存任何內容。此專案先前的登入資訊會保留。
 Enter a web address, or choose a URL list file.
 請輸入Web網址，或選擇一個URL 表檔案。
+Move this project and its downloaded files to the trash?
+要將此專案及其已下載的檔案移到垃圾桶嗎？
+Move to Trash
+移到垃圾桶
+This project cannot go to the trash. Delete its files for good?
+此專案無法移到垃圾桶。要永久刪除其檔案嗎？
+Delete
+刪除
+Stop the mirror? Downloaded files are kept.
+要停止鏡像嗎？已下載的檔案會保留。
+Continue
+繼續
+Discard the web addresses and options you changed?
+要放棄您更改的Web網址和選項嗎？
+Discard
+放棄
+Hours
+小時
+Minutes
+分鐘
+Seconds
+秒
+Paused (select [Mirror]/[Pause transfer] to continue)
+已暫停 (選擇[鏡像]/[暫停傳輸]以繼續)
+Projects
+專案
+Pause
+暫停
+Resume
+繼續
+Mirror resumed.
+鏡像已繼續。
+Skip %s
+跳過 %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+此專案已開啟，因此無法刪除。請按「取消」，或等待鏡像結束，然後再試一次。\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+此專案的部分檔案無法移除。請關閉正在使用這些檔案的程式，然後再試一次。\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+請輸入總存檔路徑：即 HTTraQt 儲存專案的資料夾。
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+無法建立此資料夾：\n%1\n請選擇其他總存檔路徑，或檢查您是否有寫入權限。
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+這不是網址：\n%1\n請輸入完整網址，例如 https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+「Web網址」欄中沒有 HTTrack 可以使用的網址。請每行輸入一個網址，例如 https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+此專案沒有可繼續的中斷鏡像。請選擇其他操作，例如「下載網站」。
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+正在執行的鏡像未接受新網址，因此未加入。請稍候，然後再加入一次。
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+「使用瀏覽器登入」需要 Microsoft Edge WebView2 Runtime，但尚未安裝。請從 Microsoft 安裝後再試一次。
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+未安裝用於登入的瀏覽器。請重新安裝 HTTraQt 及其瀏覽器檔案，然後再試一次。
+The login window could not open. Close some windows, then try again.
+無法開啟登入視窗。請關閉一些視窗，然後再試一次。
+The browser for the login did not start. Restart HTTraQt, then try again.
+用於登入的瀏覽器未能啟動。請重新啟動 HTTraQt，然後再試一次。
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+由於 HTTraQt 發生錯誤 (代碼 %d)，瀏覽器未能開啟。請回報此問題。
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack 無法讀取專案設定。請檢查 proxy 的位址和連接埠，並讓每項設定小於 32000 位元組。
+About HTTraQt Website Copier
+關於HTTraQt Website Copier
+Check program updates
+檢查版本更新
+Contents
+內容
+Step by step
+逐步說明
+Modify options...
+修改選項...
+Set options...
+選項...
+Options...
+選項...
+Accept headers...
+Accept 標頭...
+Link detected
+檢測到鏈結
+Seconds left before the mirror starts: %d
+距離鏡像開始的剩餘秒數：%d
+(characters not shown: %1)
+(未顯示的字元數：%1)
+Cookies left out, because the engine would not read them: %d
+因 HTTrack 無法讀取而略過的 cookies：%d
+Login:
+使用者名稱：
+Password:
+密碼：
+URL list (.txt):
+URL 表 (.txt)：
+HTTrack project
+HTTrack 專案
+HTTrack settings
+HTTrack 設定
+Cookies file
+Cookies 檔案
+All files
+所有檔案
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+將所有選項恢復為程式的預設值嗎？\n這也會取代您已儲存的預設選項。
+\n\nTip: Click [View error log] to see warning or error messages
+\n\n提示：點擊 [查看錯誤日誌] 以查看警告或錯誤消息
+The clipboard holds no web address. Copy an address, then try again.
+剪貼簿中沒有網址。請複製一個網址，然後再試一次。
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+此鏡像在 %s 內沒有 index.html 檔案，因此沒有可開啟的頁面。請開啟資料夾並選擇一個頁面。
+The language file could not be opened, so HTTraQt uses English.
+無法開啟語言檔案，因此 HTTraQt 使用英文。
+From %1 to %2
+從 %1 到 %2
+Delete local files that were removed from the site
+刪除已從網站移除的本地檔案
+On an update, delete the local copies of files that the site no longer has
+更新時，刪除網站上已不存在之檔案的本地副本
+Cache
+預存區
+Indexes
+索引
+Web archives
+網頁封存檔
+Connections
+連線
+Timeouts and retries
+超時和重試
+Speed
+速度
+Requests
+要求
+Finding links
+尋找鏈結
+Cookies
+Cookies
+File names and folders
+檔案名稱和資料夾
+Page content
+頁面內容
+Updates
+更新

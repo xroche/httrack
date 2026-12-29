@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 Enter a web address, or choose a URL list file.
 Enter a web address, or choose a URL list file.
+Move this project and its downloaded files to the trash?
+Move this project and its downloaded files to the trash?
+Move to Trash
+Move to Trash
+This project cannot go to the trash. Delete its files for good?
+This project cannot go to the trash. Delete its files for good?
+Delete
+Delete
+Stop the mirror? Downloaded files are kept.
+Stop the mirror? Downloaded files are kept.
+Continue
+Continue
+Discard the web addresses and options you changed?
+Discard the web addresses and options you changed?
+Discard
+Discard
+Hours
+Hours
+Minutes
+Minutes
+Seconds
+Seconds
+Paused (select [Mirror]/[Pause transfer] to continue)
+Paused (select [Mirror]/[Pause transfer] to continue)
+Projects
+Projects
+Pause
+Pause
+Resume
+Resume
+Mirror resumed.
+Mirror resumed.
+Skip %s
+Skip %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Type a base path: the folder where HTTraQt saves your projects.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+The login window could not open. Close some windows, then try again.
+The login window could not open. Close some windows, then try again.
+The browser for the login did not start. Restart HTTraQt, then try again.
+The browser for the login did not start. Restart HTTraQt, then try again.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+About HTTraQt Website Copier
+About HTTraQt Website Copier
+Check program updates
+Check program updates
+Contents
+Contents
+Step by step
+Step by step
+Modify options...
+Modify options...
+Set options...
+Set options...
+Options...
+Options...
+Accept headers...
+Accept headers...
+Link detected
+Link detected
+Seconds left before the mirror starts: %d
+Seconds left before the mirror starts: %d
+(characters not shown: %1)
+(characters not shown: %1)
+Cookies left out, because the engine would not read them: %d
+Cookies left out, because the engine would not read them: %d
+Login:
+Login:
+Password:
+Password:
+URL list (.txt):
+URL list (.txt):
+HTTrack project
+HTTrack project
+HTTrack settings
+HTTrack settings
+Cookies file
+Cookies file
+All files
+All files
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nTip: Click [View error log] to see warning or error messages
+The clipboard holds no web address. Copy an address, then try again.
+The clipboard holds no web address. Copy an address, then try again.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+The language file could not be opened, so HTTraQt uses English.
+The language file could not be opened, so HTTraQt uses English.
+From %1 to %2
+From %1 to %2
+Delete local files that were removed from the site
+Delete local files that were removed from the site
+On an update, delete the local copies of files that the site no longer has
+On an update, delete the local copies of files that the site no longer has
+Cache
+Cache
+Indexes
+Indexes
+Web archives
+Web archives
+Connections
+Connections
+Timeouts and retries
+Timeouts and retries
+Speed
+Speed
+Requests
+Requests
+Finding links
+Finding links
+Cookies
+Cookies
+File names and folders
+File names and folders
+Page content
+Page content
+Updates
+Updates

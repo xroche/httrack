@@ -1444,3 +1444,143 @@ The browser came back with no cookies, so nothing was saved. An earlier login of
 Прелистувачот не врати колачиња (cookies), па ништо не е зачувано. Претходната најава на проектот останува.
 Enter a web address, or choose a URL list file.
 Внеси веб адреса или избери датотека со URL листа.
+Move this project and its downloaded files to the trash?
+Да се преместат овој проект и неговите симнати датотеки во корпата за отпадоци?
+Move to Trash
+Премести во корпата
+This project cannot go to the trash. Delete its files for good?
+Овој проект не може да се премести во корпата за отпадоци. Да се избришат неговите датотеки засекогаш?
+Delete
+Избриши
+Stop the mirror? Downloaded files are kept.
+Да се стопира копирањето на сајтот? Симнатите датотеки остануваат зачувани.
+Continue
+Продолжи
+Discard the web addresses and options you changed?
+Да се отфрлат веб адресите и опциите што ги изменивте?
+Discard
+Отфрли
+Hours
+Часови
+Minutes
+Минути
+Seconds
+Секунди
+Paused (select [Mirror]/[Pause transfer] to continue)
+Пауза (изберете [Копија на сајтот]/[Пауза на трансферот] за продолжување)
+Projects
+Проекти
+Pause
+Пауза
+Resume
+Продолжи
+Mirror resumed.
+Копирањето на сајтот продолжи.
+Skip %s
+Прескокни %s
+This project is open, so it cannot be deleted. Click Cancel, or wait for the mirror to end, then try again.\n%1
+Овој проект е отворен, па не може да се избрише. Кликнете Откажи, или почекајте да заврши копирањето на сајтот, па обидете се повторно.\n%1
+Some files of this project could not be removed. Close any program that uses them, then try again.\n%1
+Некои датотеки од овој проект не можеа да се отстранат. Затворете ги програмите што ги користат, па обидете се повторно.\n%1
+Type a base path: the folder where HTTraQt saves your projects.
+Внесете основен path: фолдерот каде што HTTraQt ги зачувува вашите проекти.
+This folder could not be created:\n%1\nChoose another base path, or check that you can write there.
+Овој фолдер не можеше да се создаде:\n%1\nИзберете друг основен path, или проверете дали можете да запишувате таму.
+This is not a web address:\n%1\nType a full address, for example https://www.example.com/
+Ова не е веб адреса:\n%1\nВнесете целосна адреса, на пример https://www.example.com/
+The Web Addresses box holds no address that HTTrack can use. Type one address per line, for example https://www.example.com/
+Полето Веб адреси не содржи ниту една адреса што HTTrack може да ја користи. Внесете по една адреса во секој ред, на пример https://www.example.com/
+This project has no interrupted mirror to continue. Choose another action, for example Download web site(s).
+Овој проект нема прекинато копирање за продолжување. Изберете друго дејство, на пример Симни веб сајтови.
+The running mirror did not take the new addresses, so they were not added. Wait a moment, then add them again.
+Тековното копирање не ги прифати новите адреси, па тие не се додадени. Почекајте малку, па додајте ги повторно.
+Log in with a browser needs the Microsoft Edge WebView2 Runtime, which is not installed. Install it from Microsoft, then try again.
+Најава преку прелистувач бара Microsoft Edge WebView2 Runtime, кој не е инсталиран. Инсталирајте го од Microsoft, па обидете се повторно.
+No browser for the login is installed. Install HTTraQt again with its browser files, then try again.
+Не е инсталиран прелистувач за најавата. Инсталирајте го HTTraQt повторно со неговите датотеки за прелистувачот, па обидете се повторно.
+The login window could not open. Close some windows, then try again.
+Прозорецот за најава не можеше да се отвори. Затворете неколку прозорци, па обидете се повторно.
+The browser for the login did not start. Restart HTTraQt, then try again.
+Прелистувачот за најава не се стартуваше. Рестартирајте го HTTraQt, па обидете се повторно.
+The browser did not open, because of an error in HTTraQt (code %d). Please report it.
+Прелистувачот не се отвори поради грешка во HTTraQt (код %d). Ве молиме пријавете ја.
+The engine could not read the project settings. Check the proxy address and port, and keep each setting under 32000 bytes.
+HTTrack не можеше да ги прочита сетинзите на проектот. Проверете ги proxy адресата и портата, и нека секој сетинг биде под 32000 бајти.
+About HTTraQt Website Copier
+За HTTraQt Website Copier
+Check program updates
+Провери дали има update за програмата
+Contents
+Содржина
+Step by step
+Чекор по чекор
+Modify options...
+Модифицирај ги опциите...
+Set options...
+Сетирај ги опциите...
+Options...
+Опции...
+Accept headers...
+Заглавја Accept...
+Link detected
+Пронајден е линк
+Seconds left before the mirror starts: %d
+Секунди до почетокот на копирањето: %d
+(characters not shown: %1)
+(знаци што не се прикажани: %1)
+Cookies left out, because the engine would not read them: %d
+Изоставени колачиња, бидејќи HTTrack не би можел да ги прочита: %d
+Login:
+Логин:
+Password:
+Лозинка:
+URL list (.txt):
+URL листа (.txt):
+HTTrack project
+HTTrack проект
+HTTrack settings
+HTTrack сетинзи
+Cookies file
+Датотека со колачиња
+All files
+Сите датотеки
+Reset all options to the program defaults?\nThis also replaces the default options you saved.
+Да се ресетираат сите опции на default вредностите на програмата?\nОва ги заменува и default опциите што ги зачувавте.
+\n\nTip: Click [View error log] to see warning or error messages
+\n\nСовет: Кликнете [Види го log-от за грешки] за да видите пораки за грешки или предупредување
+The clipboard holds no web address. Copy an address, then try again.
+Клипбордот не содржи веб адреса. Копирајте адреса, па обидете се повторно.
+This mirror has no index.html file in %s, so there is no page to open. Open the folder and choose a page instead.
+Оваа копија на сајтот нема датотека index.html во %s, па нема страница за отворање. Отворете го фолдерот и изберете страница.
+The language file could not be opened, so HTTraQt uses English.
+Јазичната датотека не можеше да се отвори, па HTTraQt користи англиски.
+From %1 to %2
+Од %1 до %2
+Delete local files that were removed from the site
+Избриши ги локалните датотеки што се отстранети од сајтот
+On an update, delete the local copies of files that the site no longer has
+При update, избриши ги локалните копии на датотеките што сајтот веќе ги нема
+Cache
+Кеш
+Indexes
+Индекси
+Web archives
+Веб архиви
+Connections
+Конекции
+Timeouts and retries
+Тајм аути и повторни обиди
+Speed
+Брзина
+Requests
+Барања
+Finding links
+Пронаоѓање линкови
+Cookies
+Колачиња
+File names and folders
+Имиња на датотеки и фолдери
+Page content
+Содржина на страниците
+Updates
+Ажурирања
