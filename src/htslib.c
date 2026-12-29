@@ -212,6 +212,9 @@ const char *hts_local_file_path(const char *path) {
   // refused on every platform: Windows opens a leading separator pair remotely
   if ((path_sep(path[0]) && path_sep(path[1])) || strstr(path, "\\\\") != NULL)
     return NULL;
+  // no Windows file name holds '?', and a \??\ prefix names an NT path
+  if (strchr(path, '?') != NULL)
+    return NULL;
   return path;
 }
 
@@ -261,7 +264,7 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
       return INVALID_SOCKET;
     }
 
-    // file:///C|... : retry without the leading slash
+    // file:///C|... : retry without the leading slash, which is checked too
     if (!fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), local)) &&
         hts_local_file_path(local + 1) == local + 1 &&
         fexist_utf8(

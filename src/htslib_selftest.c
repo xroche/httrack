@@ -6883,8 +6883,7 @@ static int st_panel(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* For each typed start URL, prints the local path a file: URL opens, or
-   "refused" when that path names another host. */
+/* Prints the path each typed file: URL opens, or "refused". */
 static int st_local_file_path(httrackp *opt, int argc, char **argv) {
   int i;
 

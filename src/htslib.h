@@ -436,9 +436,9 @@ const char *http_header_slot_name(int slot);
 int http_header_slot_count(void);
 
 // fonctions principales
-/* Returns the decoded file: path to open, with a "//localhost" prefix dropped,
-   or NULL when it names another host: a leading separator pair, or a pair of
-   backslashes anywhere. */
+/* Returns the path to open inside the already-decoded file: path, past an
+   accepted "//localhost/" prefix, or NULL when it names another host: a leading
+   separator pair, a backslash pair or a '?' anywhere. */
 HTS_CHECK_RESULT const char *hts_local_file_path(const char *path);
 /* Start a non-blocking connect to adr (or to retour's proxy) for a GET, or open
    a file:// target. retour must not be NULL; it gets the socket and any error.
