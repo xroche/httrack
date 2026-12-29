@@ -1999,14 +1999,13 @@ static void check_session(const sess *s, int32_t run_result) {
             "on_info: %s came %d times at the end of a %s session, want once",
             end_keys[j], n, result_name(s->result));
   }
-  if (s->url != NULL) {
-    info_value(s->id, "final-url", value, sizeof(value));
+  info_value(s->id, "final-url", value, sizeof(value));
+  if (value[0] != '\0' || s->url != NULL)
     check(strncmp(value, "http://", 7) == 0 ||
               strncmp(value, "https://", 8) == 0,
-          "on_info: final-url is \"%s\" at the end of a %s session, want the "
-          "page's address",
+          "on_info: final-url is \"%s\" at the end of a %s session, want an "
+          "http(s) address",
           value, result_name(s->result));
-  }
   if (s->unconfigured)
     return;
   if (count_kind(s->id, K_INFO, "window-size") > 0) {

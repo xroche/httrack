@@ -140,8 +140,9 @@ typedef struct hts_browser_login_cookie {
    - After on_finished returns, the backend touches neither the parent nor anything parented
      to it.
    - on_info reports "tls-error" and "renderer-crash" when they happen, and "user-agent",
-     "final-url" and "window-size" at the end. After BROWSER_GONE it reports only the keys
-     the backend still knows, so "user-agent" and "window-size" may be absent. */
+     "final-url" and "window-size" at the end. "final-url" is the request's url when no page
+     loaded, or "" without one. After BROWSER_GONE it reports only the keys the backend still
+     knows, so "user-agent" and "window-size" may be absent. */
 
 /* Returning zero takes no more cookies. */
 typedef int32_t(HTS_BL_CALL *hts_browser_login_cookie_fn)(void *ctx,

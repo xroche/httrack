@@ -704,17 +704,18 @@ static void end_session(session *s, int32_t result) {
     cb_depth++;
     s->req.on_info(s->req.ctx, "user-agent",
                    is_mutant("info-ua") ? "blfake/1" : ua);
-    s->req.on_info(s->req.ctx, "final-url",
-                   is_mutant("final-url-first") ||
-                           (is_mutant("final-url-first-unless-done") &&
-                            result != HTS_BL_RESULT_DONE_BUTTON &&
-                            s->req.url != NULL)
-                       ? s->req.url
-                   : is_mutant("final-url-empty") ||
-                           (is_mutant("final-url-only-done-button") &&
-                            result != HTS_BL_RESULT_DONE_BUTTON)
-                       ? ""
-                       : s->final_url);
+    if (!(is_mutant("final-url-omitted-when-empty") && s->final_url[0] == '\0'))
+      s->req.on_info(s->req.ctx, "final-url",
+                     is_mutant("final-url-first") ||
+                             (is_mutant("final-url-first-unless-done") &&
+                              result != HTS_BL_RESULT_DONE_BUTTON &&
+                              s->req.url != NULL)
+                         ? s->req.url
+                     : is_mutant("final-url-empty") ||
+                             (is_mutant("final-url-only-done-button") &&
+                              result != HTS_BL_RESULT_DONE_BUTTON)
+                         ? ""
+                         : s->final_url);
     if (is_mutant("spurious-tls-error"))
       s->req.on_info(s->req.ctx, "tls-error", "localhost");
     s->req.on_info(s->req.ctx, "window-size", size);
@@ -1378,7 +1379,9 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
   else if (req->url != NULL && bl_url_parse(req->url, &s->nav))
     s->nav_pending = 1;
   snprintf(s->final_url, sizeof(s->final_url), "%s",
-           req->url != NULL ? req->url : "about:blank");
+           is_mutant("final-url-about-blank") ? "about:blank"
+           : req->url != NULL                 ? req->url
+                                              : "");
   parent = getpid();
   s->child = is_mutant("no-child") ? 0 : fork();
   if (s->child == 0 && !is_mutant("no-child")) {
