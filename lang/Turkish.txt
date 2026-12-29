@@ -1584,5 +1584,11 @@ Page content
 Sayfa içeriği
 Updates
 Güncellemeler
+Move these projects and their downloaded files to the trash?
+Bu projeler ve indirilen dosyaları çöp kutusuna taşınsın mı?
+These projects cannot go to the trash. Delete their files for good?
+Bu projeler çöp kutusuna taşınamıyor. Dosyaları kalıcı olarak silinsin mi?
+These projects were not deleted:
+Bu projeler silinemedi:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Bu dosya bilgisayarınızda bir program çalıştırabilir:\n\n%1\n\nAçılsın mı?

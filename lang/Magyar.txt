@@ -1584,5 +1584,11 @@ Page content
 Oldaltartalom
 Updates
 Frissítések
+Move these projects and their downloaded files to the trash?
+Áthelyezi a kukába ezeket a projekteket és a letöltött fájljaikat?
+These projects cannot go to the trash. Delete their files for good?
+Ezek a projektek nem helyezhetők a kukába. Véglegesen törli a fájljaikat?
+These projects were not deleted:
+Ezeket a projekteket nem sikerült törölni:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Ez a fájl programot futtathat a számítógépén:\n\n%1\n\nMegnyitja?

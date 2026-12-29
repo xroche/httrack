@@ -1584,5 +1584,11 @@ Page content
 Sideinnhold
 Updates
 Oppdateringer
+Move these projects and their downloaded files to the trash?
+Vil du flytte disse prosjektene og de nedlastede filene til papirkurven?
+These projects cannot go to the trash. Delete their files for good?
+Disse prosjektene kan ikke flyttes til papirkurven. Vil du slette filene for godt?
+These projects were not deleted:
+Disse prosjektene ble ikke slettet:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Denne filen kan kjøre et program på datamaskinen din:\n\n%1\n\nVil du åpne den?

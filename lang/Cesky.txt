@@ -1584,5 +1584,11 @@ Page content
 Obsah stránek
 Updates
 Aktualizace
+Move these projects and their downloaded files to the trash?
+Přesunout tyto projekty a jejich stažené soubory do koše?
+These projects cannot go to the trash. Delete their files for good?
+Tyto projekty nelze přesunout do koše. Smazat jejich soubory natrvalo?
+These projects were not deleted:
+Tyto projekty nebyly smazány:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Tento soubor může v počítači spustit program:\n\n%1\n\nOtevřít ho?

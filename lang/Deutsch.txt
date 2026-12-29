@@ -1584,5 +1584,11 @@ Page content
 Seiteninhalt
 Updates
 Aktualisierungen
+Move these projects and their downloaded files to the trash?
+Diese Projekte und ihre heruntergeladenen Dateien in den Papierkorb verschieben?
+These projects cannot go to the trash. Delete their files for good?
+Diese Projekte können nicht in den Papierkorb verschoben werden. Deren Dateien endgültig löschen?
+These projects were not deleted:
+Diese Projekte wurden nicht gelöscht:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Diese Datei könnte ein Programm auf Ihrem Computer ausführen:\n\n%1\n\nMöchten Sie sie öffnen?

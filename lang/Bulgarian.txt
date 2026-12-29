@@ -1584,5 +1584,11 @@ Page content
 Съдържание на страниците
 Updates
 Обновления
+Move these projects and their downloaded files to the trash?
+Да се преместят ли тези проекти и свалените им файлове в кошчето?
+These projects cannot go to the trash. Delete their files for good?
+Тези проекти не могат да бъдат преместени в кошчето. Да се изтрият ли файловете им окончателно?
+These projects were not deleted:
+Тези проекти не бяха изтрити:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Този файл може да стартира програма на вашия компютър:\n\n%1\n\nДа се отвори ли?

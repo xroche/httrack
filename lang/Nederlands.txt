@@ -1584,5 +1584,11 @@ Page content
 Pagina-inhoud
 Updates
 Updates
+Move these projects and their downloaded files to the trash?
+Deze projecten en de gedownloade bestanden naar de prullenbak verplaatsen?
+These projects cannot go to the trash. Delete their files for good?
+Deze projecten kunnen niet naar de prullenbak. De bestanden definitief wissen?
+These projects were not deleted:
+Deze projecten zijn niet gewist:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Dit bestand kan een programma op je computer uitvoeren:\n\n%1\n\nOpenen?

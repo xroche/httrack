@@ -6883,7 +6883,31 @@ static int st_panel(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Prints the path each typed file: URL opens, or "refused". */
+static int st_local_file_path(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  for (i = 0; i < argc; i++) {
+    lien_adrfil af;
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+    const char *local;
+
+    if (ident_url_absolute(hts_typed_url_start(argv[i]), &af) < 0 ||
+        !hts_streq_ci(af.adr, "file://")) {
+      printf("%s -> not-file\n", argv[i]);
+      continue;
+    }
+    local = hts_local_file_path(unescape_http(HTS_SIZED(path), af.fil));
+    printf("%s -> %s\n", argv[i], local != NULL ? local : "refused");
+  }
+  return 0;
+}
+
 const struct selftest_entry selftests_lib[] = {
+    {"local-file-path", "<url>...",
+     "a file: URL whose path names another host is refused",
+     st_local_file_path},
     {"loghook", "", "the per-opt log hook sees what the opt logs",
      st_loghook_run},
     {"embedder-calls", "",

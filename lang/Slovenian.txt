@@ -1584,5 +1584,11 @@ Page content
 Vsebina strani
 Updates
 Nadgradnje
+Move these projects and their downloaded files to the trash?
+Premaknem te projekte in njihove prenesene datoteke v koš?
+These projects cannot go to the trash. Delete their files for good?
+Teh projektov ni mogoče premakniti v koš. Dokončno zbrišem njihove datoteke?
+These projects were not deleted:
+Ti projekti niso bili zbrisani:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Ta datoteka morda v vašem računalniku zažene program:\n\n%1\n\nAli jo odprem?

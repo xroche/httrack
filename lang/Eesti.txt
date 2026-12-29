@@ -1584,5 +1584,11 @@ Page content
 Lehtede sisu
 Updates
 Uuendused
+Move these projects and their downloaded files to the trash?
+Kas teisaldada need projektid ja nende tiritud failid prügikasti?
+These projects cannot go to the trash. Delete their files for good?
+Neid projekte ei saa prügikasti teisaldada. Kas kustutada nende failid jäädavalt?
+These projects were not deleted:
+Neid projekte ei kustutatud:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 See fail võib käivitada sinu arvutis programmi:\n\n%1\n\nKas avada see?
