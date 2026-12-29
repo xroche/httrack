@@ -87,7 +87,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | DISCARDED delivers no on_cookie | discard | `discard-delivers-cookies` |
 | A dead browser ends the session as BROWSER_GONE, with no cookie and a CLOSE trace | browser-gone | `gone-as-discard`, `gone-delivers-cookies`, `no-close-trace-gone`, `no-child` |
 | After its on_finished, calls with the id answer NO_SESSION | host-close | `crash-ended-ok`, `screenshot-ended-ok` |
-| on_info reports user-agent, final-url and window-size at the end | big-request, done, window, expired, http-to-https | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `final-url-first-unless-done`, `winsize-ignored` |
+| on_info reports user-agent, final-url and window-size at the end, final-url being "" when no page loaded | big-request, done, window, expired, http-to-https, reentrancy | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `final-url-first-unless-done`, `final-url-omitted-before-load`, `final-url-about-blank`, `winsize-ignored` |
 | on_info reports tls-error only when one happens | big-request | `spurious-tls-error` |
 | A renderer crash keeps the window, reports renderer-crash, and Done still harvests | renderer-crash | `crash-ends`, `crash-no-info` |
 | on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |

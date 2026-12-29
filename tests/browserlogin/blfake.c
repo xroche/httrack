@@ -704,17 +704,19 @@ static void end_session(session *s, int32_t result) {
     cb_depth++;
     s->req.on_info(s->req.ctx, "user-agent",
                    is_mutant("info-ua") ? "blfake/1" : ua);
-    s->req.on_info(s->req.ctx, "final-url",
-                   is_mutant("final-url-first") ||
-                           (is_mutant("final-url-first-unless-done") &&
-                            result != HTS_BL_RESULT_DONE_BUTTON &&
-                            s->req.url != NULL)
-                       ? s->req.url
-                   : is_mutant("final-url-empty") ||
-                           (is_mutant("final-url-only-done-button") &&
-                            result != HTS_BL_RESULT_DONE_BUTTON)
-                       ? ""
-                       : s->final_url);
+    if (!(is_mutant("final-url-omitted-before-load") &&
+          s->final_url[0] == '\0'))
+      s->req.on_info(s->req.ctx, "final-url",
+                     is_mutant("final-url-first") ||
+                             (is_mutant("final-url-first-unless-done") &&
+                              result != HTS_BL_RESULT_DONE_BUTTON &&
+                              s->req.url != NULL)
+                         ? s->req.url
+                     : is_mutant("final-url-empty") ||
+                             (is_mutant("final-url-only-done-button") &&
+                              result != HTS_BL_RESULT_DONE_BUTTON)
+                         ? ""
+                         : s->final_url);
     if (is_mutant("spurious-tls-error"))
       s->req.on_info(s->req.ctx, "tls-error", "localhost");
     s->req.on_info(s->req.ctx, "window-size", size);
@@ -897,12 +899,12 @@ static void nav_step(session *s) {
   browser_headers(extra, sizeof(extra));
   ok = bl_http(post != NULL ? "POST" : "GET", &u, extra, post, &resp);
   freet(post);
-  snprintf(s->final_url, sizeof(s->final_url), "%s", url_text);
   if (!ok) {
     trace(s->id, HTS_BL_EV_NAV_DONE, url_text, -1, NULL);
     s->nav_pending = 0;
     return;
   }
+  snprintf(s->final_url, sizeof(s->final_url), "%s", url_text);
   add_site(s, &u);
   for (i = 0; bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
        i++)
@@ -1377,8 +1379,9 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     s->host_url = req->url;
   else if (req->url != NULL && bl_url_parse(req->url, &s->nav))
     s->nav_pending = 1;
-  snprintf(s->final_url, sizeof(s->final_url), "%s",
-           req->url != NULL ? req->url : "about:blank");
+  /* final-url stays "" until a page loads. */
+  if (is_mutant("final-url-about-blank"))
+    snprintf(s->final_url, sizeof(s->final_url), "about:blank");
   parent = getpid();
   s->child = is_mutant("no-child") ? 0 : fork();
   if (s->child == 0 && !is_mutant("no-child")) {
