@@ -1443,4 +1443,4 @@ Legfeljebb 1023 bájtnyi kiszolgálói álnevet adjon meg. Egy ékezetes betű k
 The browser came back with no cookies, so nothing was saved. An earlier login of the project stays.
 A böngésző nem adott vissza sütiket, ezért semmi sem lett mentve. A projekt korábbi bejelentkezése megmarad.
 Enter a web address, or choose a URL list file.
-Írjon be egy webcímet, vagy válasszon egy URL-lista fájlt.
+Írjon be egy webcímet, vagy válasszon egy URL-listafájlt.
