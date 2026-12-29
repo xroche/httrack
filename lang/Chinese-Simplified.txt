@@ -1531,7 +1531,7 @@ Seconds left before the mirror starts: %d
 Cookies left out, because the engine would not read them: %d
 因 HTTrack 无法读取而被忽略的 cookies：%d
 Login:
-登录：
+用户名：
 Password:
 口令：
 URL list (.txt):

@@ -1457,9 +1457,9 @@ Stop the mirror? Downloaded files are kept.
 Continue
 Продолжить
 Discard the web addresses and options you changed?
-Не сохранять веб адреса и настройки, которые вы изменили?
+Сбросить веб адреса и настройки, которые вы изменили?
 Discard
-Не сохранять
+Сбросить
 Hours
 Часы
 Minutes

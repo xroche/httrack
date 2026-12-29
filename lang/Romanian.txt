@@ -1457,9 +1457,9 @@ Opresc clonarea? Fişierele descărcate sunt păstrate.
 Continue
 Continuă
 Discard the web addresses and options you changed?
-Renunţ la adresele web şi la opţiunile pe care le-aţi modificat?
+Elimin adresele web şi opţiunile pe care le-aţi modificat?
 Discard
-Renunţă
+Elimină
 Hours
 Ore
 Minutes

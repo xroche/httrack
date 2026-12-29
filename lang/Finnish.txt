@@ -1531,7 +1531,7 @@ Sekunteja peilauksen alkuun: %d
 Cookies left out, because the engine would not read them: %d
 Evästeitä jätetty pois, koska moottori ei lukisi niitä: %d
 Login:
-Kirjaudu:
+Käyttäjätunnus:
 Password:
 Salasana:
 URL list (.txt):

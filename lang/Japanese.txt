@@ -1471,7 +1471,7 @@ Paused (select [Mirror]/[Pause transfer] to continue)
 Projects
 プロジェクト
 Pause
-中断
+一時停止
 Resume
 再開
 Mirror resumed.
