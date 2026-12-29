@@ -1584,3 +1584,9 @@ Page content
 Sadržaj stranica
 Updates
 Dogradnje
+Move these projects and their downloaded files to the trash?
+Premjestiti te projekte i njihove preuzete datoteke u smeće?
+These projects cannot go to the trash. Delete their files for good?
+Te projekte nije moguće premjestiti u smeće. Trajno izbrisati njihove datoteke?
+These projects were not deleted:
+Ti projekti nisu izbrisani:

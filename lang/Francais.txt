@@ -1584,3 +1584,9 @@ Page content
 Contenu des pages
 Updates
 Mises à jour
+Move these projects and their downloaded files to the trash?
+Mettre ces projets et leurs fichiers téléchargés à la corbeille?
+These projects cannot go to the trash. Delete their files for good?
+Ces projets ne peuvent pas être mis à la corbeille. Supprimer définitivement leurs fichiers?
+These projects were not deleted:
+Ces projets n'ont pas été supprimés:

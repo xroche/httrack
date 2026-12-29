@@ -1584,3 +1584,9 @@ Page content
 Page content
 Updates
 Updates
+Move these projects and their downloaded files to the trash?
+Move these projects and their downloaded files to the trash?
+These projects cannot go to the trash. Delete their files for good?
+These projects cannot go to the trash. Delete their files for good?
+These projects were not deleted:
+These projects were not deleted:

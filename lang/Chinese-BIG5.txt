@@ -1584,3 +1584,9 @@ Page content
 頁面內容
 Updates
 更新
+Move these projects and their downloaded files to the trash?
+要將這些專案及其已下載的檔案移到垃圾桶嗎？
+These projects cannot go to the trash. Delete their files for good?
+這些專案無法移到垃圾桶。要永久刪除其檔案嗎？
+These projects were not deleted:
+這些專案未被刪除：

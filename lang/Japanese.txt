@@ -1584,3 +1584,9 @@ Page content
 ページの内容
 Updates
 更新
+Move these projects and their downloaded files to the trash?
+これらのプロジェクトとダウンロードしたファイルをゴミ箱に移動しますか?
+These projects cannot go to the trash. Delete their files for good?
+これらのプロジェクトはゴミ箱に移動できません。ファイルを完全に削除しますか?
+These projects were not deleted:
+これらのプロジェクトは削除されませんでした:

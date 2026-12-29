@@ -1584,3 +1584,9 @@ Page content
 Obsah stránok
 Updates
 Aktualizácie
+Move these projects and their downloaded files to the trash?
+Presunúť tieto projekty a ich stiahnuté súbory do koša?
+These projects cannot go to the trash. Delete their files for good?
+Tieto projekty sa nedajú presunúť do koša. Vymazať ich súbory natrvalo?
+These projects were not deleted:
+Tieto projekty neboli vymazané:

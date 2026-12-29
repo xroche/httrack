@@ -1584,3 +1584,9 @@ Page content
 Sivujen sisältö
 Updates
 Päivitykset
+Move these projects and their downloaded files to the trash?
+Siirretäänkö nämä projektit ja niiden ladatut tiedostot roskakoriin?
+These projects cannot go to the trash. Delete their files for good?
+Näitä projekteja ei voi siirtää roskakoriin. Poistetaanko niiden tiedostot pysyvästi?
+These projects were not deleted:
+Näitä projekteja ei poistettu:

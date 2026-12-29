@@ -1584,3 +1584,9 @@ Page content
 Sidinnehåll
 Updates
 Uppdateringar
+Move these projects and their downloaded files to the trash?
+Flytta dessa projekt och deras nedladdade filer till papperskorgen?
+These projects cannot go to the trash. Delete their files for good?
+Dessa projekt kan inte flyttas till papperskorgen. Radera deras filer permanent?
+These projects were not deleted:
+Dessa projekt raderades inte:

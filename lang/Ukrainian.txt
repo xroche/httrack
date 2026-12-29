@@ -1584,3 +1584,9 @@ Page content
 Вміст сторінок
 Updates
 Оновлення
+Move these projects and their downloaded files to the trash?
+Перемістити ці проекти і завантажені файли до кошика?
+These projects cannot go to the trash. Delete their files for good?
+Ці проекти не можна перемістити до кошика. Видалити їхні файли остаточно?
+These projects were not deleted:
+Ці проекти не було видалено:

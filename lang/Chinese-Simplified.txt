@@ -1584,3 +1584,9 @@ Page content
 页面内容
 Updates
 更新
+Move these projects and their downloaded files to the trash?
+要将这些工程及其已下载的文件移到回收站吗？
+These projects cannot go to the trash. Delete their files for good?
+这些工程无法移到回收站。要永久删除其文件吗？
+These projects were not deleted:
+这些工程未被删除：
