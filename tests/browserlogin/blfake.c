@@ -704,8 +704,7 @@ static void end_session(session *s, int32_t result) {
     cb_depth++;
     s->req.on_info(s->req.ctx, "user-agent",
                    is_mutant("info-ua") ? "blfake/1" : ua);
-    if (!(is_mutant("final-url-omitted-before-load") &&
-          s->final_url[0] == '\0'))
+    if (!(is_mutant("final-url-omitted-when-empty") && s->final_url[0] == '\0'))
       s->req.on_info(s->req.ctx, "final-url",
                      is_mutant("final-url-first") ||
                              (is_mutant("final-url-first-unless-done") &&
@@ -713,8 +712,6 @@ static void end_session(session *s, int32_t result) {
                               s->req.url != NULL)
                          ? s->req.url
                      : is_mutant("final-url-empty") ||
-                             (is_mutant("final-url-empty-untraced") &&
-                              cfg.on_trace == NULL) ||
                              (is_mutant("final-url-only-done-button") &&
                               result != HTS_BL_RESULT_DONE_BUTTON)
                          ? ""
@@ -1381,8 +1378,10 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     s->host_url = req->url;
   else if (req->url != NULL && bl_url_parse(req->url, &s->nav))
     s->nav_pending = 1;
-  if (is_mutant("final-url-about-blank"))
-    snprintf(s->final_url, sizeof(s->final_url), "about:blank");
+  snprintf(s->final_url, sizeof(s->final_url), "%s",
+           is_mutant("final-url-about-blank") ? "about:blank"
+           : req->url != NULL                 ? req->url
+                                              : "");
   parent = getpid();
   s->child = is_mutant("no-child") ? 0 : fork();
   if (s->child == 0 && !is_mutant("no-child")) {

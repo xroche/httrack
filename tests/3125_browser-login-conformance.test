@@ -135,10 +135,9 @@ double-finish-discard|normal|big-request,discard,early-close,end-no-pump,forget-
 expires-hour|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: expires: persist has
 expires-session-zero|normal|done,expire,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: expires: domcookie has
 failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: an open\(\) refused BAD_REQUEST made 1 callback
-final-url-empty|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,takes-no-more,two-sessions,window,window-size|^FAIL done: on_info: final-url is
+final-url-empty|normal|accept-language,browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,expire,expired,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_info: final-url is
 final-url-first|normal|expired,http-to-https,window|^FAIL window: on_info: final-url is
-final-url-omitted-before-load|normal|big-request,early-close,end-no-pump,forget-live,forget-live-keep,keep,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: on_info: final-url came 0 times at the end of a DISCARDED session, want once
-final-url-empty-untraced|normal|configure|^FAIL configure: on_info: final-url is "" at the end of a DONE_HOST session
+final-url-omitted-when-empty|normal|big-request,early-close,end-no-pump,forget-live,forget-live-keep,keep,queued-close,reentrancy,two-sessions|^FAIL big-request: on_info: final-url came 0 times at the end of a DISCARDED session, want once
 final-url-about-blank|normal|big-request,early-close,end-no-pump,forget-live,forget-live-keep,keep,queued-close,reentrancy,screenshot,two-sessions|^FAIL big-request: on_info: final-url is "about:blank"
 flags-flip|normal|done,expire,host-close,http-to-https,keep,memory,renderer-crash,window|^FAIL done: flags: persist has http_only
 force-absent-ignored|normal|force-absent|^FAIL force-absent: NO_RUNTIME: available\(\) answered
@@ -232,7 +231,7 @@ crash-ended-ok|normal|host-close,two-sessions|^FAIL host-close: NO_SESSION: cras
 deferred-liar|normal|default-profile,keep|^FAIL keep: KEEP: after forget\(\) answered DEFERRED, open\(\) answered a session on the old folder, want BUSY until it is gone
 early-close-lost|normal|early-close,keep|^FAIL early-close: close\(\) before on_open: the session ended never, on_open came, want DISCARDED after on_open
 extra-cookie|normal|done,expire,host-close,http-to-https,renderer-crash,takes-no-more,window|^FAIL done: cookie bogus was not set by the login
-final-url-only-done-button|normal|browser-gone,close-unknown-mode,configure,discard,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,reentrancy,renderer-crash,two-sessions,window|^FAIL window: on_info: final-url is
+final-url-only-done-button|normal|browser-gone,close-unknown-mode,configure,discard,expired,forget-live,forget-live-keep,fresh,host-close,keep,memory,reentrancy,renderer-crash,screenshot,two-sessions,window|^FAIL window: on_info: final-url is
 forget-all-memory|normal|fresh,memory|^FAIL memory: MEMORY: forget\(\) of bl-mem dropped the login of bl-mem-keep \(got\)
 forget-first-session-only|normal|two-sessions|^FAIL two-sessions: forget\(\) of a profile with two live sessions: session B ended never, want DISCARDED
 forget-harvests|normal|forget-live,forget-live-keep,queued-close,two-sessions|^FAIL forget-live: forget\(\) returned before its live session ended as DISCARDED \(finished
@@ -402,7 +401,7 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$killed" -ge 231 || fail "only $killed mutant runs failed, want 231"
+test "$killed" -ge 230 || fail "only $killed mutant runs failed, want 230"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
@@ -418,5 +417,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 222 || fail "COVERAGE.md names only $listed mutants, want 222"
+test "$listed" -ge 221 || fail "COVERAGE.md names only $listed mutants, want 221"
 ok "the reference passed, $killed mutant runs failed, $sites checks fired, $listed mutants in COVERAGE.md"

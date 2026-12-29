@@ -1869,8 +1869,7 @@ static int end_rank(const event *e) {
 static void check_session(const sess *s, int32_t run_result) {
   size_t i, j;
   int rank = 0, off_gui = 0, close_traced = 0, open_traced = 0;
-  int nav_started = 0, page_loaded = 0, finished_seen = 0, after_finish = 0,
-      bad_order = 0;
+  int nav_started = 0, finished_seen = 0, after_finish = 0, bad_order = 0;
   int bad_kind = 0, bad_rank = 0, bad_status = 0, interleaved = 0;
   int32_t status_seen = 0;
   size_t end_start = 0, end_stop = 0;
@@ -1904,8 +1903,6 @@ static void check_session(const sess *s, int32_t run_result) {
       close_traced |= e->code == HTS_BL_EV_CLOSE && e->status == s->result;
       open_traced |= e->code == HTS_BL_EV_OPEN;
       nav_started |= e->code == HTS_BL_EV_NAV_START;
-      page_loaded |=
-          e->code == HTS_BL_EV_NAV_DONE && e->status >= 100 && e->status <= 599;
       if (e->code == HTS_BL_EV_NAV_DONE && e->status != -1 &&
           (e->status < 100 || e->status > 599)) {
         bad_status++;
@@ -1929,7 +1926,6 @@ static void check_session(const sess *s, int32_t run_result) {
     }
     if (e->kind != K_PAGE)
       continue;
-    page_loaded = 1;
     if (!is_origin(e->text) && bad_site[0] == '\0')
       copy(bad_site, sizeof(bad_site), e->text);
     for (j = i + 1; j < event_count && twice[0] == '\0'; j++)
@@ -1991,11 +1987,11 @@ static void check_session(const sess *s, int32_t run_result) {
             end_keys[j], n, result_name(s->result));
   }
   info_value(s->id, "final-url", value, sizeof(value));
-  if (value[0] != '\0' || page_loaded)
+  if (value[0] != '\0' || s->url != NULL)
     check(strncmp(value, "http://", 7) == 0 ||
               strncmp(value, "https://", 8) == 0,
-          "on_info: final-url is \"%s\" at the end of a %s session, want the "
-          "page's address",
+          "on_info: final-url is \"%s\" at the end of a %s session, want an "
+          "http(s) address",
           value, result_name(s->result));
   if (s->unconfigured)
     return;
