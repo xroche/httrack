@@ -1991,7 +1991,8 @@ static void check_session(const sess *s, int32_t run_result) {
             end_keys[j], n, result_name(s->result));
   }
   info_value(s->id, "final-url", value, sizeof(value));
-  if (value[0] != '\0' || page_loaded)
+  /* An unconfigured session has no traces, and case configure saw /login. */
+  if (value[0] != '\0' || page_loaded || s->unconfigured)
     check(strncmp(value, "http://", 7) == 0 ||
               strncmp(value, "https://", 8) == 0,
           "on_info: final-url is \"%s\" at the end of a %s session, want the "

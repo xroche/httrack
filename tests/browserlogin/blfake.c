@@ -677,6 +677,8 @@ static void end_session(session *s, int32_t result) {
     trace(s->id, HTS_BL_EV_CLOSE, s->final_url, result, NULL);
   if (is_mutant("end-order"))
     deliver_cookies(s, copy, n);
+  if (is_mutant("final-url-empty-untraced") && cfg.on_trace == NULL)
+    pages = 0;
   for (i = 0; pages && i < s->site_count && s->req.on_page != NULL; i++) {
     size_t k = is_mutant("page-reversed") ? s->site_count - 1 - i : i;
     int32_t more;
