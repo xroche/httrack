@@ -1584,5 +1584,5 @@ Page content
 Zawartość stron
 Updates
 Uaktualnienia
-This file can run a program on your computer:\n\n%1\n\nOpen it?
-Ten plik może uruchomić program na tym komputerze:\n\n%1\n\nOtworzyć go?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Ten plik może uruchomić program na Twoim komputerze:\n\n%1\n\nOtworzyć go?

@@ -1584,5 +1584,5 @@ Page content
 Sahifa mazmuni
 Updates
 Yangilanishlar
-This file can run a program on your computer:\n\n%1\n\nOpen it?
-Bu fayl kompyuteringizda dasturni ishga tushirishi mumkin:\n\n%1\n\nOchilsinmi?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Bu fayl kompyuteringizda biror dasturni ishga tushirishi mumkin:\n\n%1\n\nOchilsinmi?

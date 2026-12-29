@@ -1584,5 +1584,5 @@ Page content
 Вміст сторінок
 Updates
 Оновлення
-This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
 Цей файл може запустити програму на вашому комп'ютері:\n\n%1\n\nВідкрити його?

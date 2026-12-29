@@ -1584,5 +1584,5 @@ Page content
 Obsah stránek
 Updates
 Aktualizace
-This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
 Tento soubor může v počítači spustit program:\n\n%1\n\nOtevřít ho?

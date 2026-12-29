@@ -1584,5 +1584,5 @@ Page content
 Vsebina strani
 Updates
 Nadgradnje
-This file can run a program on your computer:\n\n%1\n\nOpen it?
-Ta datoteka lahko v vašem računalniku zažene program:\n\n%1\n\nAli jo odprem?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Ta datoteka morda v vašem računalniku zažene program:\n\n%1\n\nAli jo odprem?

@@ -1584,5 +1584,5 @@ Page content
 Contenido de las páginas
 Updates
 Actualizaciones
-This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
 Este fichero puede ejecutar un programa en su ordenador:\n\n%1\n\n¿Desea abrirlo?

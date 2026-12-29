@@ -1584,5 +1584,5 @@ Page content
 Содржина на страниците
 Updates
 Ажурирања
-This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
 Оваа датотека може да изврши програма на вашиот компјутер:\n\n%1\n\nДа се отвори?

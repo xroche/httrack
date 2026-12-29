@@ -1584,5 +1584,5 @@ Page content
 页面内容
 Updates
 更新
-This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
 此文件可能会在计算机上运行程序：\n\n%1\n\n要打开它吗？
