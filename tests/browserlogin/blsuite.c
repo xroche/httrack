@@ -1929,6 +1929,7 @@ static void check_session(const sess *s, int32_t run_result) {
     }
     if (e->kind != K_PAGE)
       continue;
+    page_loaded = 1;
     if (!is_origin(e->text) && bad_site[0] == '\0')
       copy(bad_site, sizeof(bad_site), e->text);
     for (j = i + 1; j < event_count && twice[0] == '\0'; j++)
@@ -1989,9 +1990,7 @@ static void check_session(const sess *s, int32_t run_result) {
             "on_info: %s came %d times at the end of a %s session, want once",
             end_keys[j], n, result_name(s->result));
   }
-  value[0] = '\0';
   info_value(s->id, "final-url", value, sizeof(value));
-  /* "" means no page loaded. */
   if (value[0] != '\0' || page_loaded)
     check(strncmp(value, "http://", 7) == 0 ||
               strncmp(value, "https://", 8) == 0,

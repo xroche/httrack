@@ -713,6 +713,8 @@ static void end_session(session *s, int32_t result) {
                               s->req.url != NULL)
                          ? s->req.url
                      : is_mutant("final-url-empty") ||
+                             (is_mutant("final-url-empty-untraced") &&
+                              cfg.on_trace == NULL) ||
                              (is_mutant("final-url-only-done-button") &&
                               result != HTS_BL_RESULT_DONE_BUTTON)
                          ? ""
@@ -1379,7 +1381,6 @@ static hts_browser_login_id open_session(const hts_browser_login_request *req,
     s->host_url = req->url;
   else if (req->url != NULL && bl_url_parse(req->url, &s->nav))
     s->nav_pending = 1;
-  /* final-url stays "" until a page loads. */
   if (is_mutant("final-url-about-blank"))
     snprintf(s->final_url, sizeof(s->final_url), "about:blank");
   parent = getpid();
