@@ -898,12 +898,12 @@ static void nav_step(session *s) {
   browser_headers(extra, sizeof(extra));
   ok = bl_http(post != NULL ? "POST" : "GET", &u, extra, post, &resp);
   freet(post);
+  snprintf(s->final_url, sizeof(s->final_url), "%s", url_text);
   if (!ok) {
     trace(s->id, HTS_BL_EV_NAV_DONE, url_text, -1, NULL);
     s->nav_pending = 0;
     return;
   }
-  snprintf(s->final_url, sizeof(s->final_url), "%s", url_text);
   add_site(s, &u);
   for (i = 0; bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
        i++)
