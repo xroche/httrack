@@ -1584,3 +1584,9 @@ Page content
 Zawartość stron
 Updates
 Uaktualnienia
+Move these projects and their downloaded files to the trash?
+Przenieść te projekty i ich pobrane pliki do kosza?
+These projects cannot go to the trash. Delete their files for good?
+Tych projektów nie można przenieść do kosza. Usunąć ich pliki na stałe?
+These projects were not deleted:
+Te projekty nie zostały usunięte:

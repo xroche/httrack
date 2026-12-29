@@ -1584,3 +1584,9 @@ Page content
 Obsah stránek
 Updates
 Aktualizace
+Move these projects and their downloaded files to the trash?
+Přesunout tyto projekty a jejich stažené soubory do koše?
+These projects cannot go to the trash. Delete their files for good?
+Tyto projekty nelze přesunout do koše. Smazat jejich soubory natrvalo?
+These projects were not deleted:
+Tyto projekty nebyly smazány:

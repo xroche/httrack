@@ -1584,3 +1584,9 @@ Page content
 Conţinutul paginilor
 Updates
 Actualizări
+Move these projects and their downloaded files to the trash?
+Mut aceste proiecte şi fişierele lor descărcate în coşul de gunoi?
+These projects cannot go to the trash. Delete their files for good?
+Aceste proiecte nu pot fi mutate în coşul de gunoi. Şterg definitiv fişierele lor?
+These projects were not deleted:
+Aceste proiecte nu au fost şterse:

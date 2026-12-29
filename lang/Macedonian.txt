@@ -1584,3 +1584,9 @@ Page content
 Содржина на страниците
 Updates
 Ажурирања
+Move these projects and their downloaded files to the trash?
+Да се преместат овие проекти и нивните симнати датотеки во корпата за отпадоци?
+These projects cannot go to the trash. Delete their files for good?
+Овие проекти не можат да се преместат во корпата за отпадоци. Да се избришат нивните датотеки засекогаш?
+These projects were not deleted:
+Овие проекти не беа избришани:

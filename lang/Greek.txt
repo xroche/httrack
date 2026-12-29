@@ -1584,3 +1584,9 @@ Page content
 Περιεχόμενο σελίδων
 Updates
 Ενημερώσεις
+Move these projects and their downloaded files to the trash?
+Μεταφορά αυτών των εργασιών και των κατεβασμένων αρχείων τους στον κάδο απορριμμάτων;
+These projects cannot go to the trash. Delete their files for good?
+Αυτές οι εργασίες δεν μπορούν να μεταφερθούν στον κάδο απορριμμάτων. Να σβηστούν οριστικά τα αρχεία τους;
+These projects were not deleted:
+Αυτές οι εργασίες δεν σβήστηκαν:

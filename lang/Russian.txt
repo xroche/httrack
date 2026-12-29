@@ -1584,3 +1584,9 @@ Page content
 Содержимое страниц
 Updates
 Обновления
+Move these projects and their downloaded files to the trash?
+Переместить эти проекты и загруженные файлы в корзину?
+These projects cannot go to the trash. Delete their files for good?
+Эти проекты нельзя переместить в корзину. Удалить их файлы безвозвратно?
+These projects were not deleted:
+Эти проекты не были удалены:

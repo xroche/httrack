@@ -1584,3 +1584,9 @@ Page content
 Sideindhold
 Updates
 Opdateringer
+Move these projects and their downloaded files to the trash?
+Vil du flytte disse projekter og deres downloadede filer til papirkurven?
+These projects cannot go to the trash. Delete their files for good?
+Disse projekter kan ikke flyttes til papirkurven. Vil du slette deres filer permanent?
+These projects were not deleted:
+Disse projekter blev ikke slettet:

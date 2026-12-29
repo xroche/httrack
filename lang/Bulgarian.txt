@@ -1584,3 +1584,9 @@ Page content
 Съдържание на страниците
 Updates
 Обновления
+Move these projects and their downloaded files to the trash?
+Да се преместят ли тези проекти и свалените им файлове в кошчето?
+These projects cannot go to the trash. Delete their files for good?
+Тези проекти не могат да бъдат преместени в кошчето. Да се изтрият ли файловете им окончателно?
+These projects were not deleted:
+Тези проекти не бяха изтрити:

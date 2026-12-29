@@ -1584,3 +1584,9 @@ Page content
 Змест старонак
 Updates
 Абнаўленні
+Move these projects and their downloaded files to the trash?
+Перамясціць гэтыя праекты і іх запампаваныя файлы ў сметніцу?
+These projects cannot go to the trash. Delete their files for good?
+Гэтыя праекты нельга перамясціць у сметніцу. Выдаліць іх файлы назаўсёды?
+These projects were not deleted:
+Гэтыя праекты не былі выдалены:
