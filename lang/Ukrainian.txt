@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Ці проекти не можна перемістити до кошика. Видалити їхні файли остаточно?
 These projects were not deleted:
 Ці проекти не було видалено:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Цей файл може запустити програму на вашому комп'ютері:\n\n%1\n\nВідкрити його?

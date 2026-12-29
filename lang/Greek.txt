@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Αυτές οι εργασίες δεν μπορούν να μεταφερθούν στον κάδο απορριμμάτων. Να σβηστούν οριστικά τα αρχεία τους;
 These projects were not deleted:
 Αυτές οι εργασίες δεν σβήστηκαν:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Αυτό το αρχείο μπορεί να εκτελέσει ένα πρόγραμμα στον υπολογιστή σας:\n\n%1\n\nΘέλετε να το ανοίξετε;

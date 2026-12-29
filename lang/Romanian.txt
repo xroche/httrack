@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Aceste proiecte nu pot fi mutate în coşul de gunoi. Şterg definitiv fişierele lor?
 These projects were not deleted:
 Aceste proiecte nu au fost şterse:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Acest fişier poate rula un program pe calculatorul dumneavoastră:\n\n%1\n\nDoriţi să îl deschideţi?

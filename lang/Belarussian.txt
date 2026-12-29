@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Гэтыя праекты нельга перамясціць у сметніцу. Выдаліць іх файлы назаўсёды?
 These projects were not deleted:
 Гэтыя праекты не былі выдалены:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Гэты файл можа запусціць праграму на вашым камп'ютары:\n\n%1\n\nАдчыніць яго?

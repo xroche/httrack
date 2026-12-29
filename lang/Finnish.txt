@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Näitä projekteja ei voi siirtää roskakoriin. Poistetaanko niiden tiedostot pysyvästi?
 These projects were not deleted:
 Näitä projekteja ei poistettu:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Tämä tiedosto saattaa käynnistää ohjelman tietokoneellasi:\n\n%1\n\nAvataanko se?

@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Estes projetos não podem ir para a lixeira. Excluir os arquivos deles definitivamente?
 These projects were not deleted:
 Estes projetos não foram excluídos:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Este arquivo pode executar um programa no seu computador:\n\n%1\n\nDeseja abri-lo?

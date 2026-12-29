@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Bu loyihalarni savatga o’tkazib bo’lmaydi. Ularning fayllari butunlay o’chirilsinmi?
 These projects were not deleted:
 Ushbu loyihalar o’chirilmadi:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Bu fayl kompyuteringizda biror dasturni ishga tushirishi mumkin:\n\n%1\n\nOchilsinmi?

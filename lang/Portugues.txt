@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Estes projectos não podem ir para o lixo. Apagar os ficheiros deles definitivamente?
 These projects were not deleted:
 Estes projectos não foram apagados:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Este ficheiro pode executar um programa no seu computador:\n\n%1\n\nDeseja abri-lo?

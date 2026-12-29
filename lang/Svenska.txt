@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Dessa projekt kan inte flyttas till papperskorgen. Radera deras filer permanent?
 These projects were not deleted:
 Dessa projekt raderades inte:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Den här filen kan köra ett program på din dator:\n\n%1\n\nVill du öppna den?

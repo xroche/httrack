@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Tieto projekty sa nedajú presunúť do koša. Vymazať ich súbory natrvalo?
 These projects were not deleted:
 Tieto projekty neboli vymazané:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Tento súbor môže vo vašom počítači spustiť program:\n\n%1\n\nOtvoriť ho?

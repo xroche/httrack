@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Tych projektów nie można przenieść do kosza. Usunąć ich pliki na stałe?
 These projects were not deleted:
 Te projekty nie zostały usunięte:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Ten plik może uruchomić program na Twoim komputerze:\n\n%1\n\nOtworzyć go?

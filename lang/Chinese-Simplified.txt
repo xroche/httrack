@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 这些工程无法移到回收站。要永久删除其文件吗？
 These projects were not deleted:
 这些工程未被删除：
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+此文件可能会在计算机上运行程序：\n\n%1\n\n要打开它吗？

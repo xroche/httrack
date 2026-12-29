@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 Эти проекты нельзя переместить в корзину. Удалить их файлы безвозвратно?
 These projects were not deleted:
 Эти проекты не были удалены:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+Этот файл может запустить программу на вашем компьютере:\n\n%1\n\nОткрыть его?

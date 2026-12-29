@@ -1590,3 +1590,5 @@ These projects cannot go to the trash. Delete their files for good?
 These projects cannot go to the trash. Delete their files for good?
 These projects were not deleted:
 These projects were not deleted:
+This file may run a program on your computer:\n\n%1\n\nOpen it?
+This file may run a program on your computer:\n\n%1\n\nOpen it?
