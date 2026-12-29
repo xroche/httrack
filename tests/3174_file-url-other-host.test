@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# A file: URL whose path names another host is refused, a local one is opened.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# start URL -> the path the engine opens, or "refused"
+cases=(
+    'file://evilhost/share/x.html -> refused'
+    'FILE://evilhost/share/x.html -> refused'
+    'file:////evilhost/share/x.html -> refused'
+    'file:///x/..//evilhost/share/x.html -> refused'
+    'file:///x/%2E%2E//evilhost/share/x.html -> refused'
+    'file:///.//evilhost/share/x.html -> refused'
+    'file:///%5C%5Cevilhost/share/x.html -> refused'
+    'file:///%5Cevilhost/share/x.html -> refused'
+    '%20file://evilhost/share/x.html -> refused'
+    ' file://evilhost/share/x.html -> refused'
+    'file:%2F%2Fevilhost/share/x.html -> refused'
+    'file:host/share/x.html -> refused'
+    'file://localhost//evilhost/x -> refused'
+    'file://localhost/%2F/evilhost/x -> refused'
+    'file:///a/%5C%5Cb -> refused'
+    'file://localhostevil/x -> refused'
+    'file:///%3F%3F/UNC/evilhost/share/x.html -> refused'
+    'file://localhost/%3F%3F/UNC/evilhost/x -> refused'
+    'file:///%3F%3F/GLOBALROOT/Device/Mup/evilhost/share/x -> refused'
+    'file://LOCALHOST/tmp/x.html -> /tmp/x.html'
+    'file://localhost/tmp/x.html -> /tmp/x.html'
+    'file:///tmp/x.html -> /tmp/x.html'
+    'file:///C:/x.html -> /C:/x.html'
+    'file:///C|/x.html -> /C|/x.html'
+    'file:/tmp/x.html -> /tmp/x.html'
+)
+urls=()
+for c in "${cases[@]}"; do
+    urls+=("${c% -> *}")
+done
+out=$(httrack -O /dev/null -#test=local-file-path "${urls[@]}")
+expected=$(printf '%s\n' "${cases[@]}")
+[ "$out" = "$expected" ] || fail "local-file-path: got
+$out"
+[ "$(wc -l <<<"$out")" -eq 25 ] || fail "expected 25 cases"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_fileurl.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+echo '<html><body>fileurl-marker</body></html>' >"$tmp/index.html"
+
+# crawl one start URL into $tmp/$1; LOG is its log
+crawl() {
+    rm -rf "${tmp:?}/$1"
+    httrack -O "$tmp/$1" --quiet -r1 "$2" >/dev/null 2>&1 ||
+        fail "$1: httrack exited with $?"
+    LOG="$tmp/$1/hts-log.txt"
+}
+fail_dump_var LOG
+mirrored() {
+    grep -rlq fileurl-marker --include='*.html' "$tmp/$1"
+}
+# a path the OS would open must still be refused, and nothing copied
+refused() {
+    crawl "$1" "$2"
+    grep -q 'Refused file: URL .* names another host' "$LOG" ||
+        fail "$1: no refusal logged"
+    if mirrored "$1"; then fail "$1: refused file was copied"; fi
+}
+
+refused remote 'file://evilhost/share/x.html'
+crawl plain "file://$tmp/index.html"
+mirrored plain || fail "file://: local file not copied"
+# the Windows shim maps only a bare file:// path to a drive
+if ! target_is_windows; then
+    crawl localhost "file://localhost$tmp/index.html"
+    mirrored localhost || fail "file://localhost: local file not copied"
+    refused slashes "file://localhost/$tmp/index.html"
+    refused encoded "file:///%2F$tmp/index.html"
+    echo '<html><body>fileurl-marker</body></html>' >"$tmp/a?b.html"
+    refused question "file://$tmp/a%3Fb.html"
+fi
