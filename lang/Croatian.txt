@@ -1584,3 +1584,5 @@ Page content
 Sadržaj stranica
 Updates
 Dogradnje
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Ova datoteka može pokrenuti program na vašem računalu:\n\n%1\n\nOtvoriti je?

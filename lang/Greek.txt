@@ -1584,3 +1584,5 @@ Page content
 Περιεχόμενο σελίδων
 Updates
 Ενημερώσεις
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Αυτό το αρχείο μπορεί να εκτελέσει ένα πρόγραμμα στον υπολογιστή σας:\n\n%1\n\nΘέλετε να το ανοίξετε;

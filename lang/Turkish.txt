@@ -1584,3 +1584,5 @@ Page content
 Sayfa içeriği
 Updates
 Güncellemeler
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Bu dosya bilgisayarınızda bir program çalıştırabilir:\n\n%1\n\nAçılsın mı?

@@ -1584,3 +1584,5 @@ Page content
 Pagina-inhoud
 Updates
 Updates
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Dit bestand kan een programma op je computer uitvoeren:\n\n%1\n\nOpenen?

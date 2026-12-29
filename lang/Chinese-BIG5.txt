@@ -1584,3 +1584,5 @@ Page content
 頁面內容
 Updates
 更新
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+此檔案可能會在電腦上執行程式：\n\n%1\n\n要打開它嗎？

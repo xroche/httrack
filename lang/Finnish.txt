@@ -1584,3 +1584,5 @@ Page content
 Sivujen sisältö
 Updates
 Päivitykset
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Tämä tiedosto voi käynnistää ohjelman tietokoneellasi:\n\n%1\n\nAvataanko se?

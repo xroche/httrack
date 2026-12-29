@@ -1584,3 +1584,5 @@ Page content
 Page content
 Updates
 Updates
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+This file can run a program on your computer:\n\n%1\n\nOpen it?

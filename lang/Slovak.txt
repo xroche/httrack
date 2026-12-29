@@ -1584,3 +1584,5 @@ Page content
 Obsah stránok
 Updates
 Aktualizácie
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Tento súbor môže vo vašom počítači spustiť program:\n\n%1\n\nOtvoriť ho?

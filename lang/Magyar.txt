@@ -1584,3 +1584,5 @@ Page content
 Oldaltartalom
 Updates
 Frissítések
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Ez a fájl programot futtathat a számítógépén:\n\n%1\n\nMegnyitja?

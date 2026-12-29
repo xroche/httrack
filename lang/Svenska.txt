@@ -1584,3 +1584,5 @@ Page content
 Sidinnehåll
 Updates
 Uppdateringar
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Den här filen kan köra ett program på din dator:\n\n%1\n\nVill du öppna den?

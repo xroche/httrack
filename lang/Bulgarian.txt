@@ -1584,3 +1584,5 @@ Page content
 Съдържание на страниците
 Updates
 Обновления
+This file can run a program on your computer:\n\n%1\n\nOpen it?
+Този файл може да стартира програма на вашия компютър:\n\n%1\n\nДа се отвори ли?
