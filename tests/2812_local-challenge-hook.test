@@ -79,7 +79,7 @@ for line in "1 bot 403 $base/page.html - -" "1 bot 503 $base/busy.html - -" \
     "1 bot 403 $base/flaky.html - -" "8 bot 403 $base/img - -" \
     "1 redirect 302 $base/members.html /account/login.php login" \
     "1 redirect 302 $base/signin.html /account/login.php -" \
-    "1 redirect 302 $base/old.html /new.html -"; do
+    "1 redirect 302 $base/old.html /new.html -" "1 bot 403 $base/api/guess/ - -"; do
     n=$(command grep -cxF "challenge: ${line#* }" <<<"$reply" || true)
     test "$n" = "${line%% *}" || fail "hook: saw \"${line#* }\" $n times: $reply"
 done
@@ -87,12 +87,15 @@ if grep -q '^challenge-bundle:' <<<"$reply"; then
     fail "hook: a bundle was named with none loaded: $reply"
 fi
 # Each pause held every new request until the resume.
-grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" ||
-    fail_dump "hook: not 12 quiet pauses: $reply" "$tmpdir/srv.out"
+grep -q '^challenge-pauses: 13 quiet: 13 reloads-in-pause: 0$' <<<"$reply" ||
+    fail_dump "hook: not 13 quiet pauses: $reply" "$tmpdir/srv.out"
 assert_saved page.html "PAGE CONTENT"
 assert_saved busy.html "BUSY CONTENT"
 assert_saved members.html "MEMBERS CONTENT"
 assert_saved new.html "NEW CONTENT"
+# The slash guess asks again after its pause, and keeps its index.html name.
+assert_saved api/guess/index.html "GUESS CONTENT"
+assert_saved index.html 'f("api/guess/index.html")'
 # A pause spends no retry, so the 500 after it still gets the one of -R1.
 assert_saved flaky.html "FLAKY CONTENT"
 # CONTINUE follows the redirect as before.
@@ -114,7 +117,7 @@ test "$(hits /page.html)" -eq 2 || fail_dump "page not fetched twice" "$tmpdir/s
 
 # -%N0 names each link before its fetch, so the requeue of the main loop runs.
 run_hook nodelay --retries=1 -%N0
-grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" || fail "-%N0: pauses: $reply"
+grep -q '^challenge-pauses: 13 quiet: 13 reloads-in-pause: 0$' <<<"$reply" || fail "-%N0: pauses: $reply"
 # The type probe asks again after a pause, so the image is still named .png.
 assert_png nodelay
 assert_saved page.html "PAGE CONTENT"
@@ -128,10 +131,10 @@ assert_saved busy.html "BUSY CONTENT"
 
 # With --control, each pause is a paused line naming the challenge.
 run_hook control --retries=1 --control "$(nativepath "$tmpdir/ctl.jsonl")"
-grep -q '^challenge-pauses: 12 ' <<<"$reply" || fail "--control: pauses: $reply"
+grep -q '^challenge-pauses: 13 ' <<<"$reply" || fail "--control: pauses: $reply"
 events="$tmpdir/control/hts-events.jsonl"
 n=$(count_matching_lines '"event":"paused","cause":"challenge","url":"' "$events")
-test "$n" = 12 || fail "--control: ${n} paused lines: $(<"$events")"
+test "$n" = 13 || fail "--control: ${n} paused lines: $(<"$events")"
 grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.html\"," "$events" ||
     fail "--control: no paused line for page.html: $(<"$events")"
 

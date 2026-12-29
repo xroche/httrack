@@ -24,7 +24,7 @@ INDEX = (
             b"old.html",
         )
     )
-    + b'<img src="img"></body></html>'
+    + b'<img src="img"><script>f("api/guess/");</script></body></html>'
 )
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
 HTML = "text/html"
@@ -52,6 +52,8 @@ STAGES = {
     "old.html": [(302, [("Location", "/new.html")], HTML, b"moved")],
     "account/login.php": [(200, [], HTML, b"LOGIN FORM")],
     "new.html": [(200, [], HTML, b"NEW CONTENT")],
+    # a script guess ending in a slash, which waits for its reply
+    "api/guess/": [(403, CF, HTML, CHALLENGE), (200, [], HTML, b"GUESS CONTENT")],
 }
 
 lock = threading.Lock()

@@ -1,0 +1,35 @@
+#!/bin/bash
+#
+# A trailing-slash script guess keeps its text on a 404, and its default -u1 name
+# index.html on any other reply, whatever its type or redirect.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+slash=(--file-matches 'jsslash/index.html' 'f\("api/missing/"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/html/index\.html"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/json/index\.html"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/redir-json/index\.html"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/redir-html/index\.html"\);'
+    --not-found 'jsslash/api/missing/index.html'
+    --found 'jsslash/api/html/index.html' --found 'jsslash/api/json/index.html'
+    --found 'jsslash/api/redir-json/index.html'
+    --found 'jsslash/api/redir-html/index.html'
+    --found 'jsslash/api/moved/index.html')
+# asked N: each guess is asked N times, a page already saved included
+asked() {
+    local path
+    counts=()
+    for path in missing html json redir-json redir-html moved; do
+        counts+=(--server-log-count "JSSLASH-GET api/$path/\$" "$1")
+    done
+}
+asked 1
+crawl "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'
+asked 2 # an update asks each again, as master does
+crawl --rerun "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'

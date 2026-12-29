@@ -5335,6 +5335,78 @@ typedef struct capture_page {
   const script_automate *saut;
 } capture_page;
 
+/* How script_guess_wait_reply() ended. */
+typedef enum script_guess_wait {
+  SCRIPT_GUESS_WAIT_DONE,      /* REPLY holds the headers, if any arrived */
+  SCRIPT_GUESS_WAIT_CANCELLED, /* a skip, a stop or a filter: leave it online */
+  SCRIPT_GUESS_WAIT_ABORTED    /* the loop callback asked to abort */
+} script_guess_wait;
+
+/* Fetch AFS under its current name until its headers arrive, and fill REPLY
+   from them. REPLY is left untouched when no headers arrived. */
+static script_guess_wait script_guess_wait_reply(
+    const capture_page *const pg, const lien_adrfilsave *const afs,
+    hts_fetch_meta *const fetch, hts_delayed_reply *const reply) {
+  httrackp *const opt = pg->opt;
+  const int ptr = pg->ptr;
+  lien_back *const back = pg->sback->lnk;
+
+  for (;;) {
+    int b;
+
+    hts_control_queued(opt, afs->af.adr, afs->af.fil);
+    if (!hts_wait_available_socket(pg->sback, opt, pg->cache, ptr))
+      return SCRIPT_GUESS_WAIT_ABORTED;
+    if (hts_is_exiting(opt))
+      return SCRIPT_GUESS_WAIT_CANCELLED;
+    // a pause can hold the guess while setfilters refuses it
+    const char *const rule =
+        hts_control_refusing_rule(opt, afs->af.adr, afs->af.fil);
+    if (rule != NULL) {
+      hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_FILTER,
+                       rule);
+      return SCRIPT_GUESS_WAIT_CANCELLED;
+    }
+    if (back_add_if_not_exists(pg->sback, opt, pg->cache, afs->af.adr,
+                               afs->af.fil, afs->save, heap_adr(opt, ptr),
+                               heap_fil(opt, ptr), 0, fetch) == -1 ||
+        (b = back_index(opt, pg->sback, afs->af.adr, afs->af.fil, afs->save)) <
+            0)
+      return SCRIPT_GUESS_WAIT_DONE;
+    back[b].early_add = 1; // the later fetch of this link reuses the slot
+    back_set_locked(pg->sback, b);
+    while (back_awaits_headers(&back[b])) {
+      back_wait(pg->sback, opt, pg->cache, 0);
+      back_fillmax(pg->sback, opt, pg->cache, ptr, pg->numero_passe);
+      if (!hts_loop_tick(pg->sback, opt, b, ptr)) {
+        back_set_unlocked(pg->sback, b);
+        return SCRIPT_GUESS_WAIT_ABORTED;
+      }
+      (void) !hts_poll_abort_request(opt); /* hts_is_exiting() acts on it */
+      const hts_boolean skipped = hts_take_skip(opt);
+
+      if (skipped || !back_checkmirror(opt) || hts_is_exiting(opt)) {
+        if (!skipped)
+          back_finish_stopped(opt, pg->cache, pg->sback, b);
+        back_delete(opt, pg->cache, pg->sback, b);
+        return SCRIPT_GUESS_WAIT_CANCELLED;
+      }
+    }
+    back_set_unlocked(pg->sback, b);
+    // an FTP worker owns its slot, so read no reply field from it
+    if (back_in_flight(&back[b]) && !back_is_live(back_status(&back[b])))
+      return SCRIPT_GUESS_WAIT_DONE;
+    // a paused challenge names nothing, so ask again once resumed
+    if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
+      back_maydelete(opt, pg->cache, pg->sback, b);
+      continue;
+    }
+    reply->statuscode = back[b].r.statuscode;
+    strcpybuff(reply->contenttype, back[b].r.contenttype);
+    return SCRIPT_GUESS_WAIT_DONE;
+  }
+}
+
 /* The link value capture_link() cuts, and where it reports back. */
 typedef struct capture_link_ctx {
   hts_boolean from_parent; /* resolve against the parent page, not the script */
@@ -5893,10 +5965,30 @@ static capture_link_status capture_link(parse_state *const ps,
         const hts_boolean waits =
             r_sv != -1 && !link_role_is_base(lk->p_type) &&
             forbidden_url == 0 && IS_DELAYED_EXT(afs.save);
+        // -u1 (the default) names a slash URL index.html untested, so wait
+        // under that name unless a page already holds it
+        const hts_boolean slash_guess_waits =
+            new_guess && r_sv != -1 && forbidden_url == 0 && !just_test_it &&
+            opt->check_type == 1 &&
+            opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
+            hts_lastchar(afs.af.fil) == '/' &&
+            hash_read(pg->hash, afs.save, NULL, HASH_STRUCT_FILENAME) < 0;
         if (waits)
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
                                   &forbidden_url, ln->link_fetch, &reply);
+        else if (slash_guess_waits) {
+          switch (script_guess_wait_reply(pg, &afs, ln->link_fetch, &reply)) {
+          case SCRIPT_GUESS_WAIT_DONE:
+            break;
+          case SCRIPT_GUESS_WAIT_CANCELLED:
+            forbidden_url = 1;
+            break;
+          case SCRIPT_GUESS_WAIT_ABORTED:
+            r_sv = -1;
+            break;
+          }
+        }
         opt->delayed_cached = delayed_cached;
         if (waits) {
           time_t t;

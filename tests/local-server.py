@@ -1391,6 +1391,37 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
+    # 3166: a trailing-slash script guess waits for its reply, keeping its name
+    def route_jsslash(self):
+        rest = urlsplit(self.path).path[len("/jsslash/") :]
+        sys.stderr.write("JSSLASH-GET %s\n" % rest)
+        sys.stderr.flush()
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<a href="api/moved.php">moved</a><script>f("api/missing/");'
+                ' f("api/html/"); f("api/json/"); f("api/redir-json/");'
+                ' f("api/redir-html/");</script>\n'
+            )
+        elif rest == "api/html/":
+            self.send_html("real api page")
+        elif rest in ("api/json/", "api/file.json"):
+            self.send_raw(b"{}\n", "application/json")
+        elif rest == "api/redir-json/":
+            self.send_redirect("/jsslash/api/file.json")
+        elif rest == "api/redir-html/":
+            self.send_redirect("/jsslash/api/redir-html/target")
+        elif rest == "api/redir-html/target":
+            self.send_html("redirect target")
+        # a guess of api/moved.php maps onto the page it moved to
+        elif rest == "api/moved.php":
+            self.send_redirect("/jsslash/api/moved/")
+        elif rest == "api/moved/":
+            self.send_html('<a href="/jsslash/late.html">late</a>')
+        elif rest == "late.html":
+            self.send_html('<script>f("api/moved.php");</script>')
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
     def route_jsmime(self):
         path = urlsplit(self.path).path
         rest = path[len("/jsmime/") :]
@@ -5478,6 +5509,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_bp(self):
         path = self.path.split("?")[0]
+        if path == "/bp/guess.html":
+            self.send_html('<script>f("cal/y/");</script>')
+            return
         if path in self.BP_LINKS:
             links = self.BP_LINKS[path]
             if "%d" in links:
@@ -7511,6 +7545,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsmore/"):
             self.route_jsmore()
+            return True
+        if path.startswith("/jsslash/"):
+            self.route_jsslash()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()
