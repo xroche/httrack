@@ -678,6 +678,8 @@ class Handler(SimpleHTTPRequestHandler):
         ".uhc": "text/html; charset=UHC",
         ".w1252": "text/html; charset=windows-1252",
         ".cp1255": "text/html; charset=windows-1255",
+        # FreeBSD and Fedora's build root have no system MIME table
+        ".xhtml": "application/xhtml+xml",
     }
 
     # Quieter logging; the launcher captures httrack's own log anyway.
