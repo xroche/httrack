@@ -1679,8 +1679,6 @@ static int kill_children(void) {
       if (kids[i] > 0)
         killed += kill(kids[i], SIGKILL) == 0 ? 1 : 0;
 #else
-  /* Linux /proc; elsewhere nothing is found, so a row that kills must not run
-     there. */
   DIR *d = opendir("/proc");
   struct dirent *e;
 
@@ -1703,6 +1701,21 @@ static int kill_children(void) {
   }
   if (d != NULL)
     closedir(d);
+  if (access("/proc/self/stat", R_OK) != 0) {
+    /* Kill after pclose(), so the popen shell is not counted. */
+    FILE *ps = popen("ps -A -o pid= -o ppid=", "r");
+    int pid, parent, kids[512];
+    size_t i, n = 0;
+
+    while (ps != NULL && n < sizeof(kids) / sizeof(kids[0]) &&
+           fscanf(ps, "%d %d", &pid, &parent) == 2)
+      if (pid > 0 && parent == (int) getpid())
+        kids[n++] = pid;
+    if (ps != NULL)
+      pclose(ps);
+    for (i = 0; i < n; i++)
+      killed += kill(kids[i], SIGKILL) == 0 ? 1 : 0;
+  }
 #endif
   return killed;
 }
