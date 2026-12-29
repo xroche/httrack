@@ -202,6 +202,19 @@ void hts_init_htsblk(htsblk * r) {
   r->retry_after = -1;
 }
 
+static hts_boolean path_sep(char c) { return c == '/' || c == '\\'; }
+
+const char *hts_local_file_path(const char *path) {
+  const char *rest = path;
+
+  if (hts_skip_prefix_ci(&rest, "//localhost") && *rest == '/')
+    path = rest;
+  // refused on every platform: Windows opens a leading separator pair remotely
+  if ((path_sep(path[0]) && path_sep(path[1])) || strstr(path, "\\\\") != NULL)
+    return NULL;
+  return path;
+}
+
 T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
                   htsblk *retour) {
   T_SOC soc = INVALID_SOCKET;
@@ -236,30 +249,33 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
   }
   // a local file: LOCAL_SOCKET_ID is a pseudo-socket, and no proxy applies
   if (soc == LOCAL_SOCKET_ID) {
+    const char *local =
+        hts_local_file_path(unescape_http(tempo_fil, sizeof(tempo_fil), fil));
+
     retour->is_file = 1;
+    if (local == NULL) {
+      hts_log_print(opt, LOG_ERROR,
+                    "Refused file: URL %s: it names another host", fil);
+      strcpybuff(retour->msg, "Refused file: URL naming another host");
+      retour->soc = INVALID_SOCKET;
+      return INVALID_SOCKET;
+    }
 
     // file:///C|... : retry without the leading slash
-    if (!fexist_utf8(fconv(
-            OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-            unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil))))
-      if (fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                            unescape_http(OPT_GET_BUFF(opt),
-                                          OPT_GET_BUFF_SIZE(opt), fil + 1)))) {
-        strcpybuff(tempo_fil, fil + 1);
-        fil = tempo_fil;
-      }
-    retour->totalsize = fsize_utf8(
-        fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-              unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil)));
+    if (!fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), local)) &&
+        hts_local_file_path(local + 1) == local + 1 &&
+        fexist_utf8(
+            fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), local + 1)))
+      local++;
+    retour->totalsize =
+        fsize_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), local));
     retour->msg[0] = '\0';
     soc = INVALID_SOCKET;
     if (retour->totalsize < 0)
       strcpybuff(retour->msg, "Unable to open local file");
     else {
-      retour->fp = FOPEN(
-          fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil)),
-          "rb");
+      retour->fp =
+          FOPEN(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), local), "rb");
       if (retour->fp == NULL)
         soc = INVALID_SOCKET;
       else
