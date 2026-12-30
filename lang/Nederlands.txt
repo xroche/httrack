@@ -1618,3 +1618,9 @@ Skip
 Overslaan
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 De spiegeling is gepauzeerd omdat de site om een nieuwe aanmelding vraagt. Nu aanmelden in een browservenster? Als je dit overslaat, gaat de spiegeling zonder aanmelding verder.
+Other
+Andere
+(none)
+(geen)
+Messages to show
+Te tonen mededelingen

@@ -1618,3 +1618,9 @@ Skip
 Preskočiť
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Prehľadávanie je pozastavené, pretože stránka žiada nové prihlásenie. Prihlásiť sa teraz v okne prehliadača? Ak to preskočíte, prehľadávanie bude pokračovať bez prihlásenia.
+Other
+Iný
+(none)
+(žiadny)
+Messages to show
+Hlásenia na zobrazenie

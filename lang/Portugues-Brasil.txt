@@ -1618,3 +1618,9 @@ Skip
 Ignorar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 A cópia está pausada porque o site pede um novo login. Fazer login agora em uma janela do navegador? Se você ignorar, a cópia continua sem o login.
+Other
+Outro
+(none)
+(nenhum)
+Messages to show
+Mensagens a exibir

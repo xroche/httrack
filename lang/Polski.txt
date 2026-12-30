@@ -1618,3 +1618,9 @@ Skip
 Pomiń
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Pobieranie wstrzymano, ponieważ witryna wymaga ponownego zalogowania. Zalogować się teraz w oknie przeglądarki? Jeśli to pominiesz, pobieranie będzie kontynuowane bez logowania.
+Other
+Inna
+(none)
+(brak)
+Messages to show
+Komunikaty do wyświetlenia

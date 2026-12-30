@@ -1618,3 +1618,9 @@ Skip
 Saltar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 A cópia está em pausa porque o site pede um novo início de sessão. Iniciar sessão agora numa janela do browser? Se saltar este passo, a cópia continua sem início de sessão.
+Other
+Outro
+(none)
+(nenhum)
+Messages to show
+Mensagens a mostrar

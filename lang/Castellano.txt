@@ -1618,3 +1618,9 @@ Skip
 Saltar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 El volcado está en pausa porque el sitio pide un nuevo inicio de sesión. ¿Iniciar sesión ahora en una ventana del navegador? Si lo salta, el volcado continuará sin iniciar sesión.
+Other
+Otro
+(none)
+(ninguno)
+Messages to show
+Mensajes que mostrar
