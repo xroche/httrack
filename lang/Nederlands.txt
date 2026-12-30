@@ -1607,7 +1607,7 @@ Laden
 Save
 Opslaan
 Reset
-Herstellen
+Wissen
 Use
 Gebruiken
 Not now
