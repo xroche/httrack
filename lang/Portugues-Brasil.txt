@@ -1622,7 +1622,5 @@ Other
 Outro
 (none)
 (nenhum)
-(no footer)
-(nenhum)
 Messages to show
 Mensagens a exibir

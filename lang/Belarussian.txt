@@ -1622,7 +1622,5 @@ Other
 Іншы
 (none)
 (няма)
-(no footer)
-(няма)
 Messages to show
 Паведамленні для паказу

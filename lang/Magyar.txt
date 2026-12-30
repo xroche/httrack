@@ -1622,7 +1622,5 @@ Other
 Egyéb
 (none)
 (nincs)
-(no footer)
-(nincs)
 Messages to show
 Megjelenítendő üzenetek

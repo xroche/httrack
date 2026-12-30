@@ -1622,7 +1622,5 @@ Other
 Anden
 (none)
 (ingen)
-(no footer)
-(ingen)
 Messages to show
 Meddelelser, der skal vises

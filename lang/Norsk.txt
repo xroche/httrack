@@ -1622,7 +1622,5 @@ Other
 Annen
 (none)
 (ingen)
-(no footer)
-(ingen)
 Messages to show
 Meldinger som skal vises

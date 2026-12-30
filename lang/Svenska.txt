@@ -1622,7 +1622,5 @@ Other
 Annan
 (none)
 (ingen)
-(no footer)
-(ingen)
 Messages to show
 Meddelanden som ska visas

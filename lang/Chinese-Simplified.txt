@@ -1622,7 +1622,5 @@ Other
 其他
 (none)
 (无)
-(no footer)
-(无)
 Messages to show
 要显示的日志消息

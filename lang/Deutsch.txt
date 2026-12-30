@@ -1622,7 +1622,5 @@ Other
 Anderer
 (none)
 (keiner)
-(no footer)
-(keine)
 Messages to show
 Anzuzeigende Meldungen

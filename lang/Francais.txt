@@ -1622,7 +1622,5 @@ Other
 Autre
 (none)
 (aucun)
-(no footer)
-(aucun)
 Messages to show
 Messages à afficher

@@ -1622,7 +1622,5 @@ Other
 Muu
 (none)
 (ei mitään)
-(no footer)
-(ei mitään)
 Messages to show
 Näytettävät viestit

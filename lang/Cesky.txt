@@ -1622,7 +1622,5 @@ Other
 Jiný
 (none)
 (žádný)
-(no footer)
-(žádné)
 Messages to show
 Hlášení k zobrazení

@@ -1622,7 +1622,5 @@ Other
 Inna
 (none)
 (brak)
-(no footer)
-(brak)
 Messages to show
 Komunikaty do wyświetlenia

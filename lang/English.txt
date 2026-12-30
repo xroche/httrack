@@ -1622,7 +1622,5 @@ Other
 Other
 (none)
 (none)
-(no footer)
-(no footer)
 Messages to show
 Messages to show

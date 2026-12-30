@@ -1622,7 +1622,5 @@ Other
 Andere
 (none)
 (geen)
-(no footer)
-(geen)
 Messages to show
 Te tonen mededelingen

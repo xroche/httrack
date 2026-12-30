@@ -1622,7 +1622,5 @@ Other
 Другой
 (none)
 (нет)
-(no footer)
-(нет)
 Messages to show
 Сообщения для показа

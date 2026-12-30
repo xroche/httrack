@@ -1622,7 +1622,5 @@ Other
 Diğer
 (none)
 (yok)
-(no footer)
-(yok)
 Messages to show
 Gösterilecek mesajlar
