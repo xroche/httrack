@@ -1595,7 +1595,7 @@ Este fichero puede ejecutar un programa en su ordenador:\n\n%1\n\n¿Desea abrirl
 Quit
 Salir
 Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-El volcado ha finalizado.\nConsulte los ficheros de auditoría para verificar que todo ha salido bien\n\n¡Gracias por utilizar WinHTTrack!
+El volcado ha finalizado.\nConsulte los ficheros de auditoría para verificar que todo ha salido bien.\n\n¡Gracias por utilizar WinHTTrack!
 Stopping, finishing the current transfers...
 Deteniendo, finalizando las transferencias en curso...
 These options cannot change while a mirror runs

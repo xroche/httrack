@@ -1601,4 +1601,4 @@ Durduruluyor, süren aktarımlar tamamlanıyor...
 These options cannot change while a mirror runs
 Yansı sürerken bu seçenekler değiştirilemez
 The number in brackets counts the files already downloaded and waiting to be processed.
-Parantez içindeki sayı, indirilmiş ve işlenmeyi bekleyen dosyaların sayısını gösterir.
+Parantez içindeki sayı, zaten indirilmiş ve işlenmeyi bekleyen dosyaların sayısını gösterir.

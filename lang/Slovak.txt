@@ -1595,7 +1595,7 @@ Tento súbor môže vo vašom počítači spustiť program:\n\n%1\n\nOtvoriť ho
 Quit
 Ukončiť
 Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Operácia kopírovania ukončená.\nPozrieť protokoly súbor(y), ak sa treba uistiť, že všetko je v poriadku.\n\nVďaka za použitie WinHTTrack!
+Operácia kopírovania ukončená.\nAk je to potrebné, pozrite si protokoly, aby ste sa uistili, že všetko je v poriadku.\n\nVďaka za použitie WinHTTrack!
 Stopping, finishing the current transfers...
 Zastavuje sa, dokončujú sa prebiehajúce prenosy...
 These options cannot change while a mirror runs
