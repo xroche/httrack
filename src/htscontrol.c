@@ -2421,8 +2421,8 @@ void hts_control_fetched(httrackp *opt, const char *adr, const char *fil,
 static void control_queued_flush(hts_control *st) {
   httrackp *const opt = st->opt;
 
-  while (st->deferred_at < StringLength(st->deferred) &&
-         !opt->state._hts_setpause && !hts_run_is_ending(opt)) {
+  while (st->deferred_at < StringLength(st->deferred) && !hts_is_paused(opt) &&
+         !hts_run_is_ending(opt)) {
     const char *const adr = StringBuff(st->deferred) + st->deferred_at;
     const char *const fil = adr + strlen(adr) + 1;
     const hts_break_event ev = {.on = HTS_BREAK_QUEUED, .adr = adr, .fil = fil};
@@ -2454,7 +2454,7 @@ void hts_control_queued(httrackp *opt, const char *adr, const char *fil) {
   coucal_write(st->queued_urls, url, 0);
   /* no request leaves during a pause, so test it against the breakpoints set
      by its end */
-  if (opt->state._hts_setpause) {
+  if (hts_is_paused(opt)) {
     StringMemcat(st->deferred, adr, strlen(adr) + 1);
     StringMemcat(st->deferred, fil, strlen(fil) + 1);
   } else {
@@ -2569,7 +2569,7 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
     String result = STRING_EMPTY;
 
     /* inside an add, the commands behind it run only while a pause holds it */
-    if (hts_control_in_add(opt) && !opt->state._hts_setpause)
+    if (hts_control_in_add(opt) && !hts_is_paused(opt))
       break;
 
     if (p->verb == HTS_CONTROL_ADD_URL) {
@@ -2624,7 +2624,7 @@ void hts_control_drain(httrackp *opt) {
 
   /* no transfer is left once the run ends, so each paused line held gets its
      idle line */
-  if (st != NULL && st->idle_line.due && !opt->state._hts_setpause)
+  if (st != NULL && st->idle_line.due && !hts_is_paused(opt))
     st->idle_line.due = HTS_FALSE;
   while (st != NULL) {
     if (st->idle_line.due)
@@ -2691,7 +2691,7 @@ static void status_result(const hts_control *st, String *result) {
   int i;
 
   StringCat(*result, "{\"paused\":");
-  StringCat(*result, opt->state._hts_setpause ? "true" : "false");
+  StringCat(*result, hts_is_paused(opt) ? "true" : "false");
   hts_json_field_number(result, "files", HTS_STAT.stat_files);
   hts_json_field_number(result, "bytes", bytes);
   hts_json_field_number(result, "queued", st->queued);
@@ -2952,7 +2952,7 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
     break;
   }
   /* any resume ends the pause an idle event waits for */
-  if (st->idle_line.due && !opt->state._hts_setpause)
+  if (st->idle_line.due && !hts_is_paused(opt))
     st->idle_line.due = HTS_FALSE;
   control_queued_flush(st);
   control_step_check(st, now);
@@ -2961,8 +2961,8 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   control_release(st);
   /* once stopping, the idle stop has nothing left to do */
   if (!hts_run_is_ending(opt) &&
-      hts_control_idle_tick(&st->idle, opt->state._hts_setpause != 0,
-                            hts_mono_now(), opt->control_idle)) {
+      hts_control_idle_tick(&st->idle, hts_is_paused(opt), hts_mono_now(),
+                            opt->control_idle)) {
     String fields = STRING_EMPTY;
 
     hts_log_print(opt, LOG_WARNING,
