@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Estes projectos não foram apagados:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Este ficheiro pode executar um programa no seu computador:\n\n%1\n\nDeseja abri-lo?
+Quit
+Sair
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Cópia terminada.\nVeja o relatório para verificar se não há erros.\n\nObrigado por usar o WinHTTrack!
+Stopping, finishing the current transfers...
+A parar, a concluir as transferências em curso...
+These options cannot change while a mirror runs
+Estas opções não podem ser alteradas durante uma cópia
+The number in brackets counts the files already downloaded and waiting to be processed.
+O número entre parênteses conta os ficheiros já transferidos que aguardam processamento.

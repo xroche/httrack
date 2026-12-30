@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Deze projecten zijn niet gewist:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Dit bestand kan een programma op je computer uitvoeren:\n\n%1\n\nOpenen?
+Quit
+Afsluiten
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+De spiegeling is uitgevoerd.\nIndien nodig, zie protocolbestand(en) om zeker te gaan dat alles OK is\n\nAlvast bedankt voor het gebruik van WinHTTrack!
+Stopping, finishing the current transfers...
+Bezig met stoppen, lopende transfers worden afgerond...
+These options cannot change while a mirror runs
+Deze instellingen kunnen niet worden gewijzigd tijdens een spiegeling
+The number in brackets counts the files already downloaded and waiting to be processed.
+Het getal tussen haakjes telt de bestanden die al zijn gedownload en wachten op verwerking.

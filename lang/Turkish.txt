@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Bu projeler silinemedi:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Bu dosya bilgisayarınızda bir program çalıştırabilir:\n\n%1\n\nAçılsın mı?
+Quit
+Çık
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Yansı işlemi tamamlandı.\nHer şeyin düzgün yapıldığından emin olmak için kayıt dosyasına bakabilirsiniz.\n\nWinHTTrack kullandığınız için teşekkürler!
+Stopping, finishing the current transfers...
+Durduruluyor, süren aktarımlar tamamlanıyor...
+These options cannot change while a mirror runs
+Yansı sürerken bu seçenekler değiştirilemez
+The number in brackets counts the files already downloaded and waiting to be processed.
+Parantez içindeki sayı, indirilmiş ve işlenmeyi bekleyen dosyaların sayısını gösterir.

@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Ushbu loyihalar o’chirilmadi:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Bu fayl kompyuteringizda biror dasturni ishga tushirishi mumkin:\n\n%1\n\nOchilsinmi?
+Quit
+Chiqish
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Ko’zgu yaratish bajarildi.\nKo’chirib olish muvaffaqiyatli bajarilganligini ko’rish uchun log fayl(lar)ni ko’ring.\n\nWinHTTrackdan foydalanganligingiz uchun tashakkur!
+Stopping, finishing the current transfers...
+To’xtatilmoqda, joriy ko’chirishlar tugatilmoqda...
+These options cannot change while a mirror runs
+Ko’zgu yaratilayotganda bu tanlovlarni o’zgartirib bo’lmaydi
+The number in brackets counts the files already downloaded and waiting to be processed.
+Qavs ichidagi son allaqachon ko’chirib olingan va qayta ishlashni kutayotgan fayllar sonini ko’rsatadi.

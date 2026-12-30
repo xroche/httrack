@@ -1592,3 +1592,13 @@ These projects were not deleted:
 これらのプロジェクトは削除されませんでした:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 このファイルはコンピュータ上でプログラムを実行する可能性があります:\n\n%1\n\n開きますか?
+Quit
+終了
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+コピー（ミラー）は完了しました。\n必要なら全てがOKであることを確認するためにログファイルをご覧になってください。\n\nWinHTTrack をご利用いただきありがとうございました!
+Stopping, finishing the current transfers...
+停止中、進行中の転送を完了しています...
+These options cannot change while a mirror runs
+ミラーの実行中はこれらのオプションを変更できません
+The number in brackets counts the files already downloaded and waiting to be processed.
+括弧内の数字は、ダウンロード済みで処理待ちのファイル数です。

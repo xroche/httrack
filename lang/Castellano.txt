@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Estos proyectos no se han borrado:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Este fichero puede ejecutar un programa en su ordenador:\n\n%1\n\n¿Desea abrirlo?
+Quit
+Salir
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+El volcado ha finalizado.\nConsulte los ficheros de auditoría para verificar que todo ha salido bien\n\n¡Gracias por utilizar WinHTTrack!
+Stopping, finishing the current transfers...
+Deteniendo, finalizando las transferencias en curso...
+These options cannot change while a mirror runs
+Estas opciones no se pueden cambiar durante un volcado
+The number in brackets counts the files already downloaded and waiting to be processed.
+El número entre paréntesis cuenta los ficheros ya descargados que esperan a ser procesados.

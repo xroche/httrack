@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Disse projekter blev ikke slettet:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Denne fil kan køre et program på din computer:\n\n%1\n\nVil du åbne den?
+Quit
+Afslut
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Spejlkopieringen fuldført.\nSe logfil(erne) for at sikre at alt forløb OK.\n\nTak for at du brugte WinHTTrack!
+Stopping, finishing the current transfers...
+Stopper, afslutter igangværende overførsler...
+These options cannot change while a mirror runs
+Disse valgmuligheder kan ikke ændres under en spejlkopiering
+The number in brackets counts the files already downloaded and waiting to be processed.
+Tallet i parentes angiver antallet af filer, der allerede er hentet og venter på at blive behandlet.

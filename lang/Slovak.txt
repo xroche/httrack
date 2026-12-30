@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Tieto projekty neboli vymazané:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Tento súbor môže vo vašom počítači spustiť program:\n\n%1\n\nOtvoriť ho?
+Quit
+Ukončiť
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Operácia kopírovania ukončená.\nPozrieť protokoly súbor(y), ak sa treba uistiť, že všetko je v poriadku.\n\nVďaka za použitie WinHTTrack!
+Stopping, finishing the current transfers...
+Zastavuje sa, dokončujú sa prebiehajúce prenosy...
+These options cannot change while a mirror runs
+Tieto voľby sa nedajú meniť počas kopírovania
+The number in brackets counts the files already downloaded and waiting to be processed.
+Číslo v zátvorke udáva počet súborov, ktoré sú už stiahnuté a čakajú na spracovanie.

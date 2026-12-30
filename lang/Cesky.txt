@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Tyto projekty nebyly smazány:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Tento soubor může v počítači spustit program:\n\n%1\n\nOtevřít ho?
+Quit
+Ukončit
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Stahování skončeno.\nZobraz si protokoly pro kontrolu chyb při stahování.\n\nDíky za použití programu WinHTTrack!
+Stopping, finishing the current transfers...
+Zastavování, dokončují se probíhající přenosy...
+These options cannot change while a mirror runs
+Tato nastavení nelze měnit během stahování
+The number in brackets counts the files already downloaded and waiting to be processed.
+Číslo v závorce udává počet souborů, které jsou již stažené a čekají na zpracování.

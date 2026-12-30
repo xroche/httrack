@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Овие проекти не беа избришани:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Оваа датотека може да изврши програма на вашиот компјутер:\n\n%1\n\nДа се отвори?
+Quit
+Излез
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Копирањето на сајтот заврши.\nВиди ги log датотеките за да провериш дали се е в ред.\n\nБлагодариме за користењето на WinHTTrack!
+Stopping, finishing the current transfers...
+Стопирање, се завршуваат тековните трансфери...
+These options cannot change while a mirror runs
+Овие опции не можат да се менуваат додека трае копирањето на сајтот
+The number in brackets counts the files already downloaded and waiting to be processed.
+Бројот во загради ги брои датотеките што се веќе преземени и чекаат обработка.

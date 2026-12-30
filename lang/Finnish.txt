@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Näitä projekteja ei poistettu:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Tämä tiedosto saattaa käynnistää ohjelman tietokoneellasi:\n\n%1\n\nAvataanko se?
+Quit
+Lopeta
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Peilausoperaatio valmis.\nKatso lokitiedosto(j)a varmistaaksesi, että kaikki on kunnossa.\n\nKiitoksia WinHTTrackin käytöstä!
+Stopping, finishing the current transfers...
+Pysäytetään, käynnissä olevat siirrot viedään loppuun...
+These options cannot change while a mirror runs
+Näitä valintoja ei voi muuttaa peilauksen aikana
+The number in brackets counts the files already downloaded and waiting to be processed.
+Suluissa oleva luku kertoo, montako jo ladattua tiedostoa odottaa käsittelyä.

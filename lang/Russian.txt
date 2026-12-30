@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Эти проекты не были удалены:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Этот файл может запустить программу на вашем компьютере:\n\n%1\n\nОткрыть его?
+Quit
+Выйти
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Создание зеркала завершено.\nДля проверки успешности закачки посмотрите лог файл(ы).\n\nСпасибо за использование WinHTTrack!
+Stopping, finishing the current transfers...
+Остановка, завершаются текущие закачки...
+These options cannot change while a mirror runs
+Эти настройки нельзя изменять во время создания зеркала
+The number in brackets counts the files already downloaded and waiting to be processed.
+Число в скобках показывает количество файлов, которые уже загружены и ожидают обработки.
