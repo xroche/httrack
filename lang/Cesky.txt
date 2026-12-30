@@ -513,7 +513,7 @@ Limity
 Identity
 Identifikace
 HTML footer
-Záhlaví HTML
+Zápatí HTML
 Languages
 Jazyky
 Additional HTTP Headers
@@ -1618,3 +1618,9 @@ Skip
 Přeskočit
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Stahování je přerušeno, protože web vyžaduje nové přihlášení. Přihlásit se nyní v okně prohlížeče? Pokud to přeskočíš, stahování bude pokračovat bez přihlášení.
+Other
+Jiný
+(none)
+(žádný)
+(no footer)
+(žádné)

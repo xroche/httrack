@@ -1618,3 +1618,9 @@ Skip
 跳过
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 抓取已暂停，因为网站要求重新登录。现在在浏览器窗口中登录吗？如果跳过，抓取将在未登录的情况下继续。
+Other
+其他
+(none)
+(无)
+(no footer)
+(无)

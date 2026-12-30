@@ -1618,3 +1618,9 @@ Skip
 Überspringen
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Der Kopiervorgang ist angehalten, weil die Website eine neue Anmeldung verlangt. Jetzt in einem Browserfenster anmelden? Wenn Sie dies überspringen, läuft der Kopiervorgang ohne Anmeldung weiter.
+Other
+Anderer
+(none)
+(keiner)
+(no footer)
+(keine)

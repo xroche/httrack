@@ -1618,3 +1618,9 @@ Skip
 Jäta vahele
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Kopeerimine on peatatud, sest sait nõuab uut sisselogimist. Kas logida nüüd brauseriaknas sisse? Kui jätad selle vahele, jätkub kopeerimine ilma sisselogimiseta.
+Other
+Muu
+(none)
+(puudub)
+(no footer)
+(puudub)

@@ -1618,3 +1618,9 @@ Skip
 Spring over
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Spejlkopieringen er sat på pause, fordi webstedet beder om et nyt login. Vil du logge ind nu i et browservindue? Hvis du springer det over, fortsætter spejlkopieringen uden login.
+Other
+Anden
+(none)
+(ingen)
+(no footer)
+(ingen)

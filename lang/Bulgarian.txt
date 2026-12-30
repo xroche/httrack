@@ -1618,3 +1618,9 @@ Skip
 Пропусни
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
 Обхождането е на пауза, защото сайтът изисква нов вход. Да влезете ли сега в прозорец на браузър? Ако го пропуснете, обхождането продължава без вход.
+Other
+Друг
+(none)
+(няма)
+(no footer)
+(няма)
