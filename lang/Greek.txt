@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Αυτές οι επιλογές δεν μπορούν να αλλάξουν κατά τη διάρκεια της αντιγραφής
 The number in brackets counts the files already downloaded and waiting to be processed.
 Ο αριθμός σε παρένθεση δείχνει πόσα αρχεία έχουν ήδη κατέβει και περιμένουν επεξεργασία.
+Load
+Φόρτωση
+Save
+Αποθήκευση
+Reset
+Επαναφορά
+Use
+Χρήση
+Not now
+Όχι τώρα
+Log in
+Σύνδεση
+Skip
+Παράλειψη
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Η ανίχνευση είναι σε παύση επειδή η τοποθεσία ζητά νέα σύνδεση. Να συνδεθείτε τώρα σε παράθυρο προγράμματος περιήγησης; Αν την παραλείψετε, η ανίχνευση συνεχίζεται χωρίς σύνδεση.

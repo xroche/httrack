@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Ces options ne peuvent pas être modifiées pendant une copie de site
 The number in brackets counts the files already downloaded and waiting to be processed.
 Le nombre entre parenthèses compte les fichiers déjà téléchargés et en attente de traitement.
+Load
+Charger
+Save
+Enregistrer
+Reset
+Réinitialiser
+Use
+Utiliser
+Not now
+Pas maintenant
+Log in
+Se connecter
+Skip
+Passer
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+La copie du site est suspendue car le site demande une nouvelle connexion. Se connecter maintenant dans une fenêtre de navigateur? Si vous passez cette étape, la copie continue sans connexion.

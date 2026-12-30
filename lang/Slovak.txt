@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Tieto voľby sa nedajú meniť počas kopírovania
 The number in brackets counts the files already downloaded and waiting to be processed.
 Číslo v zátvorke udáva počet súborov, ktoré sú už stiahnuté a čakajú na spracovanie.
+Load
+Načítať
+Save
+Uložiť
+Reset
+Obnoviť
+Use
+Použiť
+Not now
+Teraz nie
+Log in
+Prihlásiť sa
+Skip
+Preskočiť
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Prehľadávanie je pozastavené, pretože stránka žiada nové prihlásenie. Prihlásiť sa teraz v okne prehliadača? Ak to preskočíte, prehľadávanie bude pokračovať bez prihlásenia.

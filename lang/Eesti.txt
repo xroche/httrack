@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Neid seadeid ei saa kopeerimise ajal muuta
 The number in brackets counts the files already downloaded and waiting to be processed.
 Sulgudes olev arv näitab failide arvu, mis on juba alla laaditud ja ootavad töötlemist.
+Load
+Laadi
+Save
+Salvesta
+Reset
+Taasta
+Use
+Kasuta
+Not now
+Mitte praegu
+Log in
+Logi sisse
+Skip
+Jäta vahele
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Kopeerimine on peatatud, sest sait nõuab uut sisselogimist. Kas logida nüüd brauseriaknas sisse? Kui jätad selle vahele, jätkub kopeerimine ilma sisselogimiseta.
