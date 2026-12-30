@@ -2596,7 +2596,6 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
-/* What st_probewait's loop callback does. */
 typedef enum st_probewait_quit {
   PROBEWAIT_RESUME,
   PROBEWAIT_QUIT,
@@ -2626,7 +2625,7 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
   return 1;
 }
 
-/* One paused socket wait whose loop callback acts as quit says. */
+/* Runs one paused socket wait, and its loop callback acts as quit says. */
 static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb,
                             st_probewait_quit quit, int want_exit) {
   struct_back *sback = NULL;
@@ -3508,6 +3507,15 @@ static int st_threadrunner(httrackp *opt, int argc, char **argv) {
     if (opt->state.stop != HTS_STOP_CUT) {
       fprintf(stderr, "threadrunner: the fault lowered a cut to stop %d\n",
               opt->state.stop);
+      err = 1;
+    }
+    /* a user's Stop with resume keeps a fault already recorded */
+    opt->state.stop = 0;
+    opt->state.exit_xh = -1;
+    (void) hts_request_stop(opt, HTS_TRUE);
+    if (opt->state.exit_xh != -1) {
+      fprintf(stderr, "threadrunner: a Stop overwrote the fault (%d)\n",
+              opt->state.exit_xh);
       err = 1;
     }
     opt->state.stop = 0;

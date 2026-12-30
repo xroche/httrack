@@ -109,8 +109,10 @@ static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  /* page 0 would quit in the start URL's probe, before any page came in */
-  if (opt->state._hts_in_html_parsing != 1 || lien_tot < 1)
+  /* Page 0 would quit in the start URL's probe, before any page came in. A
+     type probe ticks with the poll flag set, and parse_poll() clears it. */
+  if (opt->state._hts_in_html_parsing != 1 || lien_tot < 1 ||
+      opt->state._hts_in_html_poll)
     return 1;
   if (!stop_asked) {
     stop_asked = 1;
@@ -142,9 +144,10 @@ static int quit_in_robots_wait(t_hts_callbackarg *carg, httrackp *opt,
   return 0;
 }
 
-/* slot-quit, slot-fault: queue $MIRRORVERDICT_ADD, then quit (and fault) once
-   on the slot ending with $MIRRORVERDICT_QUIT_FIL, at parse state
-   $MIRRORVERDICT_QUIT_STATE, else in flight. */
+/* slot-quit, slot-fault: queue $MIRRORVERDICT_ADD, then quit once on the slot
+   ending with $MIRRORVERDICT_QUIT_FIL. slot-fault also sets a fault. A set
+   $MIRRORVERDICT_QUIT_STATE picks the parse state, and otherwise the slot must
+   be in flight. A QUIT_FIL of "-" picks a tick that names no slot. */
 static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
                         int back_max, int back_index, int lien_tot,
                         int lien_ntot, int stat_time, hts_stat_struct *stats) {
@@ -170,18 +173,26 @@ static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
       printf("add: refused\n");
     return 1;
   }
-  if (stop_asked || fil == NULL || back == NULL || back_index < 0)
+  if (stop_asked || fil == NULL)
     return 1;
   if (state != NULL && opt->state._hts_in_html_parsing != atoi(state))
     return 1;
-  if (state == NULL && back[back_index].status <= 0)
-    return 1;
-  len = strlen(back[back_index].url_fil);
-  flen = strlen(fil);
-  if (len < flen || strcmp(back[back_index].url_fil + len - flen, fil) != 0)
-    return 1;
+  if (strcmp(fil, "-") == 0) {
+    if (back != NULL && back_index >= 0)
+      return 1;
+  } else {
+    if (back == NULL || back_index < 0)
+      return 1;
+    if (state == NULL && back[back_index].status <= 0)
+      return 1;
+    len = strlen(back[back_index].url_fil);
+    flen = strlen(fil);
+    if (len < flen || strcmp(back[back_index].url_fil + len - flen, fil) != 0)
+      return 1;
+  }
   stop_asked = 1;
-  printf("quit: slot %s in state %d\n", back[back_index].url_fil,
+  printf("quit: slot %s in state %d\n",
+         back != NULL && back_index >= 0 ? back[back_index].url_fil : "-",
          opt->state._hts_in_html_parsing);
   if (fault_mode)
     opt->state.exit_xh = -1;
@@ -189,8 +200,8 @@ static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
 }
 
 /* drain-quit, drain-fault: pause by the lock $MIRRORVERDICT_PAUSE_LOCK in a
-   transfer, then quit (and fault) in the drain tick after the engine took it.
- */
+   transfer, then quit in the drain tick after the engine took the lock.
+   drain-fault also sets a fault. */
 static int quit_in_drain(t_hts_callbackarg *carg, httrackp *opt,
                          lien_back *back, int back_max, int back_index,
                          int lien_tot, int lien_ntot, int stat_time,

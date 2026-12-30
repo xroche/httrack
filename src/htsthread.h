@@ -97,7 +97,8 @@ static inline HTS_UNUSED hts_boolean hts_cas_int(volatile int *dst,
 #endif
 }
 
-/* Record a stop in exit_xh, unless a fault already set -1 there. */
+/* Record a stop in exit_xh, unless a fault already set -1 there. A signal
+   handler may call it. */
 static inline HTS_UNUSED void hts_note_stop(volatile int *exit_xh) {
   (void) hts_cas_int(exit_xh, 0, 1);
 }
