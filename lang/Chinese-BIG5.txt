@@ -299,7 +299,7 @@ Save prefs
 Define..
 定義..
 Set options..
-選項..
+修改選項...
 Preferences and mirror options:
 選項設定:
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 連線數
 Abandon host if error
-若發生超時, 則移除主機
+若發生超時, 則放棄和主機的連線
 Minimum transfer rate (B/s)
 最小傳輸率 (bytes/秒)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 開始
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-如有需要請修改連線參數,\n然後按 '完成' 開始鏡像
+如有需要請修改連線參數,\n然後按 '開始' 啟動鏡像
 Save settings only, do not launch download now.
 不立即進行鏡像, 僅保存當前設定
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 沒有目錄
 Creating error
-建立時出錯
+新的專案
 Can not create directory!
 無法建立目錄!
 No project

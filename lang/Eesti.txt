@@ -67,7 +67,7 @@ Välja arvata lingid
 Include link(s)
 Kaasa arvata lingid
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Vihje: Et saada KÕIK GIF-failid kaasa arvatud, kasuta midagi taolist +www.someweb.com/*.gif. \n(+*.gif / -*.gif arvab kaasa/välja KÕIK GIF-id KÕIKIDEST saitidest)
+Vihje: Et kaasata kõik ühe saidi GIF-failid, kasuta midagi taolist +www.someweb.com/*.gif. \n(+*.gif / -*.gif arvab kaasa/välja kõik GIF-failid kõikidest saitidest)
 Save prefs
 Salvesta häälestus
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Salvesta seaded
 Define..
 Defineeri...
 Set options..
-Defineeri seaded...
+Muuda seadeid...
 Preferences and mirror options:
 Kopeerimise häälestus:
 Project name
@@ -523,7 +523,7 @@ Vaikimisi referer-URL
 N# connections
 Ühenduste arv
 Abandon host if error
-Eemalda host, kui ooteaeg läbi saab
+Hülga host, kui ooteaeg läbi saab
 Minimum transfer rate (B/s)
 Minimaalne ülekandekiirus
 Abandon host if too slow
@@ -631,7 +631,7 @@ Vali ühendusepakkuja
 Start
 Käivita
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Palun täpsusta ühenduse parameetreid, kui tarvis,\nsiis vajuta FINISH kopeerimisoperatsiooni käivitamiseks.
+Täpsusta ühenduse parameetreid, kui tarvis,\nsiis klõpsa Käivita kopeerimisoperatsiooni alustamiseks.
 Save settings only, do not launch download now.
 Salvesta seaded ainult. Ära alusta tirimist praegu.
 On hold
@@ -1229,7 +1229,7 @@ Kas peatada?
 No directory
 Kaust puudub
 Creating error
-Viga loomisel
+Uus projekt
 Can not create directory!
 Kausta ei saa luua!
 No project

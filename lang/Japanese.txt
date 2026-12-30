@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 リンクを含める
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-ヒント: 全てのGIFファイルを含めるためには、+www.someweb.com/*.gifのように書きます。 \n(+*.gif / -*.gif で全てのサイトの全てのGIFを 含み/排除し ます。)
+ヒント: 1つのサイトの全てのGIFファイルを含めるためには、+www.someweb.com/*.gifのように書きます。 \n(+*.gif / -*.gif で全てのサイトの全てのGIFファイルを 含み/排除し ます。)
 Save prefs
 設定の保存
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 定義...
 Set options..
-オプション設定...
+オプションを修正する...
 Preferences and mirror options:
 オプションとコピー（ミラー）オプション:
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 接続数
 Abandon host if error
-タイムアウトの際にはホストを除外
+タイムアウトの際にはホストを放棄
 Minimum transfer rate (B/s)
 最小転送レート (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 開始
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-必要ならば接続パラメータを調整してください、\n「完了」を押すとコピー（ミラー）がはじまります。
+必要ならば接続パラメータを調整してください、\n「開始」をクリックするとコピー（ミラー）がはじまります。
 Save settings only, do not launch download now.
 設定のみで今はダウンロードを開始しない
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 ディレクトリがありません
 Creating error
-作成エラー
+新規プロジェクト
 Can not create directory!
 ディレクトリを作成できません!
 No project

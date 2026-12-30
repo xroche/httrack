@@ -67,7 +67,7 @@ Links που αποκλείονται
 Include link(s)
 Περιλαμβανόμενα links
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Συμβουλή: Για να συμπεριλάβετε όλα τα αρχεία GIF, χρησιμοποιήστε κάτι σαν +www.someweb.com/*.gif. \n(+*.gif / -*.gif θα συμπεριλάβει/αποκλείσει όλα τα GIFs από όλες τις τοποθεσίες)
+Συμβουλή: Για να συμπεριλάβετε όλα τα αρχεία GIF μιας τοποθεσίας, χρησιμοποιήστε κάτι σαν +www.someweb.com/*.gif. \n(+*.gif / -*.gif θα συμπεριλάβει/αποκλείσει όλα τα αρχεία GIF από όλες τις τοποθεσίες)
 Save prefs
 Αποθήκευση προτιμήσεων
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 Ορισμός...
 Set options..
-Τοποθέτηση ρυθμίσεων...
+Τροποποίηση επιλογών...
 Preferences and mirror options:
 Προτιμήσεις και επιλογές αντιγραφής
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 Αριθμός συνδέσεων
 Abandon host if error
-Αφαίρεση τοποθεσίας αν ξεπεραστεί το χρονικό περιθώριο
+Εγκατάλειψη τοποθεσίας αν ξεπεραστεί το χρονικό περιθώριο
 Minimum transfer rate (B/s)
 Ελάχιστος ρυθμός μεταφοράς
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Έναρξη
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Παρακαλώ ρυθμίστε τις παραμέτρους της σύνδεσης αν είναι απαραίτητο\nκαι μετά πατήστε ΤΕΛΟΣ για να ξεκινήσει η διαδικασία αντιγραφής.
+Ρυθμίστε τις παραμέτρους της σύνδεσης αν είναι απαραίτητο\nκαι μετά πατήστε Έναρξη για να ξεκινήσει η διαδικασία αντιγραφής.
 Save settings only, do not launch download now.
 Αποθήκευση των ρυθμίσεων, χωρίς έναρξη μεταφοράς.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Δεν υπάρχει φάκελος
 Creating error
-Σφάλμα δημιουργίας
+Νέα εργασία
 Can not create directory!
 Δεν είναι δυνατή η δημιουργία φακέλου!
 No project

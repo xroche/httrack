@@ -299,7 +299,7 @@ Enregistrer les options actuelles
 Define..
 Définir...
 Set options..
-Définir les options...
+Modifier les options...
 Preferences and mirror options:
 Paramètres de la copie du site
 Project name
@@ -631,7 +631,7 @@ Sélectionnez ici un fournisseur d'accès auquel vous connecter
 Start
 Démarrer...
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Précisez les OPTIONS de connexion si nécessaire,\npuis pressez TERMINER pour commencer la copie du site
+Ajustez les paramètres de connexion si nécessaire,\npuis cliquez sur Démarrer pour lancer la copie du site
 Save settings only, do not launch download now.
 Enregistrer uniquement les réglages, ne pas lancer le téléchargement maintenant.
 On hold
@@ -1229,7 +1229,7 @@ Arrêter?
 No directory
 Aucun dossier
 Creating error
-Erreur de création
+Nouveau projet
 Can not create directory!
 Impossible de créer le dossier!
 No project

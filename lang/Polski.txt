@@ -67,7 +67,7 @@ Wyklucz łącza
 Include link(s)
 Zaakceptuj łącza
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: Jeżeli chcesz zaakceptować wszystkie gify na stronie(nach) użyj czegoś w rodzaju +www.pewnastrona.com/*.gif.\n(+*.gif / -*.gif zaakceptuje/odrzuci WSZYSTKIE gify na WSZYSTKICH stronach)
+Tip: Aby uwzględnić wszystkie pliki GIF z jednej witryny, użyj czegoś w rodzaju +www.pewnastrona.com/*.gif.\n(+*.gif / -*.gif uwzględni/wykluczy wszystkie pliki GIF ze wszystkich witryn)
 Save prefs
 Zapisz ustawienia
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Zapisz opcje
 Define..
 Definiuj
 Set options..
-Ustaw opcje
+Modyfikacja opcji...
 Preferences and mirror options:
 Preferencje i opcje lustra
 Project name
@@ -523,7 +523,7 @@ Domyślny adres URL referera
 N# connections
 N# połączeń
 Abandon host if error
-Usuń hosta po przekroczeniu czasu oczekiwania
+Anuluj połączenie po przekroczeniu czasu oczekiwania
 Minimum transfer rate (B/s)
 Minimalna szybkość transferu (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Wybierz usługodawcę z którym chcesz się połączyć
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Możesz teraz uruchomić tworzenie lustra przez wciśnięcie przycisku Zakończ lub też zdefiniować więcej opcji połączenia
+W razie potrzeby dostosuj parametry połączenia,\na następnie kliknij Start, aby uruchomić tworzenie lustra.
 Save settings only, do not launch download now.
 Zapisz jedynie wybrane opcje, nie pobieraj żadnych plików
 On hold
@@ -1229,7 +1229,7 @@ Zatrzymać?
 No directory
 Brak katalogu
 Creating error
-Błąd tworzenia
+Nowy projekt
 Can not create directory!
 Nie można utworzyć katalogu!
 No project

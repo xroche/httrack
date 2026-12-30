@@ -299,7 +299,7 @@ Save prefs
 Define..
 定义..
 Set options..
-选项..
+修改选项...
 Preferences and mirror options:
 选项设定:
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 连接数
 Abandon host if error
-若发生超时, 则移除主机
+若发生超时, 则放弃和主机的连接
 Minimum transfer rate (B/s)
 最小传输率 (字节/秒)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 开始
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-如有需要请修改连接参数,\n然后按 '完成' 开始镜像
+如有需要请修改连接参数,\n然后按 '开始' 启动镜像
 Save settings only, do not launch download now.
 不立即进行镜像, 仅保存当前设置
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 没有目录
 Creating error
-创建出错
+新的工程
 Can not create directory!
 无法创建目录!
 No project

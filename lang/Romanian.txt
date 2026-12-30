@@ -299,7 +299,7 @@ Salvează preferinţele
 Define..
 Defineşte...
 Set options..
-Setează opţiuni...
+Modifică opţiuni...
 Preferences and mirror options:
 Preferinţe şi opţiuni de clonare:
 Project name
@@ -523,7 +523,7 @@ URL referer implicit
 N# connections
 Număr de conexiuni
 Abandon host if error
-Elimină gazda dacă intervin timpi morţi
+Abandonează gazda dacă expiră timpul de aşteptare
 Minimum transfer rate (B/s)
 Rată de transfer minimă (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Alege un furnizor de conexiune
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Ajustaţi parametrii conexiunii dacă este necesar, \napoi apăsaţi TERMINARE pentru a începe clonarea sit-ului
+Ajustaţi parametrii conexiunii dacă este necesar,\napoi faceţi clic pe Start pentru a începe clonarea sit-ului
 Save settings only, do not launch download now.
 Salvează setările dar nu porni descărcarea acum.
 On hold
@@ -1229,7 +1229,7 @@ Opresc?
 No directory
 Niciun director
 Creating error
-Eroare la creare
+Proiect nou
 Can not create directory!
 Nu se poate crea directorul!
 No project

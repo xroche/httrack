@@ -67,7 +67,7 @@ Link(s) ausschließen
 Include link(s)
 Link(s) einschließen
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tipp: Um ALLE GIF-Dateien einzuschließen, schreiben Sie z.B. +www.someweb.com/*.gif. \n(+*.gif / -*.gif schließt ALLE GIFs auf ALLEN Seiten ein/aus.)
+Tipp: Um alle GIF-Dateien einer Website einzuschließen, schreiben Sie z.B. +www.someweb.com/*.gif. \n(+*.gif / -*.gif schließt alle GIF-Dateien auf allen Websites ein/aus.)
 Save prefs
 Einstellungen speichern
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Einstellungen speichern
 Define..
 Festlegen...
 Set options..
-Einstellungen...
+Optionen ändern...
 Preferences and mirror options:
 Einstellungen und Kopieroptionen:
 Project name
@@ -523,7 +523,7 @@ Standard-Referer-URL
 N# connections
 Anzahl Verbindungen
 Abandon host if error
-Host bei Zeitüberschreitung entfernen
+Host bei Zeitüberschreitung aufgeben
 Minimum transfer rate (B/s)
 Minimale Übertragungsrate (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Verbindungsprovider auswählen
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Bitte korrigieren Sie die Verbindungseinstellungen, wenn nötig,\nund klicken Sie auf 'Fertig stellen', um den Kopiervorgang zu starten.
+Korrigieren Sie die Verbindungseinstellungen, wenn nötig,\nund klicken Sie dann auf 'Start', um den Kopiervorgang zu starten.
 Save settings only, do not launch download now.
 Nur Einstellungen speichern; Download jetzt nicht starten
 On hold
@@ -1229,7 +1229,7 @@ Stoppen?
 No directory
 Kein Ordner
 Creating error
-Fehler beim Erstellen
+Neues Projekt
 Can not create directory!
 Ordner kann nicht erstellt werden!
 No project

@@ -67,7 +67,7 @@ Hivatkozás kizárása
 Include link(s)
 Hivatkozás elfogadása
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tipp: Ha a webről minden gif fájlt fogadni akar, használjon ilyet +www.someweb.com/*.gif. \n(+*.gif / -*.gif elfogad/letilt MINDEN gifet MINDEN webhelyen)
+Tipp: Ha egy webhely minden GIF fájlját fel akarja venni, használjon ilyet: +www.someweb.com/*.gif. \n(+*.gif / -*.gif minden GIF fájlt felvesz/kizár minden webhelyről)
 Save prefs
 Beállítások mentése
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Beállítások mentése
 Define..
 Meghatározás...
 Set options..
-Beállítások...
+Opciók módosítása...
 Preferences and mirror options:
 Beállítások és tükrözési opciók:
 Project name
@@ -523,7 +523,7 @@ Alapértelmezett referer URL
 N# connections
 Csatlakozások száma
 Abandon host if error
-Időtúllépés esetén a kiszolgáló eltávolítása
+Leválik a kiszolgálóról időtúllépés esetén
 Minimum transfer rate (B/s)
 Minimális átviteli sebesség (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Válassza ki a szolgáltatót
 Start
 Indítás
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Szükség esetén állítsa be a kapcsolat tulajdonságait,\nmajd nyomja meg a BEFEJEZÉS gombot a tükrözés megkezdéséhez.
+Szükség esetén állítsa be a kapcsolat tulajdonságait,\nmajd kattintson az Indítás gombra a tükrözés megkezdéséhez.
 Save settings only, do not launch download now.
 Csak a beállításokat menti, nem indítja a letöltést.
 On hold
@@ -1229,7 +1229,7 @@ Leállítja?
 No directory
 Nincs mappa
 Creating error
-Létrehozási hiba
+Új projekt
 Can not create directory!
 A mappa nem hozható létre!
 No project

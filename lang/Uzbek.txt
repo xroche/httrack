@@ -67,7 +67,7 @@ Mustasno qilmoq...
 Include link(s)
 Yoqmoq...
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Maslahat: Agar hamma gif-fayllarni ko’chirib olmoqchi bo’lsangiz, unda +www.someweb.com/*.gif. filtrdan foydalaning.\n(+*.gif / -*.gif  barcha gif-fayllarni barcha saytlardan, ko’chirib olishni ruxsat etadi/taqiqlaydi.)
+Maslahat: Agar bitta saytning hamma gif-fayllarini ko’chirib olmoqchi bo’lsangiz, unda +www.someweb.com/*.gif kabi filtrdan foydalaning.\n(+*.gif / -*.gif barcha saytlardan barcha gif-fayllarni ko’chirib olishni ruxsat etadi/taqiqlaydi.)
 Save prefs
 Moslashtirishni saqlamoq
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Sozlanmalarni saqlamoq
 Define..
 Belgilamoq...
 Set options..
-Parametrlarni moslamoq...
+Parametrlarni o’zgartirish...
 Preferences and mirror options:
 Ko’chirib olish parametrlarini moslash:
 Project name
@@ -523,7 +523,7 @@ Standart referer URL
 N# connections
 N# bog’lanish
 Abandon host if error
-Kutish vaqti tugasa, xostni olib tashlamoq
+Kutish vaqti tugasa, xostni olib tashlash
 Minimum transfer rate (B/s)
 Minimal tezlik (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Bog’lanish provayderini tanlang
 Start
 Boshlamoq
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Zarur bo’lsa, bog’lanish parametrlarini sozlang,\nso’ngra ko’zgu yaratishni boshlash uchun 'Tugatmoq' tugmasini bosing.
+Zarur bo’lsa, bog’lanish parametrlarini sozlang,\nso’ngra ko’zgu yaratishni boshlash uchun 'Boshlamoq' tugmasini bosing.
 Save settings only, do not launch download now.
 Faqat sozlamalarni saqlash, ko’chirib olishni hozir boshlamaslik.
 On hold
@@ -1229,7 +1229,7 @@ To’xtatilsinmi?
 No directory
 Jild yo’q
 Creating error
-Yaratishda xatolik
+Yangi loyiha
 Can not create directory!
 Jildni yaratib bo’lmadi!
 No project

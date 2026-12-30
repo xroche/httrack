@@ -67,7 +67,7 @@ Udeluk link(s)
 Include link(s)
 Medtag link(s)
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: for at medtage ALLE GIF-filer, så prøv at bruge: +www.eksempel.dk/*.gif. \n(+*.gif / -*.gif inkluderer/ekskluderer ALLE GIF-filer fra ALLE steder)
+Tip: for at medtage alle GIF-filer fra ét websted, så prøv at bruge: +www.eksempel.dk/*.gif. \n(+*.gif / -*.gif inkluderer/ekskluderer alle GIF-filer fra alle websteder)
 Save prefs
 Gem foretrukne indstillinger
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Gem indstillinger
 Define..
 Angiv...
 Set options..
-Angiv valgmuligheder...
+Rediger valgmuligheder...
 Preferences and mirror options:
 Præferencer og spejlkopiering-valgmuligheder:
 Project name
@@ -523,7 +523,7 @@ Standard reference URL
 N# connections
 Antal forbindelser
 Abandon host if error
-Fjern vært ved time-out
+Forlad værten ved time-out
 Minimum transfer rate (B/s)
 Mindste overførselshastighed (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Vælg en forbindelsesudbyder
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Justér venligst forbindelsesparameterne hvis det er nødvendigt.\nKlik på UDFØR for at starte spejlkopieringen.
+Justér forbindelsesparameterne hvis det er nødvendigt,\nog klik derefter på Start for at starte spejlkopieringen.
 Save settings only, do not launch download now.
 Gem indstillingerne, men start ikke download endnu.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Ingen mappe
 Creating error
-Fejl ved oprettelse
+Nyt projekt
 Can not create directory!
 Kan ikke oprette mappen!
 No project

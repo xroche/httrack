@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 Додадете линкови
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Совет: За да ги имате додадено сите GIF датотеки, користете нешто како +www.некојвеб.com/*.gif. \n(+*.gif / -*.gif ќе ги додаде/исклучи СИТЕ GIF-ови од СИТЕ сајтови)
+Совет: За да ги додадете сите GIF датотеки од еден сајт, користете нешто како +www.некојвеб.com/*.gif. \n(+*.gif / -*.gif ќе ги додаде/исклучи сите GIF датотеки од сите сајтови)
 Save prefs
 Зачувај ги преференците
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 Дефинирај...
 Set options..
-Сетирај ги опциите...
+Модифицирај ги опциите...
 Preferences and mirror options:
 Параметри за копијата на сајтот
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 Број на конекции
 Abandon host if error
-Отстрани го host-от во случај на timeout
+Напушти го host-от во случај на timeout
 Minimum transfer rate (B/s)
 Минимална брзина на трансфер (бајти/секунда)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Старт
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Ве молиме подесете ги параметрите за конекцијата доколку е потребно,\nпотоа стиснете ЗАВРШИ за почнување на копирањето на сајтот
+Подесете ги параметрите за конекцијата доколку е потребно,\nпотоа кликнете Старт за почнување на копирањето на сајтот
 Save settings only, do not launch download now.
 Зачувај ги само сетинзите, не почнувај со симнување сега.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Нема директориум
 Creating error
-Грешка при креирање
+Нов проект
 Can not create directory!
 Не може да се креира директориумот!
 No project

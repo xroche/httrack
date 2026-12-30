@@ -299,7 +299,7 @@ Ayarları kaydet
 Define..
 Tanımla..
 Set options..
-Ayarlar..
+Seçenekleri değiştir...
 Preferences and mirror options:
 Ayarlar ve yansı seçenekleri:
 Project name
@@ -523,7 +523,7 @@ Varsayılan referer adresi
 N# connections
 N# bağlantı
 Abandon host if error
-Zaman aşımı olursa sunucuyu kaldır
+Zaman aşımı olursa sunucuyu terk et
 Minimum transfer rate (B/s)
 Minimum aktarım hızı (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Bir bağlantı hizmet sağlayıcısı seçin
 Start
 Başlat
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Lütfen gerekirse bağlantı parametrelerini ayarlayın,\nardından yansılama işlemini başlatmak için BİTİR'e basın.
+Gerekirse bağlantı parametrelerini ayarlayın,\nardından yansılama işlemini başlatmak için Başlat'a tıklayın.
 Save settings only, do not launch download now.
 Yalnızca ayarları kaydet, şimdi indirme işlemini başlatma.
 On hold
@@ -1229,7 +1229,7 @@ Durdurulsun mu?
 No directory
 Dizin yok
 Creating error
-Oluşturma hatası
+Yeni proje
 Can not create directory!
 Dizin oluşturulamadı!
 No project

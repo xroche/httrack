@@ -299,7 +299,7 @@ Instellingen wegschrijven
 Define..
 Definiëren...
 Set options..
-Instellingen definiëren...
+Instellingen veranderen...
 Preferences and mirror options:
 Voorkeur en instellingen van de spiegelingen:
 Project name
@@ -523,7 +523,7 @@ Standaard referer-URL
 N# connections
 N# verbindingen
 Abandon host if error
-Host verwijderen bij een timeout
+Verbinding afbreken bij een timeout
 Minimum transfer rate (B/s)
 Minimum transfer snelheid (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Kies hier een provider voor de verbinding
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Je kan de spiegeling starten, als je de VOLTOOIEN knop klikt\nof definieer meer instellingen voor de verbinding
+Pas de verbindingsinstellingen aan indien nodig,\nen klik dan op Start om de spiegeling te starten.
 Save settings only, do not launch download now.
 Enkel de instellingen wegschrijven, download nu niet lanceren
 On hold
@@ -1229,7 +1229,7 @@ Stoppen?
 No directory
 Geen directory
 Creating error
-Fout bij aanmaken
+Nieuw project
 Can not create directory!
 Kan de directory niet aanmaken!
 No project

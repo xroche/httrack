@@ -67,7 +67,7 @@ Izuzete poveznice
 Include link(s)
 Obuhvaćene poveznice
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Preporuka: Za obuhvaćanje SVIH datoteka GIF, upotrijebite nešto poput +www.neka-mreža.com/*.gif. \n(+*.gif / -*.gif će uključivati/isključivati SVE GIF-ove sa SVIH stranica)
+Preporuka: Za obuhvaćanje svih datoteka GIF s jedne stranice, upotrijebite nešto poput +www.neka-mreža.com/*.gif. \n(+*.gif / -*.gif će uključivati/isključivati sve datoteke GIF sa svih stranica)
 Save prefs
 Pohraniti postavke
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Postavke pohraniti
 Define..
 Odrediti..
 Set options..
-Postaviti mogućnosti..
+Izmijeniti mogućnosti...
 Preferences and mirror options:
 Postavke i mogućnosti zrcaljenja:
 Project name
@@ -523,7 +523,7 @@ Zadani referer URL
 N# connections
 Broj veza
 Abandon host if error
-Ukloniti poslužitelja pri isteku vremena
+Napustiti poslužitelja pri isteku vremena
 Minimum transfer rate (B/s)
 Minimum stope prijenosa (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Odaberite dobavitelja veze
 Start
 Započeti
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Po potrebi prilagodite molim parametre veze,\na zatim stisnite ZAVRŠITI kako biste pokrenuli zrcaljenje.
+Po potrebi prilagodite parametre veze,\na zatim kliknite Započeti kako biste pokrenuli zrcaljenje.
 Save settings only, do not launch download now.
 Samo pohraniti postavke, preuzimanje ne pokretati sada.
 On hold
@@ -1229,7 +1229,7 @@ Zaustaviti?
 No directory
 Nema mape
 Creating error
-Pogreška pri stvaranju
+Novi projekt
 Can not create directory!
 Nije moguće stvoriti mapu!
 No project

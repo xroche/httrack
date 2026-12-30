@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 Уключыць спасылку(і)
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Парада: Калі вы хочаце спампаваць усе gif-файлы, выкарыстоўвайце, напрыклад, такі фільтр: +www.someweb.com/*.gif.\n(+*.gif/-*.gif дазваляе/забараняе для запампоўкі УСЕ gif-файлы на ЎСІХ сайтах)
+Парада: Каб спампаваць усе gif-файлы аднаго сайта, выкарыстоўвайце, напрыклад, такі фільтр: +www.someweb.com/*.gif.\n(+*.gif/-*.gif дазваляе/забараняе для запампоўкі ўсе gif-файлы на ўсіх сайтах)
 Save prefs
 Захаваць налады
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 Задаць...
 Set options..
-Задаць параметры...
+Змяніць налады...
 Preferences and mirror options:
 Налады параметраў запампоўкі:
 Project name
@@ -523,7 +523,7 @@ Referer па змаўчанні
 N# connections
 N# злучэнняў
 Abandon host if error
-Выдаліць хаст у выпадку перавышэння часу чакання
+Спыніць запампоўку з хаста ў выпадку перавышэння часу чакання
 Minimum transfer rate (B/s)
 Мін. хуткасць (Б/с)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Пачаць!
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Пры неабходнасці змяніце параметры злучэння,\nзатым націсніце ЗАВЯРШЫЦЬ, каб пачаць люстраванне.
+Пры неабходнасці змяніце параметры злучэння,\nзатым націсніце «Пачаць», каб запусціць люстраванне.
 Save settings only, do not launch download now.
 Толькі захаваць устаноўкі, не пачынаць запампоўку.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Няма каталога
 Creating error
-Памылка стварэння
+Новы праект
 Can not create directory!
 Немагчыма стварыць каталог!
 No project
