@@ -4858,7 +4858,8 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 
           ERR_error_string_n(ssl_err, tmp, sizeof(tmp));
           strclipbuff(back[i].r.msg, sizeof(back[i].r.msg), tmp);
-        } else if (err_code == SSL_ERROR_SYSCALL && conn_errno != 0) {
+        } else if (err_code == SSL_ERROR_SYSCALL && conn_code < 0 &&
+                   conn_errno != 0) {
           char errbuf[HTS_STRERROR_SIZE];
 
           htsblk_failf(&back[i].r, "SSL/TLS error: %s",
