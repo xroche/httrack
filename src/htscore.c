@@ -4026,6 +4026,8 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     /* a paused crawl waits here, so --control and login reloads must apply */
     hts_control_apply(opt, sback, ptr, NULL, NULL);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
+      /* mirror_next_link() logs the exit; a fault's -1 must survive it */
+      (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;
     }

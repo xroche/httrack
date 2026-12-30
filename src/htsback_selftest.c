@@ -2596,28 +2596,37 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
-/* Is the front end's rule still queued? st_probewait polls this. */
+/* What st_probewait's loop callback does, and what it saw. */
+typedef struct st_probewait_cb {
+  int quit;           /* 0 resumes, 1 returns false, 2 also faults first */
+  hts_boolean queued; /* the front end's rule was still queued */
+} st_probewait_cb;
+
 static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
                                      lien_back *back, int back_max,
                                      int back_index, int lien_tot,
                                      int lien_ntot, int stat_time,
                                      hts_stat_struct *stats) {
-  hts_boolean *const queued = (hts_boolean *) CALLBACKARG_USERDEF(carg);
+  st_probewait_cb *const cb = (st_probewait_cb *) CALLBACKARG_USERDEF(carg);
 
-  assertf(queued != NULL);
-  *queued = opt->live_filters != NULL;
+  assertf(cb != NULL);
+  cb->queued = opt->live_filters != NULL;
+  if (cb->quit == 2)
+    opt->state.exit_xh = -1;
+  if (cb->quit != 0)
+    return 0;
   opt->state._hts_setpause = 0;
   return 1;
 }
 
-/* A type probe's paused socket wait leaves the front end's rules queued. */
-static int st_probewait(httrackp *opt, int argc, char **argv) {
+/* One paused socket wait whose loop callback acts as quit says. */
+static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb, int quit,
+                            int want_exit) {
   struct_back *sback = NULL;
   hash_struct hash;
   cache_back cache;
   char **filters = NULL;
   int filptr = 0;
-  hts_boolean queued = HTS_FALSE;
   hts_boolean waited;
   int err;
 
@@ -2628,14 +2637,35 @@ static int st_probewait(httrackp *opt, int argc, char **argv) {
   assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
                           "", NULL));
   assertf(hts_addfilter(opt, "-*.zip"));
-  CHAIN_FUNCTION(opt, loop, st_probewait_loop, &queued);
+  cb->quit = quit;
+  cb->queued = HTS_FALSE;
   opt->state._hts_setpause = 1;
+  opt->state.exit_xh = 0;
   waited = hts_wait_available_socket(sback, opt, &cache, 0);
-  err = !waited || !queued || opt->live_filters == NULL || filptr != 0;
+  err = waited != (quit == 0) || !cb->queued || opt->live_filters == NULL ||
+        filptr != 0 || opt->state.exit_xh != want_exit;
+  if (err)
+    printf("probewait: quit %d waited %d exit_xh %d\n", quit, (int) waited,
+           opt->state.exit_xh);
+  opt->state.exit_xh = 0;
+  opt->state._hts_setpause = 0;
   hts_addurl_free(hts_addfilter_take(opt));
   freet(filters[0]);
   freet(filters);
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return err;
+}
+
+/* A type probe's paused socket wait leaves the front end's rules queued, and
+   a quit from the loop callback sets exit_xh to 1 unless a fault set -1. */
+static int st_probewait(httrackp *opt, int argc, char **argv) {
+  st_probewait_cb cb;
+  int err;
+
+  CHAIN_FUNCTION(opt, loop, st_probewait_loop, &cb);
+  err = st_probewait_leg(opt, &cb, 0, 0);
+  err |= st_probewait_leg(opt, &cb, 1, 1);
+  err |= st_probewait_leg(opt, &cb, 2, -1);
   return st_verdict("probewait", err);
 }
 

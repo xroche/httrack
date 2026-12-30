@@ -5379,6 +5379,8 @@ static script_guess_wait script_guess_wait_reply(
       back_wait(pg->sback, opt, pg->cache, 0);
       back_fillmax(pg->sback, opt, pg->cache, ptr, pg->numero_passe);
       if (!hts_loop_tick(pg->sback, opt, b, ptr)) {
+        /* a fault's -1 must survive the quit */
+        (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
         back_set_unlocked(pg->sback, b);
         return SCRIPT_GUESS_WAIT_ABORTED;
       }

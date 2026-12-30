@@ -984,7 +984,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
           b = 0;
           if (!hts_loop_tick(sback, opt, b, ptr) || !back_checkmirror(opt)) {
             hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-            hts_store_release_int(stre->exit_xh_, 1); // exit requested
+            (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
             return;
           }
         }
@@ -1054,7 +1054,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
 
       if (!hts_loop_tick(sback, opt, b, ptr)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-        hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
         return;
       }
       /* Read here as well, or a mirror down to its last socket sees no stop
@@ -1243,7 +1243,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
 
       if (!hts_loop_tick(sback, opt, b, ptr)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-        hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
         mark_ftp_stopped(stre, &back[b]);
         mark_waited_stopped(opt, cache, sback, b, stre, r);
         return HTS_NEXT_FILE_CONTINUE;
@@ -1625,6 +1625,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             back_fillmax(sback, opt, cache, ptr, numero_passe);
           }
           if (!hts_loop_tick(sback, opt, b, ptr)) {
+            /* a fault's -1 must survive the quit */
+            (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
             back_set_unlocked(sback, b);
             return -1;
           } else {
