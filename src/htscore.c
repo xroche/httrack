@@ -3927,7 +3927,7 @@ void back_set_retry_after(struct_back *sback, httrackp *opt, int seconds) {
 
 int hts_connect_pace(httrackp *opt, int n, hts_boolean may_wait) {
   /* hts_setpause() holds every new request, but a stop outranks it */
-  if (n > 0 && may_wait && opt->state._hts_setpause)
+  if (n > 0 && may_wait && hts_is_paused(opt))
     return 0;
   // connect limiter
   if (n > 0 && opt->maxconn > 0 && HTS_STAT.last_connect > 0) {
@@ -4456,7 +4456,7 @@ HTSEXT_API int hts_setpause(httrackp * opt, int p) {
   /* Atomic, so back_wait_challenge() sees every write. Its mark reads 1. */
   if (p >= 0)
     hts_store_release_int(&opt->state._hts_setpause, p != 0 ? 1 : 0);
-  return hts_load_acquire_int(&opt->state._hts_setpause) != 0 ? 1 : 0;
+  return hts_is_paused(opt) ? 1 : 0;
 }
 
 // ask for termination

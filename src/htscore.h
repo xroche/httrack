@@ -87,6 +87,7 @@ typedef struct filecreate_params filecreate_params;
 
 // options
 #include "htsopt.h"
+#include "htsthread.h"
 
 #include "htsbuf.h"
 
@@ -751,6 +752,12 @@ void fspc_count(httrackp *opt, const char *type);
 /* How many new sockets may be opened now within maxsoc and the maxconn rate,
    ignoring the headroom reserved for naming tests. */
 int back_pluggable_sockets_strict(struct_back * sback, httrackp * opt);
+
+/* Is the crawl paused? Safe against a hts_setpause() from another thread. */
+static inline HTS_UNUSED hts_boolean hts_is_paused(const httrackp *opt) {
+  return hts_load_acquire_int(&opt->state._hts_setpause) != 0;
+}
+
 /* How many of n connects hts_setpause(), the -%c limiter and --pause allow
    now. may_wait false skips the user pause and --pause, as a stop does. */
 int hts_connect_pace(httrackp *opt, int n, hts_boolean may_wait);
