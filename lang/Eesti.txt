@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Neid projekte ei kustutatud:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 See fail võib käivitada sinu arvutis programmi:\n\n%1\n\nKas avada see?
+Quit
+Välju
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Kopeerimisoperatsioon on lõpetatud.\nVaata logifaili veendumaks, et kõik on korras.\n\nTänan WinHTTrack'i kasutamise eest!
+Stopping, finishing the current transfers...
+Peatamine, käimasolevate ülekannete lõpetamine...
+These options cannot change while a mirror runs
+Neid seadeid ei saa kopeerimise ajal muuta
+The number in brackets counts the files already downloaded and waiting to be processed.
+Sulgudes olev arv näitab failide arvu, mis on juba alla laaditud ja ootavad töötlemist.

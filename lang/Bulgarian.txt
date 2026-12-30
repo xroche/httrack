@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Тези проекти не бяха изтрити:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Този файл може да стартира програма на вашия компютър:\n\n%1\n\nДа се отвори ли?
+Quit
+Изход
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Създаването на огледалния сайт завърши!\nВижте log-файловете за да се уверите, че всичко е наред.\n\nБлагодарим Ви, че използвате WinHTTrack!
+Stopping, finishing the current transfers...
+Спиране, довършване на текущите трансфери...
+These options cannot change while a mirror runs
+Тези опции не могат да се променят, докато се създава огледало
+The number in brackets counts the files already downloaded and waiting to be processed.
+Числото в скоби показва броя на файловете, които вече са изтеглени и чакат обработка.

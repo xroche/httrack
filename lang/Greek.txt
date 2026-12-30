@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Αυτές οι εργασίες δεν σβήστηκαν:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Αυτό το αρχείο μπορεί να εκτελέσει ένα πρόγραμμα στον υπολογιστή σας:\n\n%1\n\nΘέλετε να το ανοίξετε;
+Quit
+Έξοδος
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Η διαδικασία αντιγραφής τέλειωσε.\nΔείτε το αρχείο γεγονότων αν είναι απαραίτητο, έτσι ώστε να επιβεβαιώσετε ότι όλα είναι εντάξει.\n\nΣας ευχαριστώ για την χρήση του WinHTTrack!
+Stopping, finishing the current transfers...
+Διακοπή, ολοκλήρωση των τρεχουσών μεταφορών...
+These options cannot change while a mirror runs
+Αυτές οι επιλογές δεν μπορούν να αλλάξουν κατά τη διάρκεια της αντιγραφής
+The number in brackets counts the files already downloaded and waiting to be processed.
+Ο αριθμός σε παρένθεση δείχνει πόσα αρχεία έχουν ήδη κατέβει και περιμένουν επεξεργασία.

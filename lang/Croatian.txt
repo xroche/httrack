@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Ti projekti nisu izbrisani:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Ova datoteka može pokrenuti program na vašem računalu:\n\n%1\n\nOtvoriti je?
+Quit
+Izlaz
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Zrcaljenje je dovršeno.\nPogledajte po potrebi u zapisnik(e) kako biste se uvjerili da je sve u redu.\n\nHvala Vam na uporabi WinHTTracka!
+Stopping, finishing the current transfers...
+Zaustavljanje, dovršavaju se tekući prijenosi...
+These options cannot change while a mirror runs
+Ove se mogućnosti ne mogu mijenjati dok traje zrcaljenje
+The number in brackets counts the files already downloaded and waiting to be processed.
+Broj u zagradama pokazuje koliko je datoteka već preuzeto i čeka na obradu.

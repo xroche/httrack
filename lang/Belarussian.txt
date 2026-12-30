@@ -1592,3 +1592,13 @@ These projects were not deleted:
 Гэтыя праекты не былі выдалены:
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 Гэты файл можа запусціць праграму на вашым камп'ютары:\n\n%1\n\nАдчыніць яго?
+Quit
+Выйсці
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Люстраванне скончана.\nКаб упэўніцца ў паспяховасці запампоўкі, зазірніце ў лог файл.\n\nДзякуй за карыстанне WinHTTrack!
+Stopping, finishing the current transfers...
+Спыненне, завяршаюцца бягучыя запампоўкі...
+These options cannot change while a mirror runs
+Гэтыя налады нельга змяняць падчас люстравання
+The number in brackets counts the files already downloaded and waiting to be processed.
+Лік у дужках паказвае колькасць файлаў, якія ўжо запампаваны і чакаюць апрацоўкі.

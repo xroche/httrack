@@ -1592,3 +1592,13 @@ These projects were not deleted:
 这些工程未被删除：
 This file may run a program on your computer:\n\n%1\n\nOpen it?
 此文件可能会在计算机上运行程序：\n\n%1\n\n要打开它吗？
+Quit
+退出
+Mirroring operation complete.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+镜像完成.\n如有需要请看日志文件, 以确保万无一失.\n\n谢谢使用WinHTTrack!
+Stopping, finishing the current transfers...
+正在停止, 等待当前传输完成...
+These options cannot change while a mirror runs
+镜像进行中无法更改这些选项
+The number in brackets counts the files already downloaded and waiting to be processed.
+括号中的数字是已下载并等待处理的文件数量。
