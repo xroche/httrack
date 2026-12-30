@@ -4834,12 +4834,15 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
   /* SSL mode */
   if (back[i].r.ssl) {
     int conn_code;
+    int conn_errno;
     sigpipe_mask ssl_m;
     hts_ssl_read_cap cap;
 
     sigpipe_hold(&ssl_m);
     hts_ssl_read_cap_hold(&cap, back[i].r.ssl_con);
+    ERR_clear_error(); // SSL_get_error() reads this thread's queue
     conn_code = SSL_connect(back[i].r.ssl_con);
+    conn_errno = hts_socket_errno();
     hts_ssl_read_cap_release(&cap);
     sigpipe_release(&ssl_m);
     if (conn_code <= 0) {
@@ -4848,15 +4851,26 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 
       if ((err_code != SSL_ERROR_WANT_READ) &&
           (err_code != SSL_ERROR_WANT_WRITE)) {
-        char tmp[256];
+        const unsigned long ssl_err = ERR_peek_last_error();
 
-        tmp[0] = '\0';
-        ERR_error_string(err_code, tmp);
-        back[i].r.msg[0] = '\0';
-        strncatbuff(back[i].r.msg, tmp, sizeof(back[i].r.msg) - 2);
-        if (!strnotempty(back[i].r.msg)) {
+        if (ssl_err != 0) {
+          char tmp[256];
+
+          ERR_error_string_n(ssl_err, tmp, sizeof(tmp));
+          strclipbuff(back[i].r.msg, sizeof(back[i].r.msg), tmp);
+        } else if (err_code == SSL_ERROR_SYSCALL && conn_code < 0 &&
+                   conn_errno != 0) {
+          char errbuf[HTS_STRERROR_SIZE];
+
+          htsblk_failf(&back[i].r, "SSL/TLS error: %s",
+                       hts_strerror(conn_errno, HTS_BUF(errbuf)));
+        } else if (err_code == SSL_ERROR_SYSCALL ||
+                   err_code == SSL_ERROR_ZERO_RETURN) {
+          htsblk_failf(&back[i].r, "SSL/TLS error: connection closed");
+        } else {
           htsblk_failf(&back[i].r, "SSL/TLS error %d", err_code);
         }
+        ERR_clear_error();
         if (opt->check_cert == HTS_TRUE) {
           const long verdict = SSL_get_verify_result(back[i].r.ssl_con);
 
