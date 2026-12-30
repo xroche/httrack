@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Dessa inställningar kan inte ändras medan en kopiering pågår
 The number in brackets counts the files already downloaded and waiting to be processed.
 Talet inom parentes anger antalet filer som redan har hämtats och väntar på att behandlas.
+Load
+Ladda in
+Save
+Spara
+Reset
+Återställ
+Use
+Använd
+Not now
+Inte nu
+Log in
+Logga in
+Skip
+Hoppa över
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Kopieringen är pausad eftersom webbplatsen begär en ny inloggning. Logga in nu i ett webbläsarfönster? Om du hoppar över den fortsätter kopieringen utan inloggning.

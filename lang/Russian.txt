@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Эти настройки нельзя изменять во время создания зеркала
 The number in brackets counts the files already downloaded and waiting to be processed.
 Число в скобках показывает количество файлов, которые уже загружены и ожидают обработки.
+Load
+Загрузить
+Save
+Сохранить
+Reset
+Сбросить
+Use
+Использовать
+Not now
+Не сейчас
+Log in
+Войти
+Skip
+Пропустить
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Обход приостановлен, так как сайт требует войти заново. Войти сейчас в окне браузера? Если пропустить вход, обход продолжится без него.

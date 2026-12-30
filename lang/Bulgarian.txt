@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Тези опции не могат да се променят, докато се създава огледало
 The number in brackets counts the files already downloaded and waiting to be processed.
 Числото в скоби показва броя на файловете, които вече са изтеглени и чакат обработка.
+Load
+Зареди
+Save
+Запази
+Reset
+Върни
+Use
+Използвай
+Not now
+Не сега
+Log in
+Влез
+Skip
+Пропусни
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Обхождането е на пауза, защото сайтът изисква нов вход. Да влезете ли сега в прозорец на браузър? Ако го пропуснете, обхождането продължава без вход.

@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 ミラーの実行中はこれらのオプションを変更できません
 The number in brackets counts the files already downloaded and waiting to be processed.
 括弧内の数字は、ダウンロード済みで処理待ちのファイル数です。
+Load
+読み込み
+Save
+保存
+Reset
+リセット
+Use
+使用
+Not now
+今はしない
+Log in
+ログイン
+Skip
+スキップ
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+サイトが再ログインを求めているため、クロールを中断しています。今すぐブラウザウィンドウでログインしますか?スキップすると、ログインなしでクロールを続行します。

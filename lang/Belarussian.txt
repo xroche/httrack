@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Гэтыя налады нельга змяняць падчас люстравання
 The number in brackets counts the files already downloaded and waiting to be processed.
 Лік у дужках паказвае колькасць файлаў, якія ўжо запампаваны і чакаюць апрацоўкі.
+Load
+Загрузіць
+Save
+Захаваць
+Reset
+Скінуць
+Use
+Выкарыстаць
+Not now
+Не зараз
+Log in
+Увайсці
+Skip
+Прапусціць
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Запампоўка прыпынена, бо сайт патрабуе новага ўваходу. Увайсці зараз у акне браўзэра? Калі вы прапусціце ўваход, запампоўка працягнецца без яго.

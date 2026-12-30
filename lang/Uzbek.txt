@@ -1602,3 +1602,19 @@ These options cannot change while a mirror runs
 Ko’zgu yaratilayotganda bu tanlovlarni o’zgartirib bo’lmaydi
 The number in brackets counts the files already downloaded and waiting to be processed.
 Qavs ichidagi son allaqachon ko’chirib olingan va qayta ishlashni kutayotgan fayllar sonini ko’rsatadi.
+Load
+Yuklash
+Save
+Saqlash
+Reset
+Tiklash
+Use
+Foydalanish
+Not now
+Hozir emas
+Log in
+Kirish
+Skip
+O’tkazib yuborish
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.
+Ko’chirib olish to’xtatib turildi, chunki sayt qayta kirishni so’ramoqda. Hozir brauzer oynasida kirasizmi? O’tkazib yuborsangiz, ko’chirib olish kirishsiz davom etadi.
