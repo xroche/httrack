@@ -553,7 +553,7 @@ Maximum time
 Save prefs
 Save prefs
 Max transfer rate
-Max transfer rate
+Maximum transfer rate
 Follow robots.txt
 Follow robots.txt
 No external pages
