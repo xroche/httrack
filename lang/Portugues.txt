@@ -67,7 +67,7 @@ Excluir hiperligações
 Include link(s)
 Incluir hiperligações
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Sugestão: Para incluir todos os ficheiros GIF, use algo como +www.pagina.com/*.gif. \nPara incluir/excluir TODOS os ficheiros GIF de todos os sites utilize +*.gif ou -*.gif
+Sugestão: Para incluir todos os ficheiros GIF de um site, use algo como +www.pagina.com/*.gif. \nPara incluir/excluir todos os ficheiros GIF de todos os sites utilize +*.gif ou -*.gif
 Save prefs
 Guardar preferências
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Guardar preferências
 Define..
 Definir...
 Set options..
-Definir as opções...
+Modificar as opções...
 Preferences and mirror options:
 Parâmetros de cópia do site
 Project name
@@ -523,7 +523,7 @@ URL de referer predefinido
 N# connections
 Número de conexões
 Abandon host if error
-Remover servidor em caso de espera excessiva
+Abandonar em caso de tempo de espera esgotado
 Minimum transfer rate (B/s)
 Taxa de transferência mínima (Bps)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Seleccione o ISP
 Start
 Iniciar...
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Defina as OPÇÕES de conexão se necessário,\nem seguida clique Avançar para começar a cópia do site
+Ajuste os parâmetros de conexão se necessário,\nem seguida clique em Iniciar para começar a cópia do site
 Save settings only, do not launch download now.
 Registar só as configurações, não iniciar a transferência.
 On hold
@@ -1229,7 +1229,7 @@ Parar?
 No directory
 Sem pasta
 Creating error
-Erro de criação
+Novo projecto
 Can not create directory!
 Não é possível criar a pasta!
 No project

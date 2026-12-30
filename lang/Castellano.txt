@@ -299,7 +299,7 @@ Guardar prefs
 Define..
 Definir...
 Set options..
-Definir las opciones..
+Modificar las opciones...
 Preferences and mirror options:
 Definir las opciones..
 Project name
@@ -523,7 +523,7 @@ URL de referer por defecto
 N# connections
 Nº de conexiones
 Abandon host if error
-Quitar el host en caso de tiempo muerto
+Abandonar host si se agota el tiempo de espera
 Minimum transfer rate (B/s)
 Tasa de transferencia mínima (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Seleccione aquí un proveedor con el cual conectar
 Start
 COMENZAR
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Puede comenzar el volcado pulsando la tecla COMENZAR,\no definir más opciones de conexión
+Ajuste los parámetros de conexión si es necesario,\ny pulse COMENZAR para iniciar el volcado.
 Save settings only, do not launch download now.
 Grabar solamente configuraciones, no cargar o bajar ahora.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 No hay directorio
 Creating error
-Error de creación
+Nuevo proyecto
 Can not create directory!
 ¡No se puede crear el directorio!
 No project

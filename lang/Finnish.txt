@@ -67,7 +67,7 @@ Hylkää linkkejä
 Include link(s)
 Sisällytä linkkejä
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Vinkki: Saadaksesi KAIKKI gif-tiedostot, kirjoita tähän tapaan: +www.jokin.fi/*.gif. \n(+*.gif / -*.gif sisällyttää/hylkää KAIKKI giffit kaikilta sivuilta)
+Vinkki: Sisällyttääksesi yhden sivuston kaikki gif-tiedostot, kirjoita tähän tapaan: +www.jokin.fi/*.gif. \n(+*.gif / -*.gif sisällyttää/hylkää kaikki gif-tiedostot kaikilta sivustoilta)
 Save prefs
 Tallenna asetukset
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Tallenna asetukset
 Define..
 Määritä...
 Set options..
-Asetukset...
+Muokkaa valintoja...
 Preferences and mirror options:
 Asetukset ja peilivalinnat:
 Project name
@@ -523,7 +523,7 @@ Oletusarvoinen referer-URL
 N# connections
 Yhteyksiä
 Abandon host if error
-Poista isäntä, jos aikakatkaistaan
+Hylkää isäntä, jos aikakatkaistaan
 Minimum transfer rate (B/s)
 Vähimmäissiirtonopeus (t/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Valitse puhelinverkkoyhteys
 Start
 Aloita
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Säädä yhteysasetukset tarvittaessa,\nsen jälkeen paina VALMIS peilioperaation aloittamiseksi.
+Säädä yhteysasetukset tarvittaessa,\nja napsauta sitten Aloita käynnistääksesi peilioperaation.
 Save settings only, do not launch download now.
 Tallenna vain asetukset, älä aloita lataamista vielä
 On hold
@@ -1229,7 +1229,7 @@ Pysäytetäänkö?
 No directory
 Ei hakemistoa
 Creating error
-Luontivirhe
+Uusi projekti
 Can not create directory!
 Hakemistoa ei voi luoda!
 No project

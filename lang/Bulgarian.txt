@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 Добави препратките
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Съвет: За да добавите всички .GIF файлове, използвайте например +www.someweb.com/*.gif. \n(+*.gif / -*.gif, което ще включи/изключи ВСИЧКИ .GIF файлове от ВСИЧКИ сайтове)
+Съвет: За да включите всички GIF файлове от един сайт, използвайте например +www.someweb.com/*.gif. \n(+*.gif / -*.gif ще включи/изключи всички GIF файлове от всички сайтове)
 Save prefs
 Запази предпочитанията
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 Определи...
 Set options..
-Настрой опции...
+Промени опциите...
 Preferences and mirror options:
 Предпочитания и опции за огл. копие...
 Project name
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 Брой връзки
 Abandon host if error
-Премахни хоста при изтичане на времето за изчакване
+Изостави хоста при изтичане на времето за изчакване
 Minimum transfer rate (B/s)
 Мин. скорост на трансфер (Б/сек.)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Старт
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Моля, донастройте  парам. на връзката ако е необходимо,\nслед това натиснете КРАЙ за старт на операцията за създаване на огледален сайт.
+Донастройте параметрите на връзката, ако е необходимо,\nслед това натиснете Старт, за да започне създаването на огледалния сайт.
 Save settings only, do not launch download now.
 Само запази настройките! Не стартирай копирането сега!
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Няма директория
 Creating error
-Грешка при създаване
+Нов проект
 Can not create directory!
 Директорията не може да бъде създадена!
 No project

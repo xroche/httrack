@@ -67,7 +67,7 @@ Exclude links
 Include link(s)
 Включить
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Совет: Как пример если вы хотите скачать все включенные gif-файлы, используйте такой фильтр +www.someweb.com/*.gif. \n(+*.gif / -*.gif разрешает/запрещает для скачивания ВСЕ gif-файлы на ВСЕХ сайтах)
+Совет: Чтобы скачать все gif-файлы одного сайта, используйте, например, такой фильтр +www.someweb.com/*.gif. \n(+*.gif / -*.gif разрешает/запрещает для скачивания все gif-файлы на всех сайтах)
 Save prefs
 Сохранить настройки
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Save prefs
 Define..
 Задать...
 Set options..
-Задать параметры...
+Изменить настройки...
 Preferences and mirror options:
 Настройки параметров закачки:
 Project name
@@ -523,7 +523,7 @@ Referer URL по умолчанию
 N# connections
 N# соединений
 Abandon host if error
-Удалить хост в случае превышения времени ожидания
+Прекратить закачку с хоста в случае превышения времени ожидания
 Minimum transfer rate (B/s)
 Минимальная скорость закачки (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Начать
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Вы можете или начать закачку, нажав кнопку СТАРТ, или можете задать дополнительные параметры соединения
+При необходимости измените параметры соединения,\nзатем нажмите «Начать», чтобы запустить закачку.
 Save settings only, do not launch download now.
 Только сохранить установки, не начинать закачку.
 On hold
@@ -1229,7 +1229,7 @@ Stop?
 No directory
 Нет папки
 Creating error
-Ошибка процесса создания
+Новый проект
 Can not create directory!
 Не могу создать директорию!
 No project

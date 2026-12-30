@@ -67,7 +67,7 @@ Vylúčiť linky
 Include link(s)
 Pridať linky
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: Ak sa majú zaradiť všetky GIFy, použiť napr. +www.stránka.com/*.gif.\n(+*.gif /-*.gif bude obsahovať/vylúči všetky GIFy zo všetkých stránok).
+Tip: Ak sa majú zaradiť všetky GIF súbory z jednej stránky, použiť napr. +www.stránka.com/*.gif.\n(+*.gif /-*.gif zaradí/vylúči všetky GIF súbory zo všetkých stránok).
 Save prefs
 Uložiť nastavenia
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Uložiť nastavenia
 Define..
 Definovať...
 Set options..
-Nastaviť nastavenia...
+Upraviť nastavenia...
 Preferences and mirror options:
 Nastavenia a nastavenia kópie:
 Project name
@@ -523,7 +523,7 @@ Predvolená adresa referer
 N# connections
 Počet spojení
 Abandon host if error
-Po vypršaní čakacej doby odstrániť hostiteľa
+Opustiť hostiteľa po vypršaní čakacej doby
 Minimum transfer rate (B/s)
 Minimálna úroveň sťahovania (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Vybrať poskytovateľa spojenia
 Start
 Štart
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-V prípade potreby nastaviť parametre spojenia,\npotom stlačiť DOKONČIŤ na spustenie kopírovania.
+V prípade potreby nastaviť parametre spojenia,\npotom kliknúť na Štart na spustenie kopírovania.
 Save settings only, do not launch download now.
 Uložiť nastavenia, nespúšťať teraz kopírovanie.
 On hold
@@ -1229,7 +1229,7 @@ Zastaviť?
 No directory
 Žiadny adresár
 Creating error
-Chyba pri vytváraní
+Nový projekt
 Can not create directory!
 Adresár sa nedá vytvoriť!
 No project

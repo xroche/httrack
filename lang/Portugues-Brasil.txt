@@ -67,7 +67,7 @@ Excluir links
 Include link(s)
 Incluir links
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Dica: Se você quiser incluir todos os gif's da web, usar algo como +www.algumacoisa.com/*.gif. \n(+*.gif / -*.gif irá incluir/excluir TODOS os gif's de todos os sites)
+Dica: Para incluir todos os arquivos GIF de um site, use algo como +www.algumacoisa.com/*.gif. \n(+*.gif / -*.gif irá incluir/excluir todos os arquivos GIF de todos os sites)
 Save prefs
 Salvar preferências
 Matching links will be excluded:
@@ -299,7 +299,7 @@ Salvar preferências
 Define..
 Definir...
 Set options..
-Definir as opções...
+Alterar opções...
 Preferences and mirror options:
 Parâmetros e opções de cópia do site
 Project name
@@ -523,7 +523,7 @@ URL de referência padrão
 N# connections
 Número de conexões
 Abandon host if error
-Remover servidor se ocorrer 'excesso de tempo'
+Abandonar site se o tempo de espera esgotar
 Minimum transfer rate (B/s)
 Taxa de transferência mínima (B/s)
 Abandon host if too slow
@@ -631,7 +631,7 @@ Selecionar uma conexão ao provedor de acesso
 Start
 Iniciar
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Favor ajustar os parâmetros de conexão se necessário,\nentão pressione INICIAR para carregar a operação de cópia
+Ajuste os parâmetros de conexão se necessário,\nentão clique em Iniciar para começar a operação de cópia
 Save settings only, do not launch download now.
 Somente salvar configurações, não carregar agora.
 On hold
@@ -1229,7 +1229,7 @@ Parar?
 No directory
 Nenhum diretório
 Creating error
-Erro ao criar
+Novo projeto
 Can not create directory!
 Não foi possível criar o diretório!
 No project
