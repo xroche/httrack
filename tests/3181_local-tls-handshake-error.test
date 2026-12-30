@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# A failed TLS handshake logs OpenSSL's reason, not an SSL_get_error() code.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if test "${HTTPS_SUPPORT:-}" == "no"; then
+    echo "no https support compiled, skipping"
+    exit 77
+fi
+
+tmpdir=$(mktemp -d)
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# a plain HTTP server answers the ClientHello with an HTTP reply
+local_server_start --log "$tmpdir/srv.out"
+local_crawl --log "$tmpdir/crawl.out" \
+    "https://127.0.0.1:${SRV_PORT}/simple/basic.html" -O "$tmpdir/m" \
+    -r1 -c1 --robots=0 --retries=0 --quiet || true
+
+log="$tmpdir/m/hts-log.txt"
+grep -Eq '"error:[0-9A-F]{8}:SSL routines:[^"]+" \(-5\) at link https://' "$log" ||
+    fail_dump "no OpenSSL reason in the error" "$log"
