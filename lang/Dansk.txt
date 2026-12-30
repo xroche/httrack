@@ -631,7 +631,7 @@ Vælg en forbindelsesudbyder
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Justér forbindelsesparameterne hvis det er nødvendigt,\nog klik derefter på Start for at starte spejlkopieringen.
+Justér forbindelsesparameterne hvis det er nødvendigt,\nog klik derefter på Start for at begynde spejlkopieringen.
 Save settings only, do not launch download now.
 Gem indstillingerne, men start ikke download endnu.
 On hold

@@ -631,7 +631,7 @@ Seleccione o ISP
 Start
 Iniciar...
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Defina as opções de conexão se necessário,\nem seguida clique em Iniciar para começar a cópia do site
+Ajuste os parâmetros de conexão se necessário,\nem seguida clique em Iniciar para começar a cópia do site
 Save settings only, do not launch download now.
 Registar só as configurações, não iniciar a transferência.
 On hold

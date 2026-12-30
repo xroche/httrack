@@ -46,7 +46,7 @@ def flags_in(page):
 # A session seeded with the engine's 60 would write a value nobody chose into
 # every saved project, so probe before anything is posted.
 rendered = option4()
-for needle in ('<input name="maxretryafter"', "Max Retry-After(s)",
+for needle in ('<input name="maxretryafter"', "Maximum Retry-After (s)",
                "title='Longest delay to obey"):
     if needle not in rendered:
         sys.exit("option4.html does not render %r" % needle)

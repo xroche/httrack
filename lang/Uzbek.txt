@@ -523,11 +523,11 @@ Standart referer URL
 N# connections
 N# bog’lanish
 Abandon host if error
-Kutish vaqti tugasa, xostni olib tashlash
+Kutish vaqti tugasa, xostni tark etish
 Minimum transfer rate (B/s)
 Minimal tezlik (B/s)
 Abandon host if too slow
-Juda sekin bo’lsa, xostni olib tashlash
+Juda sekin bo’lsa, xostni tark etish
 Configure
 Moslamoq
 Use proxy for ftp transfers

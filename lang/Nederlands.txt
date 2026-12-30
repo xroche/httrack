@@ -631,7 +631,7 @@ Kies hier een provider voor de verbinding
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Pas de verbindingsinstellingen aan indien nodig,\nen klik dan op Start om de spiegeling te starten.
+Pas de verbindingsinstellingen aan indien nodig,\nen klik dan op Start om de spiegeling te beginnen.
 Save settings only, do not launch download now.
 Enkel de instellingen wegschrijven, download nu niet lanceren
 On hold

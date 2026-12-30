@@ -631,7 +631,7 @@ Verbindungsprovider auswählen
 Start
 Start
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Korrigieren Sie die Verbindungseinstellungen, wenn nötig,\nund klicken Sie dann auf 'Start', um den Kopiervorgang zu starten.
+Korrigieren Sie die Verbindungseinstellungen, wenn nötig,\nund klicken Sie dann auf 'Start', um den Kopiervorgang zu beginnen.
 Save settings only, do not launch download now.
 Nur Einstellungen speichern; Download jetzt nicht starten
 On hold
