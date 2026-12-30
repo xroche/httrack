@@ -28,8 +28,8 @@ Please visit our Website: http://www.httrack.com
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
    parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
    -#u wait), 2812 and 2844 challenge, 2817 outcome-reuse,
-   2831 robots-quit and robots-allow, 3193 slot-quit, slot-fault and
-   drain-fault. */
+   2831 robots-quit and robots-allow, 3193 slot-quit, slot-fault, drain-quit
+   and drain-fault. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,8 +109,7 @@ static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  /* lien_tot is the page index: on the primary page a quit lands in the start
-     URL's type probe, before any page came in */
+  /* page 0 would quit in the start URL's probe, before any page came in */
   if (opt->state._hts_in_html_parsing != 1 || lien_tot < 1)
     return 1;
   if (!stop_asked) {
@@ -143,11 +142,9 @@ static int quit_in_robots_wait(t_hts_callbackarg *carg, httrackp *opt,
   return 0;
 }
 
-/* slot-quit and slot-fault: queue $MIRRORVERDICT_ADD at the first tick, then
-   quit once, in the first tick for a slot whose path ends with
-   $MIRRORVERDICT_QUIT_FIL, either in flight or at parse state
-   $MIRRORVERDICT_QUIT_STATE if that is set.
-   slot-fault writes a fault's -1 in that tick too. */
+/* slot-quit, slot-fault: queue $MIRRORVERDICT_ADD, then quit (and fault) once
+   on the slot ending with $MIRRORVERDICT_QUIT_FIL, at parse state
+   $MIRRORVERDICT_QUIT_STATE, else in flight. */
 static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
                         int back_max, int back_index, int lien_tot,
                         int lien_ntot, int stat_time, hts_stat_struct *stats) {
@@ -175,8 +172,9 @@ static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   }
   if (stop_asked || fil == NULL || back == NULL || back_index < 0)
     return 1;
-  if (state != NULL ? opt->state._hts_in_html_parsing != atoi(state)
-                    : back[back_index].status <= 0)
+  if (state != NULL && opt->state._hts_in_html_parsing != atoi(state))
+    return 1;
+  if (state == NULL && back[back_index].status <= 0)
     return 1;
   len = strlen(back[back_index].url_fil);
   flen = strlen(fil);
@@ -190,9 +188,9 @@ static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   return 0;
 }
 
-/* drain-fault: ask for a pause by its lock file $MIRRORVERDICT_PAUSE_LOCK while
-   a transfer is in flight, then fault and quit in the first tick after the
-   engine took the lock, which is the tick of the drain before the pause. */
+/* drain-quit, drain-fault: pause by the lock $MIRRORVERDICT_PAUSE_LOCK in a
+   transfer, then quit (and fault) in the drain tick after the engine took it.
+ */
 static int quit_in_drain(t_hts_callbackarg *carg, httrackp *opt,
                          lien_back *back, int back_max, int back_index,
                          int lien_tot, int lien_ntot, int stat_time,
@@ -223,7 +221,8 @@ static int quit_in_drain(t_hts_callbackarg *carg, httrackp *opt,
     return 1;
   stop_asked = 1;
   printf("quit: in the drain, slot %d\n", back_index);
-  opt->state.exit_xh = -1;
+  if (fault_mode)
+    opt->state.exit_xh = -1;
   return 0;
 }
 
@@ -496,7 +495,7 @@ int main(int argc, char **argv) {
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
             "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
             "parse-fault|ready-quit|challenge|outcome-reuse|robots-quit|"
-            "robots-allow|slot-quit|slot-fault|drain-fault"
+            "robots-allow|slot-quit|slot-fault|drain-quit|drain-fault"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -515,8 +514,9 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, end, end_verdict, NULL);
   if (strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "wait-stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
-  fault_mode =
-      strcmp(argv[1], "parse-fault") == 0 || strcmp(argv[1], "slot-fault") == 0;
+  fault_mode = strcmp(argv[1], "parse-fault") == 0 ||
+               strcmp(argv[1], "slot-fault") == 0 ||
+               strcmp(argv[1], "drain-fault") == 0;
   outcome_mode = strcmp(argv[1], "outcome-reuse") == 0;
   if (strcmp(argv[1], "parse-quit") == 0 ||
       strcmp(argv[1], "parse-fault") == 0) {
@@ -529,7 +529,7 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, loop, quit_in_robots_wait, NULL);
   if (strncmp(argv[1], "slot-", 5) == 0)
     CHAIN_FUNCTION(opt, loop, quit_at_slot, NULL);
-  if (strcmp(argv[1], "drain-fault") == 0)
+  if (strncmp(argv[1], "drain-", 6) == 0)
     CHAIN_FUNCTION(opt, loop, quit_in_drain, NULL);
   if (strcmp(argv[1], "robots-allow") == 0)
     CHAIN_FUNCTION(opt, check_link, allow_nobots, NULL);

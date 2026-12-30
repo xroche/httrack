@@ -18,7 +18,6 @@ cleanup_push cleanup
 
 local_server_start
 
-# verdict NAME CASE PAGE [ARGS...] runs mirrorverdict CASE on PAGE into out-NAME.
 verdict() {
     local name=$1 mode=$2 page=$3
     shift 3
@@ -29,38 +28,63 @@ verdict() {
     grep -q '^quit: ' <<<"$reply" || fail "${name}: the callback never quit: $reply"
 }
 
-# expect NAME EXIT_XH: the run ended aborted, with exit_xh matching EXIT_XH.
 expect() {
     grep -q '^end: false$' <<<"$reply" || fail "$1: the run was not aborted: $reply"
     grep -q "^exit_xh: $2\$" <<<"$reply" || fail "$1: exit_xh is not $2: $reply"
 }
 
 # The probe of an added URL with no extension: -%N0 probes it while naming it,
-# and the default names it from the reply in hts_wait_delayed().
+# and -%N2 names it from the reply in hts_wait_delayed(). -%N0 quits before any
+# data came in, so the rollback turns its 1 into 2.
 for flag in -%N0 -%N2; do
-    MIRRORVERDICT_ADD="${BASEURL}/latency/noext" \
-        MIRRORVERDICT_QUIT_FIL=/latency/noext \
-        verdict "probe${flag}" slot-quit latency/index.html "$flag"
-    expect "probe${flag}" "[12]"
+    want=1
+    test "$flag" != -%N0 || want=2
+    for mode in slot-quit slot-fault; do
+        test "$mode" = slot-quit || want=-1
+        MIRRORVERDICT_ADD="${BASEURL}/latency/noext" \
+            MIRRORVERDICT_QUIT_FIL=/latency/noext \
+            verdict "${mode}${flag}" "$mode" latency/index.html "$flag"
+        expect "${mode}${flag}" "$want"
+    done
 done
-ok "a quit while an added URL is probed ends the run"
+ok "a quit while an added URL is probed ends the run, and keeps a fault"
 
 # A script guess ending in / waits for its reply before it is named.
 MIRRORVERDICT_QUIT_FIL=/bp/cal/y/ verdict guess slot-quit bp/guess.html
-expect guess "[12]"
+expect guess 1
 n=$(command grep -c 'Exit requested by shell or user' "${out}/hts-log.txt" || true)
 test "$n" = 1 || fail_dump "guess: ${n} exit lines" "${out}/hts-log.txt"
-ok "a quit while a script guess is probed ends the run, logged once"
+MIRRORVERDICT_QUIT_FIL=/bp/cal/y/ verdict guess-fault slot-fault bp/guess.html
+expect guess-fault -1
+ok "a quit while a script guess is probed ends the run, logged once, and keeps a fault"
 
-# A fault in the same tick as the quit outranks it, at each wait of the mirror.
+# A quit while the start URL is checked fails the run and keeps the old mirror.
+MIRRORVERDICT_QUIT_FIL=/latency/index.html MIRRORVERDICT_QUIT_STATE=1 \
+    verdict start slot-quit latency/index.html --manifest --exit-outcome
+expect start 2
+grep -q '^rc: 7$' <<<"$reply" || fail "start: rc is not 7: $reply"
+record=$(<"${out}/hts-run.json") || fail "start: no hts-run.json"
+grep -q '"outcome":"failed","reason":"stopped"' <<<"$record" ||
+    fail "start: the record is not failed stopped: $record"
+ok "a quit while the start URL is checked ends as failed stopped"
+
+# A quit at each wait of the mirror ends the run, and a fault in its tick wins.
 # State 6 is the wait for a free socket, and state 0 the wait for the page.
-MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=6 \
-    verdict socket slot-fault latency/p0.html
-expect socket -1
-MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=0 \
-    verdict page slot-fault latency/p0.html
-expect page -1
-MIRRORVERDICT_PAUSE_LOCK="$(nativepath "${tmpdir}/out-drain/hts-stop.lock")" \
-    verdict drain drain-fault slowprobe/p1.bin
-expect drain -1
-ok "a fault in the tick of a quit keeps the run's fault"
+for mode in slot-quit slot-fault; do
+    want=-1
+    test "$mode" = slot-fault || want=1
+    MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=6 \
+        verdict "socket-${mode}" "$mode" latency/p0.html
+    expect "socket-${mode}" "$want"
+    MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=0 \
+        verdict "page-${mode}" "$mode" latency/p0.html
+    expect "page-${mode}" "$want"
+done
+for mode in drain-quit drain-fault; do
+    want=-1
+    test "$mode" = drain-fault || want=1
+    MIRRORVERDICT_PAUSE_LOCK="$(nativepath "${tmpdir}/out-${mode}/hts-stop.lock")" \
+        verdict "$mode" "$mode" slowprobe/p1.bin
+    expect "$mode" "$want"
+done
+ok "a quit at each wait of the mirror ends the run, and a fault in its tick wins"

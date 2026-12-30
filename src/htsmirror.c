@@ -788,7 +788,7 @@ hts_boolean hts_poll_abort_request(httrackp *opt) {
       !hts_take_lock_request(opt, HTS_ABORT_LOCKNAME))
     return HTS_FALSE;
   hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-  hts_store_release_int(&opt->state.exit_xh, 1);
+  hts_note_stop(&opt->state.exit_xh);
   return HTS_TRUE;
 }
 
@@ -984,7 +984,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
           b = 0;
           if (!hts_loop_tick(sback, opt, b, ptr) || !back_checkmirror(opt)) {
             hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-            (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
+            hts_note_stop(stre->exit_xh_);
             return;
           }
         }
@@ -1054,7 +1054,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
 
       if (!hts_loop_tick(sback, opt, b, ptr)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-        (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
+        hts_note_stop(stre->exit_xh_);
         return;
       }
       /* Read here as well, or a mirror down to its last socket sees no stop
@@ -1186,7 +1186,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       // Stop the mirror
       if (!back_checkmirror(opt)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-        hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        hts_note_stop(stre->exit_xh_);
         mark_waited_stopped(opt, cache, sback, b, stre, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
@@ -1243,7 +1243,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
 
       if (!hts_loop_tick(sback, opt, b, ptr)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-        (void) hts_cas_int(stre->exit_xh_, 0, 1); /* keeps a fault's -1 */
+        hts_note_stop(stre->exit_xh_);
         mark_ftp_stopped(stre, &back[b]);
         mark_waited_stopped(opt, cache, sback, b, stre, r);
         return HTS_NEXT_FILE_CONTINUE;
@@ -1625,8 +1625,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             back_fillmax(sback, opt, cache, ptr, numero_passe);
           }
           if (!hts_loop_tick(sback, opt, b, ptr)) {
-            /* a fault's -1 must survive the quit */
-            (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
+            hts_note_stop(&opt->state.exit_xh);
             back_set_unlocked(sback, b);
             return -1;
           } else {

@@ -635,7 +635,7 @@ static void sig_finish(int code) { // finish the mirror, then quit
 
   signal(code, sig_term); // quit at once if asked again
   if (global_opt != NULL) {
-    hts_store_release_int(&global_opt->state.exit_xh, 1);
+    hts_note_stop(&global_opt->state.exit_xh);
   }
   SIG_PRINT_CODE(SIG_FD_ERR, "\nExit requested to engine (signal ", code);
   errno = saved;
@@ -659,7 +659,7 @@ static BOOL WINAPI console_close(DWORD type) {
     return FALSE;
   if (opt == NULL || !opt->state._hts_in_mirror)
     return FALSE;
-  hts_store_release_int(&opt->state.exit_xh, 1);
+  hts_note_stop(&opt->state.exit_xh);
   Sleep(4000);
   return TRUE;
 }

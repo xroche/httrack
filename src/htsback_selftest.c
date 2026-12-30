@@ -2596,9 +2596,16 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
+/* What st_probewait's loop callback does. */
+typedef enum st_probewait_quit {
+  PROBEWAIT_RESUME,
+  PROBEWAIT_QUIT,
+  PROBEWAIT_FAULT_QUIT /* sets a fault's -1, then quits */
+} st_probewait_quit;
+
 /* What st_probewait's loop callback does, and what it saw. */
 typedef struct st_probewait_cb {
-  int quit;           /* 0 resumes, 1 returns false, 2 also faults first */
+  st_probewait_quit quit;
   hts_boolean queued; /* the front end's rule was still queued */
 } st_probewait_cb;
 
@@ -2611,17 +2618,17 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
 
   assertf(cb != NULL);
   cb->queued = opt->live_filters != NULL;
-  if (cb->quit == 2)
+  if (cb->quit == PROBEWAIT_FAULT_QUIT)
     opt->state.exit_xh = -1;
-  if (cb->quit != 0)
+  if (cb->quit != PROBEWAIT_RESUME)
     return 0;
   opt->state._hts_setpause = 0;
   return 1;
 }
 
 /* One paused socket wait whose loop callback acts as quit says. */
-static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb, int quit,
-                            int want_exit) {
+static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb,
+                            st_probewait_quit quit, int want_exit) {
   struct_back *sback = NULL;
   hash_struct hash;
   cache_back cache;
@@ -2642,11 +2649,11 @@ static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb, int quit,
   opt->state._hts_setpause = 1;
   opt->state.exit_xh = 0;
   waited = hts_wait_available_socket(sback, opt, &cache, 0);
-  err = waited != (quit == 0) || !cb->queued || opt->live_filters == NULL ||
-        filptr != 0 || opt->state.exit_xh != want_exit;
+  err = waited != (quit == PROBEWAIT_RESUME) || !cb->queued ||
+        opt->live_filters == NULL || filptr != 0 ||
+        opt->state.exit_xh != want_exit;
   if (err)
-    printf("probewait: quit %d waited %d exit_xh %d\n", quit, (int) waited,
-           opt->state.exit_xh);
+    printf("probewait: quit %d exit_xh %d\n", (int) quit, opt->state.exit_xh);
   opt->state.exit_xh = 0;
   opt->state._hts_setpause = 0;
   hts_addurl_free(hts_addfilter_take(opt));
@@ -2663,9 +2670,9 @@ static int st_probewait(httrackp *opt, int argc, char **argv) {
   int err;
 
   CHAIN_FUNCTION(opt, loop, st_probewait_loop, &cb);
-  err = st_probewait_leg(opt, &cb, 0, 0);
-  err |= st_probewait_leg(opt, &cb, 1, 1);
-  err |= st_probewait_leg(opt, &cb, 2, -1);
+  err = st_probewait_leg(opt, &cb, PROBEWAIT_RESUME, 0);
+  err |= st_probewait_leg(opt, &cb, PROBEWAIT_QUIT, 1);
+  err |= st_probewait_leg(opt, &cb, PROBEWAIT_FAULT_QUIT, -1);
   return st_verdict("probewait", err);
 }
 
