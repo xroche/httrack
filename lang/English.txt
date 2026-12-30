@@ -607,7 +607,7 @@ Log, Index, Cache
 Proxy
 Proxy
 MIME Types
-MIME types
+MIME Types
 Do you really want to quit WinHTTrack Website Copier?
 Do you really want to quit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
