@@ -73,7 +73,7 @@ ok "a quit while the start URL is checked ends as failed stopped"
 # A quit at each wait of the mirror ends the run, and a fault in its tick wins.
 # State 6 waits for a free socket, and state 0 waits for the page. A FIL of "-"
 # picks the socket wait that names no slot.
-# Seconds since midnight, twelve hours from now, for a -#u start wait.
+# A -#u start wait takes seconds since midnight, so aim twelve hours ahead.
 secs=$(((10#$(date +%H) * 3600 + 10#$(date +%M) * 60 + 10#$(date +%S) + 43200) % 86400))
 for mode in slot-quit slot-fault; do
     MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=6 \

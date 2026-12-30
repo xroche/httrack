@@ -2625,7 +2625,7 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
   return 1;
 }
 
-/* Runs one paused socket wait, and its loop callback acts as quit says. */
+/* Run one paused socket wait whose loop callback acts as quit says. */
 static int st_probewait_leg(httrackp *opt, st_probewait_cb *cb,
                             st_probewait_quit quit, int want_exit) {
   struct_back *sback = NULL;
