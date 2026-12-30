@@ -90,8 +90,10 @@ control_start "$out" "$ctl" -c1 -s2 -F 'Mozilla/5.0 robotshang' \
     --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
 control_send "$ctl" \
     "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}" \
+    '{"v":1,"id":"f","cmd":"setfilters","rules":[]}' \
     '{"v":1,"id":"r","cmd":"resume"}'
-control_await '"r"'
+# commands apply in order, so this proves the add was tried before the stop
+control_await_event '"event":"applied","id":"f",'
 control_send "$ctl" '{"v":1,"id":"s","cmd":"stop"}'
 wait_bounded "$crawlpid" "$(crawl_deadline)" || true
 crawlpid=
