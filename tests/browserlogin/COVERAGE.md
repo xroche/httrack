@@ -101,17 +101,20 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 
 ## Popups
 
-These rows come from the popup rule of httrack-works commit 1054099. The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup.
+These rows come from the popup rule of httrack-works commit 1054099, which says: "The first address must be http or https with a host, or blank. [...] Any other first address opens nothing." The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup. The Qt and WKWebView rows skip the popup case until their backends open popup windows. WebView2 runs it.
 
 | Rule | Cases | Mutants |
 |---|---|---|
 | A popup opens in a window of its own, and its blank first address may be set later | popup | `popup-never-opens`, `popup-same-window` |
+| An https first address opens and loads | popup | `popup-refuses-https` |
 | The page keeps `window.opener`, so the popup's postMessage reaches it | popup | `popup-ignores-message` |
 | `window.close()` in a popup closes only that popup | popup | `popup-close-ends`, `popup-same-window` |
-| A popup runs on the session's profile, so its cookies are in the harvest | popup | `popup-own-jar` |
+| A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-cookie-host` |
 | A popup's sites go into on_page | popup | `popup-no-pages` |
-| A popup emits no NAV trace | popup | `popup-nav-trace`, `popup-same-window` |
-| A data: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts` |
+| A popup emits no NAV trace, under the session's id or any other | popup | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-same-window` |
+| A popup never changes final-url, even when its load is the session's last | popup | `popup-final-url` |
+| done-prefix and automation do not apply to a popup | popup | `popup-done-prefix`, `popup-automation` |
+| A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
 | A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
 
 ## Profile modes
@@ -144,6 +147,8 @@ These rows come from the popup rule of httrack-works commit 1054099. The cases l
 |---|---|
 | Clear, on_clear, on_help, Go, Enter and the address bar | untestable here: nothing can press a button of the fake |
 | A popup shows only once an http or https page starts loading in it, and Clear and the session end close it | untestable here: no hook sees a popup window |
+| A file: first address opens nothing | untestable here: a browser refuses a file: load from a web page itself, so a backend that allowed it would still pass |
+| An http first address without a host opens nothing | untestable here: a page cannot write one, because the URL parser reads the first path segment of http:///x as its host, and refuses a bare http: |
 | The TLS error page and its tls-error on_info | untestable here: the backend pins the test certificate, so no TLS error can happen |
 | The parent stays disabled, and is enabled again after the last session | untestable here: the fake has no parent window |
 | The texts table is shown | untestable here: the fake shows nothing |

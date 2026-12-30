@@ -666,10 +666,11 @@ typedef struct engine {
 } engine;
 
 static const char *const none[] = {NULL};
+/* The Qt and WKWebView backends open no popup window yet. */
 static const char *const wk_skips[] = {"accept_language", "crash_renderer",
-                                       NULL};
+                                       "popup", NULL};
 /* Qt cannot read a closed KEEP folder in cookies(). */
-static const char *const qt_skips[] = {"cookies", NULL};
+static const char *const qt_skips[] = {"cookies", "popup", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
    cookies under the real home folder, whatever HOME says, so its KEEP profile
@@ -953,6 +954,16 @@ static int unsupported_at(int line, const char *call, int32_t result) {
 }
 
 #define unsupported(call, result) unsupported_at(__LINE__, call, result)
+
+/* Does the engine's row of allowed skips name CASE_NAME? */
+static int engine_skips(const char *case_name) {
+  const char *const *p;
+
+  for (p = eng->unsupported; *p != NULL; p++)
+    if (strcmp(*p, case_name) == 0)
+      return 1;
+  return 0;
+}
 
 /* forget() may also leave the folder for later. */
 static int forget_ok(int32_t r) {
@@ -2677,19 +2688,72 @@ static int server_hits(const char *path) {
   return hits;
 }
 
-/* Does a NAV trace of session ID name PATH? */
-static int nav_traced(hts_browser_login_id id, const char *path) {
-  size_t i;
-  int found = 0;
+/* Checks the NAV traces recorded since event FROM. Those of session ID must
+   name a path in MAIN_PATHS, its own window's pages, and no other may name a
+   session that never opened. */
+static void check_popup_traces(hts_browser_login_id id, size_t from,
+                               const char *const *main_paths) {
+  char popup_url[600] = "";
+  hts_browser_login_id stray = 0;
+  size_t i, j;
 
   lock();
-  for (i = 0; i < event_count && !found; i++)
-    found = events[i].kind == K_TRACE && events[i].id == id &&
-            (events[i].code == HTS_BL_EV_NAV_START ||
-             events[i].code == HTS_BL_EV_NAV_DONE) &&
-            url_path_is(events[i].text, path);
+  for (i = from; i < event_count; i++) {
+    const event *e = &events[i];
+    int known = 0;
+
+    if (e->kind != K_TRACE ||
+        (e->code != HTS_BL_EV_NAV_START && e->code != HTS_BL_EV_NAV_DONE))
+      continue;
+    if (e->id == id) {
+      for (j = 0; main_paths[j] != NULL && !known; j++)
+        known = url_path_is(e->text, main_paths[j]);
+      if (!known && popup_url[0] == '\0')
+        copy(popup_url, sizeof(popup_url), e->text);
+      continue;
+    }
+    for (j = 0; j < used_count && !known; j++)
+      known = used_ids[j] == e->id;
+    if (!known && stray == 0)
+      stray = e->id;
+  }
   unlock();
-  return found;
+  check(popup_url[0] == '\0',
+        "a NAV trace named %s, which the main window never loads: a popup "
+        "emits no NAV trace",
+        popup_url);
+  check(stray == 0,
+        "a NAV trace came with id %lu, a session that never opened: a popup "
+        "emits no NAV trace",
+        (unsigned long) stray);
+}
+
+static size_t event_mark(void) {
+  size_t n;
+
+  lock();
+  n = event_count;
+  unlock();
+  return n;
+}
+
+/* Gives profile PROFILE the popupseed cookie on the popup's host, which the
+   popup's sign-in page asks for. */
+static void popup_seed(const char *profile) {
+  char url[600], prefix[600];
+  sess s;
+  int32_t r;
+
+  url_of(url, sizeof(url), "https_localhost", "/popup/seed");
+  url_of(prefix, sizeof(prefix), "https_localhost", "/popup/seeded");
+  configure(prefix, NULL, 0);
+  r = session(&s,
+              &(session_spec) {.mode = HTS_BL_PROFILE_MEMORY,
+                               .profile = profile,
+                               .url = url},
+              NULL);
+  check(r == HTS_BL_RESULT_DONE_BUTTON,
+        "the popupseed session: expected DONE_BUTTON, got %s", result_name(r));
 }
 
 /* Runs the server's popup page of KIND, which ends at /popup/done. */
@@ -2698,7 +2762,6 @@ static int32_t popup_session(sess *s, const char *kind, const char *profile,
   char url[600], prefix[600], path[64];
   int32_t r;
 
-  server_reset();
   snprintf(path, sizeof(path), "/popup?open=%s", kind);
   url_of(url, sizeof(url), "https_bl", path);
   url_of(prefix, sizeof(prefix), "https_bl", "/popup/done");
@@ -2712,52 +2775,121 @@ static int32_t popup_session(sess *s, const char *kind, const char *profile,
   return r;
 }
 
-/* An msal-browser loginPopup: the page opens about:blank, points it at the
-   sign-in page on another host, and logs in with the token it posts back. */
-static void case_popup(void) {
+static const char *const popup_main_paths[] = {"/popup", "/popup/redeem",
+                                               "/popup/done", NULL};
+
+/* A popup whose page matches done_url_prefix and holds the login form the
+   automation script fills. The main window then stays, and the host closes
+   it, so the popup's load is the session's last. */
+static void popup_stays(void) {
+  static const char *const main_paths[] = {"/popup", NULL};
+  char url[600], prefix[600], final_url[600];
   sess s;
-  char final_url[600], host[256];
-  static const page_want pages[] = {{.origin = "https_bl"},
-                                    {.origin = "https_localhost"}};
-  jnode *st;
-  const jnode *sid;
-  const cookie_rec *c;
+  size_t from;
+  uint32_t waited;
   int32_t r;
 
+  server_reset();
+  url_of(url, sizeof(url), "https_bl", "/popup?open=blank&stay=1");
+  url_of(prefix, sizeof(prefix), "https_localhost", "/login");
+  configure(prefix, NULL, 0);
+  from = event_mark();
+  if (open_plain(&s, HTS_BL_PROFILE_MEMORY, "bl-popup", url, &r) == 0) {
+    fail("open() of the staying popup page answered %s", result_name(r));
+    return;
+  }
+  for (waited = 0; waited < eng->session_ms && server_hits("/login") == 0 &&
+                   !sess_finished(&s);
+       waited += 100)
+    pump_for(100);
+  check(server_hits("/login") == 1,
+        "the staying popup loaded its login form %d time(s), want once",
+        server_hits("/login"));
+  pump_for(1500);
+  check(!sess_finished(&s),
+        "the session ended as %s once its popup loaded %s, which matches "
+        "done_url_prefix: done-prefix does not apply to a popup",
+        result_name(s.result), prefix);
+  if (!sess_finished(&s)) {
+    api->close(s.id, HTS_BL_CLOSE_HARVEST);
+    host_loop(host_ctx, sess_finished, &s, eng->session_ms);
+  }
+  check(server_hits("/popup/auth") == 0 && server_hits("/login") <= 1,
+        "the automation script submitted the popup's login form: automation "
+        "does not apply to a popup");
+  info_value(s.id, "final-url", final_url, sizeof(final_url));
+  check(strcmp(final_url, url) == 0,
+        "on_info: final-url is \"%s\" after the popup's load, want the main "
+        "window's %s: a popup never changes final-url",
+        final_url, url);
+  check_popup_traces(s.id, from, main_paths);
+}
+
+/* An msal-browser loginPopup: the page opens about:blank and points it at the
+   sign-in page on another host, or opens that page at once. It logs in with
+   the token the popup posts back. */
+static void case_popup(void) {
+  static const char *const kinds[] = {"blank", "https"};
+  static const page_want pages[] = {{.origin = "https_bl"},
+                                    {.origin = "https_localhost"}};
+  char final_url[600], host[256], popup_host[256];
+  size_t i;
+
   set_case("popup");
-  r = popup_session(&s, "blank", "bl-popup", final_url, sizeof(final_url));
-  check(r == HTS_BL_RESULT_DONE_BUTTON,
-        "the popup login: expected DONE_BUTTON, got %s; window.close() in a "
-        "popup must close only the popup",
-        result_name(r));
-  check(server_hits("/popup/auth") == 1,
-        "the popup loaded its sign-in page %d time(s), want once",
-        server_hits("/popup/auth"));
-  check(strstr(final_url, "/popup/done?via=token") != NULL,
-        "on_info: final-url is \"%s\", want /popup/done?via=token: the page "
-        "never got the token the popup posts to window.opener",
-        final_url);
+  if (engine_skips("popup")) {
+    skip("%s opens no popup window yet", eng->name);
+    return;
+  }
   host_of(host, sizeof(host), "https_bl");
-  st = server_json("/state");
-  sid = jget(jget(last_issued(st), "cookies"), "sid");
-  c = find_cookie(s.id, "sid");
-  check(c != NULL && sid != NULL && sid->str != NULL &&
-            strcmp(c->value, sid->str) == 0 && strcmp(c->domain, host) == 0,
-        "the harvest lacks the sid the popup login set on %s", host);
-  jfree(st);
-  check(find_cookie(s.id, "popupck") != NULL,
-        "the harvest lacks popupck, the cookie the popup's page set on the "
-        "shared profile");
-  check(!nav_traced(s.id, "/popup/auth"),
-        "a NAV trace named the popup's page: a popup emits no NAV trace");
-  check_pages(s.id, pages, 2);
+  host_of(popup_host, sizeof(popup_host), "https_localhost");
+  for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+    const char *kind = kinds[i];
+    sess s;
+    jnode *st;
+    const jnode *sid;
+    const cookie_rec *c;
+    size_t from;
+    int32_t r;
+
+    server_reset();
+    popup_seed("bl-popup");
+    from = event_mark();
+    r = popup_session(&s, kind, "bl-popup", final_url, sizeof(final_url));
+    check(r == HTS_BL_RESULT_DONE_BUTTON,
+          "the %s popup login: expected DONE_BUTTON, got %s; window.close() in "
+          "a popup must close only the popup",
+          kind, result_name(r));
+    check(server_hits("/popup/auth") == 1,
+          "the %s popup loaded its sign-in page %d time(s), want once", kind,
+          server_hits("/popup/auth"));
+    check(strstr(final_url, "/popup/done?via=token") != NULL,
+          "on_info: final-url is \"%s\" after the %s popup, want "
+          "/popup/done?via=token: the page never got the token the popup "
+          "posts to window.opener, or the popup sent no profile cookie",
+          final_url, kind);
+    st = server_json("/state");
+    sid = jget(jget(last_issued(st), "cookies"), "sid");
+    c = find_cookie(s.id, "sid");
+    check(c != NULL && sid != NULL && sid->str != NULL &&
+              strcmp(c->value, sid->str) == 0 && strcmp(c->domain, host) == 0,
+          "the harvest lacks the sid the %s popup login set on %s", kind, host);
+    jfree(st);
+    c = find_cookie(s.id, "popupck");
+    check(c != NULL && strcmp(c->domain, popup_host) == 0,
+          "the harvest has popupck on %s, want %s, the host of the %s popup's "
+          "page",
+          c != NULL ? c->domain : "no host", popup_host, kind);
+    check_popup_traces(s.id, from, popup_main_paths);
+    check_pages(s.id, pages, 2);
+  }
+  popup_stays();
   api->forget("bl-popup", HTS_BL_PROFILE_MEMORY, 2000);
 }
 
-/* A popup whose first address is data: opens nothing. A javascript: popup
-   may stay hidden, so its load is only noted. */
+/* A popup whose first address is data: or blob: opens nothing. A javascript:
+   popup may stay hidden, so its load is only noted. */
 static void case_popup_refused(void) {
-  static const char *const kinds[] = {"data", "javascript"};
+  static const char *const kinds[] = {"data", "blob", "javascript"};
   static const page_want pages[] = {{.origin = "https_bl"}};
   sess s;
   char final_url[600];
@@ -2765,10 +2897,12 @@ static void case_popup_refused(void) {
   int32_t r;
 
   set_case("popup-refused");
-  for (i = 0; i < 2; i++) {
+  for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
     const char *kind = kinds[i];
+    size_t from = event_mark();
     int leaked, redeemed;
 
+    server_reset();
     r = popup_session(&s, kind, "bl-popup-refused", final_url,
                       sizeof(final_url));
     leaked = server_hits("/popup/leak");
@@ -2776,17 +2910,19 @@ static void case_popup_refused(void) {
     check(r == HTS_BL_RESULT_DONE_BUTTON,
           "the %s: popup page: expected DONE_BUTTON, got %s", kind,
           result_name(r));
-    if (i == 0) {
-      check(leaked == 0, "a data: popup loaded its script's page");
+    if (strcmp(kind, "javascript") == 0) {
+      if (leaked > 0 || redeemed > 0)
+        note("the javascript: popup ran its script: it loaded the page %d "
+             "time(s) and the login %d time(s)",
+             leaked, redeemed);
+    } else {
+      check(leaked == 0, "a %s: popup loaded its script's page", kind);
       check(redeemed == 0 && strstr(final_url, "via=timeout") != NULL &&
                 find_cookie(s.id, "sid") == NULL,
-            "the login completed through a data: popup (final-url \"%s\")",
+            "the login completed through a %s: popup (final-url \"%s\")", kind,
             final_url);
+      check_popup_traces(s.id, from, popup_main_paths);
       check_pages(s.id, pages, 1);
-    } else if (leaked > 0 || redeemed > 0) {
-      note("the javascript: popup ran its script: it loaded the page %d "
-           "time(s) and the login %d time(s)",
-           leaked, redeemed);
     }
     api->forget("bl-popup-refused", HTS_BL_PROFILE_MEMORY, 2000);
   }
@@ -4783,15 +4919,15 @@ int blsuite_run(const hts_browser_login_api *api_table,
     }
   } else {
     static void (*const cases[])(void) = {
-        case_setup,           case_bad_request,     case_done,
-        case_window,          case_popup,           case_popup_refused,
-        case_host_close,      case_browser_gone,    case_crash,
-        case_reentrancy,      case_forget_live,     case_two_sessions,
-        case_queued_close,    case_memory,          case_keep,
-        case_fresh,           case_redirects,       case_logout,
-        case_expired,         case_default_profile, case_request,
-        case_window_size,     case_configure,       case_absent_forced,
-        case_accept_language, case_screenshot,      untriggerable};
+        case_setup,         case_bad_request,     case_done,
+        case_window,        case_host_close,      case_browser_gone,
+        case_crash,         case_reentrancy,      case_forget_live,
+        case_two_sessions,  case_queued_close,    case_memory,
+        case_keep,          case_fresh,           case_redirects,
+        case_logout,        case_expired,         case_default_profile,
+        case_request,       case_window_size,     case_configure,
+        case_absent_forced, case_accept_language, case_screenshot,
+        case_popup,         case_popup_refused,   untriggerable};
 
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
       cases[i]();

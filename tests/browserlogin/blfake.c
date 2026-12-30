@@ -802,43 +802,64 @@ static void add_site(session *s, const bl_url *u) {
   s->sites[s->site_count++] = strdupt(site);
 }
 
+/* Copies the text between NEEDLE in TEXT and the next double quote. Returns 1
+   when it found one that fits, else leaves OUT empty. */
+static int copy_quoted(const char *text, const char *needle, char *out,
+                       size_t size) {
+  const char *p, *e;
+
+  out[0] = '\0';
+  if (text == NULL || (p = strstr(text, needle)) == NULL)
+    return 0;
+  p += strlen(needle);
+  if ((e = strchr(p, '"')) == NULL || (size_t) (e - p) >= size)
+    return 0;
+  memcpy(out, p, (size_t) (e - p));
+  out[e - p] = '\0';
+  return 1;
+}
+
 /* Copies the value="..." of the input named NAME in BODY. */
 static void form_field(const char *body, const char *name, char *out,
                        size_t size) {
   char needle[128];
-  const char *p, *v, *e;
 
-  out[0] = '\0';
   snprintf(needle, sizeof(needle), "name=\"%s\" value=\"", name);
-  p = strstr(body, needle);
-  if (p == NULL)
-    return;
-  v = p + strlen(needle);
-  e = strchr(v, '"');
-  if (e == NULL || (size_t) (e - v) >= size)
-    return;
-  memcpy(out, v, (size_t) (e - v));
-  out[e - v] = '\0';
+  copy_quoted(body, needle, out, size);
 }
 
 /* The value the automation script types into element ID. */
 static void script_value(const char *id, char *out, size_t size) {
   char needle[128];
-  const char *p, *e;
 
-  out[0] = '\0';
-  if (cfg.automation == NULL)
-    return;
   snprintf(needle, sizeof(needle), "getElementById(\"%s\").value = \"", id);
-  p = strstr(cfg.automation, needle);
-  if (p == NULL)
-    return;
-  p += strlen(needle);
-  e = strchr(p, '"');
-  if (e != NULL && (size_t) (e - p) < size) {
-    memcpy(out, p, (size_t) (e - p));
-    out[e - p] = '\0';
-  }
+  copy_quoted(cfg.automation, needle, out, size);
+}
+
+/* Is BODY a login form the automation script submits? */
+static int automation_applies(const bl_url *u, const char *body) {
+  return cfg.automation != NULL && strncmp(u->path, "/login", 6) == 0 &&
+         strstr(body, "<form id=\"login\"") != NULL &&
+         strstr(body, "LOGIN-FAILED") == NULL;
+}
+
+/* The POST body of the login form in BODY, filled by the automation script,
+   or NULL. */
+static char *automation_post(const char *body) {
+  char next[512], scenario[256], user[64], pass[64];
+  size_t len;
+  char *post;
+
+  form_field(body, "next", next, sizeof(next));
+  form_field(body, "scenario", scenario, sizeof(scenario));
+  script_value("user", user, sizeof(user));
+  script_value("pass", pass, sizeof(pass));
+  len = strlen(next) + strlen(scenario) + strlen(user) + strlen(pass) + 64;
+  if ((post = malloct(len)) != NULL)
+    /* The fields hold no character a form would escape. */
+    snprintf(post, len, "next=%s&scenario=%s&user=%s&pass=%s", next, scenario,
+             user, pass);
+  return post;
 }
 
 /* Appends the User-Agent and Accept-Language lines a browser sends. */
@@ -887,24 +908,16 @@ static int storage_page(session *s, const bl_url *u, const char *body) {
 /* Copies the string of `var NAME = "...";` in BODY. Returns 1 when found. */
 static int js_var(const char *body, const char *name, char *out, size_t size) {
   char needle[64];
-  const char *p, *e;
 
-  out[0] = '\0';
   snprintf(needle, sizeof(needle), "var %s = \"", name);
-  if ((p = strstr(body, needle)) == NULL)
-    return 0;
-  p += strlen(needle);
-  if ((e = strchr(p, '"')) == NULL || (size_t) (e - p) >= size)
-    return 0;
-  memcpy(out, p, (size_t) (e - p));
-  out[e - p] = '\0';
-  return 1;
+  return copy_quoted(body, needle, out, size);
 }
 
-/* Loads URL in a popup window on the session's profile. It emits no NAV
-   trace. Copies the token it posts to its opener, and returns 1 when it calls
-   window.close(). */
-static int popup_load(session *s, const char *url, char *token, size_t size) {
+/* Loads URL in a popup window that page OPENER opened, on the session's
+   profile. Copies the token it posts to its opener, and returns 1 when it
+   calls window.close(). */
+static int popup_load(session *s, const bl_url *opener, const char *url,
+                      char *token, size_t size) {
   char extra[8192], value[4096], text[2200];
   bl_url u;
   bl_resp resp;
@@ -916,7 +929,15 @@ static int popup_load(session *s, const char *url, char *token, size_t size) {
   bl_url_format(&u, text, sizeof(text));
   if (is_mutant("popup-nav-trace"))
     trace(s->id, HTS_BL_EV_NAV_START, text, 0, NULL);
-  cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
+  if (is_mutant("popup-trace-blank"))
+    trace(s->id, HTS_BL_EV_NAV_START, "about:blank", 0, NULL);
+  if (is_mutant("popup-trace-new-id"))
+    trace(s->id + 100000, HTS_BL_EV_NAV_START, text, 0, NULL);
+  if (is_mutant("popup-final-url"))
+    snprintf(s->final_url, sizeof(s->final_url), "%s", text);
+  extra[0] = '\0';
+  if (!is_mutant("popup-no-cookies"))
+    cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
   browser_headers(extra, sizeof(extra));
   if (!bl_http("GET", &u, extra, NULL, &resp))
     return 0;
@@ -925,7 +946,23 @@ static int popup_load(session *s, const char *url, char *token, size_t size) {
   for (i = 0; !is_mutant("popup-own-jar") &&
               bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
        i++)
-    set_cookie(s, s->prof, &u, value);
+    set_cookie(s, s->prof, is_mutant("popup-cookie-host") ? opener : &u, value);
+  if (is_mutant("popup-done-prefix") && cfg.done_prefix != NULL &&
+      strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0) {
+    bl_resp_free(&resp);
+    end_session(s, HTS_BL_RESULT_DONE_BUTTON);
+    return 0;
+  }
+  if (is_mutant("popup-automation") && automation_applies(&u, resp.body)) {
+    char *post = automation_post(resp.body);
+    bl_url login;
+    bl_resp posted;
+
+    if (post != NULL && bl_url_resolve(&u, "/login", &login) &&
+        bl_http("POST", &login, extra, post, &posted))
+      bl_resp_free(&posted);
+    freet(post);
+  }
   if (strstr(resp.body, "opener.postMessage") != NULL &&
       !is_mutant("popup-ignores-message"))
     js_var(resp.body, "token", token, size);
@@ -934,28 +971,36 @@ static int popup_load(session *s, const char *url, char *token, size_t size) {
   return closes;
 }
 
-/* The server's popup sign-in page. A blank popup loads its sign-in page, and
-   a data: or javascript: popup loads nothing. The page then redeems the
-   token the popup posted, or gives up. Returns 1 when it handled the page. */
+/* The server's popup sign-in page. A blank or https popup loads its sign-in
+   page, and a data:, blob: or javascript: popup loads nothing. Unless the
+   page stays, it then redeems the token the popup posted, or gives up.
+   Returns 1 when it handled the page. */
 static int popup_page(session *s, const bl_url *u, const char *body) {
-  char kind[16], then[1024], leak[1024], fallback[256], got[64], next[400];
-  char token[64] = "";
+  char kind[16], then[1024], leak[1024], fallback[256], stay[4], got[64];
+  char next[400], token[64] = "";
   const char *first = NULL;
 
   if (!js_var(body, "kind", kind, sizeof(kind)) ||
       !js_var(body, "then", then, sizeof(then)) ||
       !js_var(body, "leak", leak, sizeof(leak)) ||
+      !js_var(body, "stay", stay, sizeof(stay)) ||
       !js_var(body, "fallback", fallback, sizeof(fallback)))
     return 0;
   if (is_mutant("popup-same-window")) {
-    if (bl_url_resolve(u, strcmp(kind, "blank") == 0 ? then : leak, &s->nav))
+    int opens = strcmp(kind, "blank") == 0 || strcmp(kind, "https") == 0;
+
+    if (bl_url_resolve(u, opens ? then : leak, &s->nav))
       s->nav_pending = 1;
     return 1;
   }
   if (strcmp(kind, "blank") == 0) {
     if (!is_mutant("popup-never-opens"))
       first = then;
+  } else if (strcmp(kind, "https") == 0) {
+    if (!is_mutant("popup-refuses-https"))
+      first = then;
   } else if ((strcmp(kind, "data") == 0 && is_mutant("popup-loads-data")) ||
+             (strcmp(kind, "blob") == 0 && is_mutant("popup-loads-blob")) ||
              (strcmp(kind, "javascript") == 0 &&
               is_mutant("popup-runs-javascript"))) {
     /* The popup's script posts the page's token, then loads LEAK. */
@@ -966,8 +1011,10 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
     js_var(body, "token", token, sizeof(token));
   }
   if (first != NULL) {
-    int closes = popup_load(s, first, got, sizeof(got));
+    int closes = popup_load(s, u, first, got, sizeof(got));
 
+    if (s->ending)
+      return 1;
     if (token[0] == '\0')
       snprintf(token, sizeof(token), "%s", got);
     if (closes && is_mutant("popup-close-ends")) {
@@ -975,6 +1022,8 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
       return 1;
     }
   }
+  if (strcmp(stay, "1") == 0)
+    return 1;
   if (token[0] != '\0')
     snprintf(next, sizeof(next), "/popup/redeem?token=%s", token);
   else
@@ -1044,25 +1093,11 @@ static void nav_step(session *s) {
                                                : HTS_BL_RESULT_DONE_WINDOW);
     return;
   }
-  if (cfg.automation != NULL && strncmp(u.path, "/login", 6) == 0 &&
-      s->submits < 8 && strstr(resp.body, "<form id=\"login\"") != NULL &&
-      strstr(resp.body, "LOGIN-FAILED") == NULL) {
-    char next[512], scenario[256], user[64], pass[64];
-    size_t len;
-
-    form_field(resp.body, "next", next, sizeof(next));
-    form_field(resp.body, "scenario", scenario, sizeof(scenario));
-    script_value("user", user, sizeof(user));
-    script_value("pass", pass, sizeof(pass));
-    len = strlen(next) + strlen(scenario) + strlen(user) + strlen(pass) + 64;
-    s->post = malloct(len);
+  if (s->submits < 8 && automation_applies(&u, resp.body)) {
+    s->post = automation_post(resp.body);
     s->submits++;
-    if (s->post != NULL && bl_url_resolve(&u, "/login", &s->nav)) {
-      /* The fields hold no character a form would escape. */
-      snprintf(s->post, len, "next=%s&scenario=%s&user=%s&pass=%s", next,
-               scenario, user, pass);
+    if (s->post != NULL && bl_url_resolve(&u, "/login", &s->nav))
       s->nav_pending = 1;
-    }
   }
   bl_resp_free(&resp);
 }
@@ -1079,7 +1114,7 @@ static void deliver_open(session *s) {
     cb_depth++;
     in_on_open++;
     s->req.on_open(s->req.ctx, s->id);
-    if (is_mutant("trace-ended-at-open") && s->id == 13)
+    if (is_mutant("trace-ended-at-open") && s->id == 10)
       trace(1, HTS_BL_EV_NAV_DONE, "http://localhost/", 200, NULL);
     if (r7_state == 1 && s->id != r7_id) {
       hts_browser_login_cookie c;
