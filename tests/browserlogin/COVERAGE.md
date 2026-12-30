@@ -99,6 +99,21 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | A cookie stays on its own origin | cross-origin | `cookie-any-host` |
 | The window size is the request's width and height, unless configure() fixes one | window-size, big-request | `req-size-ignored`, `winsize-ignored` |
 
+## Popups
+
+These rows come from the popup rule of httrack-works commit 1054099. The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup.
+
+| Rule | Cases | Mutants |
+|---|---|---|
+| A popup opens in a window of its own, and its blank first address may be set later | popup | `popup-never-opens`, `popup-same-window` |
+| The page keeps `window.opener`, so the popup's postMessage reaches it | popup | `popup-ignores-message` |
+| `window.close()` in a popup closes only that popup | popup | `popup-close-ends`, `popup-same-window` |
+| A popup runs on the session's profile, so its cookies are in the harvest | popup | `popup-own-jar` |
+| A popup's sites go into on_page | popup | `popup-no-pages` |
+| A popup emits no NAV trace | popup | `popup-nav-trace`, `popup-same-window` |
+| A data: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts` |
+| A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
+
 ## Profile modes
 
 | Rule | Cases | Mutants |
@@ -128,7 +143,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | Rule | Why |
 |---|---|
 | Clear, on_clear, on_help, Go, Enter and the address bar | untestable here: nothing can press a button of the fake |
-| Popups open in the same window | untestable here: the fake has no window |
+| A popup shows only once an http or https page starts loading in it, and Clear and the session end close it | untestable here: no hook sees a popup window |
 | The TLS error page and its tls-error on_info | untestable here: the backend pins the test certificate, so no TLS error can happen |
 | The parent stays disabled, and is enabled again after the last session | untestable here: the fake has no parent window |
 | The texts table is shown | untestable here: the fake shows nothing |

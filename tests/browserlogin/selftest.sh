@@ -171,6 +171,21 @@ assert st["storage_marker"] == marker, (st, marker)
 assert st["storage_seen"] == {"status": "PRESENT", "local": "aa", "idb": "bb"}, st
 EOF
 
+# /popup: the page points its popup at the other host, and a token logs in once.
+"${c[@]}" -o "$tmp/pp.b" "$blhttps/popup"
+check "/popup opens about:blank" "$tmp/pp.b" '"about:blank"'
+check "/popup sends the popup to localhost" "$tmp/pp.b" "var then = \"https://localhost:$sport/popup/auth\";"
+check "/popup?open=data opens a data: URL" <("${c[@]}" "$https/popup?open=data") '"data:text/html,"'
+"${c[@]}" -D "$tmp/pa.h" -o "$tmp/pa.b" "$https/popup/auth"
+check "/popup/auth sets popupck" "$tmp/pa.h" '^Set-Cookie: popupck='
+check "/popup/auth posts to its opener" "$tmp/pa.b" 'window.opener.postMessage'
+tok=$(sed -n 's/^var token = "\([0-9a-f]*\)";.*/\1/p' "$tmp/pa.b")
+"${c[@]}" -D "$tmp/pr.h" -o /dev/null "$https/popup/redeem?token=$tok"
+check "/popup/redeem logs in" "$tmp/pr.h" '^Set-Cookie: sid='
+check "/popup/redeem goes to /popup/done" "$tmp/pr.h" '^Location: /popup/done\?via=token.?$'
+"${c[@]}" -D "$tmp/pr2.h" -o /dev/null "$https/popup/redeem?token=$tok"
+check "/popup/redeem takes a token once" "$tmp/pr2.h" '^HTTP/1.1 403'
+
 # Cross-origin redirect after login: 127.0.0.1 -> localhost -> 127.0.0.1.
 "${c[@]}" -D "$tmp/xw.h" -o /dev/null "$iphttp/xorigin"
 check "xorigin without session: wall" "$tmp/xw.h" '^Location: /login\?next=/xorigin.?$'

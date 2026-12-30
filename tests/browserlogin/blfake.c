@@ -884,6 +884,106 @@ static int storage_page(session *s, const bl_url *u, const char *body) {
   return marker[0] != '\0';
 }
 
+/* Copies the string of `var NAME = "...";` in BODY. Returns 1 when found. */
+static int js_var(const char *body, const char *name, char *out, size_t size) {
+  char needle[64];
+  const char *p, *e;
+
+  out[0] = '\0';
+  snprintf(needle, sizeof(needle), "var %s = \"", name);
+  if ((p = strstr(body, needle)) == NULL)
+    return 0;
+  p += strlen(needle);
+  if ((e = strchr(p, '"')) == NULL || (size_t) (e - p) >= size)
+    return 0;
+  memcpy(out, p, (size_t) (e - p));
+  out[e - p] = '\0';
+  return 1;
+}
+
+/* Loads URL in a popup window on the session's profile. It emits no NAV
+   trace. Copies the token it posts to its opener, and returns 1 when it calls
+   window.close(). */
+static int popup_load(session *s, const char *url, char *token, size_t size) {
+  char extra[8192], value[4096], text[2200];
+  bl_url u;
+  bl_resp resp;
+  int i, closes;
+
+  token[0] = '\0';
+  if (!bl_url_parse(url, &u))
+    return 0;
+  bl_url_format(&u, text, sizeof(text));
+  if (is_mutant("popup-nav-trace"))
+    trace(s->id, HTS_BL_EV_NAV_START, text, 0, NULL);
+  cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
+  browser_headers(extra, sizeof(extra));
+  if (!bl_http("GET", &u, extra, NULL, &resp))
+    return 0;
+  if (!is_mutant("popup-no-pages"))
+    add_site(s, &u);
+  for (i = 0; !is_mutant("popup-own-jar") &&
+              bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
+       i++)
+    set_cookie(s, s->prof, &u, value);
+  if (strstr(resp.body, "opener.postMessage") != NULL &&
+      !is_mutant("popup-ignores-message"))
+    js_var(resp.body, "token", token, size);
+  closes = strstr(resp.body, "window.close()") != NULL;
+  bl_resp_free(&resp);
+  return closes;
+}
+
+/* The server's popup sign-in page. A blank popup loads its sign-in page, and
+   a data: or javascript: popup loads nothing. The page then redeems the
+   token the popup posted, or gives up. Returns 1 when it handled the page. */
+static int popup_page(session *s, const bl_url *u, const char *body) {
+  char kind[16], then[1024], leak[1024], fallback[256], got[64], next[400];
+  char token[64] = "";
+  const char *first = NULL;
+
+  if (!js_var(body, "kind", kind, sizeof(kind)) ||
+      !js_var(body, "then", then, sizeof(then)) ||
+      !js_var(body, "leak", leak, sizeof(leak)) ||
+      !js_var(body, "fallback", fallback, sizeof(fallback)))
+    return 0;
+  if (is_mutant("popup-same-window")) {
+    if (bl_url_resolve(u, strcmp(kind, "blank") == 0 ? then : leak, &s->nav))
+      s->nav_pending = 1;
+    return 1;
+  }
+  if (strcmp(kind, "blank") == 0) {
+    if (!is_mutant("popup-never-opens"))
+      first = then;
+  } else if ((strcmp(kind, "data") == 0 && is_mutant("popup-loads-data")) ||
+             (strcmp(kind, "javascript") == 0 &&
+              is_mutant("popup-runs-javascript"))) {
+    /* The popup's script posts the page's token, then loads LEAK. */
+    first = leak;
+    js_var(body, "token", token, sizeof(token));
+  } else if (strcmp(kind, "data") == 0 && is_mutant("popup-data-posts")) {
+    /* The script runs, but its load is blocked. */
+    js_var(body, "token", token, sizeof(token));
+  }
+  if (first != NULL) {
+    int closes = popup_load(s, first, got, sizeof(got));
+
+    if (token[0] == '\0')
+      snprintf(token, sizeof(token), "%s", got);
+    if (closes && is_mutant("popup-close-ends")) {
+      end_session(s, HTS_BL_RESULT_DONE_WINDOW);
+      return 1;
+    }
+  }
+  if (token[0] != '\0')
+    snprintf(next, sizeof(next), "/popup/redeem?token=%s", token);
+  else
+    snprintf(next, sizeof(next), "%s", fallback);
+  if (bl_url_resolve(u, next, &s->nav))
+    s->nav_pending = 1;
+  return 1;
+}
+
 static void nav_step(session *s) {
   char url_text[2200], extra[8192], value[4096], loc[2048];
   bl_url u = s->nav;
@@ -934,6 +1034,10 @@ static void nav_step(session *s) {
                                              : HTS_BL_RESULT_DONE_BUTTON);
     return;
   }
+  if (strncmp(u.path, "/popup?", 7) == 0 && popup_page(s, &u, resp.body)) {
+    bl_resp_free(&resp);
+    return;
+  }
   if (strstr(resp.body, "window.close()") != NULL) {
     bl_resp_free(&resp);
     end_session(s, is_mutant("window-as-done") ? HTS_BL_RESULT_DONE_BUTTON
@@ -975,7 +1079,7 @@ static void deliver_open(session *s) {
     cb_depth++;
     in_on_open++;
     s->req.on_open(s->req.ctx, s->id);
-    if (is_mutant("trace-ended-at-open") && s->id == 10)
+    if (is_mutant("trace-ended-at-open") && s->id == 13)
       trace(1, HTS_BL_EV_NAV_DONE, "http://localhost/", 200, NULL);
     if (r7_state == 1 && s->id != r7_id) {
       hts_browser_login_cookie c;
