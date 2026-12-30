@@ -223,6 +223,7 @@ class State:
         self.storage_seen = None
         self.popup_tokens = set()
         self.popup_seeds = set()
+        self.popupck = None  # the last popupck value set
 
     def snapshot(self):
         """Return /state's JSON object. Hold the lock."""
@@ -236,6 +237,7 @@ class State:
             "last_cookie_header": self.last_cookie_header,
             "storage_marker": self.storage_marker,
             "storage_seen": self.storage_seen,
+            "popupck": self.popupck,
         }
 
 
@@ -538,10 +540,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/popup":
             kind = query.get("open", ["blank"])[0]
             stay = query.get("stay", ["0"])[0] == "1"
+            closes = query.get("close", ["0"])[0] == "1"
             if kind not in ("blank", "https", "data", "blob", "javascript"):
                 self.send(400, "unknown popup kind", "text/plain; charset=utf-8")
                 return
             then = "/login?next=/popup/auth" if stay else "/popup/auth"
+            if closes:
+                then = "/popup/close"
             leak = self.host_url(scheme, other, "/popup/leak?kind=" + kind)
             fields = {
                 "kind": json.dumps(kind),
@@ -561,10 +566,15 @@ class Handler(BaseHTTPRequestHandler):
             )
         elif path == "/popup/seeded":
             self.send(200, '<p id="ok">POPUP-SEEDED</p>')
+        elif path == "/popup/close":
+            self.send(200, '<p id="ok">POPUP-CLOSE</p><script>window.close();</script>')
         elif path == "/popup/auth" and not self.has_popup_seed():
             self.send(403, '<p id="error">POPUP-NO-SEED</p>')
         elif path in ("/popup/auth", "/popup/leak"):
-            cookie = "popupck=" + secrets.token_hex(8) + "; Path=/"
+            value = secrets.token_hex(8)
+            with self.state.lock:
+                self.state.popupck = value
+            cookie = "popupck=" + value + "; Path=/"
             body = POPUP_AUTH_PAGE % json.dumps(self.new_popup_token())
             self.send(200, body, headers=[("Set-Cookie", cookie)])
         elif path == "/popup/redeem":

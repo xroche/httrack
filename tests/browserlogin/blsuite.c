@@ -842,6 +842,16 @@ static int check_at(int line, int ok, const char *fmt, ...) BL_PRINTF(3, 4);
 static void say_at(int line, blsuite_verdict verdict, const char *fmt, ...)
     BL_PRINTF(3, 4);
 
+/* How many FAIL lines so far? */
+static int failure_count(void) {
+  int n;
+
+  report_lock();
+  n = failures;
+  report_unlock();
+  return n;
+}
+
 static void emit(blsuite_verdict verdict, int line, const char *fmt,
                  va_list ap) {
   char text[1200];
@@ -2688,13 +2698,36 @@ static int server_hits(const char *path) {
   return hits;
 }
 
-/* Checks the NAV traces recorded since event FROM. Those of session ID must
-   name a path in MAIN_PATHS, its own window's pages, and no other may name a
-   session that never opened. */
+/* Is URL the page PATH, query aside, on the ready URL BASE's host and port? */
+static int url_at(const char *url, const char *base, const char *path) {
+  char want[600];
+  size_t n;
+
+  url_of(want, sizeof(want), base, path);
+  n = strlen(want);
+  return strncmp(url, want, n) == 0 && (url[n] == '\0' || url[n] == '?');
+}
+
+/* Is URL on the ready URL BASE's host and port? */
+static int url_on(const char *url, const char *base) {
+  char want[600];
+
+  url_of(want, sizeof(want), base, "/");
+  return strncmp(url, want, strlen(want)) == 0;
+}
+
+#define MAX_MAIN_PATHS 8
+
+/* Checks the NAV traces recorded since event FROM. None may name the popup's
+   host, under any id. Those of session ID must name a page of MAIN_PATHS on
+   the main host, at most once per load the server served. Id 0 is allowed,
+   since WebView2 may trace a hidden window of the profile under it. */
 static void check_popup_traces(hts_browser_login_id id, size_t from,
                                const char *const *main_paths) {
-  char popup_url[600] = "";
+  char popup_url[600] = "", other_url[600] = "";
+  int starts[MAX_MAIN_PATHS] = {0}, dones[MAX_MAIN_PATHS] = {0};
   hts_browser_login_id stray = 0;
+  int have_stray = 0;
   size_t i, j;
 
   lock();
@@ -2705,27 +2738,53 @@ static void check_popup_traces(hts_browser_login_id id, size_t from,
     if (e->kind != K_TRACE ||
         (e->code != HTS_BL_EV_NAV_START && e->code != HTS_BL_EV_NAV_DONE))
       continue;
-    if (e->id == id) {
-      for (j = 0; main_paths[j] != NULL && !known; j++)
-        known = url_path_is(e->text, main_paths[j]);
-      if (!known && popup_url[0] == '\0')
+    if (url_on(e->text, "https_localhost")) {
+      if (popup_url[0] == '\0')
         copy(popup_url, sizeof(popup_url), e->text);
       continue;
     }
+    if (e->id == id) {
+      for (j = 0; main_paths[j] != NULL && j < MAX_MAIN_PATHS && !known; j++)
+        if (url_at(e->text, "https_bl", main_paths[j])) {
+          known = 1;
+          if (e->code == HTS_BL_EV_NAV_START)
+            starts[j]++;
+          else
+            dones[j]++;
+        }
+      if (!known && other_url[0] == '\0')
+        copy(other_url, sizeof(other_url), e->text);
+      continue;
+    }
+    if (e->id == 0)
+      continue;
     for (j = 0; j < used_count && !known; j++)
       known = used_ids[j] == e->id;
-    if (!known && stray == 0)
+    if (!known && !have_stray) {
+      have_stray = 1;
       stray = e->id;
+    }
   }
   unlock();
   check(popup_url[0] == '\0',
+        "a NAV trace named %s, on the popup's host: a popup emits no NAV trace",
+        popup_url);
+  check(other_url[0] == '\0',
         "a NAV trace named %s, which the main window never loads: a popup "
         "emits no NAV trace",
-        popup_url);
-  check(stray == 0,
+        other_url);
+  check(!have_stray,
         "a NAV trace came with id %lu, a session that never opened: a popup "
         "emits no NAV trace",
         (unsigned long) stray);
+  for (j = 0; main_paths[j] != NULL && j < MAX_MAIN_PATHS; j++) {
+    int hits = server_hits(main_paths[j]);
+
+    check(starts[j] <= hits && dones[j] <= hits,
+          "%d NAV_START and %d NAV_DONE traces named %s, which the server "
+          "served %d time(s): a popup emits no NAV trace",
+          starts[j], dones[j], main_paths[j], hits);
+  }
 }
 
 static size_t event_mark(void) {
@@ -2778,50 +2837,61 @@ static int32_t popup_session(sess *s, const char *kind, const char *profile,
 static const char *const popup_main_paths[] = {"/popup", "/popup/redeem",
                                                "/popup/done", NULL};
 
-/* A popup whose page matches done_url_prefix and holds the login form the
-   automation script fills. The main window then stays, and the host closes
-   it, so the popup's load is the session's last. */
-static void popup_stays(void) {
+/* A popup of KIND whose page matches done_url_prefix and holds the login form
+   the automation script fills, or, with CLOSES, a popup that closes itself.
+   The main window then stays, and the host closes it, so the popup's load is
+   the session's last. */
+static void popup_stays(const char *kind, int closes) {
   static const char *const main_paths[] = {"/popup", NULL};
-  char url[600], prefix[600], final_url[600];
+  const char *page = closes ? "/popup/close" : "/login";
+  char url[600], prefix[600], final_url[600], path[64];
   sess s;
   size_t from;
   uint32_t waited;
   int32_t r;
 
   server_reset();
-  url_of(url, sizeof(url), "https_bl", "/popup?open=blank&stay=1");
+  snprintf(path, sizeof(path), "/popup?open=%s&stay=1%s", kind,
+           closes ? "&close=1" : "");
+  url_of(url, sizeof(url), "https_bl", path);
   url_of(prefix, sizeof(prefix), "https_localhost", "/login");
   configure(prefix, NULL, 0);
   from = event_mark();
   if (open_plain(&s, HTS_BL_PROFILE_MEMORY, "bl-popup", url, &r) == 0) {
-    fail("open() of the staying popup page answered %s", result_name(r));
+    fail("open() of the %s staying popup page answered %s", kind,
+         result_name(r));
     return;
   }
-  for (waited = 0; waited < eng->session_ms && server_hits("/login") == 0 &&
-                   !sess_finished(&s);
+  for (waited = 0;
+       waited < eng->session_ms && server_hits(page) == 0 && !sess_finished(&s);
        waited += 100)
     pump_for(100);
-  check(server_hits("/login") == 1,
-        "the staying popup loaded its login form %d time(s), want once",
-        server_hits("/login"));
+  check(server_hits(page) == 1,
+        "the %s staying popup loaded %s %d time(s), want once", kind, page,
+        server_hits(page));
   pump_for(1500);
   check(!sess_finished(&s),
-        "the session ended as %s once its popup loaded %s, which matches "
-        "done_url_prefix: done-prefix does not apply to a popup",
-        result_name(s.result), prefix);
+        "the session ended as %s once its %s popup loaded %s: %s",
+        result_name(s.result), kind, page,
+        closes ? "window.close() in a popup closes only the popup"
+               : "done-prefix does not apply to a popup");
   if (!sess_finished(&s)) {
     api->close(s.id, HTS_BL_CLOSE_HARVEST);
     host_loop(host_ctx, sess_finished, &s, eng->session_ms);
+    check(sess_finished(&s) && s.result == HTS_BL_RESULT_DONE_HOST,
+          "the host closed the %s staying popup's session, which ended as %s, "
+          "want DONE_HOST",
+          kind, sess_finished(&s) ? result_name(s.result) : "nothing");
   }
   check(server_hits("/popup/auth") == 0 && server_hits("/login") <= 1,
-        "the automation script submitted the popup's login form: automation "
-        "does not apply to a popup");
+        "the automation script submitted the %s popup's login form: "
+        "automation does not apply to a popup",
+        kind);
   info_value(s.id, "final-url", final_url, sizeof(final_url));
   check(strcmp(final_url, url) == 0,
-        "on_info: final-url is \"%s\" after the popup's load, want the main "
+        "on_info: final-url is \"%s\" after the %s popup's load, want the main "
         "window's %s: a popup never changes final-url",
-        final_url, url);
+        final_url, kind, url);
   check_popup_traces(s.id, from, main_paths);
 }
 
@@ -2834,6 +2904,7 @@ static void case_popup(void) {
                                     {.origin = "https_localhost"}};
   char final_url[600], host[256], popup_host[256];
   size_t i;
+  int failed = failure_count();
 
   set_case("popup");
   if (engine_skips("popup")) {
@@ -2846,7 +2917,7 @@ static void case_popup(void) {
     const char *kind = kinds[i];
     sess s;
     jnode *st;
-    const jnode *sid;
+    const jnode *sid, *ck;
     const cookie_rec *c;
     size_t from;
     int32_t r;
@@ -2874,15 +2945,25 @@ static void case_popup(void) {
               strcmp(c->value, sid->str) == 0 && strcmp(c->domain, host) == 0,
           "the harvest lacks the sid the %s popup login set on %s", kind, host);
     jfree(st);
+    st = server_json("/state");
+    ck = jget(st, "popupck");
     c = find_cookie(s.id, "popupck");
-    check(c != NULL && strcmp(c->domain, popup_host) == 0,
-          "the harvest has popupck on %s, want %s, the host of the %s popup's "
-          "page",
-          c != NULL ? c->domain : "no host", popup_host, kind);
+    check(count_cookie(s.id, "popupck") == 1 && c != NULL &&
+              strcmp(c->domain, popup_host) == 0 && ck != NULL &&
+              ck->str != NULL && strcmp(c->value, ck->str) == 0,
+          "the harvest has %d popupck, the first on %s, want one on %s with "
+          "the value the %s popup's page set",
+          count_cookie(s.id, "popupck"), c != NULL ? c->domain : "no host",
+          popup_host, kind);
+    jfree(st);
     check_popup_traces(s.id, from, popup_main_paths);
     check_pages(s.id, pages, 2);
   }
-  popup_stays();
+  /* After a failure, stop: a broken backend may wait out every step. */
+  for (i = 0;
+       i < 2 * (sizeof(kinds) / sizeof(kinds[0])) && failure_count() == failed;
+       i++)
+    popup_stays(kinds[i / 2], (int) (i % 2));
   api->forget("bl-popup", HTS_BL_PROFILE_MEMORY, 2000);
 }
 

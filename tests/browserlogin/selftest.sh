@@ -178,11 +178,15 @@ check "/popup sends the popup to localhost" "$tmp/pp.b" "var then = \"https://lo
 check "/popup?open=data opens a data: URL" <("${c[@]}" "$https/popup?open=data") '"data:text/html,"'
 check "/popup?open=https opens the sign-in page at once" <("${c[@]}" "$https/popup?open=https") 'var kind = "https";'
 check "/popup?stay=1 sends the popup to the login form" <("${c[@]}" "$blhttps/popup?stay=1") "var then = \"https://localhost:$sport/login[?]next=/popup/auth\";"
+check "/popup?close=1 sends the popup to a page that closes itself" <("${c[@]}" "$blhttps/popup?stay=1&close=1") "var then = \"https://localhost:$sport/popup/close\";"
+check "/popup/close closes its window" <("${c[@]}" "$https/popup/close") 'window.close()'
 check "/popup/auth wants the seed cookie" <("${c[@]}" -i "$https/popup/auth") '^HTTP/1.1 403'
 "${c[@]}" -D "$tmp/ps.h" -o /dev/null "$https/popup/seed"
 seed=$(sed -n 's/^Set-Cookie: \(popupseed=[0-9a-f]*\);.*/\1/p' "$tmp/ps.h")
 "${c[@]}" -b "$seed" -D "$tmp/pa.h" -o "$tmp/pa.b" "$https/popup/auth"
 check "/popup/auth sets popupck" "$tmp/pa.h" '^Set-Cookie: popupck='
+ck=$(sed -n 's/^Set-Cookie: popupck=\([0-9a-f]*\);.*/\1/p' "$tmp/pa.h")
+check "/state names the last popupck" <("${c[@]}" "$https/state") "\"popupck\": \"$ck\""
 check "/popup/auth posts to its opener" "$tmp/pa.b" 'window.opener.postMessage'
 tok=$(sed -n 's/^var token = "\([0-9a-f]*\)";.*/\1/p' "$tmp/pa.b")
 "${c[@]}" -D "$tmp/pr.h" -o /dev/null "$https/popup/redeem?token=$tok"

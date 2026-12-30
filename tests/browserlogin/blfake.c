@@ -56,6 +56,7 @@ typedef struct session {
   pid_t child;
   int nav_pending, redirects, crash_pending;
   int submits; /* login forms posted, capped so a login loop cannot flood */
+  int popup_done; /* mutant popup-done-prefix-late */
   bl_url nav;
   char *post;
   char **sites;
@@ -916,12 +917,13 @@ static int js_var(const char *body, const char *name, char *out, size_t size) {
 /* Loads URL in a popup window that page OPENER opened, on the session's
    profile. Copies the token it posts to its opener, and returns 1 when it
    calls window.close(). */
-static int popup_load(session *s, const bl_url *opener, const char *url,
-                      char *token, size_t size) {
-  char extra[8192], value[4096], text[2200];
+static int popup_load(session *s, const bl_url *opener, const char *kind,
+                      const char *url, char *token, size_t size) {
+  char extra[8192], value[4096], text[2200], other[2200];
+  int https = strcmp(kind, "https") == 0;
   bl_url u;
   bl_resp resp;
-  int i, closes;
+  int i, closes, prefixed;
 
   token[0] = '\0';
   if (!bl_url_parse(url, &u))
@@ -932,8 +934,22 @@ static int popup_load(session *s, const bl_url *opener, const char *url,
   if (is_mutant("popup-trace-blank"))
     trace(s->id, HTS_BL_EV_NAV_START, "about:blank", 0, NULL);
   if (is_mutant("popup-trace-new-id"))
-    trace(s->id + 100000, HTS_BL_EV_NAV_START, text, 0, NULL);
-  if (is_mutant("popup-final-url"))
+    trace(s->id + 100000, HTS_BL_EV_NAV_START, "about:blank", 0, NULL);
+  if (is_mutant("popup-trace-id0"))
+    trace(0, HTS_BL_EV_NAV_START, text, 0, NULL);
+  if (is_mutant("popup-trace-opener")) {
+    bl_url_format(opener, other, sizeof(other));
+    trace(s->id, HTS_BL_EV_NAV_START, other, 0, NULL);
+  }
+  if (is_mutant("popup-trace-main-path")) {
+    bl_url main = u;
+
+    snprintf(main.path, sizeof(main.path), "/popup");
+    bl_url_format(&main, other, sizeof(other));
+    trace(s->id, HTS_BL_EV_NAV_START, other, 0, NULL);
+  }
+  if (is_mutant("popup-final-url") ||
+      (https && is_mutant("popup-final-url-https")))
     snprintf(s->final_url, sizeof(s->final_url), "%s", text);
   extra[0] = '\0';
   if (!is_mutant("popup-no-cookies"))
@@ -944,16 +960,26 @@ static int popup_load(session *s, const bl_url *opener, const char *url,
   if (!is_mutant("popup-no-pages"))
     add_site(s, &u);
   for (i = 0; !is_mutant("popup-own-jar") &&
+              !(https && is_mutant("popup-own-jar-https")) &&
               bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
-       i++)
+       i++) {
     set_cookie(s, s->prof, is_mutant("popup-cookie-host") ? opener : &u, value);
-  if (is_mutant("popup-done-prefix") && cfg.done_prefix != NULL &&
-      strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0) {
+    if (is_mutant("popup-cookie-both"))
+      set_cookie(s, s->prof, opener, value);
+  }
+  prefixed = cfg.done_prefix != NULL &&
+             strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0;
+  if (prefixed && (is_mutant("popup-done-prefix") ||
+                   (https && is_mutant("popup-done-prefix-https")))) {
     bl_resp_free(&resp);
     end_session(s, HTS_BL_RESULT_DONE_BUTTON);
     return 0;
   }
-  if (is_mutant("popup-automation") && automation_applies(&u, resp.body)) {
+  if (prefixed && is_mutant("popup-done-prefix-late"))
+    s->popup_done = 1;
+  if ((is_mutant("popup-automation") ||
+       (https && is_mutant("popup-automation-https"))) &&
+      automation_applies(&u, resp.body)) {
     char *post = automation_post(resp.body);
     bl_url login;
     bl_resp posted;
@@ -967,6 +993,8 @@ static int popup_load(session *s, const bl_url *opener, const char *url,
       !is_mutant("popup-ignores-message"))
     js_var(resp.body, "token", token, size);
   closes = strstr(resp.body, "window.close()") != NULL;
+  if (closes && is_mutant("popup-close-final-url"))
+    snprintf(s->final_url, sizeof(s->final_url), "%s", text);
   bl_resp_free(&resp);
   return closes;
 }
@@ -1011,7 +1039,7 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
     js_var(body, "token", token, sizeof(token));
   }
   if (first != NULL) {
-    int closes = popup_load(s, u, first, got, sizeof(got));
+    int closes = popup_load(s, u, kind, first, got, sizeof(got));
 
     if (s->ending)
       return 1;
@@ -1267,7 +1295,8 @@ static void pump_once(void) {
       if (!known && is_mutant("close-unknown-discards"))
         known = 1;
       end_session(s, !known    ? HTS_BL_RESULT_BAD_REQUEST
-                     : harvest ? HTS_BL_RESULT_DONE_HOST
+                     : harvest ? (s->popup_done ? HTS_BL_RESULT_DONE_BUTTON
+                                                : HTS_BL_RESULT_DONE_HOST)
                                : HTS_BL_RESULT_DISCARDED);
     }
     busy = 1;
