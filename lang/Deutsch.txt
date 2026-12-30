@@ -1624,3 +1624,5 @@ Anderer
 (keiner)
 (no footer)
 (keine)
+Messages to show
+Anzuzeigende Meldungen

@@ -1624,3 +1624,5 @@ Altul
 (niciunul)
 (no footer)
 (niciunul)
+Messages to show
+Mesaje de afişat

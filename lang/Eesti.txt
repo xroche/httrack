@@ -1624,3 +1624,5 @@ Muu
 (puudub)
 (no footer)
 (puudub)
+Messages to show
+Näidatavad teated

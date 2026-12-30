@@ -1624,3 +1624,5 @@ Boshqa
 (yo’q)
 (no footer)
 (yo’q)
+Messages to show
+Ko’rsatiladigan xabarlar

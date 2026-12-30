@@ -1624,3 +1624,5 @@ Drugi
 (nema)
 (no footer)
 (nema)
+Messages to show
+Dojave za prikaz

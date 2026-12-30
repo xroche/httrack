@@ -1624,3 +1624,5 @@ Inna
 (brak)
 (no footer)
 (brak)
+Messages to show
+Komunikaty do wyświetlenia

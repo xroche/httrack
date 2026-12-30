@@ -1624,3 +1624,5 @@ Diğer
 (yok)
 (no footer)
 (yok)
+Messages to show
+Gösterilecek mesajlar

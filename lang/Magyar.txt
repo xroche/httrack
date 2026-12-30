@@ -1624,3 +1624,5 @@ Egyéb
 (nincs)
 (no footer)
 (nincs)
+Messages to show
+Megjelenítendő üzenetek

@@ -1624,3 +1624,5 @@ Other
 (κανένας)
 (no footer)
 (καμία)
+Messages to show
+Μηνύματα προς προβολή

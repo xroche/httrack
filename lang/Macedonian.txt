@@ -1624,3 +1624,5 @@ Other
 (нема)
 (no footer)
 (нема)
+Messages to show
+Пораки за прикажување

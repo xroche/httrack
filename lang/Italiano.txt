@@ -1624,3 +1624,5 @@ Altro
 (nessuno)
 (no footer)
 (nessuno)
+Messages to show
+Messaggi da mostrare

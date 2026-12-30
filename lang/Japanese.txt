@@ -1624,3 +1624,5 @@ Other
 (なし)
 (no footer)
 (なし)
+Messages to show
+表示するメッセージ

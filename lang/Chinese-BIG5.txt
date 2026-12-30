@@ -1624,3 +1624,5 @@ Other
 (無)
 (no footer)
 (無)
+Messages to show
+要顯示的日誌消息

@@ -1624,3 +1624,5 @@ Other
 (нет)
 (no footer)
 (нет)
+Messages to show
+Сообщения для показа
