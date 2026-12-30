@@ -1613,7 +1613,7 @@ Foloseşte
 Not now
 Nu acum
 Log in
-Autentificare
+Autentifică-te
 Skip
 Sari peste
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.

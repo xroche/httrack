@@ -1607,13 +1607,13 @@ Load
 Save
 Запази
 Reset
-Нулирай
+Върни
 Use
 Използвай
 Not now
 Не сега
 Log in
-Вход
+Влез
 Skip
 Пропусни
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you skip it, the crawl goes on without the login.

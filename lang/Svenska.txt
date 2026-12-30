@@ -1607,7 +1607,7 @@ Ladda in
 Save
 Spara
 Reset
-Nollställ
+Återställ
 Use
 Använd
 Not now
