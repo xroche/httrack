@@ -28,7 +28,8 @@ Please visit our Website: http://www.httrack.com
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
    parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
    -#u wait), 2812 and 2844 challenge, 2817 outcome-reuse,
-   2831 robots-quit and robots-allow. */
+   2831 robots-quit and robots-allow, 3193 slot-quit, slot-fault, drain-quit
+   and drain-fault. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,11 +106,13 @@ static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
   (void) back;
   (void) back_max;
   (void) back_index;
-  (void) lien_tot;
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  if (opt->state._hts_in_html_parsing != 1)
+  /* Page 0 would quit in the start URL's probe, before any page came in. A
+     type probe ticks with the poll flag set, and parse_poll() clears it. */
+  if (opt->state._hts_in_html_parsing != 1 || lien_tot < 1 ||
+      opt->state._hts_in_html_poll)
     return 1;
   if (!stop_asked) {
     stop_asked = 1;
@@ -138,6 +141,99 @@ static int quit_in_robots_wait(t_hts_callbackarg *carg, httrackp *opt,
     return 1;
   stop_asked = 1;
   printf("quit: requested in the robots.txt wait\n");
+  return 0;
+}
+
+/* slot-quit, slot-fault: queue $MIRRORVERDICT_ADD, then quit once on the slot
+   ending with $MIRRORVERDICT_QUIT_FIL. slot-fault also sets a fault. A set
+   $MIRRORVERDICT_QUIT_STATE picks the parse state, and otherwise the slot must
+   be in flight. A QUIT_FIL of "-" picks a tick that names no slot. */
+static int quit_at_slot(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
+                        int back_max, int back_index, int lien_tot,
+                        int lien_ntot, int stat_time, hts_stat_struct *stats) {
+  static int added = 0;
+  const char *const add = getenv("MIRRORVERDICT_ADD");
+  const char *const fil = getenv("MIRRORVERDICT_QUIT_FIL");
+  const char *const state = getenv("MIRRORVERDICT_QUIT_STATE");
+  size_t len, flen;
+
+  (void) carg;
+  (void) back_max;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (add != NULL && !added) {
+    char url[1024];
+    char *urls[] = {url, NULL};
+
+    added = 1;
+    snprintf(url, sizeof(url), "%s", add);
+    if (!hts_addurl(opt, urls))
+      printf("add: refused\n");
+    return 1;
+  }
+  if (stop_asked || fil == NULL)
+    return 1;
+  if (state != NULL && opt->state._hts_in_html_parsing != atoi(state))
+    return 1;
+  if (strcmp(fil, "-") == 0) {
+    if (back != NULL && back_index >= 0)
+      return 1;
+  } else {
+    if (back == NULL || back_index < 0)
+      return 1;
+    if (state == NULL && back[back_index].status <= 0)
+      return 1;
+    len = strlen(back[back_index].url_fil);
+    flen = strlen(fil);
+    if (len < flen || strcmp(back[back_index].url_fil + len - flen, fil) != 0)
+      return 1;
+  }
+  stop_asked = 1;
+  printf("quit: slot %s in state %d\n",
+         back != NULL && back_index >= 0 ? back[back_index].url_fil : "-",
+         opt->state._hts_in_html_parsing);
+  if (fault_mode)
+    opt->state.exit_xh = -1;
+  return 0;
+}
+
+/* drain-quit, drain-fault: pause by the lock $MIRRORVERDICT_PAUSE_LOCK in a
+   transfer, then quit in the drain tick after the engine took the lock.
+   drain-fault also sets a fault. */
+static int quit_in_drain(t_hts_callbackarg *carg, httrackp *opt,
+                         lien_back *back, int back_max, int back_index,
+                         int lien_tot, int lien_ntot, int stat_time,
+                         hts_stat_struct *stats) {
+  static int locked = 0;
+  const char *const lock = getenv("MIRRORVERDICT_PAUSE_LOCK");
+  struct stat st;
+
+  (void) carg;
+  (void) back_max;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (stop_asked || lock == NULL)
+    return 1;
+  if (!locked) {
+    FILE *fp;
+
+    if (back == NULL || back_index < 0 || back[back_index].status <= 0 ||
+        (fp = fopen(lock, "wb")) == NULL)
+      return 1;
+    fclose(fp);
+    locked = 1;
+    return 1;
+  }
+  if (stat(lock, &st) == 0)
+    return 1;
+  stop_asked = 1;
+  printf("quit: in the drain, slot %d\n", back_index);
+  if (fault_mode)
+    opt->state.exit_xh = -1;
   return 0;
 }
 
@@ -410,7 +506,7 @@ int main(int argc, char **argv) {
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
             "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
             "parse-fault|ready-quit|challenge|outcome-reuse|robots-quit|"
-            "robots-allow"
+            "robots-allow|slot-quit|slot-fault|drain-quit|drain-fault"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -429,9 +525,12 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, end, end_verdict, NULL);
   if (strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "wait-stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
-  fault_mode = strcmp(argv[1], "parse-fault") == 0;
+  fault_mode = strcmp(argv[1], "parse-fault") == 0 ||
+               strcmp(argv[1], "slot-fault") == 0 ||
+               strcmp(argv[1], "drain-fault") == 0;
   outcome_mode = strcmp(argv[1], "outcome-reuse") == 0;
-  if (strcmp(argv[1], "parse-quit") == 0 || fault_mode) {
+  if (strcmp(argv[1], "parse-quit") == 0 ||
+      strcmp(argv[1], "parse-fault") == 0) {
     CHAIN_FUNCTION(opt, linkdetected, poll_on_link, NULL);
     CHAIN_FUNCTION(opt, loop, quit_in_parse, NULL);
   }
@@ -439,6 +538,10 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, loop, quit_when_ready, NULL);
   if (strcmp(argv[1], "robots-quit") == 0)
     CHAIN_FUNCTION(opt, loop, quit_in_robots_wait, NULL);
+  if (strncmp(argv[1], "slot-", 5) == 0)
+    CHAIN_FUNCTION(opt, loop, quit_at_slot, NULL);
+  if (strncmp(argv[1], "drain-", 6) == 0)
+    CHAIN_FUNCTION(opt, loop, quit_in_drain, NULL);
   if (strcmp(argv[1], "robots-allow") == 0)
     CHAIN_FUNCTION(opt, check_link, allow_nobots, NULL);
   if (strcmp(argv[1], "refuse") == 0)
@@ -482,6 +585,7 @@ int main(int argc, char **argv) {
   rc = hts_main2(argn, args, opt);
 
   printf("rc: %d\n", rc);
+  printf("exit_xh: %d\n", opt->state.exit_xh);
   if (strcmp(argv[1], "linkfailed") == 0 || triggered) {
     const hts_stat_struct *after = hts_get_stats(opt);
 

@@ -2908,8 +2908,13 @@ static int st_lockpoll(httrackp *opt, int argc, char **argv) {
     err = 1;
   }
   opt->abort_lock_polled_at = mtime_monotonic() - 300;
+  opt->state.exit_xh = -1; /* A fault is already recorded. */
   if (!hts_poll_abort_request(opt)) {
     fprintf(stderr, "lockpoll: a poll 300 ms later missed the request\n");
+    err = 1;
+  }
+  if (opt->state.exit_xh != -1) {
+    fprintf(stderr, "lockpoll: the take overwrote a fault's -1\n");
     err = 1;
   }
 

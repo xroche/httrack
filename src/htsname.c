@@ -1428,6 +1428,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   /* hts_is_exiting() below acts on a request */
                   (void) !hts_poll_abort_request(opt);
                   if (!hts_loop_tick(sback, opt, b, ptr)) {
+                    hts_note_stop(&opt->state.exit_xh);
                     back_delete(opt, cache, sback, b);
                     opt->state._hts_in_html_parsing = hihp;
                     return -1;

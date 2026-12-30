@@ -1216,7 +1216,7 @@ static void mirror_wait_start_time(httrackp *opt, struct_back *sback,
       r = RUN_CALLBACK7(opt, loop, sback->lnk, sback->count, 0, 0,
                         opt->lien_tot, wait, NULL);
       if (!r || hts_stop_requested(opt)) {
-        hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
+        hts_note_stop(&opt->state.exit_xh);
         ok = 1;
       } else
         Sleep(100);
@@ -1863,7 +1863,7 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   hts_run_record rec;
 
   memset(&rec, 0, sizeof(rec));
-  /* a fault sets exit_xh to -1, and a user stop can overwrite it */
+  /* a worker fault sets exit_xh only once the crawl thread checks for it */
   e.aborted = e.aborted || hts_worker_faulted() ||
               hts_load_acquire_int(&opt->state.exit_xh) == -1;
   e.max_links = opt->maxlinks_reached;
@@ -2075,7 +2075,7 @@ static size_t seed_page_size(const httrackp *opt, const char *url1) {
 static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
   opt->state._hts_in_html_parsing = 4;
   if (!RUN_CALLBACK7(opt, loop, NULL, 0, 0, 0, opt->lien_tot, 0, NULL)) {
-    hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
+    hts_note_stop(&opt->state.exit_xh);
   }
   cache_init(cache, opt);
   hts_changes_previous_cache(opt, cache);
@@ -4026,6 +4026,7 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     /* a paused crawl waits here, so --control and login reloads must apply */
     hts_control_apply(opt, sback, ptr, NULL, NULL);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
+      hts_note_stop(&opt->state.exit_xh); /* mirror_next_link() logs it */
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;
     }
@@ -4058,8 +4059,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
     (void) !hts_poll_abort_request(opt); /* hts_run_is_ending() acts on it */
     if (!hts_loop_tick(sback, opt, b, ptr)) {
       hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-      /* a fault's -1 must survive the quit */
-      (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
+      hts_note_stop(&opt->state.exit_xh);
     }
     /* only peeks: the test that needs this robots.txt takes the Skip */
     if (opt->state._hts_cancel || !back_checkmirror(opt) ||
@@ -4474,7 +4474,7 @@ HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume) {
     } while (cur < next && !hts_cas_int(&opt->state.stop, cur, next));
     /* 1, as SIGTERM writes, spares hts-cache/ref for a later --continue */
     if (keep_resume)
-      hts_store_release_int(&opt->state.exit_xh, 1);
+      hts_note_stop(&opt->state.exit_xh);
     hts_mutexrelease(&opt->state.lock);
   }
   return 0;

@@ -1,0 +1,100 @@
+#!/bin/bash
+# A quit from the loop callback while a link is checked ends the run, and keeps a fault's -1.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3193.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start
+
+verdict() {
+    local name=$1 mode=$2 page=$3
+    shift 3
+    out="${tmpdir}/out-${name}"
+    reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" "$mode" \
+        "${BASEURL}/${page}" "$(nativepath "$out")" "$@" 2>"${tmpdir}/err") ||
+        fail "${name}: mirrorverdict failed: $reply $(<"${tmpdir}/err")"
+    grep -q '^quit: ' <<<"$reply" || fail "${name}: the callback never quit: $reply"
+}
+
+# expect NAME MODE QUIT_XH: a quit leaves exit_xh at QUIT_XH, and a fault at -1.
+expect() {
+    local want=$3
+    case "$2" in *-fault) want=-1 ;; esac
+    grep -q '^end: false$' <<<"$reply" || fail "$1: the run was not aborted: $reply"
+    grep -q "^exit_xh: ${want}\$" <<<"$reply" || fail "$1: exit_xh is not ${want}: $reply"
+}
+
+# The probe of an added URL with no extension: -%N0 probes it while naming it,
+# and -%N2 names it from the reply in hts_wait_delayed(). -%N0 quits before any
+# data came in, so the rollback turns its 1 into 2.
+for flag in -%N0 -%N2; do
+    quit=1
+    test "$flag" != -%N0 || quit=2
+    for mode in slot-quit slot-fault; do
+        MIRRORVERDICT_ADD="${BASEURL}/latency/noext" \
+            MIRRORVERDICT_QUIT_FIL=/latency/noext \
+            verdict "${mode}${flag}" "$mode" latency/index.html "$flag"
+        expect "${mode}${flag}" "$mode" "$quit"
+    done
+done
+ok "a quit while an added URL is probed ends the run, and keeps a fault"
+
+# A script guess ending in / waits for its reply before it is named.
+MIRRORVERDICT_QUIT_FIL=/bp/cal/y/ verdict guess slot-quit bp/guess.html
+expect guess slot-quit 1
+n=$(command grep -c 'Exit requested by shell or user' "${out}/hts-log.txt" || true)
+test "$n" = 1 || fail_dump "guess: ${n} exit lines" "${out}/hts-log.txt"
+MIRRORVERDICT_QUIT_FIL=/bp/cal/y/ verdict guess-fault slot-fault bp/guess.html
+expect guess-fault slot-fault 1
+ok "a quit while a script guess is probed ends the run, logged once, and keeps a fault"
+
+# A quit while the start URL is checked fails the run and keeps the old mirror.
+MIRRORVERDICT_QUIT_FIL=/latency/index.html MIRRORVERDICT_QUIT_STATE=1 \
+    verdict start slot-quit latency/index.html --manifest --exit-outcome
+expect start slot-quit 2
+grep -q '^rc: 7$' <<<"$reply" || fail "start: rc is not 7: $reply"
+record=$(<"${out}/hts-run.json") || fail "start: no hts-run.json"
+grep -q '"outcome":"failed","reason":"stopped"' <<<"$record" ||
+    fail "start: the record is not failed stopped: $record"
+ok "a quit while the start URL is checked ends as failed stopped"
+
+# A quit at each wait of the mirror ends the run, and a fault in its tick wins.
+# State 6 waits for a free socket, and state 0 waits for the page. A FIL of "-"
+# picks the socket wait that names no slot.
+# A -#u start wait takes seconds since midnight, so aim twelve hours ahead.
+secs=$(((10#$(date +%H) * 3600 + 10#$(date +%M) * 60 + 10#$(date +%S) + 43200) % 86400))
+for mode in slot-quit slot-fault; do
+    MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=6 \
+        verdict "socket-${mode}" "$mode" latency/p0.html
+    expect "socket-${mode}" "$mode" 1
+    MIRRORVERDICT_QUIT_FIL=- MIRRORVERDICT_QUIT_STATE=6 \
+        verdict "nosocket-${mode}" "$mode" latency/index.html
+    expect "nosocket-${mode}" "$mode" 1
+    MIRRORVERDICT_QUIT_FIL=/latency/p0.html MIRRORVERDICT_QUIT_STATE=0 \
+        verdict "page-${mode}" "$mode" latency/p0.html
+    expect "page-${mode}" "$mode" 1
+    MIRRORVERDICT_QUIT_FIL='' MIRRORVERDICT_QUIT_STATE=5 \
+        verdict "start-wait-${mode}" "$mode" latency/p0.html "-#u${secs}"
+    expect "start-wait-${mode}" "$mode" 2
+    MIRRORVERDICT_QUIT_FIL=- MIRRORVERDICT_QUIT_STATE=4 \
+        verdict "cache-${mode}" "$mode" latency/p0.html
+    expect "cache-${mode}" "$mode" 2
+done
+for mode in drain-quit drain-fault; do
+    MIRRORVERDICT_PAUSE_LOCK="$(nativepath "${tmpdir}/out-${mode}/hts-stop.lock")" \
+        verdict "$mode" "$mode" slowprobe/p1.bin
+    expect "$mode" "$mode" 1
+done
+ok "a quit at each wait of the mirror ends the run, and a fault in its tick wins"

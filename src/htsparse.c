@@ -3485,8 +3485,7 @@ static hts_boolean parse_poll(parse_state *const ps, httrackp *const opt,
 
     if (!hts_loop_tick(sback, opt, 0, ptr)) {
       hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-      /* a fault's -1, set in back_wait above, must survive the quit */
-      (void) hts_cas_int(stre->exit_xh_, 0, 1);
+      hts_note_stop(stre->exit_xh_);
       return HTS_FALSE;
     } else if (opt->state._hts_cancel == 1) {
       ps->page.nofollow = 1; // gentler than exiting
@@ -5379,6 +5378,7 @@ static script_guess_wait script_guess_wait_reply(
       back_wait(pg->sback, opt, pg->cache, 0);
       back_fillmax(pg->sback, opt, pg->cache, ptr, pg->numero_passe);
       if (!hts_loop_tick(pg->sback, opt, b, ptr)) {
+        hts_note_stop(&opt->state.exit_xh);
         back_set_unlocked(pg->sback, b);
         return SCRIPT_GUESS_WAIT_ABORTED;
       }
