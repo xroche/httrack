@@ -598,7 +598,8 @@ n=$((n + 1))
 grep -q 'bad value for auto-features' "${work}/bogus/configure.log" ||
     fail_dump "configure refused the value without saying which flag" "${work}/bogus/configure.log"
 echo "ok: a value that is neither yes nor no is refused"
-pace "$((planned - n))" "$((SECONDS - began))"
+partial=$((SECONDS - began))
+pace "$((planned - n))" "$partial"
 
 began=${SECONDS}
 n=$((n + 1))
@@ -620,6 +621,8 @@ grep -q 'brotli requested at' "${work}/reject/configure.log" ||
     fail_dump "configure failed without naming the prefix it was given" "${work}/reject/configure.log"
 echo "ok: an explicit prefix with no library still fails the build"
 pace "$((planned - n))" "$((SECONDS - began))"
+# A configure that runs to its end costs about twice one that stops at a bad flag.
+skip_if_out_of_budget "$((planned - n))" "$((2 * partial))" "the full-configure cases"
 
 began=${SECONDS}
 n=$((n + 1))

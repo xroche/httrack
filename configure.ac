@@ -1096,8 +1096,8 @@ TESTS_LIST=
 hts_ntests=0
 for hts_t in "$srcdir"/tests/[[0-9]]*_*.test; do
 	test -f "$hts_t" || continue
-	TESTS_LIST="$TESTS_LIST `echo "$hts_t" | sed 's|.*/||'`"
-	hts_ntests=`expr $hts_ntests + 1`
+	TESTS_LIST="$TESTS_LIST ${hts_t##*/}"
+	AS_VAR_ARITH([hts_ntests], [$hts_ntests + 1])
 done
 AC_SUBST([TESTS_LIST])
 AC_MSG_RESULT([$hts_ntests])
@@ -1109,8 +1109,8 @@ FUZZ_CORPUS_LIST=
 hts_ncorpus=0
 for hts_c in "$srcdir"/fuzz/corpus/*/*; do
 	test -f "$hts_c" || continue
-	FUZZ_CORPUS_LIST="$FUZZ_CORPUS_LIST `echo "$hts_c" | sed 's|.*/corpus/|corpus/|'`"
-	hts_ncorpus=`expr $hts_ncorpus + 1`
+	FUZZ_CORPUS_LIST="$FUZZ_CORPUS_LIST corpus/${hts_c##*/corpus/}"
+	AS_VAR_ARITH([hts_ncorpus], [$hts_ncorpus + 1])
 done
 AC_SUBST([FUZZ_CORPUS_LIST])
 AC_MSG_RESULT([$hts_ncorpus])
@@ -1120,7 +1120,7 @@ test "$hts_ncorpus" -gt 0 || AC_MSG_ERROR([no fuzz corpus file matched fuzz/corp
 FUZZ_AUX_LIST=
 for hts_c in "$srcdir"/fuzz/*.dict "$srcdir"/fuzz/*.options; do
 	test -f "$hts_c" || continue
-	FUZZ_AUX_LIST="$FUZZ_AUX_LIST `echo "$hts_c" | sed 's|.*/||'`"
+	FUZZ_AUX_LIST="$FUZZ_AUX_LIST ${hts_c##*/}"
 done
 AC_SUBST([FUZZ_AUX_LIST])
 
@@ -1136,8 +1136,8 @@ for hts_p in "$srcdir"/tools/parser-corpus/* "$srcdir"/tools/parser-corpus/*/* \
 	case $hts_p in
 	*[[[:space:]]]*) AC_MSG_ERROR([corpus filename contains whitespace: $hts_p]) ;;
 	esac
-	PARSER_CORPUS_LIST="$PARSER_CORPUS_LIST `echo "$hts_p" | sed 's|.*/tools/parser-corpus/|tools/parser-corpus/|'`"
-	hts_nparser=`expr $hts_nparser + 1`
+	PARSER_CORPUS_LIST="$PARSER_CORPUS_LIST tools/parser-corpus/${hts_p##*/tools/parser-corpus/}"
+	AS_VAR_ARITH([hts_nparser], [$hts_nparser + 1])
 done
 AC_SUBST([PARSER_CORPUS_LIST])
 
