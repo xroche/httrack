@@ -677,9 +677,8 @@ typedef struct engine {
 static const char *const none[] = {NULL};
 static const char *const wk_skips[] = {"accept_language", "crash_renderer",
                                        NULL};
-/* Qt cannot read a closed KEEP folder in cookies(), and on_page does not
-   report its popups' pages yet. */
-static const char *const qt_skips[] = {"cookies", "popup", NULL};
+/* Qt cannot read a closed KEEP folder in cookies(). */
+static const char *const qt_skips[] = {"cookies", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
    cookies under the real home folder, whatever HOME says, so its KEEP profile
@@ -973,16 +972,6 @@ static int unsupported_at(int line, const char *call, int32_t result) {
 }
 
 #define unsupported(call, result) unsupported_at(__LINE__, call, result)
-
-/* Does the engine's row of allowed skips name CASE_NAME? */
-static int engine_skips(const char *case_name) {
-  const char *const *p;
-
-  for (p = eng->unsupported; *p != NULL; p++)
-    if (strcmp(*p, case_name) == 0)
-      return 1;
-  return 0;
-}
 
 /* The cases a host may leave out. */
 static const char *const host_skippable[] = {"popup", NULL};
@@ -2347,7 +2336,6 @@ static void check_login_cookies(hts_browser_login_id id, const char *host) {
 typedef struct page_want {
   const char *origin; /* a ready-file key */
   int redirect_only;
-  int popup_only; /* a popup's page, which an engine skipping popup may omit */
 } page_want;
 
 /* Checks the session's on_page sites: the expected ones, in this order. */
@@ -2385,8 +2373,7 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   for (k = 0; k < n; k++) {
     const char *site = ready_str(want[k].origin);
 
-    if ((want[k].redirect_only && !eng->reports_redirect_sites) ||
-        (want[k].popup_only && engine_skips("popup")))
+    if (want[k].redirect_only && !eng->reports_redirect_sites)
       continue;
     check(count_kind(id, K_PAGE, site) > 0,
           want[k].redirect_only
@@ -3023,10 +3010,6 @@ static void case_popup(void) {
   set_case("popup");
   if (host_skips("popup"))
     return;
-  if (engine_skips("popup")) {
-    skip("%s does not report its popups' pages yet", eng->name);
-    return;
-  }
   host_of(host, sizeof(host), "https_bl");
   host_of(popup_host, sizeof(popup_host), "https_localhost");
   for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
@@ -3089,8 +3072,8 @@ static void case_popup(void) {
    popup may stay hidden, so its load is only noted. */
 static void case_popup_refused(void) {
   static const char *const kinds[] = {"data", "blob", "javascript"};
-  static const page_want pages[] = {
-      {.origin = "https_bl"}, {.origin = "https_localhost", .popup_only = 1}};
+  static const page_want pages[] = {{.origin = "https_bl"},
+                                    {.origin = "https_localhost"}};
   sess s;
   char final_url[600];
   size_t i;
