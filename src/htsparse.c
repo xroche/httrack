@@ -5697,7 +5697,6 @@ static capture_link_status capture_link(parse_state *const ps,
       if (!decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff))
         report_too_long(opt, ps, lk, ptr, written);
 
-      // browsers take a '\' in the path for a '/', and so do we
       hts_link_backslash_to_slash(lien);
 
       // supprimer le(s) ./
