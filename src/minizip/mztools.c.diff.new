@@ -1,0 +1,214 @@
+--- mztools.c.orig	2026-12-31 20:39:51.344589049 +0100
++++ mztools.c	2026-12-31 20:40:02.126868909 +0100
+@@ -13,6 +13,7 @@
+ #include <string.h>
+ #include "zlib.h"
+ #include "unzip.h"
++#include "mztools.h"
+ 
+ #define READ_8(adr)  ((unsigned char)*(adr))
+ #define READ_16(adr) ( READ_8(adr) | (READ_8(adr+1) << 8) )
+@@ -30,6 +31,9 @@
+   WRITE_16((unsigned char*)(buff) + 2, (n) >> 16); \
+ } while(0)
+ 
++/* A name or an extra field has a 16-bit length: this holds the longest. */
++#define FIELD_SIZE 0x10000
++
+ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* fileOutTmp, uLong* nRecovered, uLong* bytesRecovered) {
+   int err = Z_OK;
+   FILE* fpZip = fopen(file, "rb");
+@@ -39,12 +43,17 @@
+     int entries = 0;
+     uLong totalBytes = 0;
+     char header[30];
+-    char filename[1024];
+-    char extra[1024];
+-    int offset = 0;
+-    int offsetCD = 0;
+-    while ( fread(header, 1, 30, fpZip) == 30 ) {
+-      int currentOffset = offset;
++    /* Heap, not stack: HTTrack stores an entry's whole header block as its
++       extra field, and one entry that did not fit lost the whole repair. */
++    char* const filename = (char*) malloc(2 * FIELD_SIZE);
++    char* const extra = filename != NULL ? filename + FIELD_SIZE : NULL;
++    uLong offset = 0;
++    uLong offsetCD = 0;
++    if (filename == NULL) {
++      err = Z_MEM_ERROR;
++    }
++    while ( err == Z_OK && fread(header, 1, 30, fpZip) == 30 ) {
++      uLong currentOffset = offset;
+ 
+       /* File entry */
+       if (READ_32(header) == 0x04034b50) {
+@@ -58,6 +67,14 @@
+         unsigned int uncpsize = READ_32(header + 22); /* uncompressed sz */
+         unsigned int fnsize = READ_16(header + 26); /* file name length */
+         unsigned int extsize = READ_16(header + 28); /* extra field length */
++        /* Offsets are 32-bit with no ZIP64 record, so stop before a member that
++           would put 0xffffffff (the ZIP64 marker) or more in an offset. */
++        const ZPOS64_T localSize = (ZPOS64_T) 30 + fnsize + extsize +
++                                   (cpsize != 0 ? cpsize : uncpsize);
++        const ZPOS64_T centralSize = (ZPOS64_T) 46 + fnsize + extsize;
++        if (localSize >= MAXU32 - offset || centralSize >= MAXU32 - offsetCD) {
++          break;
++        }
+         filename[0] = extra[0] = '\0';
+ 
+         /* Header */
+@@ -70,7 +87,7 @@
+ 
+         /* Filename */
+         if (fnsize > 0) {
+-          if (fnsize < sizeof(filename)) {
++          if (fnsize < FIELD_SIZE) {
+             if (fread(filename, 1, fnsize, fpZip) == fnsize) {
+                 if (fwrite(filename, 1, fnsize, fpOut) == fnsize) {
+                 offset += fnsize;
+@@ -93,7 +110,7 @@
+ 
+         /* Extra field */
+         if (extsize > 0) {
+-          if (extsize < sizeof(extra)) {
++          if (extsize < FIELD_SIZE) {
+             if (fread(extra, 1, extsize, fpZip) == extsize) {
+               if (fwrite(extra, 1, extsize, fpOut) == extsize) {
+                 offset += extsize;
+@@ -113,39 +130,34 @@
+ 
+         /* Data */
+         {
+-          int dataSize = cpsize;
++          /* Copy in chunks because the size is untrusted. */
++          uLong dataSize = cpsize;
++          char data[8192];
+           if (dataSize == 0) {
+             dataSize = uncpsize;
+           }
+-          if (dataSize > 0) {
+-            char* data = malloc(dataSize);
+-            if (data != NULL) {
+-              if ((int)fread(data, 1, dataSize, fpZip) == dataSize) {
+-                if ((int)fwrite(data, 1, dataSize, fpOut) == dataSize) {
+-                  offset += dataSize;
+-                  totalBytes += dataSize;
+-                } else {
+-                  err = Z_ERRNO;
+-                }
+-              } else {
+-                err = Z_ERRNO;
+-              }
+-              free(data);
+-              if (err != Z_OK) {
+-                break;
+-              }
+-            } else {
+-              err = Z_MEM_ERROR;
++          while (dataSize > 0) {
++            const size_t chunk =
++                dataSize < sizeof(data) ? (size_t) dataSize : sizeof(data);
++            if (fread(data, 1, chunk, fpZip) != chunk ||
++                fwrite(data, 1, chunk, fpOut) != chunk) {
++              err = Z_ERRNO;
+               break;
+             }
++            offset += chunk;
++            totalBytes += chunk;
++            dataSize -= chunk;
++          }
++          if (err != Z_OK) {
++            break;
+           }
+         }
+ 
+         /* Central directory entry */
+         {
+           char central[46];
+-          char* comment = "";
+-          int comsize = (int) strlen(comment);
++          const char* comment = "";
++          const size_t comsize = strlen(comment);
+           WRITE_32(central, 0x02014b50);
+           WRITE_16(central + 4, version);
+           WRITE_16(central + 6, version);
+@@ -192,7 +204,7 @@
+ 
+             /* Comment field */
+             if (comsize > 0) {
+-              if ((int)fwrite(comment, 1, comsize, fpOutCD) == comsize) {
++              if (fwrite(comment, 1, comsize, fpOutCD) == comsize) {
+                 offsetCD += comsize;
+               } else {
+                 err = Z_ERRNO;
+@@ -219,8 +231,8 @@
+     {
+       int entriesZip = entries;
+       char end[22];
+-      char* comment = ""; /* "ZIP File recovered by zlib/minizip/mztools"; */
+-      int comsize = (int) strlen(comment);
++      const char* comment = ""; /* "ZIP File recovered by zlib/minizip/mztools"; */
++      const size_t comsize = strlen(comment);
+       if (entriesZip > 0xffff) {
+         entriesZip = 0xffff;
+       }
+@@ -238,7 +250,7 @@
+ 
+         /* Comment field */
+         if (comsize > 0) {
+-          if ((int)fwrite(comment, 1, comsize, fpOutCD) != comsize) {
++          if (fwrite(comment, 1, comsize, fpOutCD) != comsize) {
+             err = Z_ERRNO;
+           }
+         }
+@@ -249,7 +261,10 @@
+     }
+ 
+     /* Final merge (file + central directory) */
+-    fclose(fpOutCD);
++    /* A buffered write may fail only at close. */
++    if (fclose(fpOutCD) != 0) {
++      err = Z_ERRNO;
++    }
+     if (err == Z_OK) {
+       fpOutCD = fopen(fileOutTmp, "rb");
+       if (fpOutCD != NULL) {
+@@ -262,12 +277,17 @@
+           }
+         }
+         fclose(fpOutCD);
++      } else {
++        err = Z_ERRNO;
+       }
+     }
+ 
+     /* Close */
++    free(filename);
+     fclose(fpZip);
+-    fclose(fpOut);
++    if (fclose(fpOut) != 0) {
++      err = Z_ERRNO;
++    }
+ 
+     /* Wipe temporary file */
+     (void)remove(fileOutTmp);
+@@ -282,12 +302,17 @@
+       }
+     }
+   } else {
+-    if (fpOutCD != NULL)
++    /* Drop whatever did open, so a failed open leaves no file behind. */
++    if (fpOutCD != NULL) {
+       fclose(fpOutCD);
++      (void) remove(fileOutTmp);
++    }
+     if (fpZip != NULL)
+       fclose(fpZip);
+-    if (fpOut != NULL)
++    if (fpOut != NULL) {
+       fclose(fpOut);
++      (void) remove(fileOut);
++    }
+     err = Z_STREAM_ERROR;
+   }
+   return err;
