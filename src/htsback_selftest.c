@@ -2075,8 +2075,9 @@ static int st_offstack(httrackp *opt, int argc, char **argv) {
     char sav[HTS_URLMAXSIZE * 2];
 
     snprintf(sav, sizeof(sav), "%s/s1.html", argv[0]);
-    ST_CHECK(err, hts_mirror_link_off_stack(opt, sback, &cache, "example.com",
-                                            "/s1.html", sav, HTS_TRUE) == -1);
+    ST_CHECK(err,
+             hts_mirror_link_off_stack(opt, sback, &cache, 0, "example.com",
+                                       "/s1.html", sav, HTS_TRUE) == -1);
   }
   ST_CHECK(err, !opt->links_unqueued);
 

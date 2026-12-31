@@ -1094,7 +1094,7 @@ static void mark_waited_stopped(httrackp *opt, cache_back *cache,
 }
 
 int hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
-                              cache_back *cache, const char *adr,
+                              cache_back *cache, int ptr, const char *adr,
                               const char *fil, const char *sav,
                               hts_boolean probe) {
   /* another turn only while a live transfer may still end and free a slot */
@@ -1107,6 +1107,12 @@ int hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
     back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
     if ((b = back_index(opt, sback, adr, fil, sav)) >= 0)
       return b;
+    /* a stop from the loop callback or hts-abort.lock must land here too */
+    if (!hts_loop_tick(sback, opt, -1, ptr)) {
+      hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
+      hts_note_stop(&opt->state.exit_xh);
+    }
+    (void) !hts_poll_abort_request(opt); /* it records the stop itself */
     if (!live || !back_checkmirror(opt) || hts_run_is_ending(opt))
       break;
   }
@@ -1366,7 +1372,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     // If link not found on the stack, it's because it has already been
     // downloaded in background Then, skip it and go to the next one
     if (b < 0)
-      b = hts_mirror_link_off_stack(opt, sback, cache, heap_adr(opt, ptr),
+      b = hts_mirror_link_off_stack(opt, sback, cache, ptr, heap_adr(opt, ptr),
                                     heap_fil(opt, ptr), heap_sav(opt, ptr),
                                     heap_at(opt, ptr)->testmode);
     if (b < 0) {
