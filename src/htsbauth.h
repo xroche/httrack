@@ -248,8 +248,9 @@ HTS_CHECK_RESULT hts_boolean bauth_add(t_cookie *cookie, const char *adr,
 
 /** Return the base-64 credentials of the first stored prefix that starts
     adr+fil, or NULL when none does or cookie is NULL. An https request also
-    matches entries learned over http, never the reverse. The result points into
-    the jar, so never free it, and bauth_free() invalidates it. */
+    matches entries learned over http, never the reverse. An ftp request matches
+    entries learned over ftp and no others. The result points into the jar, so
+    never free it, and bauth_free() invalidates it. */
 HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
                                    const char *fil);
 
@@ -257,7 +258,7 @@ HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
     a NULL jar and on a jar already freed; the jar itself is not released. */
 void bauth_free(t_cookie *cookie);
 
-/** Build the auth lookup key (scheme if https, host + path, query string
+/** Build the auth lookup key (scheme if https or ftp, host + path, query string
    stripped, truncated at the last '/') from adr and fil into prefix; returns
    prefix, or NULL when adr+fil does not fit, since a clipped key would match
    URLs nobody authenticated. */
