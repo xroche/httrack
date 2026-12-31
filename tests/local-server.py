@@ -780,6 +780,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
+    # ... and one whose robots.txt needs the basicauth login.
+    AUTH_ROBOTS_UA = "authrobots"
     # A crawl whose User-Agent holds this gets sitemapdir/pages.xml.gz cut short.
     CUT_SITEMAP_UA = "cutsitemap"
     # ... and "robotsblobNNNN", which sizes the Disallow list so the engine's
@@ -866,6 +868,16 @@ class Handler(SimpleHTTPRequestHandler):
         host = self.headers.get("Host") or ""
         if self.SLOW_LOCAL_ROBOTS_UA in ua and host.startswith("localhost"):
             time.sleep(2)
+        if (
+            self.AUTH_ROBOTS_UA in ua
+            and self.headers.get("Authorization")
+            != "Basic " + base64.b64encode(b"user:secret").decode()
+        ):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")

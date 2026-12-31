@@ -421,12 +421,22 @@ void hts_sitemap_robots(httrackp *opt, const char *adr, const char *sitemaps) {
   hts_sitemap_state *const st = (hts_sitemap_state *) opt->sitemap_state;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
   int queued = 0;
+  const char *current = NULL;
 
-  /* adr is the address the start URL's robots.txt was requested under */
-  if (st == NULL || !opt->sitemap || st->probe_done ||
-      !adr_login_for_path(HTS_BUF(probe), st->anchor_adr, st->anchor_fil,
-                          "/robots.txt") ||
-      !hts_streq_ci(probe, adr))
+  if (st == NULL || !opt->sitemap || st->probe_done)
+    return;
+  /* Count only the answer to the host's current probe, because a typed root
+     login may have upgraded it since. */
+  if (opt->robotsptr != NULL)
+    current =
+        robots_probe((const robots_wizard *) opt->robotsptr, st->anchor_adr);
+  if (current == NULL) {
+    if (!adr_login_for_path(HTS_BUF(probe), st->anchor_adr, st->anchor_fil,
+                            "/robots.txt"))
+      return;
+    current = probe;
+  }
+  if (!hts_streq_ci(current, adr))
     return;
   st->probe_done = HTS_TRUE;
   if (sitemaps != NULL) {

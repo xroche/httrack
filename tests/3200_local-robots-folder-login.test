@@ -49,6 +49,12 @@ crawl \
     httrack "http://user:secret@BASEHOST/basicauth/" \
     "http://user:secret@BASEHOST/" -r1 -s2
 
+# ... and its answer, not the 401 without the login, starts the sitemap probe
+crawl \
+    --log-found 'Sitemap: 1 sitemap\(s\) queued for user:' \
+    httrack "http://user:secret@BASEHOST/basicauth/" \
+    "http://user:secret@BASEHOST/" -r1 -s2 --sitemap -F authrobots
+
 # A link with a login, to a host whose robots.txt is not read yet, which is
 # then read before the link is followed: once, and without the login, because
 # a page's link may carry an inherited login.
