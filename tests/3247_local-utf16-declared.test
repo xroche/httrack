@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 # thirteen non-ASCII characters whose UTF-16 bytes spell a script
 LE = b"<script>alert(1)</script> ".decode("utf-16-le")
 BE = b"<script>alert(1)</script> ".decode("utf-16-be")
-LINKS = ("le", "be", "bare", "ucs2", "nonul", "js-page", "bom", "u8bom",
+LINKS = ("le", "be", "bare", "ucs2", "fffe", "feff", "csu", "iso", "css-page", "u32", "nonul", "js-page", "bom", "u8bom",
          "latin", "meta16", "meta8", "missing", "media.ram")
 
 
@@ -36,6 +36,14 @@ ROUTES = {
     "/be": (200, "text/html; charset=UTF-16BE", page(BE, "be").encode("utf-16-be")),
     "/bare": (200, "text/html; charset=utf-16", page(LE, "bare").encode("utf-16-le")),
     "/ucs2": (200, "text/html; charset=\"ucs-2\"", page(LE, "ucs2").encode("utf-16-le")),
+    "/fffe": (200, "text/html; charset=unicodeFFFE", page(BE, "fffe").encode("utf-16-be")),
+    "/feff": (200, "text/html; charset=unicodefeff", page(LE, "feff").encode("utf-16-le")),
+    "/csu": (200, "text/html; charset=csUnicode", page(LE, "csu").encode("utf-16-le")),
+    "/iso": (200, "text/html; charset=iso-10646-ucs-2", page(LE, "iso").encode("utf-16-le")),
+    "/css-page": (200, "text/html", b'<html><head><link rel="stylesheet" href="s.css"></head></html>'),
+    "/s.css": (200, "text/css; charset=utf-16le", ('p { content: "%s"; }' % LE).encode("utf-16-le")),
+    # no browser decodes UTF-32, so its bytes stay as served
+    "/u32": (200, "text/html; charset=utf-32", page("u32", "u32").encode()),
     # no ASCII and so no NUL byte at all
     "/nonul": (200, "text/html; charset=utf-16le", LE.encode("utf-16-le")),
     "/js-page": (200, "text/html; charset=utf-16le",
@@ -43,7 +51,7 @@ ROUTES = {
     "/s.js": (200, "text/javascript; charset=utf-16le", ('var c = "%s";' % LE).encode("utf-16-le")),
     "/bom": (200, "text/html; charset=utf-16le", b"\xff\xfe" + page(LE, "bom").encode("utf-16-le")),
     # controls: a UTF-8 mark wins over the label, other labels keep the bytes
-    "/u8bom": (200, "text/html; charset=utf-16le", b"\xef\xbb\xbf" + page("u8", "u8bom").encode()),
+    "/u8bom": (200, "text/html; charset=utf-16le", b"\xef\xbb\xbf" + page("u8", "u8bomx\xe9\xe9").encode("latin-1")),
     "/latin": (200, "text/html; charset=iso-8859-1", page("latin", "latin").encode()),
     "/meta16": (200, "text/html", page("m", "meta16\xe9\xe9", '<meta charset="utf-16">').encode("latin-1")),
     "/meta8": (200, "text/html", page("m", "meta8\xe9\xe9", '<meta charset="utf-8">').encode("latin-1")),
@@ -102,11 +110,12 @@ def rd(name):
         return f.read()
 
 
-for name, text in (("le", LE), ("be", BE), ("bare", LE), ("ucs2", LE), ("nonul", LE), ("missing", LE)):
+for name, text in (("le", LE), ("be", BE), ("bare", LE), ("ucs2", LE), ("fffe", BE), ("feff", LE), ("csu", LE),
+                   ("iso", LE), ("nonul", LE), ("missing", LE)):
     got = rd(name + ".html")
     check(name + ": UTF-8 behind a mark", got.startswith(b"\xef\xbb\xbf") and text.encode() in got)
     check(name + ": no script", b"<script>" not in got)
-for name in ("le", "be", "bare", "ucs2"):
+for name in ("le", "be", "bare", "ucs2", "fffe", "feff", "csu", "iso"):
     check(name + ": link followed", os.path.exists(os.path.join(mirror, name + "-next.html")))
     check(name + ": labelled UTF-8", b"charset=utf-8" in rd(name + ".html"))
 js = rd("s.js")
@@ -115,7 +124,9 @@ bom = rd("bom.html")
 check("bom: converted and labelled UTF-8", LE.encode() in bom and b"charset=utf-8" in bom)
 
 check("u8bom: bytes kept", b"<p>u8</p>" in rd("u8bom.html") and b"charset=utf-16le" in rd("u8bom.html"))
-check("u8bom: link followed", os.path.exists(os.path.join(mirror, "u8bom-next.html")))
+css = rd("s.css")
+check("css: UTF-8 behind a mark", css.startswith(b"\xef\xbb\xbf") and LE.encode() in css)
+check("u32: bytes kept", rd("u32.html").startswith(b"<html>") and b"<p>u32</p>" in rd("u32.html"))
 check("latin: no mark added", rd("latin.html").startswith(b"<html>"))
 check("media: saved as served", rd("media.ram") == bytes(range(256)) * 4)
 
@@ -123,6 +134,10 @@ with open(os.path.join(tmpdir, "srv.err"), encoding="latin-1") as f:
     reqs = [line.split(" ", 1)[1].strip() for line in f if line.startswith("REQ ")]
 m16 = [r[len("/meta16"):] for r in reqs if r.startswith("/meta16") and r != "/meta16"]
 m8 = [r[len("/meta8"):] for r in reqs if r.startswith("/meta8") and r != "/meta8"]
+# even length, so iconv would take it as UTF-16
+u8 = [r[len("/u8bomx"):] for r in reqs if r.startswith("/u8bomx")]
 check("meta utf-16 reads as utf-8", len(m8) == 1 and m16 == m8)
+# a UTF-8 mark wins, so the header's UTF-16 label must not decode its links
+check("u8bom: link read as utf-8", u8 == m8)
 sys.exit(1 if failed else 0)
 PY
