@@ -872,9 +872,9 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
         /* a refused record carries -1, which is no HTTP status */
         if (element != NULL && element->statuscode == STATUSCODE_INVALID)
           element->statuscode = 502;
-        /* an interim status is no final reply */
-        if (element != NULL && element->statuscode >= 100 &&
-            element->statuscode < 200)
+        /* only a final three-digit status is a reply */
+        if (element != NULL &&
+            (element->statuscode < 200 || element->statuscode > 599))
           element->statuscode = 502;
         if (element != NULL) {
           /* lifted out of the format: a directive inside a macro argument list
