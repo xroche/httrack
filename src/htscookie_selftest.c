@@ -3492,9 +3492,9 @@ static int st_bauth_scheme(httrackp *opt, int argc, char **argv) {
   int fail = 0;
 
   assertf(cookie != NULL);
-  fail |= bauth_prefix(key, sizeof(key), "ftp://u:p@host.test", "/d/f") ==
-              NULL ||
-          strcmp(key, "ftp://host.test/d/") != 0;
+  fail |=
+      bauth_prefix(key, sizeof(key), "ftp://u:p@host.test", "/d/f") == NULL ||
+      strcmp(key, "ftp://host.test/d/") != 0;
   fail |= !bauth_add(cookie, "http://host.test", "/d/a.html", "aHR0cA==");
   fail |= bauth_check(cookie, "ftp://host.test", "/d/f.pdf") != NULL;
   fail |= bauth_check(cookie, "FTP://host.test", "/d/f.pdf") != NULL;

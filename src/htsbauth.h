@@ -257,10 +257,10 @@ HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
     a NULL jar and on a jar already freed; the jar itself is not released. */
 void bauth_free(t_cookie *cookie);
 
-/** Build the auth lookup key (https, ftp or http scheme, host + path, query string
-   stripped, truncated at the last '/') from adr and fil into prefix; returns
-   prefix, or NULL when adr+fil does not fit, since a clipped key would match
-   URLs nobody authenticated. */
+/** Build the auth lookup key (https, ftp or http scheme, host + path, query
+   string stripped, truncated at the last '/') from adr and fil into prefix;
+   returns prefix, or NULL when adr+fil does not fit, since a clipped key would
+   match URLs nobody authenticated. */
 HTS_CHECK_RESULT char *bauth_prefix(char *prefix, size_t size, const char *adr,
                                     const char *fil);
 
