@@ -69,6 +69,8 @@ static int same_tid(bl_tid a, bl_tid b) { return a == b; }
 
 static void sleep_ms(unsigned ms) { Sleep(ms); }
 
+static uint64_t mono_ms(void) { return GetTickCount64(); }
+
 /* The suite's lock, and the report queue's own. */
 static CRITICAL_SECTION lock_cs, report_cs;
 
@@ -152,6 +154,13 @@ static void sleep_ms(unsigned ms) {
   ts.tv_sec = (time_t) (ms / 1000);
   ts.tv_nsec = (long) (ms % 1000) * 1000000L;
   nanosleep(&ts, NULL);
+}
+
+static uint64_t mono_ms(void) {
+  struct timespec ts;
+
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t) ts.tv_sec * 1000 + (uint64_t) ts.tv_nsec / 1000000;
 }
 
 /* The suite's lock, and the report queue's own. */
@@ -1775,9 +1784,11 @@ static void helper_main(void *arg) {
   helper *h = arg;
   hts_browser_login_id id = 0;
   int finished = 0;
-  uint32_t i, waited = 0;
+  /* A clock, not a count of sleeps: sleeps overrun 4x on a macOS runner. */
+  const uint64_t deadline = mono_ms() + eng->session_ms;
+  uint64_t act_at = 0;
 
-  for (i = 0; i < eng->session_ms / 10; i++) {
+  while (mono_ms() < deadline) {
     lock();
     id = h->s->id;
     finished = h->s->finished;
@@ -1788,9 +1799,10 @@ static void helper_main(void *arg) {
         saw_nav_done(id, h->path)) {
       int ready_to_act = 1;
 
-      if (h->action == ACT_CLOSE && waited < h->delay_ms) {
+      if (h->action == ACT_CLOSE && act_at == 0)
+        act_at = mono_ms() + h->delay_ms;
+      if (h->action == ACT_CLOSE && mono_ms() < act_at) {
         ready_to_act = 0;
-        waited += 10;
       } else if (h->action == ACT_WAIT_CRASH) {
         int32_t cr;
 
