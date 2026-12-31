@@ -163,6 +163,6 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | NO_WINDOW, NO_BROWSER at open(), NO_APARTMENT | untestable here: no fault can be injected into a real engine |
 | A DEFERRED folder is deleted at the next load | untestable here: the fake never holds a lock on a folder |
 | automation_script | every automated case relies on it, but a mutant that ignores it waits 15 s per session |
-| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp five levels down, below the first level only into folders changed during the run, only files written during the run, and only the first and last 8 MiB of each |
+| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp five levels down, below the first level only into folders changed during the run (so a new file two levels under an older folder, such as a reused browser profile, is missed), only files written during the run, and only the first and last 8 MiB of each |
 | Where WKWebView keeps a KEEP profile | a recorded difference of that backend, not a rule for every backend |
 | The host's duties, its teardown, and the ABI 4 loader | rules for the host, not the backend |
