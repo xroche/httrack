@@ -884,8 +884,8 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 }
 
 /* Walk the collision names from SAVE, skipping names an earlier walk found
-   taken, until one is free, which then lands in SAVE. An irregular step also
-   ends the walk, clearing *REGULAR and leaving the unprobed name it made in
+   taken, until one is free, which then lands in SAVE. An irregular step, one
+   onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and leaving the unprobed name it made in
    SAVE. Set *LAST to the suffix of the last regular step. Return how many
    regular steps were made. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
@@ -2408,7 +2408,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
       /* every name this run passed leads to LAST: let later walks jump */
       for (s = 0; s < steps; s++) {
         const int skip = hash_savename_next(hash, kind, node);
-        hts_boolean step_regular = HTS_TRUE;
+        hts_boolean step_regular = HTS_TRUE; /* already known regular */
 
         hash_savename_next_set(hash, kind, node, last);
         (void) savename_collision_next(HTS_BUF(node), opt, max_char, skip,
