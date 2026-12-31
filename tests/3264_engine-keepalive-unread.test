@@ -5,7 +5,15 @@
 
 set -euo pipefail
 
+: "${top_srcdir:=..}"
+
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
 assert_selftest 'kaunread: OK' kaunread
+
+# the TLS cases: the start of a record waits, or a stale error is queued
+if test "${HTTPS_SUPPORT:-}" != "no"; then
+    assert_selftest 'kaunread: OK' kaunread \
+        "$top_srcdir/tests/server.crt" "$top_srcdir/tests/server.key"
+fi

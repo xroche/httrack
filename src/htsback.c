@@ -2825,13 +2825,27 @@ static hts_boolean back_live_is_idle(htsblk *r) {
     char c;
     int ret, err;
 
+    BIO *const rbio = SSL_get_rbio(r->ssl_con);
+    const uint64_t wire = rbio != NULL ? (uint64_t) BIO_number_read(rbio) : 0;
+
     sigpipe_hold(&m);
     hts_ssl_read_cap_hold(&cap, r->ssl_con);
+    ERR_clear_error(); // SSL_get_error() reads this thread's queue
     ret = SSL_peek(r->ssl_con, &c, 1);
     err = ret > 0 ? SSL_ERROR_NONE : SSL_get_error(r->ssl_con, ret);
     hts_ssl_read_cap_release(&cap);
     sigpipe_release(&m);
-    return err == SSL_ERROR_WANT_READ || err == SSL_ERROR_WANT_WRITE;
+    if (err != SSL_ERROR_WANT_READ && err != SSL_ERROR_WANT_WRITE)
+      return HTS_FALSE;
+    /* the peek may have read part of a record it cannot decrypt yet */
+    if (rbio != NULL && (uint64_t) BIO_number_read(rbio) != wire)
+      return HTS_FALSE;
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L &&                                   \
+    (!defined(LIBRESSL_VERSION_NUMBER) ||                                      \
+     LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+    if (SSL_has_pending(r->ssl_con))
+      return HTS_FALSE;
+#endif
   }
 #endif
   return !check_readinput(r);

@@ -4707,15 +4707,22 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   return err ? 1 : 0;
 }
 
-/* Park sv[0] as a kept connection to adr in slot 0, then queue fil as save. */
+/* Park soc, with its TLS session ssl_con if not NULL, as a kept connection to
+   adr in slot 0, then queue fil as save. */
 static int st_kaunread_add(httrackp *opt, struct_back *sback, cache_back *cache,
-                           T_SOC soc, const char *adr, const char *fil,
-                           const char *save) {
+                           T_SOC soc, void *ssl_con, const char *adr,
+                           const char *fil, const char *save) {
   htsblk live;
   int b;
 
   memset(&live, 0, sizeof(live));
   live.soc = soc;
+#if HTS_USEOPENSSL
+  live.ssl = ssl_con != NULL;
+  live.ssl_con = (SSL *) ssl_con;
+#else
+  assertf(ssl_con == NULL);
+#endif
   live.keep_alive = 1;
   live.keep_alive_max = 10;
   live.keep_alive_t = 1000;
@@ -4729,6 +4736,131 @@ static int st_kaunread_add(httrackp *opt, struct_back *sback, cache_back *cache,
   sback->connect_fallback[b].addr_count = 0; /* no DNS for a socket pair */
   return b;
 }
+
+#if HTS_USEOPENSSL
+/* Send at most max bytes (all if max < 0) of what the server wrote, drop the
+   rest. */
+static void st_tls_send(BIO *out, T_SOC soc, int max) {
+  char buf[4096];
+  int n;
+
+  while (max != 0 &&
+         (n = BIO_read(out, buf,
+                       max < 0 ? (int) sizeof(buf)
+                               : hts_min_int(max, (int) sizeof(buf)))) > 0) {
+    assertf(send(soc, buf, n, 0) == n);
+    if (max > 0)
+      max -= n;
+  }
+  (void) BIO_reset(out);
+}
+
+/* Handshake a client SSL on sv[0] with a server SSL whose output goes through
+   the memory BIO *out, so a test can send part of a record to sv[1]. */
+static SSL *st_tls_pair(SSL_CTX *cctx, SSL_CTX *sctx, const T_SOC sv[2],
+                        SSL **srv, BIO **out) {
+  SSL *const cli = SSL_new(cctx);
+  SSL *const s = SSL_new(sctx);
+  BIO *const in = BIO_new(BIO_s_mem());
+  char buf[4096];
+  int n, k;
+
+  *out = BIO_new(BIO_s_mem());
+  assertf(cli != NULL && s != NULL && in != NULL && *out != NULL);
+  SSL_set_bio(s, in, *out);
+  assertf(SSL_set_fd(cli, (int) sv[0]) == 1);
+  assertf(socket_set_nonblocking(sv[0], HTS_TRUE));
+  assertf(socket_set_nonblocking(sv[1], HTS_TRUE));
+  SSL_set_connect_state(cli);
+  SSL_set_accept_state(s);
+  for (n = 0; n < 50 && !(SSL_is_init_finished(cli) && SSL_is_init_finished(s));
+       n++) {
+    (void) SSL_do_handshake(cli);
+    if (check_readinput_t(sv[1], 1))
+      while ((k = recv(sv[1], buf, sizeof(buf), 0)) > 0)
+        assertf(BIO_write(in, buf, k) == k);
+    (void) SSL_do_handshake(s);
+    st_tls_send(*out, sv[1], -1);
+    (void) !check_readinput_t(sv[0], 1);
+  }
+  assertf(SSL_is_init_finished(cli) && SSL_is_init_finished(s));
+  /* read the session tickets, as the first reply would */
+  for (n = 0; n < 10 && check_readinput_t(sv[0], 0); n++)
+    (void) SSL_peek(cli, buf, 1);
+  assertf(!check_readinput_t(sv[0], 0));
+  ERR_clear_error();
+  *srv = s;
+  return cli;
+}
+
+/* The TLS cases of kaunread: a stale error on this thread's queue does not
+   refuse an idle connection, and the start of a record does. */
+static int st_kaunread_tls(httrackp *opt, struct_back *sback, cache_back *cache,
+                           const char *adr, const char *cert, const char *key) {
+  /* KT_BUFFERED: an earlier read left part of a record inside OpenSSL */
+  enum {
+    KT_IDLE,
+    KT_STALE,
+    KT_RECORD,
+    KT_PARTIAL,
+    KT_HEADER,
+    KT_BUFFERED,
+    KT_CASES
+  };
+
+  /* extra-record bytes sent: -1 all, 8 a header and 3 bytes, 5 a header */
+  static const int sent[KT_CASES] = {0, 0, -1, 8, 5, 8};
+  SSL_CTX *const cctx = SSL_CTX_new(TLS_client_method());
+  SSL_CTX *const sctx = SSL_CTX_new(TLS_server_method());
+  int k, b;
+  int err = 0;
+
+  assertf(cctx != NULL && sctx != NULL);
+  assertf(SSL_CTX_use_certificate_file(sctx, cert, SSL_FILETYPE_PEM) == 1);
+  assertf(SSL_CTX_use_PrivateKey_file(sctx, key, SSL_FILETYPE_PEM) == 1);
+  for (k = 0; k < KT_CASES; k++) {
+    T_SOC sv[2];
+    SSL *srv;
+    BIO *out;
+    SSL *cli;
+    int bad = 0;
+
+    assertf(st_socketpair(sv));
+    cli = st_tls_pair(cctx, sctx, sv, &srv, &out);
+    if (k == KT_STALE) {
+      BIO *const junk = BIO_new_mem_buf("x", 1);
+
+      assertf(PEM_read_bio_X509(junk, NULL, NULL, NULL) == NULL);
+      BIO_free(junk);
+      assertf(ERR_peek_error() != 0);
+    } else if (k >= KT_RECORD) {
+      assertf(SSL_write(srv, "EXTRA", 5) == 5);
+      st_tls_send(out, sv[1], sent[k]);
+      assertf(check_readinput_t(sv[0], 10));
+      if (k == KT_BUFFERED) {
+        char c;
+
+        assertf(SSL_peek(cli, &c, 1) <= 0);
+        assertf(!check_readinput_t(sv[0], 0));
+      }
+    }
+    b = st_kaunread_add(opt, sback, cache, sv[0], cli, adr, "/k.html",
+                        "k.html");
+    ST_CHECK(bad, back_status(&sback->lnk[0]) == STATUS_FREE);
+    ST_CHECK(bad, sback->connect_fallback[b].reused == (k <= KT_STALE));
+    if (bad)
+      fprintf(stderr, "kaunread: tls case %d\n", k);
+    err |= bad;
+    back_delete(opt, cache, sback, b);
+    ERR_clear_error();
+    SSL_free(srv);
+    deletesoc(sv[1]);
+  }
+  SSL_CTX_free(cctx);
+  SSL_CTX_free(sctx);
+  return err;
+}
+#endif
 
 /* -#test=kaunread: a kept connection is reused only when nothing waits on it,
    and a type test sent as a GET, whose body nobody reads, closes its socket. */
@@ -4751,7 +4883,7 @@ static int st_kaunread(httrackp *opt, int argc, char **argv) {
   int k, b, n;
   int err = 0;
 
-  (void) argc;
+  (void) argc; /* the TLS cases need a certificate and its key */
   (void) argv;
   opt->maxfilter = 1;
   assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
@@ -4776,7 +4908,8 @@ static int st_kaunread(httrackp *opt, int argc, char **argv) {
     }
     if (k != KA_IDLE)
       assertf(check_readinput_t(sv[0], 10));
-    b = st_kaunread_add(opt, sback, &cache, sv[0], adr, "/k.html", "k.html");
+    b = st_kaunread_add(opt, sback, &cache, sv[0], NULL, adr, "/k.html",
+                        "k.html");
     ST_CHECK(err, back_status(&sback->lnk[0]) == STATUS_FREE);
     ST_CHECK(err, sback->connect_fallback[b].reused == (k == KA_IDLE));
     if (err)
@@ -4791,7 +4924,7 @@ static int st_kaunread(httrackp *opt, int argc, char **argv) {
     const char *const save = k == 0 ? BACK_ADD_TEST : BACK_ADD_TEST2;
 
     assertf(st_socketpair(sv));
-    b = st_kaunread_add(opt, sback, &cache, sv[0], adr, "/t.foo", save);
+    b = st_kaunread_add(opt, sback, &cache, sv[0], NULL, adr, "/t.foo", save);
     ST_CHECK(err, sback->lnk[b].head_request == 1 + k);
     ST_CHECK(err, sback->lnk[b].http11);
     for (n = 0; n < 100 && back_status(&sback->lnk[b]) != STATUS_WAIT_HEADERS;
@@ -4813,6 +4946,10 @@ static int st_kaunread(httrackp *opt, int argc, char **argv) {
     back_delete(opt, &cache, sback, b);
     deletesoc(sv[1]);
   }
+#if HTS_USEOPENSSL
+  if (argc >= 2)
+    err |= st_kaunread_tls(opt, sback, &cache, adr, argv[0], argv[1]);
+#endif
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   freet(filters[0]);
   freet(filters);
@@ -5169,7 +5306,7 @@ const struct selftest_entry selftests_back[] = {
     {"delayedsettled", "",
      "a link on a reused keep-alive socket is not re-added as a cache hit",
      st_delayedsettled},
-    {"kaunread", "",
+    {"kaunread", "[<cert> <key>]",
      "a kept connection with unread bytes on it is closed, not reused",
      st_kaunread},
     {"reqstrings", "",
