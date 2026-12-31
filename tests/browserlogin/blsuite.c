@@ -975,6 +975,21 @@ static int engine_skips(const char *case_name) {
   return 0;
 }
 
+/* The cases a host may leave out. */
+static const char *const host_skippable[] = {"popup", NULL};
+
+/* Does the host leave out CASE_NAME? Reports it as a NOTE if so. */
+static int host_skips(const char *case_name) {
+  const char *const *p;
+
+  for (p = opt->skip_cases; p != NULL && *p != NULL; p++)
+    if (strcmp(*p, case_name) == 0) {
+      note("left out, as the host asked");
+      return 1;
+    }
+  return 0;
+}
+
 /* forget() may also leave the folder for later. */
 static int forget_ok(int32_t r) {
   return r == HTS_BL_RESULT_OK || r == HTS_BL_RESULT_DEFERRED;
@@ -2992,6 +3007,8 @@ static void case_popup(void) {
   int failed = failure_count();
 
   set_case("popup");
+  if (host_skips("popup"))
+    return;
   if (engine_skips("popup")) {
     skip("%s opens no popup window yet", eng->name);
     return;
@@ -5078,6 +5095,15 @@ int blsuite_run(const hts_browser_login_api *api_table,
       eng = &engines[i];
   if (eng == NULL)
     return -1;
+  for (i = 0; options->skip_cases != NULL && options->skip_cases[i] != NULL;
+       i++) {
+    const char *const *p = host_skippable;
+
+    while (*p != NULL && strcmp(*p, options->skip_cases[i]) != 0)
+      p++;
+    if (*p == NULL)
+      return -1;
+  }
   api = api_table;
   tapi = test_table;
   host_loop = loop;

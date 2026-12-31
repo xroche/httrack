@@ -122,7 +122,7 @@ static void usage(void) {
           "usage: blsuite --ready FILE --scratch DIR [--backend LIB]\n"
           "               [--engine fake|webview2|qt|wkwebview] "
           "[--absent-leg]\n"
-          "               [--report-callback]\n"
+          "               [--report-callback] [--skip-case NAME]...\n"
           "       blsuite --probe-tls: exit 0 when the fake speaks https\n");
 }
 
@@ -133,9 +133,12 @@ int main(int argc, char **argv) {
   const hts_browser_login_api *api;
   const hts_browser_login_test_api *tapi;
   report_count count;
+  const char *skip_cases[8] = {NULL};
+  size_t nskip = 0;
   int i, r;
 
   memset(&o, 0, sizeof(o));
+  o.skip_cases = skip_cases;
   memset(&count, 0, sizeof(count));
   for (i = 1; i < argc; i++) {
     if (strcmp(argv[i], "--ready") == 0 && i + 1 < argc)
@@ -148,6 +151,9 @@ int main(int argc, char **argv) {
       o.engine = argv[++i];
     else if (strcmp(argv[i], "--absent-leg") == 0)
       o.absent_leg = 1;
+    else if (strcmp(argv[i], "--skip-case") == 0 && i + 1 < argc &&
+             nskip + 1 < sizeof(skip_cases) / sizeof(skip_cases[0]))
+      skip_cases[nskip++] = argv[++i];
     else if (strcmp(argv[i], "--report-callback") == 0) {
       o.report = report_line;
       o.report_ctx = &count;
@@ -224,7 +230,8 @@ int main(int argc, char **argv) {
   }
   r = blsuite_run(api, tapi, loop, &pump, &o);
   if (r < 0) {
-    fprintf(stderr, "blsuite: unknown engine, or unreadable ready file\n");
+    fprintf(stderr, "blsuite: unknown engine or --skip-case, or unreadable "
+                    "ready file\n");
     return 2;
   }
   if (o.report != NULL) {

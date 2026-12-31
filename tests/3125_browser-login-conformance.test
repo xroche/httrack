@@ -22,7 +22,7 @@ cleanup_push rm -rf "$tmp"
 
 # One server per lane, since each run resets the server's state. Runs mostly
 # wait on the fake's sessions, so lanes outnumber cores.
-lanes=8
+lanes=12
 for lane in $(seq "$lanes"); do
     "$python" "$testdir/browserlogin/blserver.py" \
         --ready-file "$tmp/ready-$lane.json" >"$tmp/server-$lane.out" 2>&1 &
@@ -35,9 +35,10 @@ done
 # The comma leg runs the suite in a locale whose decimal point is a comma.
 comma_locale=$(locale -a 2>/dev/null | grep -Eim1 '^(fr_FR|de_DE)(\.utf-?8)?$' || true)
 
-# run_suite NAME MUTANT LEG LANE: one suite run in a fresh scratch tree, from
-# inside it, so a backend writing to its current folder is scanned too.
-# A mutant that never ends its sessions waits 15 s for each, about 130 s.
+# run_suite NAME MUTANT LEG LANE SKIP: one suite run in a fresh scratch tree,
+# from inside it, so a backend writing to its current folder is scanned too.
+# SKIP 1 leaves out the popup case. A mutant that never ends its sessions
+# waits 15 s for each, about 130 s.
 run_suite() {
     local name=$1 mutant=$2 leg=$3 lane=$4 s=$tmp/s-$1 rc=0
     local home=$tmp/s-$1/home cwd=$tmp/s-$1 args=() lc=()
@@ -54,6 +55,7 @@ run_suite() {
     cwd-outside) cwd=$tmp ;;
     comma) lc=("LC_ALL=$comma_locale") ;;
     esac
+    test "$5" = 0 || args+=(--skip-case popup)
     (cd "$cwd" && run_with_timeout 300 env HOME="$home" \
         XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
         XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
@@ -376,9 +378,18 @@ if [ -z "$comma_locale" ]; then
     rows=$(grep -v '^|comma|' <<<"$rows")
 fi
 
-names=() mutants=() legs=() cases=() wants=()
-n=0
+# The popup case takes most of a run, so a mutant row of the normal leg leaves
+# it out unless the mutant is a popup one or a popup case must fail. A failed
+# abi case may end the run before the popup case says it was left out.
+names=() mutants=() legs=() cases=() wants=() skips=()
+n=0 skipped=0
 while IFS='|' read -r mutant leg want_cases want; do
+    skip=0
+    case $leg/$mutant/,$want_cases, in
+    normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,*) ;;
+    normal/*) skip=1 skipped=$((skipped + 1)) ;;
+    esac
+    skips+=("$skip")
     names+=("r$n")
     mutants+=("$mutant")
     legs+=("$leg")
@@ -409,19 +420,23 @@ stop_runs() {
 }
 cleanup_push stop_runs
 
-# Before each run, a lane stops if that run might outrun the time budget.
+# Each lane claims the next unclaimed row, so a slow row does not hold up
+# the rows behind it. Before each run, a lane stops if that run might outrun
+# the time budget.
 pids=()
 for lane in $(seq "$lanes"); do
     (
         costliest=0
-        for ((j = lane - 1; j < n; j += lanes)); do
-            i=${order[j]}
+        for ((j = 0; j < n; j++)); do
             if out_of_budget 1 "$costliest"; then
                 touch "$tmp/out-of-budget"
                 break
             fi
+            mkdir "$tmp/claim-$j" 2>/dev/null || continue
+            i=${order[j]}
             started=$SECONDS
-            run_suite "${names[i]}" "${mutants[i]}" "${legs[i]}" "$lane"
+            run_suite "${names[i]}" "${mutants[i]}" "${legs[i]}" "$lane" \
+                "${skips[i]}"
             took=$((SECONDS - started))
             test "$took" -le "$costliest" || costliest=$took
         done
@@ -445,6 +460,10 @@ for ((i = 0; i < n; i++)); do
     test -z "${cases[i]}" || want_rc=1
     test "$rc" = "$want_rc" ||
         fail_dump "suite run $label: exit $rc, want $want_rc" "$out"
+    note=0
+    grep -q '^NOTE popup: left out' "$out" && note=1
+    test "$note" = "${skips[i]}" ||
+        fail_dump "suite run $label: popup left out $note, want ${skips[i]}" "$out"
     got=$(failing_cases "$out")
     test "$got" = "${cases[i]}" ||
         fail_dump "suite run $label failed in [$got], want [${cases[i]}]" "$out"
