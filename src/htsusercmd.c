@@ -67,6 +67,7 @@ typedef struct {
   char closer;       /* ')', ']', '}', or '`' for a backquote */
   unsigned int open; /* openers not yet matched, including this one */
   hts_boolean word; /* a subscript opened in quotes, which ends with its word */
+  unsigned int cases; /* each case awaiting its esac, whose patterns end in ) */
 } shell_frame_t;
 
 /* A template nested deeper than this is refused rather than mis-tracked. */
@@ -95,6 +96,7 @@ static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
   stack[*depth].closer = closer;
   stack[*depth].open = open;
   stack[*depth].word = HTS_FALSE;
+  stack[*depth].cases = 0;
   (*depth)++;
   return HTS_TRUE;
 }
@@ -128,6 +130,16 @@ static const char *usercommand_param(shell_ctx_t ctx) {
     return NULL;
   }
   return NULL;
+}
+
+/* Is the shell keyword "kw" at cmd[i], as a word of its own? */
+static hts_boolean usercommand_keyword(const char *cmd, size_t i,
+                                       const char *kw) {
+  const size_t n = strlen(kw);
+
+  return (i == 0 || strchr(" \t\n;&|(", cmd[i - 1]) != NULL) &&
+         strncmp(cmd + i, kw, n) == 0 &&
+         strchr(" \t\n;&|)", cmd[i + n]) != NULL;
 }
 
 /* Does the [ at cmd[i] open an array subscript, rather than a test or [[ ? */
@@ -417,15 +429,26 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         if (!usercommand_append_char(dest, &pos, cmd[i]))
           return USERCOMMAND_EXPAND_TOOLONG;
         continue;
+      } else if (!escaped && ctx == SHELL_CTX_PLAIN && depth != 0 &&
+                 stack[depth - 1].closer == ')' &&
+                 usercommand_keyword(cmd, i, "case")) {
+        stack[depth - 1].cases++;
+      } else if (!escaped && ctx == SHELL_CTX_PLAIN && depth != 0 &&
+                 stack[depth - 1].cases != 0 &&
+                 usercommand_keyword(cmd, i, "esac")) {
+        stack[depth - 1].cases--;
       } else if (!escaped && depth != 0 && stack[depth - 1].closer != '`' &&
                  (ctx == SHELL_CTX_PLAIN || ctx == SHELL_CTX_OPAQUE) &&
                  (c == stack[depth - 1].closer ||
                   c == usercommand_opener(stack[depth - 1].closer))) {
-        if (c == stack[depth - 1].closer) {
-          if (--stack[depth - 1].open == 0)
-            ctx = stack[--depth].ctx;
-        } else {
-          stack[depth - 1].open++;
+        /* inside a case, a pattern's ( and ) close nothing */
+        if (stack[depth - 1].cases == 0) {
+          if (c == stack[depth - 1].closer) {
+            if (--stack[depth - 1].open == 0)
+              ctx = stack[--depth].ctx;
+          } else {
+            stack[depth - 1].open++;
+          }
         }
       } else if (!escaped) {
         switch (ctx) {
