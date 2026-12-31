@@ -3068,23 +3068,26 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < 3; i++)
     assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
                             "", NULL));
-  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 1, 1));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 1, 1, HTS_FALSE));
   top = heap_top(opt);
   err |= strcmp(top->fil, "/robots.txt") != 0 || top->precedent != 1 ||
          top->pass2 != 1 || top->premier != heap_top_index(opt) ||
          top->depth != 0 || top->testmode != 0;
   before = opt->lien_tot;
-  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 2, 0));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 2, 0, HTS_FALSE));
   err |= opt->lien_tot != before;
-  /* a page's link may carry an inherited login, a start URL may not */
-  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/a.html", 2, 0));
+  /* only a start URL as typed keeps its login */
+  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/a.html", 2, 0,
+                                HTS_FALSE));
   err |= opt->lien_tot != before ||
          strcmp(robots_probe(&robots, "www.example.com"), "www.example.com");
-  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/", 0, 0));
+  assertf(
+      hts_record_robots_txt(opt, "u:p@www.example.com", "/", 0, 0, HTS_TRUE));
   err |= opt->lien_tot != before + 1 ||
          strcmp(heap_top(opt)->adr, "u:p@www.example.com") != 0;
   /* a link from a page never claims a host with its login */
-  assertf(hts_record_robots_txt(opt, "u:p@new.example.com", "/top.html", 2, 0));
+  assertf(hts_record_robots_txt(opt, "u:p@new.example.com", "/top.html", 2, 0,
+                                HTS_FALSE));
   err |= strcmp(heap_top(opt)->adr, "new.example.com") != 0;
   /* the first probe's answer leaves the upgraded one pending */
   robots_answered(&robots, "www.example.com");
@@ -3092,7 +3095,8 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   robots_answered(&robots, "u:p@www.example.com");
   err |= robots_awaitable(&robots, "www.example.com");
   /* a negative pass, before the crawl starts, counts as the first */
-  assertf(hts_record_robots_txt(opt, "other.example.com", "/", 2, -1));
+  assertf(
+      hts_record_robots_txt(opt, "other.example.com", "/", 2, -1, HTS_FALSE));
   err |= heap_top(opt)->precedent != 2 || heap_top(opt)->pass2 != 0;
   checkrobots_free(&robots);
   opt->robotsptr = NULL;

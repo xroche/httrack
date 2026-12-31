@@ -419,11 +419,9 @@ hts_boolean hts_record_probe(httrackp *opt, const char *address,
 }
 
 hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
-                                  const char *fil, int ptr, int numero_passe) {
+                                  const char *fil, int ptr, int numero_passe,
+                                  hts_boolean typed) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
-  /* only a start URL (page 0) has a login typed for its own folder, because
-     a link by path inherits its page's login */
-  const hts_boolean typed = ptr == 0;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
 
   if (typed ? !adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt")
@@ -4148,7 +4146,7 @@ hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
   if (checkrobots(robots, adr, "") != -1) {
     /* no robots.txt is queued for a lone file */
     if (ishtml(opt, fil) == 0 ||
-        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe))
+        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe, HTS_FALSE))
       return HTS_FALSE;
   }
   if (!robots_awaitable(robots, adr))

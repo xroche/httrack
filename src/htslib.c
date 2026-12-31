@@ -1460,7 +1460,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                   "authorization dropped, credentials too long for %s", a);
             }
           }
-        } else if ((a = bauth_check(cookie, adr, fil)))
+        } else if (strcmp(fil, "/robots.txt") != 0 && // its probe decides
+                   (a = bauth_check(cookie, adr, fil)))
           strcpybuff(autorisation, a);
         if (strnotempty(autorisation) &&
             !http_headers_have_field(custom, "Authorization")) {

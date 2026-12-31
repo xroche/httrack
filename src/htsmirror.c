@@ -830,7 +830,7 @@ static hts_add_result add_url_envelope(add_url_ctx *ctx,
   if (robots_unreadable((const robots_wizard *) opt->robotsptr, af->adr))
     return HTS_ADD_ROBOTS_PENDING;
   if (!hts_record_robots_txt(opt, af->adr, af->fil, *ctx->str->ptr_,
-                             ctx->str->numero_passe))
+                             ctx->str->numero_passe, HTS_FALSE))
     return hts_maxlinks_no_room(opt) ? HTS_ADD_MAX_LINKS : HTS_ADD_NO_MEMORY;
   return HTS_ADD_ROBOTS_QUEUED;
 }
