@@ -87,6 +87,8 @@ foreign() { # foreign LABEL URL...
         fail_dump "${label}: ${js} was not saved" "${tmpdir}/${label}/hts-log.txt"
     ! grep -qE "127\.0\.0\.1[:_]${blog}([^0-9]|\$)" "$js" ||
         fail_dump "${label}: the shop's script names the blog" "$js"
+    grep -q '"/static/widget.js"' "$js" ||
+        fail_dump "${label}: the root-relative link is not kept as in alone" "$js"
     ok "${label}: the blog's page is not the base of the shop's scripts"
 }
 foreign blogfirst "http://127.0.0.1:${blog}/index.html" "http://127.0.0.1:${shop}/index.html"

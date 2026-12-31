@@ -5229,8 +5229,11 @@ capture_record(parse_state *const ps, httrackp *const opt,
           if (!just_test_it && i > ptr && heap_at(opt, i)->precedent > 0 &&
               ishtml(opt, heap_at(opt, i)->fil) == 0 &&
               hts_adr_same_host(heap_at(opt, i)->adr, heap_adr(opt, ptr)) &&
-              !hts_adr_same_host(heap_at(opt, i)->adr, heap_parent_adr(opt, i)))
+              !hts_adr_same_host(heap_at(opt, i)->adr,
+                                 heap_parent_adr(opt, i))) {
             heap_at(opt, i)->precedent = ptr;
+            heap_at(opt, i)->fetch = *link_fetch; // as when first recorded
+          }
           dejafait = 1;
         }
       }
