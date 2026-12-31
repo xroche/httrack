@@ -2,6 +2,7 @@
 #
 # -%I2 writes sindex.html: a letter bar, one row per word with its pages, a
 # common word marked ignored, and a closing table, with no stale bytes after it.
+# Each row escapes the page's saved name: as a URL in the href, as text after.
 
 set -euo pipefail
 
@@ -24,7 +25,10 @@ mkdir "$tmp/a"
     for _ in $(seq 1 30); do printf ' the'; done
     printf '</body></html>'
 } >"$tmp/a/index.html"
-echo '<html><body>alpha gamma</body></html>' >"$tmp/a/p2.html"
+echo '<html><body>alpha gamma <a href="j%26colon%3Bk.html">y</a></body></html>' \
+    >"$tmp/a/p2.html"
+# Unescaped, "&colon;" in this saved name reads as ':' in a browser.
+echo '<html><body>delta</body></html>' >"$tmp/a/j&colon;k.html"
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
     --file-matches ../sindex.html '^ <a href="#a">a</a>' \
@@ -34,6 +38,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
     --file-matches ../sindex.html '^<td>alpha</td>' \
     --file-matches ../sindex.html '^<a href="[^"]*index.html">[^<]*</a> \[[0-9]+ hits\]<br>' \
     --file-matches ../sindex.html '^<a href="[^"]*p2.html">[^<]*</a> \[[0-9]+ hits\]<br>' \
+    --file-matches ../sindex.html '^<a href="[^"&]*j%26colon%3bk.html">[^<]*j&amp;colon;k.html</a> \[[0-9]+ hits\]<br>' \
+    --file-not-matches ../sindex.html '&colon;' \
     --file-matches ../sindex.html '^\(ignored\) \[[0-9]+ hits\]<br>' \
     --file-matches ../sindex.html '^</table>' \
     --file-matches ../sindex.html '^<td>the</td>' \
