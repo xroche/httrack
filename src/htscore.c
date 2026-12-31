@@ -1808,7 +1808,8 @@ static void mirror_purge_old(httrackp *opt) {
           dir = strlen(file);
           if (!chop_to_parent(file, root, &dir))
             continue;
-          line[dir - root + 1] = '\0';
+          /* with the separator, a file named like the directory is not in it */
+          line[dir - root + 2] = '\0';
           if (strstr(new_lst, line)) // still in new.lst
             continue;
           while (RMDIR(file) == 0) { // it existed and was empty
@@ -3576,7 +3577,12 @@ FILE *filecreate(filenote_strc * strc, const char *s) {
     if (structcheck_utf8(s) != 0) {
       last_errno = errno;
     } else {
+      const size_t len = strlen(fname);
+
       last_errno = 0;
+      /* rmdir clears an empty directory left at the name, never a full one */
+      if (len != 0 && fname[len - 1] != PATH_SEPARATOR)
+        (void) RMDIR(fname);
     }
     fp = FOPEN(fname, "wb");
   }

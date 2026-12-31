@@ -1,0 +1,59 @@
+#!/bin/bash
+#
+# A directory an earlier run left at a file's save name must not keep that
+# file out of the mirror on every update.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_staledir.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+local_server_start --root "$(nativepath "$root")" --log "${tmpdir}/server.log"
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20)
+
+# crawl NAME [ARGS] mirrors the site into tmpdir/NAME.
+crawl() {
+    local name="$1"
+    shift
+    local_crawl --log "${tmpdir}/${name}.log" "${common[@]}" -O "${tmpdir}/${name}" \
+        "$@" "${BASEURL}/index.html"
+}
+
+# A 404 below d.html makes the directory d.html; later d.html itself appears.
+echo '<html><body><a href="/d.html/x">x</a></body></html>' >"${root}/index.html"
+# a later Last-Modified for the new index, so the update does not get a 304
+touch -t 202601010000 "${root}/index.html"
+crawl up
+dir="${tmpdir}/up/127.0.0.1_${SRV_PORT}"
+test -d "${dir}/d.html" || fail "the first crawl made no d.html directory"
+echo '<html><body>PAGE-D</body></html>' >"${root}/d.html"
+echo '<html><body><a href="/d.html">d</a></body></html>' >"${root}/index.html"
+crawl up --update
+grep -q 'Unable to save file .*d\.html' "${tmpdir}/up/hts-log.txt" ||
+    fail "the update did not hit the stale directory"
+# the purge removes the emptied directory even though new.lst names d.html
+! test -d "${dir}/d.html" || fail "the update kept the emptied d.html directory"
+crawl up --update
+grep -q PAGE-D "${dir}/d.html" 2>/dev/null || fail "the second update did not save d.html"
+ok "an update clears the stale directory, and the next one saves the page"
+
+# An empty directory at a save name gives way. One holding a file stays.
+dir="${tmpdir}/pre/127.0.0.1_${SRV_PORT}"
+mkdir -p "${dir}/e.html" "${dir}/f.html"
+echo keep >"${dir}/f.html/user.txt"
+echo '<html><body>PAGE-E</body></html>' >"${root}/e.html"
+echo '<html><body>PAGE-F</body></html>' >"${root}/f.html"
+echo '<html><body><a href="/e.html">e</a><a href="/f.html">f</a></body></html>' >"${root}/index.html"
+crawl pre
+grep -q PAGE-E "${dir}/e.html" 2>/dev/null || fail "an empty directory kept e.html out"
+test "$(cat "${dir}/f.html/user.txt")" = keep || fail "the crawl touched a user's file"
+ok "an empty directory gives way to a page, and a non-empty one is kept"
