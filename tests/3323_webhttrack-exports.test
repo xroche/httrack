@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# No program exports a function libhttrack also defines, or the library would
+# call the program's copy instead of its own.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+libs="${abs_top_builddir:?}/src/.libs"
+lib="${libs}/libhttrack.so"
+test -f "${lib}" || skip "no ELF shared libhttrack"
+command -v nm >/dev/null || skip "nm missing"
+
+# Functions only, because a variable the program uses is copied into it.
+functions() {
+    nm -D --defined-only "$1" | awk '$2 ~ /^[TWi]$/ {print $3}' | sort -u
+}
+
+checked=0
+for prog in htsserver httrack; do
+    test -f "${libs}/${prog}" || continue
+    both=$(comm -12 <(functions "${lib}") <(functions "${libs}/${prog}"))
+    test -z "${both}" || fail "${prog} exports libhttrack symbols: ${both}"
+    checked=$((checked + 1))
+done
+test "${checked}" -gt 0 || fail "found no program in ${libs}"
+ok "no program exports a libhttrack symbol"
