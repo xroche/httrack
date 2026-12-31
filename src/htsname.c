@@ -1289,7 +1289,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
           previous_save[0] = '\0';
           if (cache != NULL)
-            /* the link's own key, as back_add() and the cache store it */
+            /* Read under the link's own key, which back_add() and the
+               cache use. */
             r = cache_read_including_broken(
                 opt, cache, adr_complete, fil_complete, HTS_BUF(previous_save),
                 hts_buf_none()); // test only
@@ -1307,7 +1308,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
           }
           /* An error page's type is not the file's, so wait for the new reply,
              unless -C1 or a stop serves that error page as the copy. */
-          if (r.statuscode != -1 && HTTP_IS_ERROR(r.statuscode) &&
+          if (cache != NULL && r.statuscode != -1 &&
+              HTTP_IS_ERROR(r.statuscode) &&
               cache->type != HTS_CACHE_PRIORITY &&
               !hts_load_acquire_int(&opt->state.stop))
             r.statuscode = -1;

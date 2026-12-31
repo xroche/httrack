@@ -42,9 +42,11 @@ name '/a' 'image/gif' 'a.gif' "$page" adr=u:p@www.example.com cachedadr=www.exam
 name '/a' 'image/gif' 'a.html' "$page" adr=https://u:p@www.example.com
 # The type sniff reads this link's transfer, not one of the bare path.
 name '/a.html?id=7' 'image/gif' 'a8803.gif' 'slot=/a.html|<html>x</html>'
+name '/a.html?id=7' 'image/gif' 'a8803.gif' 'cached=image/gif|www.example.com/a8803.gif' 'slot=/a.html|<html>x</html>'
 name '/a.html?id=7' 'image/gif' 'a8803.html' 'slot=/a.html?id=7|<html>x</html>'
 
 # An error page's type is not the file's, unless -C1 keeps that page.
+# cachemode=1 is HTS_CACHE_PRIORITY (-C1), cachemode=2 is HTS_CACHE_TEST_UPDATE.
 notes='cached=text/html|www.example.com/notes.html'
 name '/notes.txt' 'text/plain' 'notes.txt' "$notes" cachedcode=404 cachemode=2
 name '/notes.txt' 'text/plain' 'notes.html' "$notes" cachedcode=404 cachemode=1
