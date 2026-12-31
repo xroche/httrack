@@ -3601,6 +3601,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
               // so the bounded macro picks up its capacity.
               strcpybuff(back[p].location_buffer, lf + 1);
             }
+            /* stored when first received; a probe or a .delayed redirect is
+               dropped unnamed, so it must not be stored and logged again */
+            if (test || (HTTP_IS_REDIRECT(code) && IS_DELAYED_EXT(save)))
+              back[p].finalized = BACK_FINALIZED;
             return 0;
           }
         }
