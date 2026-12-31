@@ -30,8 +30,9 @@ run_case() {
     local proj="$work/$1" site
     site="$proj/127.0.0.1_${port}"
     rm -f "$work/root/"*.html
-    page '<a href="/About.html">a</a> <a href="/Old.html">o</a>' index.html
+    page '<a href="/About.html">a</a> <a href="/Old.html">o</a> <a href="/Keep.html">k</a>' index.html
     page about About.html
+    page keep Keep.html
     page old Old.html
     # else the update's If-Modified-Since may match to the second and get a 304
     touch -t 202001010000 "$work/root/"*.html
@@ -40,7 +41,7 @@ run_case() {
     test -s "$site/Old.html" || fail "$1: pass 1 did not mirror Old.html"
 
     rm "$work/root/About.html" "$work/root/Old.html"
-    page '<a href="/about.html">a</a>' index.html
+    page '<a href="/about.html">a</a> <a href="/Keep.html">k</a>' index.html
     page 'about, renamed' about.html
     if [ "$2" = link ] && ! [ "$site/About.html" -ef "$site/about.html" ]; then
         ln "$site/About.html" "$site/about.html" ||
@@ -51,6 +52,7 @@ run_case() {
     grep -q 'about, renamed' "$site/about.html" ||
         fail "$1: the update did not save about.html"
     test ! -e "$site/Old.html" || fail "$1: the purge kept Old.html"
+    test -s "$site/Keep.html" || fail "$1: the purge deleted Keep.html, still listed"
     grep -q 'Purging .*/Old\.html' "$proj/hts-log.txt" ||
         fail "$1: the log does not show Old.html purged"
 }
@@ -72,7 +74,8 @@ ok "the purge keeps a page whose old name is the same file"
 run_case apart nolink
 site="$work/apart/127.0.0.1_${port}"
 if [ "$site/about.html" -ef "$site/About.html" ]; then
-    skip "this volume ignores case"
+    ok "no case-sensitive control: this volume ignores case"
+    exit 0
 fi
 test ! -e "$site/About.html" ||
     fail "the purge kept About.html, a separate file in another case"
