@@ -3513,6 +3513,23 @@ static void attr_link_flags(parse_link *const lk, const char *const name) {
     lk->srcset_p = 1;
 }
 
+/* Does s end with a backslash once a browser decodes its entities? In an
+   attribute value that backslash escapes the quote after s. */
+static hts_boolean value_ends_escaped(const hts_span s) {
+  char buf[HTS_URLMAXSIZE + 1];
+  size_t n;
+
+  if (hts_span_last(s) == '\\')
+    return HTS_TRUE;
+  if (hts_span_find(s, '&') == s.len)
+    return HTS_FALSE;
+  if (!hts_span_copy(s, buf, sizeof(buf)) ||
+      hts_unescapeEntities(buf, HTS_BUF(buf)) != 0)
+    return HTS_TRUE; // undecidable: leave the string alone
+  n = strlen(buf);
+  return n != 0 && buf[n - 1] == '\\';
+}
+
 /* Is the cursor at the opening quote of a value -%P scans? */
 static hts_boolean opens_dirty_value(const parse_state *const ps) {
   return ps->tag.dirty_end != NULL && ps->html + 1 == ps->tag.attr.value.p;
@@ -5607,6 +5624,12 @@ static capture_link_status capture_link(parse_state *const ps,
     const hts_span value =
         hts_span_at(ps->html, (size_t) (eadr - ps->html - 1));
 
+    // in a value, the rewrite would lose the backslash escaping the quote
+    if (ok == 0 && lk->scan_end != NULL &&
+        (eadr[-1] == '"' || eadr[-1] == '\'' ||
+         (eadr[-1] == '&' && lk->entity_end != '\0')) &&
+        value_ends_escaped(value))
+      ok = -1;
     if (ok == 0 && lk->dataattr_p && data_attr_is_not_url(value)) {
       char *shown = malloct(value.len + 8);
 
