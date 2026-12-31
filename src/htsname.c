@@ -118,15 +118,12 @@ static const char *skipDropped(const char *s) {
   return rest.p;
 }
 
-/* Return how many bytes at c read as name on a case-folding file system, or 0.
-   Dropped code points after it are left out, so a '_' put there survives the
-   cut of an overlong component. */
+/* Return hts_fsfold_prefix() of name in the component at c, up to '/'. */
 static size_t foldedNameAt(const char *c, const char *name) {
   return hts_fsfold_prefix(hts_span_at(c, strcspn(c, "/")), hts_span_of(name));
 }
 
-/* Return the byte length of the name in names that the component at c is, or
-   0. */
+/* Return the byte length of the names entry at c, or 0. */
 static size_t reservedNameAt(const char *save, const char *c,
                              const char *const *names) {
   int i;
@@ -205,18 +202,19 @@ size_t hts_engine_name_len(const char *c) {
   if (strchr(c, '/') == NULL) {
     const hts_span name = hts_span_trim(hts_span_of(c), "", " .");
     const size_t prefix = foldedNameAt(c, "hts-");
-    size_t k;
+    size_t k = name.len;
 
     if (prefix != 0)
       return prefix - 1; /* hts_-, so a second pass leaves it alone */
-    /* a login bundle */
-    for (k = hts_span_find(name, '.'); k < name.len;
-         k += 1 + hts_span_find(hts_span_skip(name, k + 1), '.')) {
-      const hts_span ext = hts_span_skip(name, k);
+    /* a login bundle: folding neither makes nor drops a '.' */
+    while (k > 0 && name.p[k - 1] != '.')
+      k--;
+    if (k > 0) {
+      const hts_span ext = hts_span_skip(name, k - 1);
       const size_t len = hts_fsfold_prefix(ext, hts_span_of(".hts"));
 
       if (len != 0 && skipDropped(ext.p + len) >= hts_span_end(name))
-        return k + len;
+        return k - 1 + len;
     }
   }
   for (i = 0; names[i][0] != '\0'; i++) {
@@ -340,10 +338,12 @@ static void clean_ending(const httrackp *opt, char *s) {
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
   char *c = s;
-  const size_t len = sizeof(HTS_TMPDIR) - 1;
 
   for (;;) {
-    if (hts_starts_with_ci(c, HTS_TMPDIR) && (c[len] == '/' || c[len] == '\0'))
+    const size_t len = foldedNameAt(c, HTS_TMPDIR);
+    const char *const end = len != 0 ? skipDropped(c + len) : c;
+
+    if (len != 0 && (*end == '/' || *end == '\0'))
       c[0] = '_';
     c = strchr(c, '/');
     if (c == NULL)

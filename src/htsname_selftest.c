@@ -2223,6 +2223,13 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/\xe2\x80\x8c", "d/\xe2\x80\x8c"},
       {0, "d/ht\xc5\xbf-log.txt", "d/ht\xc5\xbf-log.txt"},
       {0, "site.ht\xc5\xbf\xc5\xbf", "site.ht\xc5\xbf\xc5\xbf"},
+      {0, "d/con\xc4\xb0n$", "d/con\xc4\xb0n$_"},
+      {0,
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache/d",
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache_/d"},
+      {0, "cookies.txt\xe2\x80\x8c", "cookies.txt_\xe2\x80\x8c"},
       {0, "d\\con", "d\\con"},
       {0, "nul/con.x/aux", "nul_/con_.x/aux_"},
       /* A full buffer overwrites the name's last byte instead. */

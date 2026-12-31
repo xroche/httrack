@@ -1255,8 +1255,8 @@ size_t hts_getUTF8SequenceLength(const char lead) {
   return utf8_lead_length((unsigned char) lead);
 }
 
-/* ASCII reading of uc by canonical decomposition, case folding or simple case
-   mapping, "" for a Default_Ignorable_Code_Point, NULL for none. */
+/* Return how a case-folding file system reads uc in ASCII, "" if it drops uc,
+   or NULL. */
 static const char *fsfold_ascii(hts_UCS4 uc) {
   static const char *const ligatures[] = {"ff",  "fi", "fl", "ffi",
                                           "ffl", "st", "st"};
