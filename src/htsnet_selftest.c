@@ -1162,6 +1162,52 @@ static int st_ftp_datasocket(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* ftp_decode_path: the path sent is the one the saved name was built from. */
+static int st_ftppath(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *in, *out; /* out NULL: refused */
+  } rows[] = {
+      {"/pub/a.txt", "/pub/a.txt"},
+      {"/pub/report.html?.txt", "/pub/report.html"}, /* no query in FTP */
+      {"/pub/page.html?/../note.txt", "/pub/page.html"},
+      {"/pub/?x/", "/pub/"},
+      {"/pub/what%3F.txt", "/pub/what?.txt"}, /* a '?' of the name */
+      {"/pub/x?%00", "/pub/x"},               /* the query is never sent */
+      {"/pub/a%4?b", "/pub/a%4"},             /* an escape cut by the '?' */
+      {"/pub/u%25%34%31", "/pub/u%41"},       /* decoded once */
+      {"/pub/h%E9", "/pub/h\xE9"},
+      {"/pub/comments.txt%00.html", NULL}, /* would fetch comments.txt */
+      {"/pub/dir/%00z.html", NULL},
+      {"/f%0d%0aDELE%20x", NULL},
+  };
+
+  char path[32], poison[sizeof(path)];
+  size_t r;
+
+  memset(poison, '#', sizeof(poison));
+  for (r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
+    const hts_boolean ok = ftp_decode_path(rows[r].in, HTS_BUF(path));
+
+    assertf(ok == (rows[r].out != NULL ? HTS_TRUE : HTS_FALSE));
+    assertf(ok ? strcmp(path, rows[r].out) == 0 : path[0] == '\0');
+  }
+  /* 15 bytes fit 16, 16 do not, and nothing is written past the 16 */
+  for (r = 15; r <= 16; r++) {
+    char in[3 * 16 + 1];
+    size_t i;
+
+    for (i = 0; i < r; i++)
+      memcpy(in + 3 * i, "%61", 4);
+    memcpy(path, poison, sizeof(path));
+    assertf(ftp_decode_path(in, HTS_BUF_N(path, 16)) ==
+            (r < 16 ? HTS_TRUE : HTS_FALSE));
+    assertf(r == 16 ? path[0] == '\0' : strlen(path) == r);
+    assertf(memcmp(path + 16, poison, sizeof(path) - 16) == 0);
+  }
+  printf("ftp-path self-test OK\n");
+  return 0;
+}
+
 /* ftp_split_userpass: the split, the decode, and userinfo refused rather than
    clipped into another account's name (#1032). */
 static int st_ftpuser(httrackp *opt, int argc, char **argv) {
@@ -2890,6 +2936,8 @@ const struct selftest_entry selftests_net[] = {
      st_ftp_datasocket},
     {"ftp-userpass", "", "ftp_split_userpass decodes and bounds URL userinfo",
      st_ftpuser},
+    {"ftp-path", "", "ftp_decode_path sends the path the saved name names",
+     st_ftppath},
     {"ftp-ctrlchars", "", "send_line rejects a control byte in an FTP command",
      st_ftpctrl},
     {"ftp-cmdlen", "",

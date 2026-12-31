@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# The FTP path sent must be the one the saved name was built from: no query,
+# and no %00 that cuts it short.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ftppath.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+
+out=$(httrack -O "${tmpdir}/st" "-#test=ftp-path" run 2>&1) ||
+    fail "self-test exited non-zero: ${out}"
+grep -q "ftp-path self-test OK" <<<"$out" || fail "unexpected output: ${out}"
+
+root="${tmpdir}/root"
+cmds="${tmpdir}/cmds"
+mkdir -p "${root}/pub"
+printf 'page\n' >"${root}/pub/page.html"
+printf 'note\n' >"${root}/pub/note.txt"
+
+ftp_server_start --root "$root" --log "$(nativepath "$cmds")"
+
+crawl() { # crawl NAME URL: the RETR and LIST lines the server received
+    : >"$cmds"
+    run_with_timeout 60 httrack "$2" -O "${tmpdir}/$1" --quiet \
+        --disable-security-limits --robots=0 --timeout=20 --max-time=45 \
+        --retries=1 -c1 >"${tmpdir}/$1.log" 2>&1 ||
+        fail "the crawl $1 did not finish"
+    grep -aE '^(RETR|LIST) ' "$cmds" || true
+}
+
+base="ftp://127.0.0.1:${FTP_PORT}/pub"
+sent=$(crawl query "${base}/page.html?/../note.txt")
+test "$sent" = 'RETR /pub/page.html' || fail "the query went out: [${sent}]"
+ok "the query stays out of the path"
+
+sent=$(crawl nul "${base}/note.txt%00.html")
+test -z "$sent" || fail "a %00 path was fetched: [${sent}]"
+grep -aq 'Invalid control character in FTP URL' "${tmpdir}/nul/hts-log.txt" ||
+    fail "no refusal in the log"
+ok "a %00 in the path is refused"
