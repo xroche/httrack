@@ -1093,6 +1093,18 @@ static void mark_waited_stopped(httrackp *opt, cache_back *cache,
   back_mark_stopped(opt, r, stre->end_);
 }
 
+void hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
+                               const char *adr, const char *fil,
+                               const char *sav) {
+  /* still stored: back_index() found no free slot to read it back */
+  if (back_index_peek(opt, sback, adr, fil, sav) >= 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "No free slot to read back %s%s, which is skipped",
+                  adr_nologin(opt, adr), fil);
+    opt->links_unqueued = HTS_TRUE;
+  }
+}
+
 /*
 Wait for next file and
 check 301, 302, .. statuscodes (moved)
@@ -1149,6 +1161,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
              __LINE__);
       hts_log_print(opt, LOG_ERROR, "Unexpected backing error for %s%s",
                     adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      /* never fetched, so its links are missing from new.lst */
+      opt->links_unqueued = HTS_TRUE;
     }
   }
 
@@ -1337,6 +1351,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     // If link not found on the stack, it's because it has already been
     // downloaded in background Then, skip it and go to the next one
     if (b < 0) {
+      hts_mirror_link_off_stack(opt, sback, heap_adr(opt, ptr),
+                                heap_fil(opt, ptr), heap_sav(opt, ptr));
       hts_log_print(opt, LOG_DEBUG,
                     "link #%d is ready, no more on the stack, skipping: %s%s..",
                     ptr, adr_nologin(opt, heap_adr(opt, ptr)),

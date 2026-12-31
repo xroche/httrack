@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# A stored link with no free slot to read it back holds the update purge.
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_offstack.XXXXXX") || exit 1
+trap 'set +e; rm -rf "$tmpdir"' EXIT
+
+out=$(httrack -O /dev/null -#test=offstack "$tmpdir" 2>&1)
+grep -q "^offstack: OK$" <<<"$out" || fail "offstack: $out"

@@ -77,6 +77,12 @@ typedef enum hts_next_file {
   HTS_NEXT_FILE_DONE      /**< already done: skip it */
 } hts_next_file;
 
+/* back_index() found no slot for (adr, fil, sav). When it is not done but
+   still stored, with no free slot to read it back, hold the update purge. */
+void hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
+                               const char *adr, const char *fil,
+                               const char *sav);
+
 /*
   Get the next file on the queue, waiting for it, handling other files in
   background.. Parameters: The public module structure, and the private module

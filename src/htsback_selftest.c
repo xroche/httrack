@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsrun.h"
 #include "htsbundle.h"
 #include "htsfetch.h"
+#include "htsmirror.h"
 
 /* The verdict is HTS_DEFAULT until a mirror runs, so a GUI does not read an
    early exit as an abort. copy_htsopt() must not copy it. */
@@ -1934,6 +1935,54 @@ static int st_spoolmem_grown(httrackp *opt, const char *dir, size_t unit) {
 }
 
 // -#test=spoolmem <dir>: spooled slots stay in memory within the budget.
+/* A stored link with no free slot to come back to holds the update purge, and
+   a link done in background does not. */
+static int st_offstack(httrackp *opt, int argc, char **argv) {
+  char base[HTS_URLMAXSIZE];
+  char sav[HTS_URLMAXSIZE * 2];
+  char none[HTS_URLMAXSIZE * 2];
+  struct_back *sback;
+  cache_back cache;
+  int err = 0;
+  int i;
+
+  if (argc < 1) {
+    fprintf(stderr, "usage: -#test=offstack <writable directory>\n");
+    return 1;
+  }
+  snprintf(base, sizeof(base), "%s/", argv[0]);
+  StringCopy(opt->path_html_utf8, base);
+  snprintf(sav, sizeof(sav), "%s/s0.html", argv[0]);
+  snprintf(none, sizeof(none), "%s/done.html", argv[0]);
+  memset(&cache, 0, sizeof(cache));
+  if ((sback = back_new(opt, 2)) == NULL)
+    return 1;
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 0));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+  /* every slot taken by another link */
+  for (i = 0; i < sback->count; i++) {
+    sback->lnk[i].status = STATUS_READY;
+    sback->lnk[i].locked = 1;
+    strcpybuff(sback->lnk[i].url_adr, "other.example.com");
+  }
+  ST_CHECK(err, back_index(opt, sback, "example.com", "/s0.html", sav) == -1);
+
+  opt->links_unqueued = HTS_FALSE;
+  hts_mirror_link_off_stack(opt, sback, "example.com", "/done.html", none);
+  ST_CHECK(err, !opt->links_unqueued);
+  hts_mirror_link_off_stack(opt, sback, "example.com", "/s0.html", sav);
+  ST_CHECK(err, opt->links_unqueued);
+  opt->links_unqueued = HTS_FALSE;
+
+  /* the entry is still there once a slot frees up */
+  back_clear_entry(&sback->lnk[1]);
+  err += st_spoolmem_wake(opt, sback, argv[0], 0);
+  for (i = 0; i < sback->count; i++)
+    back_clear_entry(&sback->lnk[i]);
+  back_free(&sback);
+  return st_verdict("offstack", err);
+}
+
 static int st_spoolmem(httrackp *opt, int argc, char **argv) {
   char base[HTS_URLMAXSIZE];
   struct_back *sback;
@@ -5202,6 +5251,9 @@ const struct selftest_entry selftests_back[] = {
      st_spoolfull},
     {"spoolmem", "<dir>", "spooled slots stay in memory up to a byte cap",
      st_spoolmem},
+    {"offstack", "<dir>",
+     "a stored link left with no free slot holds the update purge",
+     st_offstack},
     {"spoolsweep", "<dir>", "startup removes the spool of a dead process only",
      st_spoolsweep},
     {"backstop", "",
