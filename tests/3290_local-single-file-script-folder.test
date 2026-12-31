@@ -1,0 +1,83 @@
+#!/bin/bash
+# --single-file expands an external script from the script's own folder, but
+# the mirror writes the script's links for the page that loaded it. A link that
+# names another file from the script's folder must stay a link.
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_sfdir.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "$doc/a" "$doc/b" "$doc/assets"
+cat >"${doc}/index.html" <<'EOF'
+<html><body><a href="a/page.html">a</a><a href="b/page.html">b</a>
+<img src="pic.gif"></body></html>
+EOF
+cat >"${doc}/a/page.html" <<'EOF'
+<html><head><script src="../far.js"></script>
+<script src="near.js"></script></head><body></body></html>
+EOF
+cat >"${doc}/b/page.html" <<'EOF'
+<html><head><script src="../assets/app.js"></script></head><body></body></html>
+EOF
+printf 'GIF89a another file' >"${doc}/pic.gif"
+printf 'GIF89a the logo' >"${doc}/assets/logo.gif"
+# ../assets/logo.gif names the same file from b/ and from assets/
+echo 'var app = new Image(); app.src = "../assets/logo.gif";' >"${doc}/assets/app.js"
+
+local_server_start --root "$doc"
+require_httrack
+
+# Read from a/, ../$host/pic.gif is the site's /$host/pic.gif. Read from the
+# mirror's top folder, it is the site's /pic.gif.
+host="127.0.0.1_$SRV_PORT"
+mkdir "${doc}/${host}"
+printf 'GIF89a the file the link names' >"${doc}/${host}/pic.gif"
+echo "var far = new Image(); far.src = \"../${host}/pic.gif\";" >"${doc}/far.js"
+echo "var near = new Image(); near.src = \"../${host}/pic.gif\";" >"${doc}/a/near.js"
+
+out="${tmpdir}/crawl"
+mkdir "$out"
+local_crawl --log "${tmpdir}/log" -O "$out" --quiet --robots=0 --timeout=30 --retries=0 --single-file "${BASEURL}/index.html"
+site="${out}/${host}"
+for f in a/page.html b/page.html far.js a/near.js assets/app.js assets/logo.gif pic.gif "${host}/pic.gif"; do
+    test -f "${site}/$f" || fail "$f was not mirrored"
+done
+
+"$python" - "$(nativepath "${site}/a/page.html")" "$(nativepath "${site}/b/page.html")" "$host" <<'PY' || fail "see above"
+import base64, re, sys
+
+
+def scripts(path):
+    page = open(path, "rb").read().decode("utf-8", "replace")
+    return [base64.b64decode(m).decode("utf-8", "replace")
+            for m in re.findall(r'<script src="data:[^,"]*,([^"]*)"', page)]
+
+
+def picture(script):
+    m = re.search(r'src = "data:image/gif;base64,([^"]*)"', script)
+    return base64.b64decode(m.group(1)).decode() if m else None
+
+
+a = scripts(sys.argv[1])
+far = [s for s in a if "var far" in s]
+near = [s for s in a if "var near" in s]
+app = [s for s in scripts(sys.argv[2]) if "var app" in s]
+if len(far) != 1 or len(near) != 1 or len(app) != 1:
+    sys.exit("a script was not inlined: %r" % (a,))
+if 'src = "../%s/pic.gif"' % sys.argv[3] not in far[0]:
+    sys.exit("far.js did not keep its link: %r" % far[0])
+if picture(near[0]) != "GIF89a the file the link names":
+    sys.exit("near.js did not inline its picture: %r" % near[0])
+if picture(app[0]) != "GIF89a the logo":
+    sys.exit("app.js did not inline a link that reads the same from both folders: %r" % app[0])
+PY
+echo OK
