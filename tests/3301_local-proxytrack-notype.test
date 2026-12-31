@@ -54,6 +54,23 @@ print(r.getheader("Content-Type", "none"))
 PY
 }
 
+# dav_type NAME: the getcontenttype a WebDAV listing gives NAME
+dav_type() {
+    "$python" - "$proxyport" "$1" <<'PY'
+import http.client, re, sys
+
+c = http.client.HTTPConnection("127.0.0.1", int(sys.argv[1]), timeout=10)
+c.request("PROPFIND", "/webdav/site.example/", headers={"Depth": "1"})
+r = c.getresponse()
+body = r.read().decode("utf-8", "replace")
+for item in body.split("</response>"):
+    if "<href>/webdav/site.example/%s</href>" % sys.argv[2] in item:
+        print(re.search(r"<getcontenttype>([^<]*)<", item).group(1))
+        sys.exit(0)
+sys.exit("%s: not listed, status %d" % (sys.argv[2], r.status))
+PY
+}
+
 # served FROM: check the types of the two entries the proxy serves out of FROM
 served() {
     local got
@@ -63,6 +80,12 @@ served() {
     got=$(type_of notype.patch) || fail_dump "$1: notype.patch not served" "$ptlog"
     test "$got" = none ||
         fail "$1: a response without a type came back as $got"
+    got=$(dav_type typed.patch) || fail_dump "$1: typed.patch not listed" "$ptlog"
+    test "$got" = text/plain || fail "$1: WebDAV lists typed.patch as $got"
+    # WebDAV's generic type, never the cache's sentinel
+    got=$(dav_type notype.patch) || fail_dump "$1: notype.patch not listed" "$ptlog"
+    test "$got" = application/octet-stream ||
+        fail "$1: WebDAV lists notype.patch as $got"
 }
 
 cache=new.zip

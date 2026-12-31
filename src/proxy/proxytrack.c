@@ -483,7 +483,7 @@ static PT_Element proxytrack_process_DAV_Request(PT_Indexes indexes,
                     }
                     timestamp = timestampRep;
                   }
-                  if (file->contenttype[0] != '\0') {
+                  if (hts_mime_declared(file->contenttype)) {
                     mimeType = file->contenttype;
                   }
                 }
