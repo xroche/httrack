@@ -72,6 +72,7 @@ for name, want in [("s204", 204), ("s205", 205), ("s304", 304), ("s101", 502),
     after = rest[len(body):]
     if (not head.startswith(b"HTTP/1.1 %d " % want)
             or (want != 502 and body)
+            or (want == 205 and not (length and length.group(1) == b"0"))
             or b"FORGED" in after
             or not after.startswith(b"HTTP/1.1 200 ")
             or not after.endswith(b"\r\n\r\nPAGE")):
