@@ -58,6 +58,8 @@ typedef struct session {
   int submits; /* login forms posted, capped so a login loop cannot flood */
   int popup_done; /* mutant popup-done-prefix-late */
   struct timespec late_done; /* mutant r6-late-done: when it ends, or zero */
+  struct timespec late_close; /* mutant r7-late-close: when, or zero */
+  bl_url late_close_page;     /* the opener page that sees the close */
   bl_url nav;
   char *post;
   char **sites;
@@ -139,6 +141,25 @@ static struct {
 } cfg;
 
 static int is_mutant(const char *name) { return strcmp(mutant, name) == 0; }
+
+/* Sets T to MS milliseconds from now. */
+static void deadline_in(struct timespec *t, long ms) {
+  clock_gettime(CLOCK_MONOTONIC, t);
+  t->tv_nsec += (ms % 1000) * 1000000L;
+  t->tv_sec += ms / 1000 + t->tv_nsec / 1000000000L;
+  t->tv_nsec %= 1000000000L;
+}
+
+/* Has the deadline T, if set, passed? */
+static int deadline_passed(const struct timespec *t) {
+  struct timespec now;
+
+  if (t->tv_sec == 0)
+    return 0;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return now.tv_sec > t->tv_sec ||
+         (now.tv_sec == t->tv_sec && now.tv_nsec >= t->tv_nsec);
+}
 
 static char *dupe(const char *s) { return s != NULL ? strdupt(s) : NULL; }
 
@@ -264,12 +285,23 @@ static void save(const profile *p) {
       snprintf(dir, sizeof(dir), "%s/blfake-transient", run);
       save_file(dir, p);
     }
-    if (is_mutant("memory-in-var-tmp")) {
+    if (is_mutant("memory-in-var-tmp") || is_mutant("r7-big-leak")) {
       static int armed;
 
       save_file(var_tmp_dir(), p);
       if (!armed++)
         atexit(var_tmp_remove);
+    }
+    if (is_mutant("r7-big-leak")) {
+      static const char *const names[] = {"blfake-cookies.txt",
+                                          "blfake-storage.txt"};
+      size_t i;
+
+      /* Grow each file past 9 MiB, so a scan that skips big files misses it. */
+      for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        snprintf(dir, sizeof(dir), "%s/%s", var_tmp_dir(), names[i]);
+        (void) !truncate(dir, (off_t) 10 << 20);
+      }
     }
     if (is_mutant("memory-runtime-dir") && run != NULL) {
       snprintf(dir, sizeof(dir), "%s/blfake-memory", run);
@@ -989,7 +1021,9 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
       return 0;
     if (!is_mutant("popup-no-pages") &&
         !(js && is_mutant("popup-js-no-pages")) &&
-        !is_mutant("r6-pages-on-close"))
+        !is_mutant("r6-pages-on-close") &&
+        !(resp.status >= 300 && resp.status < 400 &&
+          is_mutant("r7-popup-no-redirect-site")))
       add_site(s, &u);
     for (i = 0; !is_mutant("popup-own-jar") &&
                 !(https && is_mutant("popup-own-jar-https")) &&
@@ -1029,12 +1063,8 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
   }
   if (prefixed && is_mutant("popup-done-prefix-late"))
     s->popup_done = 1;
-  if (prefixed && is_mutant("r6-late-done")) {
-    clock_gettime(CLOCK_MONOTONIC, &s->late_done);
-    s->late_done.tv_nsec += 700000000L;
-    s->late_done.tv_sec += s->late_done.tv_nsec / 1000000000L;
-    s->late_done.tv_nsec %= 1000000000L;
-  }
+  if (prefixed && is_mutant("r6-late-done"))
+    deadline_in(&s->late_done, 700);
   if (((is_mutant("popup-automation") ||
         (https && is_mutant("popup-automation-https"))) &&
        automation_applies(&u, resp.body)) ||
@@ -1135,6 +1165,10 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
     /* The opener sees w.closed and tells the server. */
     if (closes && watch[0] == '1' && !is_mutant("popup-close-ignored"))
       script_fetch(s, u, "/popup/closed");
+    if (!closes && watch[0] == '1' && is_mutant("r7-late-close")) {
+      deadline_in(&s->late_close, 3000);
+      s->late_close_page = *u;
+    }
   }
   if (strcmp(stay, "1") == 0)
     return 1;
@@ -1297,19 +1331,22 @@ static void refused_calls_back(const hts_browser_login_request *req) {
 /* Polls the popup's heartbeat every 200 ms while its session lives. */
 static void heartbeat(void) {
   session *s = beat.owner != 0 ? find_session(beat.owner) : NULL;
+  int gone = s == NULL || s->ending;
   struct timespec now;
   bl_resp resp;
 
   if (beat.owner == 0)
     return;
-  if ((s == NULL || s->ending) && !is_mutant("r5-popup-outlives")) {
+  if (gone && !is_mutant("r5-popup-outlives") &&
+      !is_mutant("r7-slow-outlive")) {
     beat.owner = 0;
     return;
   }
   clock_gettime(CLOCK_MONOTONIC, &now);
+  /* Mutant r7-slow-outlive beats at 1 Hz, as a throttled background tab. */
   if ((now.tv_sec - beat.last.tv_sec) * 1000 +
           (now.tv_nsec - beat.last.tv_nsec) / 1000000 <
-      200)
+      (gone && is_mutant("r7-slow-outlive") ? 1000 : 200))
     return;
   beat.last = now;
   if (bl_http("GET", &beat.url, "", NULL, &resp))
@@ -1416,17 +1453,15 @@ static void pump_once(void) {
 
     if (s->finished || s->ending)
       continue;
-    if (s->late_done.tv_sec != 0) {
-      struct timespec now;
-
-      clock_gettime(CLOCK_MONOTONIC, &now);
-      if (now.tv_sec > s->late_done.tv_sec ||
-          (now.tv_sec == s->late_done.tv_sec &&
-           now.tv_nsec >= s->late_done.tv_nsec)) {
-        end_session(s, HTS_BL_RESULT_DONE_BUTTON);
-        busy = 1;
-        continue;
-      }
+    if (deadline_passed(&s->late_done)) {
+      end_session(s, HTS_BL_RESULT_DONE_BUTTON);
+      busy = 1;
+      continue;
+    }
+    if (deadline_passed(&s->late_close)) {
+      s->late_close.tv_sec = 0;
+      script_fetch(s, &s->late_close_page, "/popup/closed");
+      busy = 1;
     }
     if (!s->opened) {
       if (pumping == 0 && is_mutant("open-needs-run"))

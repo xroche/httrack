@@ -108,16 +108,16 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | A popup opens in a window of its own, and its blank first address may be set later | popup | `popup-never-opens`, `popup-same-window` |
 | An https first address opens and loads | popup | `popup-refuses-https` |
 | The page keeps `window.opener`, so the popup's postMessage reaches it | popup | `popup-ignores-message` |
-| `window.close()` in a popup closes only that popup, and the opener sees it closed | popup | `popup-close-ends`, `popup-close-ends-stay`, `popup-close-ignored`, `popup-same-window` |
+| `window.close()` in a popup closes only that popup, and the opener sees it closed. A popup that does not call it stays open until the host closes the session, even 3 s after its load | popup | `popup-close-ends`, `popup-close-ends-stay`, `popup-close-ignored`, `popup-same-window`, `r7-late-close` |
 | A session whose popup matched done-prefix still ends as DONE_HOST when the host closes it | popup | `popup-done-prefix-late` |
 | A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-own-jar-https`, `popup-cookie-host`, `popup-cookie-both` |
-| A popup's sites go into on_page, the final page of a popup that stays and those of a javascript: popup that loaded a page included | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages`, `r6-pages-on-close` |
+| A popup's sites go into on_page, the final page of a popup that stays and those of a javascript: popup that loaded a page included. On an engine that reports redirect sites, a popup's redirect site is included too | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages`, `r6-pages-on-close`, `r7-popup-no-redirect-site` |
 | A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `r5-blank-url-id0`, `r5-refused-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
 | A popup is no session of its own: the session has one OPEN trace and at most one CLOSE, and no other id, id 0 included, has either | popup | `popup-extra-open`, `popup-extra-close`, `r4-open-new-id`, `r4-open-id0` |
 | A popup never changes final-url, even when its load or its `window.close()` is the session's last | popup | `popup-final-url`, `popup-final-url-https`, `popup-close-final-url` |
 | done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly, blank or https, and even 700 ms after its load | popup | `r6-late-done`, `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `r5-https-redirect`, `r5-https-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home`, `r5-automation-home-path` |
 | A popup that lands on its opener's host stays open | popup | `r5-close-on-home` |
-| The session's end closes its popups | popup | `r5-popup-outlives` |
+| The session's end closes its popups, so their pages stop polling, even at 1 Hz | popup | `r5-popup-outlives`, `r7-slow-outlive` |
 | A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
 | A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
 
@@ -128,7 +128,7 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | KEEP keeps cookies and storage in the named folder | keep | `keep-forgets-cookies`, `keep-drops-storage`, `keep-not-on-disk`, `cookies-keep-empty` |
 | FRESH empties the profile before the window opens | fresh | `fresh-keeps-cookies`, `fresh-keeps-persist`, `fresh-keeps-storage` |
 | FRESH and forget() of one profile leave a MEMORY profile alone | fresh, memory | `fresh-wipes-memory`, `forget-all-memory` |
-| MEMORY writes no login value to disk, during the session, after it or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget`, `memory-transient-file`, `memory-in-var-tmp` |
+| MEMORY writes no login value to disk, during the session, after it or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget`, `memory-transient-file`, `memory-in-var-tmp`, `r7-big-leak` |
 | Two MEMORY names are two profiles | done, memory | `memory-shared` |
 | A second session on a live profile opens, MEMORY or KEEP | two-sessions, keep | `open-shared-profile-refused`, `open-shared-keep-refused` |
 
@@ -163,6 +163,6 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | NO_WINDOW, NO_BROWSER at open(), NO_APARTMENT | untestable here: no fault can be injected into a real engine |
 | A DEFERRED folder is deleted at the next load | untestable here: the fake never holds a lock on a folder |
 | automation_script | every automated case relies on it, but a mutant that ignores it waits 15 s per session |
-| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp two levels down, only files written during the run |
+| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp two levels down, only files written during the run, and only the first 8 MiB of each |
 | Where WKWebView keeps a KEEP profile | a recorded difference of that backend, not a rule for every backend |
 | The host's duties, its teardown, and the ABI 4 loader | rules for the host, not the backend |

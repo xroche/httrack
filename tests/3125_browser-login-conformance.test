@@ -337,7 +337,7 @@ popup-cookie-both|normal|popup|^FAIL popup: the harvest has 2 popupck
 popup-done-prefix-https|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its https popup loaded /login
 popup-automation-https|normal|popup|^FAIL popup: the automation script submitted the https popup.s login form
 popup-final-url-https|normal|popup|^FAIL popup: on_info: final-url is .*/login\?next=/popup/auth&popup=stay. after the https popup.s load
-popup-done-prefix-late|normal|popup|^FAIL popup: the host closed the blank staying popup.s session, which ended as DONE_BUTTON, want DONE_HOST
+popup-done-prefix-late|normal|popup|^FAIL popup: the blank staying popup.s session ended as DONE_BUTTON, want DONE_HOST from the host.s close
 popup-close-final-url|normal|popup|^FAIL popup: on_info: final-url is .*/popup/close. after the blank popup.s load
 popup-js-nav-trace|normal|popup-refused|^FAIL popup-refused: a NAV trace named https://localhost:[0-9]*/popup/leak[?]kind=javascript, on the popup.s host
 popup-js-no-pages|normal|popup-refused|^FAIL popup-refused: on_page did not report https://localhost:[0-9]*
@@ -359,7 +359,11 @@ r5-close-on-home|normal|popup|^FAIL popup: the opener saw its blank popup closed
 r5-https-redirect|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its https popup loaded /login[?]next=/popup/landed&popup=land:
 r5-https-direct|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its https popup loaded /login[?]next=/popup/landed&popup=direct directly
 r6-late-done|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its blank popup loaded /login[?]next=/popup/auth&popup=stay:
-r6-pages-on-close|normal|popup|^FAIL popup: on_page did not report https://localhost:'
+r6-pages-on-close|normal|popup|^FAIL popup: on_page did not report https://localhost:
+r7-big-leak|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open: .* in /var/tmp/blfake-memory-[0-9]*/blfake-
+r7-slow-outlive|normal|popup|^FAIL popup: the https popup on /login[?]next=/popup/auth&popup=stay polled /popup/alive [0-9]* time.s. after its session ended, want at most 1
+r7-late-close|normal|popup|^FAIL popup: the opener saw its https popup closed 1 time.s., want never before the host.s close
+r7-popup-no-redirect-site|normal|popup|^FAIL popup: on_page did not report the redirect.s site https://localhost:'
 
 if [ -z "$comma_locale" ]; then
     echo "NOTE: no fr_FR or de_DE locale here, so the comma row does not run"
@@ -376,6 +380,16 @@ while IFS='|' read -r mutant leg want_cases want; do
     wants+=("$want")
     n=$((n + 1))
 done <<<"$rows"
+
+# The slowest rows start first, each in a lane of its own.
+slowest=" open-needs-run absent-sticky done-prefix-exact open-after-forget-busy close-wrong-id null-profile-refused "
+order=()
+for ((i = 0; i < n; i++)); do
+    case $slowest in *" ${mutants[i]} "*) order+=("$i") ;; esac
+done
+for ((i = 0; i < n; i++)); do
+    case $slowest in *" ${mutants[i]} "*) ;; *) order+=("$i") ;; esac
+done
 
 # A signal to this shell spares the lanes, and each run has its own process
 # group, so end the lanes, their children and every run in a scratch tree.
@@ -394,7 +408,8 @@ pids=()
 for lane in $(seq "$lanes"); do
     (
         costliest=0
-        for ((i = lane - 1; i < n; i += lanes)); do
+        for ((j = lane - 1; j < n; j += lanes)); do
+            i=${order[j]}
             if out_of_budget 1 "$costliest"; then
                 touch "$tmp/out-of-budget"
                 break
@@ -451,7 +466,7 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$mutant_rows" -ge 280 || fail "only $mutant_rows mutant rows ran, want 280"
+test "$mutant_rows" -ge 284 || fail "only $mutant_rows mutant rows ran, want 284"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
@@ -467,5 +482,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 271 || fail "COVERAGE.md names only $listed mutants, want 271"
+test "$listed" -ge 275 || fail "COVERAGE.md names only $listed mutants, want 275"
 ok "the reference passed, $mutant_rows mutant rows ran, $sites checks fired, $listed mutants in COVERAGE.md"

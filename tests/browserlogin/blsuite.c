@@ -2320,7 +2320,6 @@ static void check_login_cookies(hts_browser_login_id id, const char *host) {
 typedef struct page_want {
   const char *origin; /* a ready-file key */
   int redirect_only;
-  int optional; /* a popup's redirect site, which on_page may leave out */
 } page_want;
 
 /* Checks the session's on_page sites: the expected ones, in this order. */
@@ -2358,8 +2357,7 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   for (k = 0; k < n; k++) {
     const char *site = ready_str(want[k].origin);
 
-    if (want[k].optional ||
-        (want[k].redirect_only && !eng->reports_redirect_sites))
+    if (want[k].redirect_only && !eng->reports_redirect_sites)
       continue;
     check(count_kind(id, K_PAGE, site) > 0,
           want[k].redirect_only
@@ -2885,9 +2883,12 @@ static void popup_stays(const char *kind, stay_end end) {
   static const page_want pages[] = {{.origin = "https_bl"},
                                     {.origin = "https_localhost"}};
   static const page_want land_pages[] = {
-      {.origin = "https_bl"}, {.origin = "https_localhost", .optional = 1}};
+      {.origin = "https_bl"},
+      {.origin = "https_localhost", .redirect_only = 1}};
   const char *page = end == STAY_CLOSE ? "/popup/close" : "/login";
   int home = end == STAY_LAND || end == STAY_DIRECT;
+  /* One step watches longer for a late close and a slow heartbeat. */
+  int slow = strcmp(kind, "https") == 0 && end == STAY_LOGIN;
   char url[600], prefix[600], final_url[600], path[64];
   sess s;
   size_t from;
@@ -2926,25 +2927,28 @@ static void popup_stays(const char *kind, stay_end end) {
        server_hits(end == STAY_CLOSE ? "/popup/closed" : "/popup/alive") == 0;
        waited += 100)
     pump_for(100);
-  check(server_hits("/popup/closed") == (end == STAY_CLOSE),
-        "the opener saw its %s popup closed %d time(s), want %s: "
-        "window.close() in a popup must close it, and nothing else may",
-        kind, server_hits("/popup/closed"),
-        end == STAY_CLOSE ? "once" : "never");
   check(end == STAY_CLOSE || server_hits("/popup/alive") > 0,
         "the %s popup's page on %s never polled /popup/alive", kind,
         prefixes[end]);
+  if (slow)
+    pump_for(2000);
+  check(server_hits("/popup/closed") == (end == STAY_CLOSE),
+        "the opener saw its %s popup closed %d time(s), want %s before the "
+        "host's close(): window.close() in a popup must close it, and nothing "
+        "else may",
+        kind, server_hits("/popup/closed"),
+        end == STAY_CLOSE ? "once" : "never");
   if (!sess_finished(&s)) {
     api->close(s.id, HTS_BL_CLOSE_HARVEST);
     host_loop(host_ctx, sess_finished, &s, eng->session_ms);
-    check(sess_finished(&s) && s.result == HTS_BL_RESULT_DONE_HOST,
-          "the host closed the %s staying popup's session, which ended as %s, "
-          "want DONE_HOST",
-          kind, sess_finished(&s) ? result_name(s.result) : "nothing");
   }
+  check(sess_finished(&s) && s.result == HTS_BL_RESULT_DONE_HOST,
+        "the %s staying popup's session ended as %s, want DONE_HOST from the "
+        "host's close()",
+        kind, sess_finished(&s) ? result_name(s.result) : "nothing");
   if (end != STAY_CLOSE) {
     beats = server_hits("/popup/alive");
-    pump_for(800);
+    pump_for(slow ? 2300 : 800);
   }
   /* One poll may already be in flight when the session ends. */
   check(end == STAY_CLOSE || server_hits("/popup/alive") <= beats + 1,
@@ -3718,9 +3722,9 @@ static void case_queued_close(void) {
 }
 
 /* Searches the files under DIR, DEPTH levels down (-1: all), for any of
-   NEEDLES. Above 0, SINCE skips the files older than it, and those over 8 MiB
-   that other jobs write to the shared folders (POSIX only). HIT names the
-   first find. */
+   NEEDLES. Above 0, SINCE skips the files older than it (POSIX only) and reads
+   only the first 8 MiB of each file, because other jobs write gigabytes to the
+   shared folders. HIT names the first find. */
 static int scan_tree(const char *dir, const char *const *needles, char *hit,
                      size_t hit_size, int depth, time_t since) {
   static char buf[1 << 20];
@@ -3760,7 +3764,7 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
 #endif
     char path[1200];
     FILE *f;
-    size_t keep = 0, n, i;
+    size_t keep = 0, n, i, left = since > 0 ? (size_t) 8 << 20 : (size_t) -1;
 
     if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
       continue;
@@ -3778,14 +3782,18 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
       continue;
     }
 #ifndef _WIN32
-    if (since > 0 && (st.st_mtime < since || st.st_size > (8 << 20)))
+    if (since > 0 && st.st_mtime < since)
       continue;
 #endif
     if (!regular || (f = fopen(path, "rb")) == NULL)
       continue;
     /* Each read keeps the tail of the last one, so no needle hides across
        the boundary. */
-    while (!found && (n = fread(buf + keep, 1, sizeof(buf) - keep, f)) > 0) {
+    while (!found && left > 0 &&
+           (n = fread(buf + keep, 1,
+                      sizeof(buf) - keep < left ? sizeof(buf) - keep : left,
+                      f)) > 0) {
+      left -= n;
       n += keep;
       for (k = 0; needles[k] != NULL && !found; k++) {
         size_t len = strlen(needles[k]);
