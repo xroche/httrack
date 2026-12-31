@@ -110,8 +110,8 @@ mkdir -p "${docroot}/footer"
 {
     printf '%600s' ''
     printf '%20s' '' | tr ' ' '\000'
-} >"${docroot}/footer/nul.untyped"
-printf '<html><body><a href="footer/nul.untyped">b</a> <a href="ugone.html">g</a></body></html>\n' \
+} >"${docroot}/footer/zero.untyped"
+printf '<html><body><a href="footer/zero.untyped">b</a> <a href="ugone.html">g</a></body></html>\n' \
     >"${docroot}/uhub.html"
 printf '<html><body>UGONE</body></html>\n' >"${docroot}/ugone.html"
 touch -t 202601010000 "${docroot}/uhub.html" "${docroot}/ugone.html"
@@ -122,12 +122,12 @@ local_crawl --log "${tmpdir}/uhub1" "${common[@]}" -O "$out" \
     "${BASEURL}/uhub.html"
 assert_alive "${site}/ugone.html" UGONE
 
-printf '<html><body><a href="footer/nul.untyped">b</a></body></html>\n' >"${docroot}/uhub.html"
+printf '<html><body><a href="footer/zero.untyped">b</a></body></html>\n' >"${docroot}/uhub.html"
 touch -t 202602010000 "${docroot}/uhub.html"
 local_crawl --log "${tmpdir}/uhub2" "${common[@]}" -O "$out" --update \
     "${BASEURL}/uhub.html"
-assert_logged "$out" 'looks like binary: .*/footer/nul' \
-    "nul.untyped was not guessed again, so the guard was not reached"
+assert_logged "$out" 'looks like binary: .*/footer/zero' \
+    "zero.untyped was not guessed again, so the guard was not reached"
 test ! -e "${site}/ugone.html" ||
     fail "ugone.html left the site and the update kept it"
 assert_purged true "$out"
