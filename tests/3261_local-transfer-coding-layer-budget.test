@@ -35,3 +35,12 @@ log=$tmpdir/c/hts-log.txt
 test "$(count_matching_lines 'File too big' "$log")" = 1 ||
     fail_dump "-m below the layer budget did not report the file too big" "$log"
 ok "-m still decides when it is the lower limit"
+
+# Above the layer budget, a large -m must not lift it.
+local_crawl "$BASEURL/tecode/padded.bin" -O "$tmpdir/b" -m1000000000 || fail "crawl failed"
+log=$tmpdir/b/hts-log.txt
+test ! -s "$tmpdir/b/$host/tecode/padded.bin" ||
+    fail_dump "a large -m lifted the layer budget" "$log"
+test "$(count_matching_lines 'Error when decompressing (Transfer-Encoding)' "$log")" = 1 ||
+    fail_dump "a large -m did not report the transfer layer" "$log"
+ok "a large -m does not lift the layer budget"
