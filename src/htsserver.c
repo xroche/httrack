@@ -114,8 +114,7 @@ static char server_bound_addr[256 + 2] = "";
 
 /* Other names this host answers to, resolved once before we serve anything,
    since a lookup a request could steer would reopen the rebinding hole. Room
-   for a hostname, its full name and one reverse-lookup result. Each of the
-   three is the network's to pick, so a loopback bind collects none. */
+   for a hostname, its full name and one reverse-lookup result. */
 #define SELF_NAMES_MAX 8
 static char server_self_names[SELF_NAMES_MAX][256];
 static size_t server_self_names_count = 0;
@@ -418,9 +417,9 @@ static void add_reverse_self_name(SOCaddr *bound) {
   }
 }
 
-/** Does this address stay on the machine, out of reach of any other host? */
+/** Is this a loopback address? */
 static hts_boolean addr_is_loopback(const SOCaddr *addr) {
-  switch (addr->m_addr.sa.sa_family) {
+  switch (SOCaddr_sinfamily(*addr)) {
   case AF_INET:
     return (ntohl(addr->m_addr.in.sin_addr.s_addr) >> 24) == 127;
 #if HTS_INET6 != 0
@@ -447,8 +446,8 @@ static void collect_self_names(T_SOC soc) {
   if (getsockname(soc, &SOCaddr_sockaddr(bound), &len) != 0) {
     return;
   }
-  /* The network can pick every name below (DHCP hostname, DNS answers), and a
-     page served under one could reach a loopback panel as same-origin. */
+  /* DHCP and DNS pick these names, so a page under one could pass as
+     same-origin. */
   if (addr_is_loopback(&bound)) {
     return;
   }
