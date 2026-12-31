@@ -85,3 +85,12 @@ saved dot localhost. || fail_dump "trusted absolute DNS host refused" "$tmpdir/d
 
 HTTRACK_DEBUG_RESOLVE=wrong.example:127.0.0.1 crawl wrong wrong.example "$trusted" --check-cert
 rejected wrong wrong.example 'hostname mismatch'
+
+# OpenSSL reads a leading dot as "any subdomain", and other.crt names other.example.
+oca="$(nativepath "${testdir}/other.crt")"
+HTTRACK_DEBUG_RESOLVE=other.example:127.0.0.1 port=$other crawl sub other.example "$oca" --check-cert
+saved sub other.example "$other" || fail_dump "trusted host refused" "$tmpdir/sub/hts-log.txt"
+HTTRACK_DEBUG_RESOLVE=.example:127.0.0.1 port=$other crawl leaddot .example "$oca" --check-cert
+grep -q "cannot check the certificate of .example:$other (--check-cert)" "$tmpdir/leaddot/hts-log.txt" ||
+    fail_dump "leaddot: a leading-dot host passed as a wildcard" "$tmpdir/leaddot/hts-log.txt"
+! saved leaddot .example "$other" || fail "leaddot: page saved despite the refusal"
