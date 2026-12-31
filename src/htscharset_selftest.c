@@ -410,9 +410,6 @@ static void entity_sweep_one(const entity_ref *refs, const size_t n,
   hit = bsearch(&key, refs, n, sizeof(*refs), entity_ref_cmp);
   if (hit == NULL || hit->cp <= 0) {
     snprintf(want, sizeof(want), "%s", src);
-  } else if (hit->cp == 160) {
-    /* the caller maps U+00A0 to a space */
-    snprintf(want, sizeof(want), " ");
   } else {
     const size_t len =
         hts_writeUTF8(hit->cp, HTS_BUF_N(want, sizeof(want) - 1));

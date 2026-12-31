@@ -207,6 +207,16 @@ UT_PAGES = {
     "/parsing/percent.html": ut_page(
         b"utf-8", ut_links(b"caf%C3%A9.html", b"caf\xc3\xa9.html")
     ),
+    # four spellings of U+00A0; the plain-space "foo bar.html" also exists
+    "/parsing/nbsp.html": ut_page(
+        b"utf-8",
+        ut_links(
+            b"foo&nbsp;bar.html",
+            b"foo&NonBreakingSpace;bar.html",
+            b"foo&#160;bar.html",
+            b"foo%C2%A0bar.html",
+        ),
+    ),
     "/parsing/background-image.css": b"#header {\n"
     b"\tbackground-image:url(fade.gif);\n}\n",
     # 0 to 1920 accented characters in the query, so the longer links overflow
@@ -221,6 +231,7 @@ UT_TYPES = {".css": "text/css", ".gif": "image/gif", ".php": "text/html; charset
 UT_LEAVES = {
     b"/unicode-links/caf\xc3\xa9.html",
     b"/parsing/foo bar.html",
+    b"/parsing/foo\xc2\xa0bar.html",
     b"/parsing/foo+bar+plus.html",
     b"/parsing/++foo++bar++plus++.html",
     b"/parsing/foo#bar#.html",

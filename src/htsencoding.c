@@ -99,10 +99,6 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
           /* &foo; */
           uc = decode_entity(hash, /*&src[ampStart + 1],*/
                              i - ampStart - 1);
-          /* FIXME: TEMPORARY HACK FROM PREVIOUS VERSION TO BE INVESTIGATED */
-          if (uc == 160) {
-            uc = 32;
-          }
         }
         
         /* end */
