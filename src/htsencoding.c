@@ -249,7 +249,7 @@ int hts_unescapeUrlSpecial(const char *src, hts_buf dest, const int flags) {
       k = 0;  /* cancel any sequence */
     }
     /* Escape sequence start */
-    else if (c == '%') {
+    else if (c == '%' && hts_ehex(&src[i + 1]) != -1) {
       /* last known position of % written on destination
          copy blindly c, we'll rollback later */
       lastI = i;
@@ -257,23 +257,19 @@ int hts_unescapeUrlSpecial(const char *src, hts_buf dest, const int flags) {
     }
     /* End of sequence seen */
     else if (lastI != (size_t) -1 && i == lastI + 2) {
-      const int a1 = hts_ehexh(src[lastI + 1]);
-      const int a2 = hts_ehexh(src[lastI + 2]);
-      if (a1 != -1 && a2 != -1) {
-        const char ec = a1*16 + a2;  /* new character */
-        cUtf = (unsigned char) ec;
+      const char ec = (char) hts_ehex(&src[lastI + 1]); /* new character */
+      cUtf = (unsigned char) ec;
 
-        /* Shortcut for ASCII (do not unescape non-printable) */
-        if (
-            (cUtf < 0x80 && cUtf >= 32)
-            && ( flags & UNESCAPE_URL_NO_ASCII ) == 0
-            ) {
-          /* Rollback new write position and character */
-          j = lastJ;
-          c = ec;
-        }
-      } else {
-        k = 0;  /* cancel any sequence */
+      /* an escaped ASCII byte is not part of a sequence, as a raw one */
+      if (cUtf < 0x80) {
+        k = 0;
+      }
+
+      /* Shortcut for ASCII (do not unescape non-printable) */
+      if ((cUtf < 0x80 && cUtf >= 32) && (flags & UNESCAPE_URL_NO_ASCII) == 0) {
+        /* Rollback new write position and character */
+        j = lastJ;
+        c = ec;
       }
     }
     /* ASCII (and not in %xx) */
