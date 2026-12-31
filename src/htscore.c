@@ -1339,7 +1339,8 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
    binary one, and blank the NULs the parser cannot handle. Returns is_binary,
    or HTS_TRUE when the body turns out binary. */
-static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
+static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
+                                        int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
   if (HTTP_IS_OK(r->statuscode) &&
       (is_hypertext_mime(opt, r->contenttype,
@@ -1393,6 +1394,10 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
         hts_log_print(opt, LOG_WARNING,
                       "File not parsed, looks like binary: %s%s",
                       adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+        /* A guess, so a former page's links are unread, not gone (#1390). */
+        if (hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
+                                     heap_fil(opt, ptr), heap_sav(opt, ptr)))
+          opt->links_unqueued = HTS_TRUE;
       }
 
       /* This hack allows you to avoid problems with parsing '\0' characters  */
@@ -1757,9 +1762,9 @@ static void mirror_purge_old(httrackp *opt) {
     mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
     if (opt->delete_old && opt->links_unqueued) {
       hts_log_print(opt, LOG_WARNING,
-                    "A page could not be fetched and the links it carries "
-                    "were never scanned: keeping all previously mirrored "
-                    "files");
+                    "A page could not be fetched or parsed and the links it "
+                    "carries were never scanned: keeping all previously "
+                    "mirrored files");
     } else if (opt->delete_old && !saves_all_types(opt)) {
       hts_log_print(opt, LOG_WARNING,
                     "-p%d does not save every file type: keeping all "
@@ -2524,7 +2529,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         if (opt->manifest && r.adr != NULL)
           (void) !hts_sha256_hex_mem(hts_blk_body(&r),
                                      HTS_BUF(end.payload_sha256));
-        is_binary = normalize_body_chars(opt, ptr, &r, is_binary, &error);
+        is_binary =
+            normalize_body_chars(opt, &cache, ptr, &r, is_binary, &error);
       }
 
       /*

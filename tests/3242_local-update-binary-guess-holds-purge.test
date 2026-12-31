@@ -1,0 +1,88 @@
+#!/bin/bash
+#
+# A page the update guesses binary from its control characters goes unparsed,
+# so the purge must keep what it linked. A link that was binary all along must
+# not hold the purge.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ctlbin.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 --changes)
+# Over 1% of each page and over 10: map_looks_binary() calls it binary.
+ctl=$(printf '%80s' '' | tr ' ' '\001')
+
+docroot="${tmpdir}/docroot"
+mkdir -p "$docroot"
+
+# front COMMENT: the front page, linking three threads and quoting COMMENT.
+front() {
+    printf '<html><body><a href="t1.html">1</a> <a href="t2.html">2</a>'
+    printf ' <a href="t3.html">3</a><p>%s</p></body></html>\n' "$1"
+}
+for i in 1 2 3; do
+    printf '<html><body>THREAD-%d</body></html>\n' "$i" >"${docroot}/t${i}.html"
+done
+front 'hello' >"${docroot}/front.html"
+printf '<html><body><a href="blob.html">b</a> <a href="gone.html">g</a></body></html>\n' \
+    >"${docroot}/hub.html"
+printf '<html><body>GONE</body></html>\n' >"${docroot}/gone.html"
+printf 'BLOB%s<a href="t1.html">x</a>\n' "$ctl" >"${docroot}/blob.html"
+# Dated in the past, so an update re-sends only what is re-dated below.
+touch -t 202601010000 "${docroot}"/*.html
+
+local_server_start --root "$docroot" --log "${tmpdir}/server.log"
+
+# --- a page that turns "binary" keeps its threads ---------------------------
+out="${tmpdir}/front"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/front1" "${common[@]}" -O "$out" \
+    "${BASEURL}/front.html"
+for i in 1 2 3; do
+    assert_alive "${site}/t${i}.html" "THREAD-${i}"
+done
+
+for pass in 2 3; do
+    front "$ctl" >"${docroot}/front.html"
+    touch -t "20260${pass}010000" "${docroot}/front.html"
+    local_crawl --log "${tmpdir}/front${pass}" "${common[@]}" -O "$out" \
+        --update "${BASEURL}/front.html"
+    assert_logged "$out" 'looks like binary: .*/front\.html' \
+        "pass ${pass}: the front page was parsed, so nothing was tested"
+    for i in 1 2 3; do
+        assert_alive "${site}/t${i}.html" "THREAD-${i}"
+    done
+    # Pass 2 holds the purge, and pass 3 no longer lists the threads.
+    if [ "$pass" = 2 ]; then
+        assert_purged false "$out"
+    fi
+done
+ok "the threads of a page guessed binary survive two updates"
+
+# --- a link that was binary on the first crawl holds nothing ----------------
+out="${tmpdir}/hub"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/hub1" "${common[@]}" -O "$out" \
+    "${BASEURL}/hub.html"
+assert_alive "${site}/gone.html" GONE
+test ! -e "${site}/t1.html" || fail "the binary's link was followed"
+
+printf '<html><body><a href="blob.html">b</a></body></html>\n' >"${docroot}/hub.html"
+touch -t 202602010000 "${docroot}/hub.html" "${docroot}/blob.html"
+local_crawl --log "${tmpdir}/hub2" "${common[@]}" -O "$out" --update \
+    "${BASEURL}/hub.html"
+assert_logged "$out" 'looks like binary: .*/blob\.html' \
+    "blob.html was not guessed again, so the guard was not reached"
+test ! -e "${site}/gone.html" ||
+    fail "gone.html left the site and the update kept it"
+assert_purged true "$out"
+ok "a binary that never was a page does not hold the purge"

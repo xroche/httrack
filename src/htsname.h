@@ -138,8 +138,6 @@ size_t hts_engine_name_len(const char *c);
    for room, so the suffix always survives; nothing happens if it alone fills
    d.size. */
 void url_savename_addtail(hts_buf d, const char *sep, const char *s);
-/* Read the first len bytes of path into buf. Return the count, 0 on failure. */
-size_t hts_read_file_head(const char *path, void *buf, size_t len);
 
 /* Is the wire-vs-ext verdict contested and settleable by a body sniff? */
 int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime, const char *file);

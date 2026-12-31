@@ -102,22 +102,36 @@ static void linkfailed_fire(httrackp *opt, const char *adr, const char *fil,
   RUN_CALLBACK4(opt, linkfailed, host, path, statuscode, why);
 }
 
-/* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
-   no run read links out of it, whatever its type and name claim (#1415). */
+/* The parse path blanks NULs and skips what the control-character guess calls
+   binary, so a copy failing either test had no links read out of it (#1415). */
 static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
-  char head[HTS_SNIFF_LEN];
-  const size_t n = hts_read_file_head(save, head, sizeof(head));
+  char catbuff[CATBUFF_SIZE];
+  FILE *const fp = FOPEN(fconv(catbuff, sizeof(catbuff), save), "rb");
+  char buf[8192];
+  unsigned int map[256], chunk[256];
+  size_t total = 0, n;
 
   /* nothing readable reads as not-binary, so the guard still holds */
-  return memchr(head, '\0', n) != NULL ? HTS_TRUE : HTS_FALSE;
+  if (fp == NULL)
+    return HTS_FALSE;
+  memset(map, 0, sizeof(map));
+  while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+    size_t i;
+
+    map_characters(hts_span_at(buf, n), chunk);
+    for (i = 0; i < 256; i++)
+      map[i] += chunk[i];
+    total += n;
+  }
+  fclose(fp);
+  return map[0] != 0 || map_looks_binary(map, total) ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Does this link have a mirrored subtree the purge could take? A previous run's
-   hypertext page does, and so does a redirect, whose target and everything
-   below it reached the mirror through here alone (#1395). */
-static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
-                                            const char *adr, const char *fil,
-                                            const char *save) {
+/* A redirect's target and everything below it reached the mirror through it
+   alone (#1395). */
+hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
+                                     const char *adr, const char *fil,
+                                     const char *save) {
   char BIGSTK prev_save[HTS_URLMAXSIZE * 2];
   char BIGSTK prev_location[HTS_LOCATION_SIZE];
   char guessed[256];
