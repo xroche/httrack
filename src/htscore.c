@@ -418,20 +418,24 @@ hts_boolean hts_record_probe(httrackp *opt, const char *address,
   return HTS_TRUE;
 }
 
-hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
-                                  int numero_passe) {
+hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
+                                  const char *fil, int ptr, int numero_passe) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+  char BIGSTK probe[HTS_URLMAXSIZE * 2];
 
   /* a known host has its robots.txt queued already */
   if (checkrobots(robots, adr, "") == -1)
     return HTS_TRUE;
-  robots_claim(opt, robots, adr);
+  /* a login typed for a folder is not the root's (CWE-522) */
+  if (!adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt"))
+    return HTS_FALSE;
+  robots_claim(opt, robots, probe);
   if (checkrobots(robots, adr, "") != -1) {
     hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
                   __LINE__);
     return HTS_TRUE;
   }
-  if (!hts_record_link(opt, adr, "/robots.txt", "", "", "", NULL))
+  if (!hts_record_link(opt, probe, "/robots.txt", "", "", "", NULL))
     return HTS_FALSE;
   heap_top(opt)->testmode = 0;
   heap_top(opt)->premier = heap_top_index(opt);
@@ -4040,19 +4044,22 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
                                  cache_back *cache, int ptr, const char *adr,
                                  hts_mono deadline) {
   lien_back *const back = sback->lnk;
+  /* the probe's own address, which may lack the login of adr */
+  const char *const probe =
+      robots_probe((const robots_wizard *) opt->robotsptr, adr);
   int b;
 
-  if (!hts_wait_available_socket(sback, opt, cache, ptr) ||
+  if (probe == NULL || !hts_wait_available_socket(sback, opt, cache, ptr) ||
       hts_run_is_ending(opt) ||
-      back_add_if_not_exists(sback, opt, cache, adr, "/robots.txt", "",
+      back_add_if_not_exists(sback, opt, cache, probe, "/robots.txt", "",
                              heap_adr(opt, ptr), heap_fil(opt, ptr), 0,
                              NULL) == -1)
     return;
-  b = back_index(opt, sback, adr, "/robots.txt", "");
+  b = back_index(opt, sback, probe, "/robots.txt", "");
   if (b < 0)
     return;
   hts_log_print(opt, LOG_INFO, "Reading robots.txt of %s first",
-                adr_nologin(opt, adr));
+                adr_nologin(opt, probe));
   back_set_locked(sback, b);
   while (back_in_flight(&back[b])) {
     back_wait(sback, opt, cache, 0);
@@ -4136,7 +4143,7 @@ hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
   if (checkrobots(robots, adr, "") != -1) {
     /* no robots.txt is queued for a lone file */
     if (ishtml(opt, fil) == 0 ||
-        !hts_record_robots_txt(opt, adr, ptr, numero_passe))
+        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe))
       return HTS_FALSE;
   }
   if (!robots_awaitable(robots, adr))

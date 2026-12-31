@@ -5237,7 +5237,8 @@ capture_record(parse_state *const ps, httrackp *const opt,
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
               if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
-                  !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
+                  !hts_record_robots_txt(opt, afs->af.adr, afs->af.fil, ptr,
+                                         numero_passe))
                 return HTS_FALSE;
             }
           }

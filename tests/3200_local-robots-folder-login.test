@@ -1,0 +1,60 @@
+#!/bin/bash
+# A login typed for a folder never reaches robots.txt or the sitemap probes,
+# and a login typed for the root still does.
+set -e
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+# A second start URL, with no login, makes the start pages a list; -s2
+# undoes the harness's --robots=0.
+seeds=("http://user:secret@BASEHOST/basicauth/" BASEURL/nologin/ -s2)
+
+# the folder's own pages still get the login
+crawl \
+    --server-log-count 'LOGIN-SENT-TO /robots\.txt$' 0 \
+    --server-log-count 'LOGIN-SENT-TO /basicauth/$' 1 \
+    --server-log-count 'LOGIN-SENT-TO /basicauth/child\.html$' 1 \
+    httrack "${seeds[@]}"
+
+# a declared sitemap, then the /sitemap.xml guess
+for ua in declared guessed; do
+    agent=()
+    if test "$ua" = guessed; then
+        agent=(-F nositemap)
+    fi
+    crawl \
+        --server-log-count 'LOGIN-SENT-TO /(robots\.txt|sitemap)' 0 \
+        --log-found 'Sitemap: 1 sitemap\(s\) queued' \
+        --server-log-count 'LOGIN-SENT-TO /basicauth/child\.html$' 1 \
+        httrack "${seeds[@]}" --sitemap "${agent[@]}"
+done
+
+crawl \
+    --server-log-count 'LOGIN-SENT-TO /robots\.txt$' 1 \
+    --server-log-count 'LOGIN-SENT-TO /sitemap\.xml$' 1 \
+    httrack "http://user:secret@BASEHOST/" -r1 -s2 --sitemap -F nositemap
+
+# A link with a login, to a host whose robots.txt is not read yet, which is
+# then read before the link is followed.
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3200.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+require_httrack
+mkdir -p "$tmpdir/www/folder"
+printf 'page\n' >"$tmpdir/www/folder/page.html"
+local_server_start --root "$tmpdir/www" --log "$tmpdir/srv.log"
+printf '<a href="http://user:secret@localhost:%s/folder/page.html">p</a>\n' \
+    "$SRV_PORT" >"$tmpdir/www/index.html"
+local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
+    -s2 -z "$BASEURL/index.html" "+*"
+grep -q 'Reading robots.txt of .*localhost' "$tmpdir/out/hts-log.txt" ||
+    fail "robots.txt was not read before the link"
+test "$(grep -c 'LOGIN-SENT-TO /folder/page\.html$' "$tmpdir/srv.log")" = 1 ||
+    fail "the link did not carry the login"
+test "$(grep -c 'LOGIN-SENT-TO /robots\.txt$' "$tmpdir/srv.log" || true)" = 0 ||
+    fail "robots.txt got the folder's login"

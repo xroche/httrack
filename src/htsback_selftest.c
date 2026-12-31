@@ -3068,16 +3068,16 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < 3; i++)
     assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
                             "", NULL));
-  assertf(hts_record_robots_txt(opt, "www.example.com", 1, 1));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 1, 1));
   top = heap_top(opt);
   err |= strcmp(top->fil, "/robots.txt") != 0 || top->precedent != 1 ||
          top->pass2 != 1 || top->premier != heap_top_index(opt) ||
          top->depth != 0 || top->testmode != 0;
   before = opt->lien_tot;
-  assertf(hts_record_robots_txt(opt, "www.example.com", 2, 0));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 2, 0));
   err |= opt->lien_tot != before;
   /* a negative pass, before the crawl starts, counts as the first */
-  assertf(hts_record_robots_txt(opt, "other.example.com", 2, -1));
+  assertf(hts_record_robots_txt(opt, "other.example.com", "/", 2, -1));
   err |= heap_top(opt)->precedent != 2 || heap_top(opt)->pass2 != 0;
   checkrobots_free(&robots);
   opt->robotsptr = NULL;

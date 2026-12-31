@@ -125,13 +125,23 @@ static hts_boolean robots_pattern_match(const char *pattern, const char *path) {
   return HTS_TRUE;
 }
 
+/* Write into key the record name of adr: one robots.txt answers for a host
+   whatever login asks for it. HTS_FALSE when adr does not fit. */
+static hts_boolean robots_key(hts_buf key, const char *adr) {
+  return strlen(adr) < key.size &&
+         hts_url_drop_login(key, adr, HTS_URL_STORED) != NULL;
+}
+
 /* Find the node below the list head `head` that holds the rules of `adr`. */
 static robots_wizard *robots_host(const robots_wizard *head, const char *adr) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
   robots_wizard *node;
 
+  if (!robots_key(HTS_BUF(key), adr))
+    return NULL;
   for (node = head != NULL ? head->next : NULL; node != NULL;
        node = node->next) {
-    if (node->adr != NULL && hts_streq_ci(node->adr, adr))
+    if (node->adr != NULL && hts_streq_ci(node->adr, key))
       return node;
   }
   return NULL;
@@ -311,6 +321,7 @@ void robots_parse(httrackp *opt, robots_wizard *robots, const char *adr,
 hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
                             const char *data) {
   robots_wizard *const host = robots_host(robots, adr);
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
   robots_wizard *node;
 
   if (host != NULL) {
@@ -322,14 +333,14 @@ hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
     host->token = token;
     return HTS_TRUE;
   }
-  if (robots == NULL)
+  if (robots == NULL || !robots_key(HTS_BUF(key), adr))
     return HTS_FALSE;
   while (robots->next != NULL)
     robots = robots->next;
   node = (robots_wizard *) calloct(1, sizeof(robots_wizard));
   if (node == NULL)
     return HTS_FALSE;
-  node->adr = strdupt(adr);
+  node->adr = strdupt(key);
   node->token = strdupt(data);
   if (node->adr == NULL || node->token == NULL) {
     freet(node->adr);
@@ -341,17 +352,23 @@ hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
   return HTS_TRUE;
 }
 
-void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr) {
+void robots_claim(httrackp *opt, robots_wizard *robots, const char *probe) {
   robots_wizard *node;
 
-  if (!checkrobots_set(robots, adr, "")) {
+  if (!checkrobots_set(robots, probe, "") ||
+      (node = robots_host(robots, probe)) == NULL ||
+      (node->probe == NULL && (node->probe = strdupt(probe)) == NULL)) {
     hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
-                  adr_nologin(opt, adr));
+                  adr_nologin(opt, probe));
     return;
   }
-  node = robots_host(robots, adr);
-  if (node != NULL)
-    node->pending = HTS_TRUE;
+  node->pending = HTS_TRUE;
+}
+
+const char *robots_probe(const robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL ? node->probe : NULL;
 }
 
 void robots_answered(robots_wizard *robots, const char *adr) {
@@ -415,6 +432,7 @@ void checkrobots_free(robots_wizard * robots) {
   }
   freet(robots->adr);
   freet(robots->token);
+  freet(robots->probe);
 }
 
 // -- robots --

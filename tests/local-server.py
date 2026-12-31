@@ -7621,6 +7621,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.origin_form()
+        # On arrival, so a test can tell which paths a login reached.
+        if self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO %s\n" % urlsplit(self.path).path)
+            sys.stderr.flush()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()
