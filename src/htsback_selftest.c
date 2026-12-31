@@ -3083,6 +3083,9 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/", 0, 0));
   err |= opt->lien_tot != before + 1 ||
          strcmp(heap_top(opt)->adr, "u:p@www.example.com") != 0;
+  /* a link from a page never claims a host with its login */
+  assertf(hts_record_robots_txt(opt, "u:p@new.example.com", "/top.html", 2, 0));
+  err |= strcmp(heap_top(opt)->adr, "new.example.com") != 0;
   /* the first probe's answer leaves the upgraded one pending */
   robots_answered(&robots, "www.example.com");
   err |= !robots_awaitable(&robots, "www.example.com");

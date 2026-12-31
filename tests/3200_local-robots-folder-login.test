@@ -50,8 +50,8 @@ crawl \
     "http://user:secret@BASEHOST/" -r1 -s2
 
 # A link with a login, to a host whose robots.txt is not read yet, which is
-# then read before the link is followed: once, with the login only when it
-# covers the root.
+# then read before the link is followed: once, and without the login, because
+# a page's link may carry an inherited login.
 # shellcheck source=tests/crawllib.sh
 . "${0%"${0##*/}"}./crawllib.sh"
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3200.XXXXXX")
@@ -61,9 +61,7 @@ mkdir -p "$tmpdir/www/folder"
 printf 'page\n' >"$tmpdir/www/folder/page.html"
 printf 'page\n' >"$tmpdir/www/page.html"
 local_server_start --root "$tmpdir/www" --log "$tmpdir/srv.log"
-for target in folder/page.html:no page.html:yes; do
-    path=${target%:*}
-    login=${target#*:}
+for path in folder/page.html page.html; do
     before=$(wc -l <"$tmpdir/srv.log")
     rm -rf "$tmpdir/out"
     printf '<a href="http://user:secret@localhost:%s/%s">p</a>\n' \
@@ -75,8 +73,8 @@ for target in folder/page.html:no page.html:yes; do
     srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
     test "$(grep -c "LOGIN-SENT-TO /${path//./\\.}\$" <<<"$srv")" = 1 ||
         fail "$path did not carry the login"
-    test "$(grep -c "ROBOTS-GET localhost:[0-9]* login=$login\$" <<<"$srv")" = 1 ||
-        fail "robots.txt of localhost was not read once, login=$login, for $path"
+    test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
+        fail "robots.txt of localhost was not read once without the login for $path"
     test "$(grep -c 'ROBOTS-GET localhost:' <<<"$srv")" = 1 ||
         fail "robots.txt of localhost was read twice for $path"
 done
@@ -99,3 +97,17 @@ test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
     fail "robots.txt was not read once without the login"
 test "$(grep -c 'ROBOTS-GET' <<<"$srv")" = 1 ||
     fail "robots.txt was read again for a link by path"
+
+# a start URL assumed a lone file claims no robots.txt, so its link by path
+# claims first
+printf '<a href="/top.html">t</a>\n' >"$tmpdir/www/folder/page.l1"
+before=$(wc -l <"$tmpdir/srv.log")
+rm -rf "$tmpdir/out"
+local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
+    -s2 --assume l1=application/zip \
+    "http://user:secret@localhost:$SRV_PORT/folder/page.l1" "+*"
+srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+test -f "$tmpdir/out/localhost_$SRV_PORT/top.html" ||
+    fail "/top.html was not crawled from the lone file"
+test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
+    fail "robots.txt got the login of a lone file's folder"

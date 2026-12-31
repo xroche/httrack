@@ -421,15 +421,16 @@ hts_boolean hts_record_probe(httrackp *opt, const char *address,
 hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
                                   const char *fil, int ptr, int numero_passe) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+  /* only a start URL (page 0) has a login typed for its own folder, because
+     a link by path inherits its page's login */
+  const hts_boolean typed = ptr == 0;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
 
-  /* a login typed for a folder is not the root's */
-  if (!adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt"))
+  if (typed ? !adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt")
+            : !adr_drop_login(HTS_BUF(probe), adr))
     return HTS_FALSE;
   if (checkrobots(robots, adr, "") == -1) {
-    /* only a start URL (page 0) has a login typed for its own folder, because
-       a link by path inherits its page's login */
-    if (ptr != 0 || !robots_upgrade_probe(robots, probe))
+    if (!typed || !robots_upgrade_probe(robots, probe))
       return HTS_TRUE;
   } else {
     robots_claim(opt, robots, probe);

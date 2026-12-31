@@ -441,8 +441,9 @@ HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
                                               const char *file);
 
 /* Queue the robots.txt of host adr once per host, as a link of ptr in pass
-   numero_passe, with the login of the link adr/fil only if it covers the root.
-   HTS_FALSE when hts_record_link() failed. Crawl thread only. */
+   numero_passe. It carries the login of adr only for a start URL (ptr 0)
+   whose login covers the root. HTS_FALSE when hts_record_link() failed.
+   Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
                                                    const char *adr,
                                                    const char *fil, int ptr,
