@@ -4153,7 +4153,7 @@ HTSEXT_API DECLARE_NON_CONST_VERSION(jump_identification)
    A www name right under a suffix, as in www2.com, is another owner's site. */
 static hts_boolean host_has_registrable_domain(const char *source) {
   char host[COOKIE_MAX_DOMAIN];
-  size_t len = strcspn(source, ":/");
+  size_t len = strcspn(source, ":/?#\\");
 
   if (len != 0 && source[len - 1] == '.')
     len--;
@@ -4164,19 +4164,28 @@ static hts_boolean host_has_registrable_domain(const char *source) {
   return hts_psl_registrable_domain(host) != NULL;
 }
 
-const char *jump_normalized_const(const char *source) {
-  if (strcmp(source, "file://") == 0)
-    return source;
-  source = jump_identification_const(source);
+/* Where does the host at SOURCE start once its www, wwwN or www-N label is
+   cut? SOURCE when it has none. */
+static const char *skip_www_label(const char *source) {
   if (hts_starts_with_ci(source, "www") && source[3] != '\0') {
     const char *a = source + 3; // www.foo.com or www-4.foo.com -> foo.com
 
     while (*a && (hts_isdigit((unsigned char) *a) || *a == '-'))
       a++;
-    if (*a == '.' && host_has_registrable_domain(a + 1))
-      source = a + 1;
+    if (*a == '.')
+      return a + 1;
   }
   return source;
+}
+
+const char *jump_normalized_const(const char *source) {
+  const char *rest;
+
+  if (strcmp(source, "file://") == 0)
+    return source;
+  source = jump_identification_const(source);
+  rest = skip_www_label(source);
+  return rest != source && host_has_registrable_domain(rest) ? rest : source;
 }
 
 /* clang-format on */
@@ -4418,7 +4427,11 @@ const char *hts_host_alias_match(const char *rules, const char *host,
            www.example.com or example.com under -%u */
         ghost = glob + (jump_protocol_const(glob) - glob);
         if (collapse_www) {
-          const char *const bare = jump_normalized_const(ghost);
+          // a glob names no host the suffix list could judge
+          const char *const bare =
+              strpbrk(ghost, "*[") != NULL
+                  ? skip_www_label(jump_identification_const(ghost))
+                  : jump_normalized_const(ghost);
 
           if (bare != ghost)
             memmove(ghost, bare, strlen(bare) + 1);

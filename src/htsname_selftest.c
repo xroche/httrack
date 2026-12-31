@@ -1149,6 +1149,8 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(jump_normalized_const("www.foo.com/x"), "foo.com/x") == 0);
   assertf(strcmp(jump_normalized_const("www.github.io/x"), "www.github.io/x") ==
           0);
+  assertf(strcmp(jump_normalized_const("www.github.io?x"), "www.github.io?x") ==
+          0);
   {
     char lng[4 + 2 * 149 + 4];
     int i;
@@ -1271,6 +1273,10 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
                          HTS_BUF(dest)) == NULL);
   assertf(hts_host_alias("github.io=a.com", "www-2.github.io", HTS_TRUE,
                          HTS_BUF(dest)) == NULL);
+  /* a glob rule still drops its www */
+  assertf(strcmp(hts_host_alias("www.*=a.com", "www.b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
   /* with the collapse off the two names are distinct, and so are the rules */
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "www.b.com", HTS_FALSE,
                                 HTS_BUF(dest)),
