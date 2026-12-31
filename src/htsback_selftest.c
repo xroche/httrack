@@ -5113,13 +5113,10 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
     fprintf(stderr, "usage: -#test=refusedslot <writable directory>\n");
     return 1;
   }
-  if ((sback = back_new(opt, 8)) == NULL)
-    return 1;
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
   opt->state.stop = 0;
   memset(&cache, 0, sizeof(cache));
   cache.hashtable = coucal_new(0);
-  hash_init(opt, &hash, opt->urlhack);
-  opt->hash = &hash;
 
   /* refused: a whole body, and a cut one also written under its name */
   st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
@@ -5130,12 +5127,18 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
     if (fp != NULL)
       fclose(fp);
   }
-  /* kept: hts_wait_delayed() holds it, reads the hop, or a real name */
+  /* kept: hts_wait_delayed() holds it, reads the hop, a real name, still
+     running, or a link saved under that very name */
   st_refused_slot(sback, 2, argv[0], "2.delayed", HTTP_OK)->locked = 1;
   st_refused_slot(sback, 3, argv[0], "3.delayed", HTTP_FOUND);
   st_refused_slot(sback, 4, argv[0], "4.html", HTTP_OK);
   st_refused_slot(sback, 5, argv[0], "5.delayed", HTTP_OK)->early_add = 0;
   st_refused_slot(sback, 6, argv[0], "6.delayed", HTTP_OK)->testmode = 1;
+  st_refused_slot(sback, 7, argv[0], "7.delayed", HTTP_OK)->status =
+      STATUS_TRANSFER;
+  st_refused_slot(sback, 8, argv[0], "8.delayed", HTTP_OK);
+  assertf(hts_record_link(opt, "example.com", "/8.delayed",
+                          sback->lnk[8].url_sav, "", "", NULL));
   strcpybuff(cut, sback->lnk[1].url_sav); /* back_clean() clears the slot */
 
   back_clean(opt, &cache, sback);
@@ -5147,8 +5150,9 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, !fexist(name));
   }
   ST_CHECK(err, !fexist(cut));
-  for (i = 2; i <= 6; i++) {
-    ST_CHECK(err, sback->lnk[i].status == STATUS_READY);
+  for (i = 2; i <= 8; i++) {
+    ST_CHECK(err,
+             sback->lnk[i].status == (i == 7 ? STATUS_TRANSFER : STATUS_READY));
     ST_CHECK(err, fexist(sback->lnk[i].tmpfile));
   }
   for (i = 0; i < sback->count; i++)
