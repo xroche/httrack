@@ -149,10 +149,19 @@ checks+=(--found c6/base-twice-f.html)
 # a srcdoc's meta: its refresh is a link, its robots meta is not the page's
 kept refresh '<iframe srcdoc="<meta http-equiv=refresh content=&quot;0; url=@F&quot;>"></iframe>'
 kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a href=@F>t</a>'
+# as_u16be FILE: re-encode the one-byte FILE as the UTF-16BE its label says
+as_u16be() {
+    local h
+    od -An -v -tx1 "$1" | tr -s ' ' '\n' | while read -r h; do
+        [[ -z $h ]] || printf '%b' "\\x00\\x$h"
+    done >"$1.u16"
+    mv "$1.u16" "$1"
+}
 # served NAME EXT HTML: page() for a page whose charset the header declares
 served() {
     page "$1" "$3"
     mv "$tmp/$1.html" "$tmp/$1.$2"
+    [[ $2 != u16be ]] || as_u16be "$tmp/$1.$2"
     links=${links//\"$1.html\"/\"$1.$2\"}
 }
 # a non-ASCII reference is kept, so its link reads as on the page
@@ -162,8 +171,8 @@ checks+=(--found "latinéé-f.html")
 files+=(--file-matches latin.l1.html '^<iframe srcdoc="<img src=&quot;latin%c3%a9%c3%a9-f\.html&quot;>"></iframe>$')
 # a no-break space separates no attribute, as on the page
 kept nbsp '<img&nbsp;src=@N><iframe srcdoc="<img&nbsp;src=@N><img src=@F>"></iframe>'
-# a kept reference is never markup: U+3C69, U+22E9 and U+3E3C start with
-# "<", "\"" and ">" in UTF-16BE
+# a UTF-16BE page is read as UTF-8 once converted, so a reference to U+3C69,
+# U+22E9 or U+3E3C, which start with "<", "\"" and ">" there, stays text
 served u16be-lt u16be '<iframe srcdoc="&#x3C69;mg src=@N><img src=@F>"></iframe>'
 served u16be-quot u16be "<iframe srcdoc='<img src=\"@N&#x22E9;b\"><img src=@F>'></iframe>"
 served u16be-gt u16be '<iframe srcdoc="<img src=@N&#x3E3C;img&#x20;src=@N><img src=@F>"></iframe>'
@@ -177,6 +186,7 @@ twin() {
     local saved=$1.$2.html
     [[ $2 != html ]] || saved=$1.html
     printf '%b' "<iframe srcdoc=\"<img src=&quot;/tw-s-$3&quot;>\"></iframe><img src=\"/tw-i-$3\">" >"$tmp/$1.$2"
+    [[ $2 != u16be ]] || as_u16be "$tmp/$1.$2"
     links="$links<a href=\"$1.$2\">$1</a>\n"
     files+=(--file-matches "$saved" '/tw-s-([^"&]*)&quot;>"></iframe><img src="[^"]*/tw-i-\1">$')
 }
