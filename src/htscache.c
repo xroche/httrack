@@ -1202,6 +1202,23 @@ static void cache_set_aside_damaged(httrackp *opt) {
                 "cache is used instead");
 }
 
+hts_boolean cache_may_hold_host(cache_back *cache, const char *host) {
+  struct_coucal_enum e;
+  coucal_item *item;
+
+  if (cache->hashtable == NULL || coucal_nitems(cache->hashtable) == 0)
+    return HTS_TRUE;
+  e = coucal_enum_new(cache->hashtable);
+  while ((item = coucal_enum_next(&e)) != NULL) {
+    /* a key is adr then fil, and fil starts with '/' */
+    const char *const id = jump_identification_const((const char *) item->name);
+
+    if (hts_span_eq_ci(hts_span_at(id, strcspn(id, "/")), hts_span_of(host)))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 typedef struct cache_index_walk {
   httrackp *opt;
   coucal hashtable;

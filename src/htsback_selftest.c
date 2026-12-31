@@ -3897,10 +3897,12 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
   enum { SLOT_FTP = 0, SLOT_HTTP, SLOTS };
 
   struct_back *sback;
+  cache_back cache;
   char **filters = NULL;
   int filptr = 0;
   int err = 0;
 
+  memset(&cache, 0, sizeof(cache));
   opt->maxfilter = 128;
   if (filters_init(&filters, opt->maxfilter, 0) == 0) {
     fprintf(stderr, "hostban: cannot allocate filters\n");
@@ -3918,9 +3920,9 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
                   "ftp://" ST_HOSTBAN_HOST);
   st_hostban_slot(sback, SLOT_HTTP, STATUS_TRANSFER, ST_HOSTBAN_HOST);
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a '*' of a crawled host name bans that byte, not every host */
-  host_ban(opt, 0, sback, "st*r.example.invalid");
+  host_ban(opt, &cache, 0, sback, "st*r.example.invalid");
   if (filptr != 2 || strcmp(filters[1], "-st*(\\*)r.example.invalid/*") != 0) {
     fprintf(stderr, "hostban: %d rules, the last '%s'\n", filptr,
             filters[filptr - 1]);
@@ -4019,9 +4021,9 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < LINKS; i++)
     assertf(hts_record_link(opt, adr[i], "/a.html", "/p/a.html", "", "", NULL));
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a host of 1020+ bytes, banned by its own name */
-  host_ban(opt, 0, sback, longhost);
+  host_ban(opt, &cache, 0, sback, longhost);
 
   for (i = 0; i < LINKS; i++) {
     if ((opt->liens[i]->pass2 == -1) != banned[i]) {
@@ -4040,6 +4042,94 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   freet(longhost);
   freet(login);
   return st_verdict("hostbanlinks self-test", err);
+}
+
+/* Does a ban of host hold the update purge, with cache as the previous index?
+ */
+static hts_boolean st_hostban_holds_purge(httrackp *opt, cache_back *cache,
+                                          struct_back *sback,
+                                          const char *host) {
+  opt->links_unqueued = HTS_FALSE;
+  host_ban(opt, cache, 0, sback, host);
+  return !hts_purge_deletes(opt);
+}
+
+/* A ban leaves the host's pages out of new.lst, so an update must not purge
+   them when the previous mirror holds that host, and only then. */
+static int st_hostbanpurge(httrackp *opt, int argc, char **argv) {
+  static const char *const keys[] = {
+      "https://user:pass@FTP.example.invalid/a.html",
+      "other.example.invalid/hidden.example.invalid/b.html",
+      "port.example.invalid:8080/c.html",
+      "longer.example.invalid.test/d.html",
+  };
+
+  static const struct {
+    const char *host;
+    hts_boolean held;
+  } cases[] = {
+      {ST_HOSTBAN_HOST, HTS_TRUE},
+      {"other.example.invalid", HTS_TRUE},
+      {"port.example.invalid:8080", HTS_TRUE},
+      {"port.example.invalid", HTS_FALSE},
+      {"hidden.example.invalid", HTS_FALSE},
+      {"longer.example.invalid", HTS_FALSE},
+      {"example.invalid", HTS_FALSE},
+      {"never.example.invalid", HTS_FALSE},
+  };
+
+  FILE *const saved_log = opt->log;
+  struct_back *sback = NULL;
+  hash_struct hash;
+  cache_back cache;
+  char **filters = NULL;
+  int filptr = 0;
+  int err = 0;
+  size_t i;
+
+  opt->log = NULL;
+  memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->maxfilter = 128;
+  assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
+  filters_bind(opt, &filters, &filptr);
+  opt->delete_old = 1;
+  opt->getmode = HTS_GETMODE_HTML | HTS_GETMODE_NONHTML;
+
+  /* control: the purge runs when nothing was banned */
+  opt->links_unqueued = HTS_FALSE;
+  if (!hts_purge_deletes(opt)) {
+    fprintf(stderr, "hostbanpurge: the purge is off before any ban\n");
+    err++;
+  }
+  /* no index to look into, then an empty one: keep the files */
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: no index, yet the purge ran\n");
+    err++;
+  }
+  cache.hashtable = coucal_new(0);
+  assertf(cache.hashtable != NULL);
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: an empty index, yet the purge ran\n");
+    err++;
+  }
+  for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+    coucal_add(cache.hashtable, keys[i], (intptr_t) i);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (st_hostban_holds_purge(opt, &cache, sback, cases[i].host) !=
+        cases[i].held) {
+      fprintf(stderr, "hostbanpurge: a ban of %s %s the purge\n", cases[i].host,
+              cases[i].held ? "let through" : "held");
+      err++;
+    }
+  }
+
+  opt->links_unqueued = HTS_FALSE;
+  opt->log = saved_log;
+  freet(filters[0]);
+  freet(filters);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("hostbanpurge self-test", err);
 }
 
 /* The clock starts just before a wall-clock second ends, so a whole-second
@@ -5214,5 +5304,8 @@ const struct selftest_entry selftests_back[] = {
     {"hostbanlinks", "",
      "a banned host's links are cancelled, even with an address of 1020+ bytes",
      st_hostbanlinks},
+    {"hostbanpurge", "",
+     "a ban of a host the previous mirror holds keeps the update purge off",
+     st_hostbanpurge},
     {NULL, NULL, NULL, NULL},
 };
