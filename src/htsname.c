@@ -342,6 +342,14 @@ static void escapeAsideName(char *s) {
   }
 }
 
+/* Escape the engine names that only --clean-urls lets through. */
+static void escape_kept_chars(const httrackp *opt, char *s) {
+  if (clean_urls_keeps_chars(opt)) {
+    escapeTmpDir(s);
+    escapeAsideName(s);
+  }
+}
+
 /* Returns the host folder name under --clean-urls. It keeps today's name,
    because it is the folder people deploy rather than a part of the URL path. */
 static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
@@ -825,6 +833,7 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
     if (strncmp(candidate, html, hlen) == 0) {
       strcpybuff(rel, candidate + hlen);
       url_savename_escape_reserved(HTS_BUF(rel));
+      escape_kept_chars(opt, rel);
       if (strcmp(rel, candidate + hlen) != 0)
         return HTS_FALSE;
     }
@@ -2371,10 +2380,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             : HTS_BUF(afs->save));
   }
   /* after every cut, which can end a component on "~hts-tmp" */
-  if (clean_urls_keeps_chars(opt)) {
-    escapeTmpDir(afs->save);
-    escapeAsideName(afs->save);
-  }
+  escape_kept_chars(opt, afs->save);
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
