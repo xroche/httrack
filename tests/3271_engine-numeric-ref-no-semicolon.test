@@ -17,6 +17,8 @@ ent '&#X5c/' '\/'
 ent '&#65;' 'A'
 ent '&#65 b' 'A b'
 ent '&#38&#39' "&'"
+ent '&#9b' $'\tb'
+ent 'a&#7' $'a\a'
 ent '&#00000000000000000000000065x' 'Ax'
 ent '&#65x' 'Ax' windows-1252
 # decoded in place, a reference that would grow stays as written
