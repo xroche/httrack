@@ -4784,6 +4784,9 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
     /* certificates name "host", never the absolute "host." */
     if (len > 1 && name[len - 1] == '.')
       name[len - 1] = '\0';
+    /* OpenSSL reads a leading dot as "any subdomain of" */
+    if (name[0] == '.')
+      return HTS_FALSE;
     if (X509_VERIFY_PARAM_set1_host(param, name, 0) != 1)
       return HTS_FALSE;
   } else {
