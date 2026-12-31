@@ -140,7 +140,7 @@ done
 
 # A digit right after $0 must not extend the reference into ${11}.
 usercmd 'printf %s "$01"' 'x.html'
-assert_eq 'printf %s "${1}1"' "$CMD" 'digit after $0'
+assert_eq 'printf %s "${1+"$1"}1"' "$CMD" 'digit after $0'
 
 # ---------------------------------------------------------------------------
 # Everything else refuses, because the shell reads those regions again.
@@ -179,7 +179,7 @@ refused_for 'a=(1); unset a[$0]' 'plain word'
 refused_for 'a=(1 2 3); unset "a[$0]"' 'plain word'
 refused_for 'printf %s a[$0]' 'plain word'
 
-# Refuse a subscript inside '...' too, since '"${1}"' rejoins it into one word.
+# Refuse a subscript inside '...' too, since the parameter rejoins its word.
 refused_for "a=(1); unset 'a[\$0]'" 'plain word'
 refused_for "echo 'a[\$0]'" 'plain word'
 refused_for "echo '[[ \$0 ]]'" 'plain word'
@@ -214,27 +214,45 @@ done
 # ---------------------------------------------------------------------------
 
 usercmd 'echo $((1+2)) $0' 'a b.html'
-assert_eq 'echo $((1+2)) "${1}"' "$CMD" '$(( )) closed'
+assert_eq 'echo $((1+2)) ${1+"$1"}' "$CMD" '$(( )) closed'
 usercmd 'n=0; ((n=1+2)); printf %s $0' 'a b.html'
-assert_eq 'n=0; ((n=1+2)); printf %s "${1}"' "$CMD" 'bare (( )) closed'
+assert_eq 'n=0; ((n=1+2)); printf %s ${1+"$1"}' "$CMD" 'bare (( )) closed'
 usercmd 'echo $[1+2] $0' 'a b.html'
-assert_eq 'echo $[1+2] "${1}"' "$CMD" '$[ ] closed'
+assert_eq 'echo $[1+2] ${1+"$1"}' "$CMD" '$[ ] closed'
 usercmd 'echo ${HOME} $0' 'a b.html'
-assert_eq 'echo ${HOME} "${1}"' "$CMD" '${ } closed'
+assert_eq 'echo ${HOME} ${1+"$1"}' "$CMD" '${ } closed'
 # A } between quotes does not close it. If it did, the $0 after would be
 # emitted for a context the shell is not in, and the name would be split.
 usercmd 'echo ${v:-"}"} $0' 'a b.html'
-assert_eq 'echo ${v:-"}"} "${1}"' "$CMD" 'a quoted } does not close ${ }'
+assert_eq 'echo ${v:-"}"} ${1+"$1"}' "$CMD" 'a quoted } does not close ${ }'
 usercmd 'echo "${v:-"x"}" $0' 'a b.html'
-assert_eq 'echo "${v:-"x"}" "${1}"' "$CMD" '${ } nested in "..."'
+assert_eq 'echo "${v:-"x"}" ${1+"$1"}' "$CMD" '${ } nested in "..."'
 usercmd 'a[1]=2; printf %s $0' 'a b.html'
-assert_eq 'a[1]=2; printf %s "${1}"' "$CMD" 'subscript closed'
+assert_eq 'a[1]=2; printf %s ${1+"$1"}' "$CMD" 'subscript closed'
 usercmd '[[ -f x ]] || printf %s $0' 'a b.html'
-assert_eq '[[ -f x ]] || printf %s "${1}"' "$CMD" '[[ ]] closed'
+assert_eq '[[ -f x ]] || printf %s ${1+"$1"}' "$CMD" '[[ ]] closed'
 usercmd 'echo $(true) $0' 'a b.html'
-assert_eq 'echo $(true) "${1}"' "$CMD" '$( ) closed'
+assert_eq 'echo $(true) ${1+"$1"}' "$CMD" '$( ) closed'
 usercmd 'echo `true` $0' 'a b.html'
-assert_eq 'echo `true` "${1}"' "$CMD" '`...` closed'
+assert_eq 'echo `true` ${1+"$1"}' "$CMD" '`...` closed'
+
+# A quote the scanner reads wrongly must still leave the name one word.
+split="a b;touch $canary;.html"
+roundtrip 'printf "\033[K" >/dev/null; [ -e /nonexistent ] || printf %s "$0"' "$split"
+ROUNDTRIP_SHELLS=dash roundtrip ': "${HTS_X:-it'\''s}"; : '\''}'\''; printf %s "$0"' "$split"
+roundtrip 'a="`echo \"'\''\"`"; b=`echo \'\''`; printf %s "$0"' "$split"
+roundtrip ': '\''{"t": ["'\''"${HTS_X%%[*}"'\''"]}'\''; printf %s "$0"' "$split"
+roundtrip 'x="$(case a in a) printf %s "$0";; esac)"; printf %s "$x"' "$split"
+roundtrip 'printf "[%s" x >/dev/null; printf %s "$0"' "$split"
+
+# A subscript spelled with backslashes, or after a blank, is one too.
+refused_for '[ -v seen\[$0\] ]' 'plain word'
+refused_for 'a\[$0]=1' 'plain word'
+refused_for 'a[x\[y]$0]=1' 'plain word'
+refused_for 'a=( [$0]=yes )' 'plain word'
+refused_for 'a=(
+[$0]=yes)' 'plain word'
+refused_for 'unset "a[x"$0"]"' 'plain word'
 
 # The [ test command is a word of its own, unlike the [ of a subscript.
 roundtrip '[ -n $0 ] && printf %s $0' "a;touch $canary;.html"
@@ -249,19 +267,19 @@ assert_eq "$escaped" "$CMD" 'rm \$0 against rm $0'
 # An escaped backslash is a literal one, and the $0 after it still gets a
 # parameter reference.
 usercmd 'echo \\$0' 'a;id;.html'
-assert_eq 'echo \\"${1}"' "$CMD" 'escaped backslash'
+assert_eq 'echo \\${1+"$1"}' "$CMD" 'escaped backslash'
 
 # A command too long for the capped room is refused rather than cut mid-quote.
-usercmd 'rm $0' 'x.html' 9
+usercmd 'rm $0' 'x.html' 12
 assert_eq TOOLONG "$VERDICT" 'over-long command'
-usercmd 'rm $0' 'x.html' 10
+usercmd 'rm $0' 'x.html' 13
 assert_eq OK "$VERDICT" 'the byte below the bound'
-assert_eq 'rm "${1}"' "$CMD" 'the command that just fits'
-# Each single-quoted $0 grows to the 8 bytes '"${1}"': 510 of them make 4082.
+assert_eq 'rm ${1+"$1"}' "$CMD" 'the command that just fits'
+# Each single-quoted $0 grows to the 13 bytes '"${1+"$1"}"': 510 make 6632.
 long="'$(printf '$0%.0s' $(seq 510))'"
-usercmd "$long" 'x.html' 4083
+usercmd "$long" 'x.html' 6633
 assert_eq OK "$VERDICT" 'long expansion: exact fit'
-usercmd "$long" 'x.html' 4082
+usercmd "$long" 'x.html' 6632
 assert_eq TOOLONG "$VERDICT" 'long expansion: one byte short'
 
 # ---------------------------------------------------------------------------

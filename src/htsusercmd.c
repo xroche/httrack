@@ -66,6 +66,7 @@ typedef struct {
   shell_ctx_t ctx;   /* quoting the region interrupted */
   char closer;       /* ')', ']', '}', or '`' for a backquote */
   unsigned int open; /* openers not yet matched, including this one */
+  hts_boolean word; /* a subscript opened in quotes, which ends with its word */
 } shell_frame_t;
 
 /* A template nested deeper than this is refused rather than mis-tracked. */
@@ -93,6 +94,7 @@ static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
   stack[*depth].ctx = ctx;
   stack[*depth].closer = closer;
   stack[*depth].open = open;
+  stack[*depth].word = HTS_FALSE;
   (*depth)++;
   return HTS_TRUE;
 }
@@ -112,19 +114,32 @@ static hts_boolean usercommand_append_char(hts_buf dest, size_t *pos, char c) {
 static const char *usercommand_param(shell_ctx_t ctx) {
   switch (ctx) {
   case SHELL_CTX_PLAIN:
-    return "\"${1}\"";
   case SHELL_CTX_DOUBLE:
-    /* already between quotes; braces so a digit after $0 is not read as $11 */
-    return "${1}";
+    /* one word both outside and inside "...", so a misread quote cannot split
+       the name; braces so a digit after $0 is not read as $11 */
+    return "${1+\"$1\"}";
   case SHELL_CTX_SINGLE:
-    /* a parameter is literal inside '...', so close the quote and reopen it */
-    return "'\"${1}\"'";
+    /* a parameter is literal inside '...', so close the quote and reopen it;
+       read inside "..." instead, this is still one word */
+    return "'\"${1+\"$1\"}\"'";
   case SHELL_CTX_OPAQUE:
     /* bash evaluates an array subscript in arithmetic, so $1 holding
        x[$(cmd)] runs cmd even though it arrived as a parameter */
     return NULL;
   }
   return NULL;
+}
+
+/* Does the [ at cmd[i] open an array subscript, rather than a test or [[ ? */
+static hts_boolean usercommand_subscript(const char *cmd, size_t i,
+                                         shell_ctx_t ctx) {
+  const char next = cmd[i + 1];
+
+  if (i != 0 && strchr(" \t\n;&|", cmd[i - 1]) == NULL)
+    return HTS_TRUE;
+  /* each [k]=v of a=( [k]=v ) is a word, while [ and [[ end in a blank */
+  return ctx == SHELL_CTX_PLAIN && next != '\0' &&
+         strchr(" \t\n[", next) == NULL;
 }
 #endif
 
@@ -312,7 +327,21 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
     if (!escaped && ctx != SHELL_CTX_SINGLE && c == '\\') {
       escaped = HTS_TRUE;
     } else {
-      if (!escaped && ctx != SHELL_CTX_SINGLE && c == '`') {
+      const hts_boolean in_word = depth != 0 && stack[depth - 1].word;
+
+      if (in_word && !escaped && ctx == SHELL_CTX_PLAIN &&
+          strchr(" \t\n;&|<>", c) != NULL) {
+        /* the quoted word ended, so did any subscript in it */
+        depth--;
+      } else if (in_word && (c == '[' || c == ']')) {
+        /* only a bracket of the string the subscript opened in counts */
+        if (ctx == stack[depth - 1].ctx) {
+          if (c == '[')
+            stack[depth - 1].open++;
+          else if (!escaped && --stack[depth - 1].open == 0)
+            depth--;
+        }
+      } else if (!escaped && ctx != SHELL_CTX_SINGLE && c == '`') {
         /* A backquote closes the substitution it opened, or opens one. */
         if (depth != 0 && stack[depth - 1].closer == '`' &&
             ctx == SHELL_CTX_PLAIN) {
@@ -344,15 +373,25 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         if (!usercommand_append_char(dest, &pos, cmd[i]))
           return USERCOMMAND_EXPAND_TOOLONG;
         continue;
-      } else if (!escaped && c == '[') {
-        /* Bash evaluates a subscript (${a[$0]}, a[$0]=1) as arithmetic. A
-           subscript sticks to a word, so "[ -f $0 ]" starts none. Inside '...'
-           the emitted '"${1}"' splits the quote, so it is caught there too. */
-        if (i != 0 && strchr(" \t\n;&|", cmd[i - 1]) == NULL) {
-          if (!usercommand_push(stack, &depth, ctx, ']', 1))
-            return usercommand_refuse(why, too_deep);
+      } else if (c == '[' && depth != 0 && ctx == SHELL_CTX_OPAQUE &&
+                 stack[depth - 1].closer == ']') {
+        /* a nested [ keeps a subscript open, escaped or not */
+        stack[depth - 1].open++;
+      } else if (c == '[' && (!escaped || ctx == SHELL_CTX_PLAIN) &&
+                 usercommand_subscript(cmd, i, ctx)) {
+        /* Bash evaluates a subscript (${a[$0]}, a[$0]=1) as arithmetic, and
+           quote removal turns seen\[$0\] into one. Inside '...' the emitted
+           parameter rejoins the word, so it is caught there too. */
+        if (!usercommand_push(stack, &depth, ctx, ']', 1))
+          return usercommand_refuse(why, too_deep);
+        /* "\033[K" holds no subscript once its word ends, while a=[1 + 2]
+           spans blanks; so track quotes in a string, and nowhere else */
+        if (ctx == SHELL_CTX_DOUBLE || ctx == SHELL_CTX_SINGLE)
+          stack[depth - 1].word = HTS_TRUE;
+        else
           ctx = SHELL_CTX_OPAQUE;
-        } else if (cmd[i + 1] == '[') {
+      } else if (!escaped && c == '[') {
+        if (cmd[i + 1] == '[') {
           /* [[ ]] is not a subscript, but bash re-reads its operands: -eq
              evaluates arithmetic and =~ takes a regex. Its own region. */
           if (!usercommand_push(stack, &depth, ctx, ']', 2))
