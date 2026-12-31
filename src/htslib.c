@@ -4729,15 +4729,25 @@ int hts_adr_basic_auth_value(httrackp *opt, const char *adr, hts_buf out) {
 /* See htslib.h. */
 void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
   char autorisation[1100];
+  lien_adrfil BIGSTK canon;
 
   /* an FTP login is not a Basic login */
-  if (opt->cookie != NULL && link_has_authorization(adr) &&
-      !adr_scheme_is(adr, "ftp") &&
-      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) > 0 &&
-      !bauth_add(opt->cookie, adr, fil, autorisation))
+  if (opt->cookie == NULL || !link_has_authorization(adr) ||
+      adr_scheme_is(adr, "ftp") ||
+      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) <= 0)
+    return;
+  if (!bauth_add(opt->cookie, adr, fil, autorisation))
     hts_log_print(opt, LOG_DEBUG,
                   "authorization not kept for later requests to %s",
                   jump_identification_const(adr));
+  /* requests go to the --host-alias canonical host, so keep it there too */
+  strcpybuff(canon.adr, adr);
+  strcpybuff(canon.fil, fil);
+  if (strcmp(hts_host_alias_fold(opt, &canon), adr) != 0 &&
+      !bauth_add(opt->cookie, canon.adr, canon.fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(canon.adr));
 }
 
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {
