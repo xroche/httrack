@@ -398,7 +398,7 @@ n=0
 while IFS='|' read -r mutant leg want_cases want; do
     skip=0
     case $leg/$mutant/,$want_cases, in
-    normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,*) ;;
+    normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,* | */*/,\*,) ;;
     normal/*) skip=1 ;;
     esac
     skips+=("$skip")
