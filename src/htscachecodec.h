@@ -231,8 +231,7 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   return HTS_TRUE;
 }
 
-/* Bytes the stand-in line of each type still to come in block needs, the
-   types already stored as their stand-in in done aside. */
+/* Room for the stand-in lines of the pending types not done yet. */
 static HTS_UNUSED size_t hts_cache_confine_need(
     const hts_cache_confine *const *pending, const hts_boolean *done) {
   size_t need = 0;
@@ -250,8 +249,8 @@ static HTS_UNUSED size_t hts_cache_confine_need(
    cache entry's, leaving reserve bytes free for the lines that follow. A value
    not kept whole, or with no room, goes in as its stand-in, because part of a
    policy may confine less: room for each type's stand-in is held until the
-   type's last line. Returns how many lines went in as their stand-in, and
-   counts in *dropped any that did not fit at all. */
+   type's last line. Returns how many lines a stand-in replaced, and counts in
+   *dropped those that did not fit at all. */
 static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
                                              int *dropped, size_t reserve,
                                              hts_span block,
@@ -277,7 +276,7 @@ static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
     hts_span look = rest;
     hts_header_field next;
     hts_boolean whole;
-    size_t others, own, room;
+    size_t need, room;
 
     if (c == NULL || hts_span_empty(f.value)) {
       continue;
@@ -285,19 +284,15 @@ static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
     if (--left[c->id] == 0) {
       pending[c->id] = NULL;
     }
-    /* stand-ins of the other types, then this one's when more lines follow */
-    own = hts_cache_confine_need(pending, done);
-    pending[c->id] = NULL;
-    others = hts_cache_confine_need(pending, done);
-    pending[c->id] = left[c->id] != 0 ? c : NULL;
+    need = hts_cache_confine_need(pending, done);
     room = reserve < headers.size - *used ? headers.size - reserve : *used;
     whole = !hts_span_has_control(f.value, "\t") &&
             f.value.len < HTS_CACHE_CONFINE_LINE_SIZE - strlen(c->field) - 8 &&
             !(hts_header_next(&look, &next) && hts_span_empty(next.name) &&
               (hts_span_first(next.line) == ' ' ||
                hts_span_first(next.line) == '\t'));
-    if (whole && own < room - *used &&
-        slcatprintfbuff(headers.p, room - own, used, "%s: %.*s\r\n", c->field,
+    if (whole && need < room - *used &&
+        slcatprintfbuff(headers.p, room - need, used, "%s: %.*s\r\n", c->field,
                         (int) f.value.len, f.value.p)) {
       continue;
     }
@@ -305,9 +300,8 @@ static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
     if (done[c->id]) {
       continue;
     }
-    if (others < room - *used &&
-        slcatprintfbuff(headers.p, room - others, used, "%s: %s\r\n", c->field,
-                        c->stand_in)) {
+    if (*used < room && slcatprintfbuff(headers.p, room, used, "%s: %s\r\n",
+                                        c->field, c->stand_in)) {
       done[c->id] = HTS_TRUE;
     } else {
       (*dropped)++;
