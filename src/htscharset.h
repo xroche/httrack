@@ -167,6 +167,16 @@ extern size_t hts_readUTF8(hts_span src, hts_UCS4 *puc);
  **/
 extern size_t hts_getUTF8SequenceLength(const char lead);
 
+/* Consume one code point, or one byte that is not UTF-8, from the front of the
+   non-empty *rest, and return how a file system that folds Unicode case (ext4
+   or f2fs casefold, HFS+, APFS) may read it in a name: its ASCII reading, ""
+   when it drops the code point, else its own bytes. */
+hts_span hts_fsfold_next(hts_span *rest);
+
+/* Return how many bytes at the start of s read as the ASCII name through
+   hts_fsfold_next(), case-insensitively, or 0 if s does not begin with it. */
+size_t hts_fsfold_prefix(hts_span s, hts_span name);
+
 /* Append s to out as a quoted JSON string. Byte sequences that are not valid
    UTF-8 become U+FFFD, so a legacy-charset URL still gives parseable JSON. */
 extern void hts_json_string(String *out, const char *s);

@@ -29,6 +29,22 @@ tail_is '/nul/x.bin' 'nul_/x.bin' type=100
 tail_is '/nul.bin' 'nul.bin' type=100
 tail_is '/d/hts-cache.bin' 'd/hts-cache_.bin' type=100
 
+# A case-folding file system reads long s as s, Kelvin sign as k, and drops
+# ZWNJ and soft hyphen.
+longs=$'\xc5\xbf' kelvin=$'\xe2\x84\xaa' zwnj=$'\xe2\x80\x8c' shy=$'\xc2\xad'
+tail_is '/ht%C5%BF-cache/doit.log' "ht${longs}-cache_/doit.log" type=100
+tail_is '/hts-c%E2%80%8Cache/new.zip' "hts-c${zwnj}ache_/new.zip" type=100
+tail_is '/d/HT%C5%BF-TMP%C2%AD/a.bin' "d/HT${longs}-TMP_${shy}/a.bin"
+tail_is '/d/cloc%E2%84%AA$/a.bin' "d/cloc${kelvin}\$_/a.bin"
+tail_is '/cookie%C5%BF.txt' "cookie${longs}.txt_" type=100
+# The '_' sits ahead of a dropped tail, so cutting a long component keeps it.
+selftest_queue_head "savename: /dev/null/hts-cache_${zwnj}${zwnj}" savename \
+    "/hts-cache$(printf '%0100d' 0 | sed 's/0/%E2%80%8C/g')/new.zip" \
+    application/octet-stream type=100
+tail_is '/ht%C5%BF%C5%BF-cache/a.bin' "ht${longs}${longs}-cache/a.bin" type=100
+tail_is '/hts-cach%C3%A9/a.bin' $'hts-cach\xc3\xa9/a.bin' type=100
+tail_is '/hts-tmp%E2%80%8Cx/a.bin' "hts-tmp${zwnj}x/a.bin" type=100
+
 # A single-label hostname sits in that same first component.
 tail_is '/a.bin.bak' 'hts-tmp_/a.bin.bak' adr=hts-tmp
 tail_is '/x.bin' 'nul_/x.bin' adr=nul
