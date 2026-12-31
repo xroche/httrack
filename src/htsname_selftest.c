@@ -207,6 +207,12 @@ static int st_stripport(httrackp *opt, int argc, char **argv) {
       {"http://127.0.0.1:80/x:80", "http://127.0.0.1/x:80"},
       {"http://127.0.0.1:80?x]", "http://127.0.0.1?x]"},
       {"http://[::1]:80/x", "http://[::1]/x"},
+      // a port that is not all digits is no default port to strip
+      {"http://h.test:80.evil.test/x", "http://h.test:80.evil.test/x"},
+      {"http://h.test:80evil.test/x", "http://h.test:80evil.test/x"},
+      {"http://h.test:80.evil.test", "http://h.test:80.evil.test"},
+      {"http://h.test:80.evil.test?q", "http://h.test:80.evil.test?q"},
+      {"https://h.test:443.evil.test/x", "https://h.test:443.evil.test/x"},
   };
 
   static const struct {
@@ -220,6 +226,7 @@ static int st_stripport(httrackp *opt, int argc, char **argv) {
       {"//b.example:443/p", "a.example", "//b.example:443/p"},
       {"//b.example:21/p", "ftp://a.example", "//b.example:21/p"},
       {"//b.example:80/p", "ftp://a.example", "//b.example/p"},
+      {"//b.example:80.evil.test/p", NULL, "//b.example:80.evil.test/p"},
   };
 
   size_t k;
