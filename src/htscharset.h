@@ -66,8 +66,7 @@ HTS_OWNED extern char *hts_convertStringFromUTF8Strict(hts_span s,
 
 /**
  * Convert an UTF-8 string to an IDNA (RFC 3492) string.
- * NULL on memory failure, or if a non-ASCII label is bad UTF-8 or has over
- * 59 code points.
+ * NULL if a non-ASCII label is bad UTF-8 or has over 59 code points.
  **/
 HTS_OWNED extern char *hts_convertStringUTF8ToIDNA(hts_span s);
 
