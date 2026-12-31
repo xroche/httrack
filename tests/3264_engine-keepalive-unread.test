@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# A kept connection with bytes, an EOF or an error waiting on it is closed
+# rather than reused, and a type test sent as a GET does not keep its socket.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+assert_selftest 'kaunread: OK' kaunread

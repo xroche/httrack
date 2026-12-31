@@ -564,53 +564,6 @@ static int st_addrport(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Connected stream pair over loopback; Windows has no socketpair(). A
-   non-zero bufsize pins both buffers, the receive one before connect() so the
-   window starts small. */
-static int st_socketpair_sized(T_SOC sv[2], int bufsize) {
-  struct sockaddr_in sa;
-  socklen_t len = sizeof(sa);
-  T_SOC srv, cli, acc;
-
-  memset(&sa, 0, sizeof(sa));
-  sa.sin_family = AF_INET;
-  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  if ((srv = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
-    return -1;
-  if (bind(srv, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
-      listen(srv, 1) != 0 ||
-      getsockname(srv, (struct sockaddr *) &sa, &len) != 0) {
-    deletesoc(srv);
-    return -1;
-  }
-  if ((cli = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET) {
-    deletesoc(srv);
-    return -1;
-  }
-  if ((bufsize != 0 &&
-       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
-                  sizeof(bufsize)) != 0) ||
-      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
-      (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
-    deletesoc(cli);
-    deletesoc(srv);
-    return -1;
-  }
-  deletesoc(srv);
-  if (bufsize != 0 &&
-      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
-                 sizeof(bufsize)) != 0) {
-    deletesoc(acc);
-    deletesoc(cli);
-    return -1;
-  }
-  sv[0] = acc;
-  sv[1] = cli;
-  return 0;
-}
-
-static int st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }
-
 static uint64_t st_fnv(uint64_t h, const void *p, size_t n) {
   size_t i;
 
@@ -675,7 +628,7 @@ static int st_xfread_lines(httrackp *opt, int argc, char **argv) {
   (void) argc;
   (void) argv;
   assertf(stream != NULL);
-  assertf(st_socketpair(peek) == 0 && st_socketpair(bytewise) == 0);
+  assertf(st_socketpair(peek) && st_socketpair(bytewise));
   for (c = 0; c <= 2000; c++) {
     /* one stream in eight runs past the 8 KB line buffer */
     int len = c % 8 == 7 ? 8100 + c % 300 : c % 500;
@@ -746,7 +699,7 @@ static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
     const time_t deadline = time(NULL) + 10;
     const int sent = known ? BODY + TAIL : BODY;
 
-    assertf(st_socketpair(sv) == 0);
+    assertf(st_socketpair(sv));
     assertf(send(sv[0], body, sent, 0) == sent);
     /* macOS loopback delivers asynchronously */
     while ((n = (int) recv(sv[1], body, sent, MSG_PEEK)) < sent)
@@ -793,7 +746,7 @@ static int st_sharedline(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   line = malloct((size_t) cap);
-  assertf(line != NULL && st_socketpair(sv) == 0);
+  assertf(line != NULL && st_socketpair(sv));
   assertf(send(sv[0], data, (int) len, 0) == (int) len);
   deletesoc(sv[0]);
   while ((n = hts_shared_linputsoc(sv[1], hts_buf_at(line, (size_t) cap),
@@ -855,7 +808,7 @@ static int st_socwait(httrackp *opt, int argc, char **argv) {
   htsblk r;
   TStamp t0, dt;
 
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   memset(&r, 0, sizeof(r));
   r.soc = sv[1];
   assertf(check_readinput_t(sv[1], 0) == 0);
@@ -913,7 +866,7 @@ static int st_sigpipe(httrackp *opt, int argc, char **argv) {
 
   /* The write path: sendc() to a peer that is gone must report the failure
      rather than end the process. */
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   st_kill_peer(sv[0]);
   memset(&r, 0, sizeof(r));
   r.soc = sv[1];
@@ -992,7 +945,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   char flood[4096];
 
   memset(flood, 'x', sizeof(flood));
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   // the 4136-byte replies fit the loopback send buffer, so no reader is needed
   assertf(send(sv[1], "220-", 4, 0) == 4); // a continuation line is discarded
   assertf(send(sv[1], flood, (int) sizeof(flood), 0) == (int) sizeof(flood));
@@ -1015,7 +968,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // an over-long final line, a long path echoed in a 150, is clipped and read
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1], "150 ", 4, 0) == 4);
   assertf(send(sv[1], flood, (int) sizeof(flood), 0) == (int) sizeof(flood));
   assertf(send(sv[1], "\r\n\0\0\0\r\n", 7, 0) == 7);
@@ -1031,7 +984,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // RFC 959 framing: a multiline reply ends on its opener's code
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   {
     static const char replies[] = "123-x\r\n456 not the end\r\n123-more\r\n"
                                   "123done\r\n1234\r\n123 done\r\n"
@@ -1055,7 +1008,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
     size_t k;
 
     for (k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
-      assertf(st_socketpair(sv) == 0);
+      assertf(st_socketpair(sv));
       assertf(send(sv[1], bad[k], (int) strlen(bad[k]), 0) ==
               (int) strlen(bad[k]));
       assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 5, NULL) ==
@@ -1066,7 +1019,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   }
 
   // control bytes past the code never reach the log the reply text goes to
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1],
                "530 a\x1b[2Kb\tc\x07"
                "d\r\n",
@@ -1077,7 +1030,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // a silent peer times out; sv[1] stays open, so this is not a close
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1], "220 par", 7, 0) == 7);
   memset(line, '#', sizeof(line));
   assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 1, NULL) ==
@@ -1336,7 +1289,7 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
      line. */
   memset(path, 'q', FTP_LINE_SIZE);
   path[FTP_LINE_SIZE] = '\0';
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   /* one byte too long, so never sent */
   assertf(!send_line(NULL, sv[0], path, 5, NULL));
   path[FTP_LINE_SIZE - 1] = '\0';
@@ -1440,7 +1393,7 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   size_t filled;
 
   assertf(back != NULL);
-  assertf(st_socketpair_sized(sv, 8192) == 0);
+  assertf(st_socketpair_sized(sv, 8192));
   filled = 0;
 
   /* a blocking send() would sleep here for as long as the peer wants */
@@ -1558,7 +1511,7 @@ static int st_ftpctrl(httrackp *opt, int argc, char **argv) {
   size_t got = 0, dropped = 1, i;
 
   expect[0] = '\0';
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(!send_line(NULL, sv[0], "USER bob\001", 5,
                      NULL)); // any field, not just a path
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
