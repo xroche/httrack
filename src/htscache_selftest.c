@@ -4339,15 +4339,22 @@ static int st_zip_repair_size(httrackp *opt, int argc, char **argv) {
            hts_fwrite_exact(fields, 2 * FIELD_MAX, fp);
       ok = fclose(fp) == 0 && ok;
     }
+    fp = NULL;
     if (!ok || unzRepair(in, out, tmp, &nrec, &bytes) != Z_OK || nrec != 1 ||
         (zf = unzOpen(out)) == NULL || unzGoToFirstFile(zf) != UNZ_OK ||
         unzGetCurrentFileInfo64(zf, &info, back, FIELD_MAX, back + FIELD_MAX,
                                 FIELD_MAX, NULL, 0) != UNZ_OK ||
         info.size_filename != FIELD_MAX || info.size_file_extra != FIELD_MAX ||
+        memcmp(back, fields, 2 * FIELD_MAX) != 0 ||
+        /* the local header, which unzip never reads back */
+        (fp = fopen(out, "rb")) == NULL || fseek(fp, 30, SEEK_SET) != 0 ||
+        !hts_fread_exact(back, 2 * FIELD_MAX, fp) ||
         memcmp(back, fields, 2 * FIELD_MAX) != 0) {
       printf("zip-repair-size: FAIL a 65535-byte name and extra field\n");
       fails++;
     }
+    if (fp != NULL)
+      fclose(fp);
     if (zf != NULL)
       unzClose(zf);
     freet(back);
