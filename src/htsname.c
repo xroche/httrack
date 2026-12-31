@@ -311,8 +311,8 @@ static hts_boolean save_is_page(const char *save) {
   return dot != NULL && ishtml_ext(hts_span_of(dot + 1)) == 1;
 }
 
-/* Spoil a page extension a cleanup or cut made up: append '_', or overwrite
-   the last byte in 8.3 mode or when save is full (NOTES.HT_). */
+/* Break a page extension that a cleanup or cut created: append '_', or
+   overwrite the last byte in 8.3 mode or when save is full (NOTES.HT_). */
 static void save_unmake_page(hts_buf save, hts_boolean was_page,
                              hts_boolean in_place) {
   const size_t len = strlen(save.p);
@@ -984,13 +984,14 @@ static void tmpl_tailc(tmpl_out *t, char c) {
   tmpl_tailn(t, s, 1);
 }
 
-/* Add ext cut to three bytes, ending in '_' when the cut alone made it a page
-   extension ("html5" -> "ht_"). */
-static void tmpl_tail_short_ext(tmpl_out *t, const char *ext) {
+/* Add ext cut to three bytes, ending in '_' when the cut alone made a
+   non-page a page extension ("html5" -> "ht_"). */
+static void tmpl_tail_short_ext(tmpl_out *t, const char *ext,
+                                hts_boolean page_type) {
   const hts_span full = hts_span_of(ext);
   const hts_span cut = {ext, full.len < 3 ? full.len : 3};
 
-  if (ishtml_ext(cut) == 1 && ishtml_ext(full) != 1) {
+  if (!page_type && ishtml_ext(cut) == 1 && ishtml_ext(full) != 1) {
     tmpl_tailn(t, ext, 2);
     tmpl_tailc(t, '_');
   } else {
@@ -1864,7 +1865,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             if (!short_ver)
               tmpl_tail(&t, dot_pos + 1);
             else
-              tmpl_tail_short_ext(&t, dot_pos + 1);
+              tmpl_tail_short_ext(&t, dot_pos + 1, page_type);
           } else {
             if (!short_ver)
               tmpl_tail(&t, &DEFAULT_EXT[1]); // skip the leading dot
@@ -2135,7 +2136,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
      its name. */
   url_savename_escape_reserved(HTS_BUF(afs->save));
 
-  /* the type is settled: the passes below must not make a page name */
+  /* The type is settled, so the cleanup and cut passes below must not create a
+     page name. */
   was_page = page_type || save_is_page(afs->save);
   /* Strip ending . or ' ' forbidden on windoz */
   clean_ending(opt, afs->save);
@@ -2385,26 +2387,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
      a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
-  {
-    /* bounded so an added '_' keeps parent+name under the cap */
-    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
-
-    url_savename_escape_reserved(
-        parentBytes < HTS_SAVENAME_CAP
-            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
-            : HTS_BUF(afs->save));
-  }
   /* after every cut, which can end a component on "~hts-tmp" */
   if (clean_urls_keeps_chars(opt))
     escapeTmpDir(afs->save);
   {
+    /* bounded so an added '_' keeps parent+name under the cap */
     const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
-
-    save_unmake_page(
+    const hts_buf capped =
         parentBytes < HTS_SAVENAME_CAP
             ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
-            : HTS_BUF(afs->save),
-        was_page, opt->savename_83 != 0);
+            : HTS_BUF(afs->save);
+
+    url_savename_escape_reserved(capped);
+    save_unmake_page(capped, was_page, opt->savename_83 != 0);
   }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE

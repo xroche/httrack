@@ -245,11 +245,19 @@ name '/x.bin' 'text/html' 'page.html' cdispo=page.html.
 name '/notes.html' 'text/plain' 'notes.html'
 name '/x.html' 'text/plain' 'X.HTM' n83=1
 name '/notes.svg.' 'text/plain' 'notes.svg'
+name '/x.html' 'text/plain' 'x.htm' 'userdef=%h/%sN'
+name '/x.html5' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%sN'
+name '/x.htmlfoo' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%sN'
+name '/notes.html%20' 'application/xhtml+xml' 'notes.htm' 'userdef=%h/%sN'
+name '/x.html5' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%n.%st'
 if ! target_is_windows; then
     z30=$(printf 'z%.0s' {1..30})
     name "/*.html$z30" 'text/plain' "$(printf 'a%.0s' {1..234}).html_" filpad=234
     name "/*.html.$z30" 'text/plain' "$(printf 'a%.0s' {1..233}).html_" filpad=233
     name "/*.html$z30" 'text/html' "$(printf 'a%.0s' {1..234}).html" filpad=234
+    # The byte cap leaves no room for a '_', so the last byte is overwritten.
+    name "/*.html$z30" 'text/plain' "$(printf 'a%.0s' {1..213}).htm_" \
+        filpad=213 htmlpad=1750
 fi
 
 # #774: the engine owns hts-cache/ and hts-tmp/ inside the mirror, so a URL must
