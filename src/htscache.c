@@ -1223,12 +1223,20 @@ static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
   unzFile zip = hts_unzOpen_utf8(hts_logpath(opt, "hts-cache/old.zip"));
   zipFile out = NULL;
   hts_boolean ok = zip != NULL;
+  hts_boolean created = HTS_FALSE;
+  char comment[1024] = "";
   int dropped = 0;
   int err;
 
   strcpybuff(tmp, hts_logpath(opt, "hts-cache/reconcile.zip"));
-  if (ok && write)
-    ok = hts_create_private(tmp) && (out = hts_zipOpen_utf8(tmp, 0)) != NULL;
+  if (ok && write) {
+    /* the archive comment the crawl writes at close */
+    const int len = unzGetGlobalComment(zip, comment, sizeof(comment) - 1);
+
+    comment[len > 0 ? len : 0] = '\0';
+    created = hts_create_private(tmp);
+    ok = created && (out = hts_zipOpen_utf8(tmp, 0)) != NULL;
+  }
   for (err = ok ? reconcile_first_entry(zip) : UNZ_END_OF_LIST_OF_FILE;
        ok && err == UNZ_OK; err = unzGoToNextFile(zip)) {
     /* a damaged entry is skipped, as the index load does */
@@ -1248,13 +1256,14 @@ static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
   }
   if (err != UNZ_END_OF_LIST_OF_FILE)
     ok = HTS_FALSE;
-  if (out != NULL && zipClose(out, NULL) != ZIP_OK)
+  if (out != NULL &&
+      zipClose(out, comment[0] != '\0' ? comment : NULL) != ZIP_OK)
     ok = HTS_FALSE;
   if (zip != NULL)
     unzClose(zip);
   if (write && ok)
     ok = hts_rename_over(opt, tmp, hts_logpath(opt, "hts-cache/old.zip"));
-  if (write && !ok)
+  if (created && !ok)
     UNLINK(tmp);
   return ok ? dropped : -1;
 }
@@ -1305,12 +1314,14 @@ void hts_cache_reconcile(httrackp *opt, hts_cache_reconcile_mode mode) {
          still holds the local headers cache_init() rotates for cache_repair().
          Both read -1 here, and neither is ours to overwrite. */
       if (kept >= 0 && reconcile_entries(opt, "hts-cache/old.zip") > kept) {
-        if (reconcile_old_may_promote(opt))
-          reconcile_promote_generation(opt);
-        else
+        /* on failure promote anyway: a refetch of every URL the stopped run
+           missed costs more than a rare stale pairing */
+        if (!reconcile_old_may_promote(opt))
           hts_log_print(opt, LOG_WARNING,
                         "Cache: could not check the previous cache against "
-                        "this run's files, keeping this run's cache");
+                        "this run's files, some old entries may name files "
+                        "this run replaced");
+        reconcile_promote_generation(opt);
       }
     }
     break;

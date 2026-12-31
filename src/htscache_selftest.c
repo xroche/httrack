@@ -1747,7 +1747,23 @@ static void reconcile_put_entries(httrackp *opt, const char *name,
             ZIP_OK);
     assertf(zipCloseFileInZip(zf) == ZIP_OK);
   }
-  assertf(zipClose(zf, NULL) == ZIP_OK);
+  assertf(zipClose(zf, "cache comment") == ZIP_OK);
+}
+
+/* Expect new.zip to carry the fixtures' archive comment. */
+static int reconcile_expect_comment(httrackp *opt, const char *what) {
+  unzFile zip = hts_unzOpen_utf8(reconcile_st_path(opt, "hts-cache/new.zip"));
+  char comment[64];
+  int len;
+
+  assertf(zip != NULL);
+  len = unzGetGlobalComment(zip, comment, sizeof(comment) - 1);
+  unzClose(zip);
+  comment[len > 0 ? len : 0] = '\0';
+  if (strcmp(comment, "cache comment") == 0)
+    return 0;
+  fprintf(stderr, "cache-reconcile-save: %s: archive comment lost\n", what);
+  return 1;
 }
 
 /* Expect new.zip to hold url with body (and its headers naming save), or
@@ -1807,6 +1823,7 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
     int release_in_zip;
     const char *release_save;
     hts_boolean release_kept;
+    hts_boolean copy_fails; /* reconcile.zip is a directory */
   } cases[] = {
       {"taken",
        {UPLOAD, 0, "files/setup_1.zip", ""},
@@ -1843,6 +1860,18 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
        0,
        "files/setup_1.zip",
        HTS_TRUE},
+      {"url-case",
+       {"http://site/FILES/setup_1.zip", 0, "files/setup_1.zip", ""},
+       0,
+       "files/setup_1.zip",
+       HTS_FALSE},
+      /* a failed copy puts old.zip back whole, as before the filter */
+      {"copy-fails",
+       {UPLOAD, 0, "files/setup_1.zip", ""},
+       0,
+       "files/setup_1.zip",
+       HTS_TRUE,
+       HTS_TRUE},
   };
 
   size_t i;
@@ -1870,7 +1899,23 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
     reconcile_put(opt, "hts-in_progress.lock", 0);
     reconcile_put_entries(opt, "hts-cache/old.zip", old, 3);
     reconcile_put_entries(opt, "hts-cache/new.zip", &cases[i].fresh, 1);
+    if (cases[i].copy_fails) {
+#ifdef _WIN32
+      mkdir(reconcile_st_path(opt, "hts-cache/reconcile.zip"));
+#else
+      mkdir(reconcile_st_path(opt, "hts-cache/reconcile.zip"),
+            HTS_PROTECT_FOLDER);
+#endif
+    }
     hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
+    /* the directory is not ours to remove */
+    if (cases[i].copy_fails &&
+        RMDIR(reconcile_st_path(opt, "hts-cache/reconcile.zip")) != 0) {
+      fprintf(stderr, "cache-reconcile-save: %s: reconcile.zip removed\n",
+              cases[i].what);
+      failures++;
+    }
+    failures += reconcile_expect_comment(opt, cases[i].what);
     failures += reconcile_expect_zip(
         opt, "hts-cache/new.zip", cases[i].release_kept ? 3 : 2, cases[i].what);
     failures += reconcile_expect(opt, "hts-cache/old.zip", -1, cases[i].what);
