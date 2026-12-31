@@ -1,0 +1,36 @@
+#!/bin/bash
+#
+# No URL is saved under a "<file>~N.txt" name, which structcheck() gives a file
+# it moves out of a folder's way. Else that URL resumes the moved file.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+HTTRACK_PATH=$(httrack_path)
+scratch=$(mktemp -d)
+cleanup_push rm -rf "$scratch"
+cd "$scratch"
+
+both() { # both FIL OFF ON
+    selftest_queue_tail "/$2" savename "$1" text/plain clean=0
+    selftest_queue_tail "/$3" savename "$1" text/plain clean=1
+}
+
+host=www.example.com
+both /files/sums~.txt $host/files/sums_.txt $host/files/sums_.txt
+both /files/sums~1.txt $host/files/sums_1.txt $host/files/sums_1.txt
+both /files/sums~42.TXT $host/files/sums_42.TXT $host/files/sums_42.TXT
+both /d~.txt/a.txt $host/d_.txt/a.txt $host/d_.txt/a.txt
+# --clean-urls keeps any other '~', except on Windows
+if target_is_windows; then
+    tilde=_
+else
+    tilde='~'
+fi
+both /~u/a~b.txt $host/_u/a_b.txt "$host/${tilde}u/a${tilde}b.txt"
+both /files/sums~.txt.gz $host/files/sums_.txt.gz \
+    "$host/files/sums${tilde}.txt.gz"
+both /files/sums~x.txt $host/files/sums_x.txt "$host/files/sums${tilde}x.txt"
+
+selftest_run_queued

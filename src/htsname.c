@@ -320,6 +320,28 @@ static void escapeTmpDir(char *s) {
   }
 }
 
+/* Rename a component named like structcheck()'s "<file>~N.txt", whose '~' the
+   --clean-urls cleanup kept, so no link resumes a file moved aside. */
+static void escapeAsideName(char *s) {
+  char *seg = s;
+
+  for (;;) {
+    const hts_span name = hts_span_at(seg, strcspn(seg, "/"));
+    const hts_span ext = hts_span_of(".txt");
+
+    if (hts_span_ends_with_ci(name, ext)) {
+      const hts_span stem = hts_span_trim(
+          hts_span_at(name.p, name.len - ext.len), "", "0123456789");
+
+      if (hts_span_ends_with(stem, hts_span_of("~")))
+        seg[stem.len - 1] = '_';
+    }
+    if (seg[name.len] == '\0')
+      break;
+    seg += name.len + 1;
+  }
+}
+
 /* Returns the host folder name under --clean-urls. It keeps today's name,
    because it is the folder people deploy rather than a part of the URL path. */
 static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
@@ -2349,8 +2371,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
             : HTS_BUF(afs->save));
   }
   /* after every cut, which can end a component on "~hts-tmp" */
-  if (clean_urls_keeps_chars(opt))
+  if (clean_urls_keeps_chars(opt)) {
     escapeTmpDir(afs->save);
+    escapeAsideName(afs->save);
+  }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
