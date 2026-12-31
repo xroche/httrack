@@ -526,11 +526,12 @@ int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
   char *dotted;
   int status;
 
-  /* a name starting with - or + would reach the command as an option */
-  if (file[0] != '-' && file[0] != '+')
+  /* a name starting with -, + or @ would reach the command as an option */
+  if (file[0] != '-' && file[0] != '+' && file[0] != '@')
     return usercommand_exe_name(opt, cmd, file);
   dotted = malloct(len + 3);
   if (dotted == NULL) {
+    printf("User command not run, out of memory: %.64s\n", cmd);
     hts_log_print(opt, LOG_ERROR, "User command not run, out of memory: %.64s",
                   cmd);
     return -1;

@@ -289,8 +289,8 @@ for f in "$work/page.html" "$work/hello world.html"; do
     assert_eq "$(cat "$f")" "$OUTPUT" "cat template on [$f]"
 done
 
-# A name starting with - or + would be an option of the command.
-for n in '-x y.html' '+x.html'; do
+# A name starting with -, + or @ would be an option of the command.
+for n in '-x y.html' '+x.html' '@x.html'; do
     run_usercmd 'printf %s $0' "$n"
     assert_eq "./$n" "$OUTPUT" "leading sign in [$n]"
 done
