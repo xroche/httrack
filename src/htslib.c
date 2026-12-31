@@ -4149,8 +4149,8 @@ HTSEXT_API const char *jump_identification_const(const char *source) {
 /* clang-format off */
 HTSEXT_API DECLARE_NON_CONST_VERSION(jump_identification)
 
-/* Does the host at SOURCE, up to its port or path, hold a registrable domain?
-   A www name right under a suffix, as in www2.com, is another owner's site. */
+/* Does the host at SOURCE, up to its port, path or query, hold a registrable
+   domain? A www name right under a suffix, as in www2.com, is another site. */
 static hts_boolean host_has_registrable_domain(const char *source) {
   char host[COOKIE_MAX_DOMAIN];
   size_t len = strcspn(source, ":/?#\\");
@@ -4402,6 +4402,16 @@ static hts_boolean hts_host_alias_split(hts_span rule, hts_span *aliases,
          !hts_span_empty(*aliases) && !hts_span_empty(*canon);
 }
 
+/* Does alias pattern GLOB, whose host part starts at GHOST, match? A rule that
+   names no scheme keeps matching every scheme. */
+static hts_boolean host_alias_hits(const char *glob, const char *ghost,
+                                   const char *host, const char *full) {
+  const hts_boolean scheme = strstr(glob, "://") != NULL;
+
+  return strjoker(scheme ? full : host, scheme ? glob : ghost, NULL, NULL) !=
+         NULL;
+}
+
 /* see htscore.h */
 const char *hts_host_alias_match(const char *rules, const char *host,
                                  const char *full, hts_boolean collapse_www,
@@ -4421,25 +4431,22 @@ const char *hts_host_alias_match(const char *rules, const char *host,
       /* A trailing slash is not part of a path. */
       alias = hts_span_trim(alias, " \t", " \t/");
       if (!hts_span_empty(alias) && hts_span_copy(alias, HTS_SIZED(glob))) {
-        char *ghost;
+        char *ghost = glob + (jump_protocol_const(glob) - glob);
+        // a glob names no host the suffix list could judge, so try it whole too
+        const hts_boolean whole = collapse_www && strpbrk(ghost, "*[") != NULL;
+        hts_boolean hit = whole && host_alias_hits(glob, ghost, host, full);
 
         /* the collapse applies to the pattern too, so a rule may spell either
            www.example.com or example.com under -%u */
-        ghost = glob + (jump_protocol_const(glob) - glob);
-        if (collapse_www) {
-          // a glob names no host the suffix list could judge
+        if (!hit && collapse_www) {
           const char *const bare =
-              strpbrk(ghost, "*[") != NULL
-                  ? skip_www_label(jump_identification_const(ghost))
-                  : jump_normalized_const(ghost);
+              whole ? skip_www_label(jump_identification_const(ghost))
+                    : jump_normalized_const(ghost);
 
           if (bare != ghost)
             memmove(ghost, bare, strlen(bare) + 1);
         }
-        /* a rule that names no scheme keeps matching every scheme */
-        if (strjoker(strstr(glob, "://") != NULL ? full : host,
-                     strstr(glob, "://") != NULL ? glob : ghost, NULL,
-                     NULL) != NULL) {
+        if (hit || host_alias_hits(glob, ghost, host, full)) {
           /* Trim here, because the resolver compares each match with the
              next to see a chain settle. */
           canon = hts_span_trim(canon, " \t", " \t/");

@@ -1277,6 +1277,9 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(hts_host_alias("www.*=a.com", "www.b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "a.com") == 0);
+  assertf(strcmp(hts_host_alias("www.github.*=a.com", "www.github.io", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
   /* with the collapse off the two names are distinct, and so are the rules */
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "www.b.com", HTS_FALSE,
                                 HTS_BUF(dest)),
