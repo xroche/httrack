@@ -181,8 +181,10 @@ check "/popup?stay=1 sends the popup to the login form" <("${c[@]}" "$blhttps/po
 check "/popup?close=1 sends the popup to a page that closes itself" <("${c[@]}" "$blhttps/popup?stay=1&close=1") "var then = \"https://localhost:$sport/popup/close\";"
 check "/popup?land=1 sends the popup through the other host" <("${c[@]}" "$blhttps/popup?stay=1&land=1") "var then = \"https://localhost:$sport/popup/bounce[?]host=app.bl.localhost\";"
 check "/popup/bounce lands on the opener's host" <("${c[@]}" -i "$https/popup/bounce?host=app.bl.localhost") "^Location: https://app.bl.localhost:$sport/popup/landing.?$"
-check "/popup/landing loads" <("${c[@]}" "$blhttps/popup/landing") 'POPUP-LANDING'
-check "/popup?close=1 watches its popup close" <("${c[@]}" "$blhttps/popup?stay=1&close=1") 'var watch = "1";'
+check "/popup?land=direct sends the popup to the landing page" <("${c[@]}" "$blhttps/popup?stay=1&land=direct") "var then = \"https://app.bl.localhost:$sport/popup/landing\";"
+check "/popup/landing serves the login form" <("${c[@]}" "$blhttps/popup/landing") '<form id="login"'
+check "/popup?stay=1 watches its popup close" <("${c[@]}" "$blhttps/popup?stay=1") 'var watch = "1";'
+check "/popup?open=javascript posts no token" <("${c[@]}" "$https/popup?open=javascript") 'first = "javascript:" [+] load [+] "void 0";'
 check "/popup/closed answers" <("${c[@]}" "$https/popup/closed") '^closed$'
 check "/popup/close closes its window" <("${c[@]}" "$https/popup/close") 'window.close()'
 check "/popup/auth wants the seed cookie" <("${c[@]}" -i "$https/popup/auth") '^HTTP/1.1 403'

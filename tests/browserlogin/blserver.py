@@ -154,8 +154,9 @@ POPUP_PAGE = """<!DOCTYPE html>
             location.href = url;
         }
     }
+    var load = "location.href = " + JSON.stringify(leak) + ";";
     var script = "opener.postMessage({blToken: " + JSON.stringify(token) +
-        "}, '*'); location.href = " + JSON.stringify(leak) + ";";
+        "}, '*'); " + load;
     var html = "<script>" + script + "<\\/script>";
     var first = "about:blank";
     if (kind === "https") {
@@ -165,7 +166,8 @@ POPUP_PAGE = """<!DOCTYPE html>
     } else if (kind === "blob") {
         first = URL.createObjectURL(new Blob([html], {type: "text/html"}));
     } else if (kind === "javascript") {
-        first = "javascript:" + script + "void 0";
+        // the leak page posts the token once it loads, so the session waits for it
+        first = "javascript:" + load + "void 0";
     }
     var w = window.open(first, "blpopup", "width=480,height=360");
     if (w && kind === "blank") {
@@ -550,23 +552,27 @@ class Handler(BaseHTTPRequestHandler):
             kind = query.get("open", ["blank"])[0]
             stay = query.get("stay", ["0"])[0] == "1"
             closes = query.get("close", ["0"])[0] == "1"
-            lands = query.get("land", ["0"])[0] == "1"
+            lands = query.get("land", ["0"])[0]
             if kind not in ("blank", "https", "data", "blob", "javascript"):
                 self.send(400, "unknown popup kind", "text/plain; charset=utf-8")
                 return
             then = "/login?next=/popup/auth" if stay else "/popup/auth"
             if closes:
                 then = "/popup/close"
-            elif lands:
+            elif lands == "1":
                 then = "/popup/bounce?host=" + urllib.parse.quote(self.host_name())
             leak = self.host_url(scheme, other, "/popup/leak?kind=" + kind)
             fields = {
                 "kind": json.dumps(kind),
-                "then": json.dumps(self.host_url(scheme, other, then)),
+                "then": json.dumps(
+                    self.host_url(scheme, self.host_name(), "/popup/landing")
+                    if lands == "direct"
+                    else self.host_url(scheme, other, then)
+                ),
                 "leak": json.dumps(leak),
                 "token": json.dumps(self.new_popup_token()),
                 "stay": json.dumps("1" if stay else "0"),
-                "watch": json.dumps("1" if stay and closes else "0"),
+                "watch": json.dumps("1" if stay else "0"),
                 "wait": 10000 if kind in ("blank", "https") else 3000,
             }
             self.send(200, POPUP_PAGE % fields)
@@ -587,7 +593,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.redirect(self.host_url(scheme, host, "/popup/landing"))
         elif path == "/popup/landing":
-            self.send(200, '<p id="ok">POPUP-LANDING</p>')
+            # The login form catches automation run in the popup.
+            self.form("/popup/landed")
         elif path == "/popup/closed":
             self.send(200, "closed", "text/plain; charset=utf-8")
         elif path == "/popup/close":

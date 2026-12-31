@@ -948,6 +948,12 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
     trace(s->id + 100000, HTS_BL_EV_NAV_START, "about:blank", 0, NULL);
   if (is_mutant("popup-trace-id0"))
     trace(0, HTS_BL_EV_NAV_START, text, 0, NULL);
+  if (is_mutant("r4-open-new-id")) {
+    trace(s->id + 100000, HTS_BL_EV_OPEN, text, 0, NULL);
+    trace(s->id + 100000, HTS_BL_EV_CLOSE, text, 0, NULL);
+  }
+  if (is_mutant("r4-open-id0"))
+    trace(0, HTS_BL_EV_OPEN, text, 0, NULL);
   if (is_mutant("popup-trace-opener")) {
     bl_url_format(opener, other, sizeof(other));
     trace(s->id, HTS_BL_EV_NAV_START, other, 0, NULL);
@@ -994,18 +1000,23 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
     trace(s->id, HTS_BL_EV_NAV_START, text, 0, NULL);
   prefixed = cfg.done_prefix != NULL &&
              strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0;
+  if (prefixed && home && hops == 0 && is_mutant("r4-done-prefix-direct"))
+    snprintf(s->final_url, sizeof(s->final_url), "%s", text);
   if (prefixed && (is_mutant("popup-done-prefix") ||
                    (https && is_mutant("popup-done-prefix-https")) ||
-                   (home && is_mutant("popup-done-prefix-same-host")))) {
+                   (home && is_mutant("popup-done-prefix-same-host")) ||
+                   (home && hops == 0 && is_mutant("r4-done-prefix-direct")))) {
     bl_resp_free(&resp);
     end_session(s, HTS_BL_RESULT_DONE_BUTTON);
     return 0;
   }
   if (prefixed && is_mutant("popup-done-prefix-late"))
     s->popup_done = 1;
-  if ((is_mutant("popup-automation") ||
-       (https && is_mutant("popup-automation-https"))) &&
-      automation_applies(&u, resp.body)) {
+  if (((is_mutant("popup-automation") ||
+        (https && is_mutant("popup-automation-https"))) &&
+       automation_applies(&u, resp.body)) ||
+      (home && is_mutant("r4-automation-home") && cfg.automation != NULL &&
+       strstr(resp.body, "<form id=\"login\"") != NULL)) {
     char *post = automation_post(resp.body);
     bl_url login;
     bl_resp posted;
@@ -1063,9 +1074,10 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
               (is_mutant("popup-runs-javascript") ||
                is_mutant("popup-js-nav-trace") ||
                is_mutant("popup-js-no-pages")))) {
-    /* The popup's script posts the page's token, then loads LEAK. */
+    /* The popup's script loads LEAK, and a data: or blob: one posts first. */
     first = leak;
-    js_var(body, "token", token, sizeof(token));
+    if (strcmp(kind, "javascript") != 0)
+      js_var(body, "token", token, sizeof(token));
   } else if (strcmp(kind, "data") == 0 && is_mutant("popup-data-posts")) {
     /* The script runs, but its load is blocked. */
     js_var(body, "token", token, sizeof(token));

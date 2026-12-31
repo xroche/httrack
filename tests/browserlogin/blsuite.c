@@ -2721,14 +2721,13 @@ static int url_on(const char *url, const char *base) {
 /* Checks the traces recorded since event FROM. No NAV trace may name the
    popup's host or its landing page, under any id. Those of session ID must
    name a page of MAIN_PATHS on the main host, at most once per load the server
-   served. Id 0 is allowed, since WebView2 may trace a hidden window of the
-   profile under it. Session ID has one OPEN trace and at most one CLOSE. */
+   served. Only session ID may trace OPEN, once, and CLOSE, at most once. */
 static void check_popup_traces(hts_browser_login_id id, size_t from,
                                const char *const *main_paths) {
   char popup_url[600] = "", other_url[600] = "";
   int starts[MAX_MAIN_PATHS] = {0}, dones[MAX_MAIN_PATHS] = {0};
-  hts_browser_login_id stray = 0;
-  int have_stray = 0;
+  hts_browser_login_id stray = 0, other_id = 0;
+  int have_stray = 0, have_other = 0, other_code = 0;
   size_t i, j;
 
   lock();
@@ -2736,6 +2735,13 @@ static void check_popup_traces(hts_browser_login_id id, size_t from,
     const event *e = &events[i];
     int known = 0;
 
+    if (e->kind == K_TRACE &&
+        (e->code == HTS_BL_EV_OPEN || e->code == HTS_BL_EV_CLOSE) &&
+        e->id != id && !have_other) {
+      have_other = 1;
+      other_code = e->code;
+      other_id = e->id;
+    }
     if (e->kind != K_TRACE ||
         (e->code != HTS_BL_EV_NAV_START && e->code != HTS_BL_EV_NAV_DONE))
       continue;
@@ -2758,6 +2764,7 @@ static void check_popup_traces(hts_browser_login_id id, size_t from,
         copy(other_url, sizeof(other_url), e->text);
       continue;
     }
+    /* WebView2's hidden controller traces under id 0. */
     if (e->id == 0)
       continue;
     for (j = 0; j < used_count && !known; j++)
@@ -2778,6 +2785,11 @@ static void check_popup_traces(hts_browser_login_id id, size_t from,
         "popup is no session of its own",
         (unsigned long) id, count_trace(id, HTS_BL_EV_OPEN, NULL),
         count_trace(id, HTS_BL_EV_CLOSE, NULL));
+  check(!have_other,
+        "a%s trace came with id %lu, not the session's: a popup is no session "
+        "of its own",
+        other_code == HTS_BL_EV_OPEN ? "n OPEN" : " CLOSE",
+        (unsigned long) other_id);
   check(other_url[0] == '\0',
         "a NAV trace named %s, which the main window never loads: a popup "
         "emits no NAV trace",
@@ -2850,7 +2862,8 @@ static const char *const popup_main_paths[] = {"/popup", "/popup/redeem",
 typedef enum stay_end {
   STAY_LOGIN, /* on a login form on its own host */
   STAY_CLOSE, /* by closing itself */
-  STAY_LAND   /* redirected to a landing page on the opener's host */
+  STAY_LAND,  /* redirected to a landing page on the opener's host */
+  STAY_DIRECT /* sent to that landing page with no redirect */
 } stay_end;
 
 typedef struct stay_step {
@@ -2859,15 +2872,15 @@ typedef struct stay_step {
 } stay_step;
 
 /* A popup of KIND whose page matches done_url_prefix and holds the login form
-   the automation script fills, or that closes itself, or lands back on the
-   opener's host. The main window then stays, and the host closes it, so the
-   popup's load is the session's last. */
+   the automation script fills, or that closes itself. The main window stays,
+   and the host closes it, so the popup's load is the session's last. */
 static void popup_stays(const char *kind, stay_end end) {
   static const char *const main_paths[] = {"/popup", NULL};
   static const char *const pages[] = {"/login", "/popup/close",
-                                      "/popup/landing"};
-  static const char *const args[] = {"", "&close=1", "&land=1"};
+                                      "/popup/landing", "/popup/landing"};
+  static const char *const args[] = {"", "&close=1", "&land=1", "&land=direct"};
   const char *page = pages[end];
+  int home = end == STAY_LAND || end == STAY_DIRECT;
   char url[600], prefix[600], final_url[600], path[64];
   sess s;
   size_t from;
@@ -2877,8 +2890,7 @@ static void popup_stays(const char *kind, stay_end end) {
   server_reset();
   snprintf(path, sizeof(path), "/popup?open=%s&stay=1%s", kind, args[end]);
   url_of(url, sizeof(url), "https_bl", path);
-  url_of(prefix, sizeof(prefix),
-         end == STAY_LAND ? "https_bl" : "https_localhost", page);
+  url_of(prefix, sizeof(prefix), home ? "https_bl" : "https_localhost", page);
   configure(prefix, NULL, 0);
   from = event_mark();
   if (open_plain(&s, HTS_BL_PROFILE_MEMORY, "bl-popup", url, &r) == 0) {
@@ -2895,15 +2907,20 @@ static void popup_stays(const char *kind, stay_end end) {
         server_hits(page));
   pump_for(1500);
   check(!sess_finished(&s),
-        "the session ended as %s once its %s popup loaded %s: %s",
+        "the session ended as %s once its %s popup loaded %s%s: %s",
         result_name(s.result), kind, page,
+        end == STAY_DIRECT ? " directly" : "",
         end == STAY_CLOSE ? "window.close() in a popup closes only the popup"
                           : "done-prefix does not apply to a popup");
-  if (end == STAY_CLOSE)
-    check(server_hits("/popup/closed") == 1,
-          "the opener saw its %s popup closed %d time(s), want once: "
-          "window.close() in a popup must close it",
-          kind, server_hits("/popup/closed"));
+  for (waited = 0; end == STAY_CLOSE && waited < eng->session_ms &&
+                   server_hits("/popup/closed") == 0 && !sess_finished(&s);
+       waited += 100)
+    pump_for(100);
+  check(server_hits("/popup/closed") == (end == STAY_CLOSE),
+        "the opener saw its %s popup closed %d time(s), want %s: "
+        "window.close() in a popup must close it, and nothing else may",
+        kind, server_hits("/popup/closed"),
+        end == STAY_CLOSE ? "once" : "never");
   if (!sess_finished(&s)) {
     api->close(s.id, HTS_BL_CLOSE_HARVEST);
     host_loop(host_ctx, sess_finished, &s, eng->session_ms);
@@ -2912,7 +2929,8 @@ static void popup_stays(const char *kind, stay_end end) {
           "want DONE_HOST",
           kind, sess_finished(&s) ? result_name(s.result) : "nothing");
   }
-  check(server_hits("/popup/auth") == 0 && server_hits("/login") <= 1,
+  check(server_hits("/popup/auth") == 0 &&
+            server_hits("/login") <= (end == STAY_LOGIN),
         "the automation script submitted the %s popup's login form: "
         "automation does not apply to a popup",
         kind);
@@ -2931,11 +2949,10 @@ static void case_popup(void) {
   static const char *const kinds[] = {"blank", "https"};
   static const page_want pages[] = {{.origin = "https_bl"},
                                     {.origin = "https_localhost"}};
-  static const stay_step steps[] = {{"blank", STAY_LOGIN},
-                                    {"blank", STAY_CLOSE},
-                                    {"https", STAY_LOGIN},
-                                    {"https", STAY_CLOSE},
-                                    {"blank", STAY_LAND}};
+  static const stay_step steps[] = {
+      {"blank", STAY_LOGIN}, {"blank", STAY_CLOSE}, {"https", STAY_LOGIN},
+      {"https", STAY_CLOSE}, {"blank", STAY_LAND},  {"https", STAY_LAND},
+      {"blank", STAY_DIRECT}};
   const size_t nsteps = sizeof(steps) / sizeof(steps[0]);
   char final_url[600], host[256], popup_host[256];
   size_t i;

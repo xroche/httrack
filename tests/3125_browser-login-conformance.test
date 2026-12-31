@@ -346,7 +346,11 @@ popup-close-ends-stay|normal|popup|^FAIL popup: the session ended as DONE_WINDOW
 popup-trace-same-host|normal|popup|^FAIL popup: a NAV trace named https://app[.]bl[.]localhost:[0-9]*/popup/landing, on the popup.s host or its landing page
 popup-done-prefix-same-host|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its blank popup loaded /popup/landing: done-prefix does not apply
 popup-extra-open|normal|popup|^FAIL popup: session [0-9]* has 2 OPEN and 1 CLOSE traces
-popup-extra-close|normal|popup|^FAIL popup: session [0-9]* has 1 OPEN and 2 CLOSE traces'
+popup-extra-close|normal|popup|^FAIL popup: session [0-9]* has 1 OPEN and 2 CLOSE traces
+r4-open-new-id|normal|popup|^FAIL popup: an OPEN trace came with id [0-9]*, not the session.s
+r4-open-id0|normal|popup|^FAIL popup: an OPEN trace came with id 0, not the session.s
+r4-automation-home|normal|popup|^FAIL popup: the automation script submitted the blank popup.s login form
+r4-done-prefix-direct|normal|popup|^FAIL popup: the session ended as DONE_BUTTON once its blank popup loaded /popup/landing directly'
 
 if [ -z "$comma_locale" ]; then
     echo "NOTE: no fr_FR or de_DE locale here, so the comma row does not run"
@@ -438,12 +442,12 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$mutant_rows" -ge 267 || fail "only $mutant_rows mutant rows ran, want 267"
+test "$mutant_rows" -ge 271 || fail "only $mutant_rows mutant rows ran, want 271"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
     wc -l | tr -d " ")
-test "$sites" -ge 266 || fail "the mutants fired only $sites checks, want 266"
+test "$sites" -ge 267 || fail "the mutants fired only $sites checks, want 267"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
@@ -454,5 +458,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 258 || fail "COVERAGE.md names only $listed mutants, want 258"
+test "$listed" -ge 262 || fail "COVERAGE.md names only $listed mutants, want 262"
 ok "the reference passed, $mutant_rows mutant rows ran, $sites checks fired, $listed mutants in COVERAGE.md"
