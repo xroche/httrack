@@ -1663,9 +1663,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (!hts_starts_with_ci(adr_complete, "ftp://")) {
       save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     } else {
-      if (!opt->proxy.active)
+      // the transfer's own test: -%f0 fetches a raw text listing beside -P
+      if (hts_connects_direct(opt, adr_complete))
         save_append_tail(HTS_BUF(fil), DEFAULT_FTP);
-      else // through a proxy, assume html
+      else // the proxy's page
         save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     }
   }
