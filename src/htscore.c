@@ -1336,9 +1336,25 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
   }
 }
 
+hts_boolean hts_body_guessed_binary(hts_span body, const unsigned int *map,
+                                    const char *contenttype) {
+  hts_boolean swap;
+
+  if (hts_utf16_bom_converts(body, map, &swap))
+    return HTS_FALSE;
+  /* NULs also count with no server type, or the NUL blanking corrupts an
+     untyped binary (#1415). */
+  return map_looks_binary(map, body.len) ||
+                 (map[0] > body.len / 100 && map[0] > 10 &&
+                  hts_streq_ci(contenttype, HTS_UNKNOWN_MIME))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
-   binary one, and blank the NULs the parser cannot handle. Returns is_binary,
-   or HTS_TRUE when the body turns out binary. */
+   binary one, and blank the NULs the parser cannot handle. A binary guess on a
+   former page sets opt->links_unqueued. Returns is_binary, or HTS_TRUE when the
+   body turns out binary. */
 static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
                                         int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
@@ -1384,11 +1400,8 @@ static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
           r->adr = new_adr;
           r->size = (LLint) new_size;
         }
-        /* NULs also count with no server type, or the blanking below
-           corrupts an untyped binary (#1415). */
-      } else if (map_looks_binary(map, (size_t) r->size) ||
-                 ((map[0] > r->size / 100) && (map[0] > 10) &&
-                  hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME))) {
+      } else if (hts_body_guessed_binary(hts_blk_body(r), map,
+                                         r->contenttype)) {
         is_binary = HTS_TRUE;
         strcpybuff(r->contenttype, "application/octet-stream");
         hts_log_print(opt, LOG_WARNING,

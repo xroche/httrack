@@ -650,6 +650,12 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
 
+/* Would normalize_body_chars() skip a hypertext body typed contenttype as
+   binary? map counts its bytes. */
+HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
+                                                     const unsigned int *map,
+                                                     const char *contenttype);
+
 // Flush html to save on disk; *fp closed+NULLed on write.
 // Precondition: html.len>0.
 void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,

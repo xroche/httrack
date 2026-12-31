@@ -411,8 +411,7 @@ typedef struct sniff_src {
   const char *prev_save; /* previous run's save name (cache X-Save) */
 } sniff_src;
 
-/* Read the first len bytes of path into buf. Return the count, 0 on failure. */
-static size_t hts_read_file_head(const char *path, void *buf, size_t len) {
+size_t hts_read_file_head(const char *path, void *buf, size_t len) {
   char catbuff[CATBUFF_SIZE];
   FILE *const fp = FOPEN(fconv(catbuff, sizeof(catbuff), path), "rb");
   size_t n = 0;

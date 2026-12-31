@@ -102,29 +102,33 @@ static void linkfailed_fire(httrackp *opt, const char *adr, const char *fil,
   RUN_CALLBACK4(opt, linkfailed, host, path, statuscode, why);
 }
 
-/* The parse path blanks NULs and skips what the control-character guess calls
-   binary, so a copy failing either test had no links read out of it (#1415). */
+/* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
+   no run read links out of it, whatever its type and name claim (#1415). */
 static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
-  char catbuff[CATBUFF_SIZE];
-  FILE *const fp = FOPEN(fconv(catbuff, sizeof(catbuff), save), "rb");
-  char buf[8192];
-  unsigned int map[256], chunk[256];
-  size_t total = 0, n;
+  char head[HTS_SNIFF_LEN];
+  const size_t n = hts_read_file_head(save, head, sizeof(head));
 
   /* nothing readable reads as not-binary, so the guard still holds */
-  if (fp == NULL)
-    return HTS_FALSE;
-  memset(map, 0, sizeof(map));
-  while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
-    size_t i;
+  return memchr(head, '\0', n) != NULL ? HTS_TRUE : HTS_FALSE;
+}
 
-    map_characters(hts_span_at(buf, n), chunk);
-    for (i = 0; i < 256; i++)
-      map[i] += chunk[i];
-    total += n;
+/* Did the previous run guess adr+fil binary and skip its parse? The cache holds
+   the body as received, so the same test gives the same answer. */
+static hts_boolean hts_cached_body_was_binary(httrackp *opt, cache_back *cache,
+                                              const char *adr,
+                                              const char *fil) {
+  hts_boolean binary = HTS_FALSE;
+  htsblk prev = cache_read_ro(opt, cache, adr, fil, "", hts_buf_none());
+
+  if (HTTP_IS_OK(prev.statuscode) && prev.adr != NULL && prev.size > 0) {
+    unsigned int map[256];
+
+    map_characters(hts_blk_body(&prev), map);
+    binary =
+        hts_body_guessed_binary(hts_blk_body(&prev), map, prev.contenttype);
   }
-  fclose(fp);
-  return map[0] != 0 || map_looks_binary(map, total) ? HTS_TRUE : HTS_FALSE;
+  freet(prev.adr);
+  return binary;
 }
 
 /* A redirect's target and everything below it reached the mirror through it
@@ -145,7 +149,8 @@ hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
   if (statuscode_is_http(prev.statuscode)) /* an error mirrored nothing */
     return HTTP_IS_OK(prev.statuscode) && strnotempty(prev_save) &&
            is_hypertext_mime(opt, prev.contenttype, prev_save) &&
-           !hts_mirrored_copy_is_binary(prev_save);
+           !hts_mirrored_copy_is_binary(prev_save) &&
+           !hts_cached_body_was_binary(opt, cache, adr, fil);
 
   /* With no usable status, a stored redirect still keeps its Location. Test it
      only here, or a stray Location on an answered blob would count too. */
