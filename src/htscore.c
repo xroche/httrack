@@ -2924,7 +2924,7 @@ void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
       coucal_write(opt->hash->ban_rules, rule, 1);
   }
   /* new.lst will lack this host's links, which says nothing about the site */
-  if (cache_may_hold_host(cache, host))
+  if (!opt->links_unqueued && cache_may_hold_host(cache, host))
     opt->links_unqueued = HTS_TRUE;
   // oups
   if (strlen(host) <= 1) {      // euhh?? longueur <= 1
