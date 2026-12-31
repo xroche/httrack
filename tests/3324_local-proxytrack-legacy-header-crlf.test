@@ -1,0 +1,64 @@
+#!/bin/bash
+#
+# A CR or LF stored in a legacy .dat cache field cannot add a header line to
+# the reply ProxyTrack sends.
+
+set -euo pipefail
+export LC_ALL=C
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+enc() { printf '%d\n%s' "${#1}" "$1"; }
+
+# A version-1.4 .dat record in cache_rstr() framing (see test 119), whose six
+# header fields each carry a header line.
+{
+    enc 200
+    enc 4
+    for field in msg type charset modified etag location; do
+        enc "${field}"$'\r\nX-Injected: '"${field}"
+    done
+    for _ in 1 2 3 4; do enc ""; done
+    enc HTS
+    enc 4
+    printf PAGE
+} >"$dir/c.dat"
+{
+    enc CACHE-1.4
+    enc "Wed, 01 Jan 2025 00:00:00 GMT"
+    printf 'X\nexample.com/a\n\n0\n'
+} >"$dir/c.ndx"
+
+start_proxytrack_files "$dir/pt" "$dir/c.ndx"
+
+"$python" - "$proxyport" <<'PY' || fail_dump "proxytrack replied wrongly" "$ptlog"
+import socket, sys
+
+with socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=30) as s:
+    s.sendall(b"GET http://example.com/a HTTP/1.1\r\nHost: example.com\r\n"
+              b"Connection: close\r\n\r\n")
+    data = b""
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+head, _, body = data.partition(b"\r\n\r\n")
+lines = head.split(b"\r\n")
+if (not lines[0].startswith(b"HTTP/1.1 200 ") or body != b"PAGE"
+        or any(line.lower().startswith(b"x-injected") for line in lines)):
+    print("FAIL: %r" % data)
+    sys.exit(1)
+PY
+ok "a legacy cache field adds no header line"
