@@ -1030,8 +1030,10 @@ static void PT_Element_refuse_save(PT_Element r, const char *save) {
   r->statuscode = STATUSCODE_INVALID;
 }
 
-/* Resolve save under root into dst, refusing a name that leaves it. */
+/* Resolve save under root into dst, refusing a name that leaves it.
+   relativeNames is set for new.zip, whose names are relative to root. */
 static void PT_resolve_previous_save(hts_buf dst, const char *root,
+                                     hts_boolean relativeNames,
                                      const char *save, PT_Element r,
                                      const char *url, int *fixedPath,
                                      int *safeCache) {
@@ -1050,7 +1052,8 @@ static void PT_resolve_previous_save(hts_buf dst, const char *root,
   }
   pathLen = (int) strlen(root);
   /* old (<3.40) buggy format */
-  if (pathLen > 0 && strncmp(save, root, pathLen) == 0) {
+  if (relativeNames ? hts_cache_save_holds_root(save, root)
+                    : (pathLen > 0 && strncmp(save, root, pathLen) == 0)) {
     hts_buf_cpy(dst, save);
   }
   // relative ? (hack)
@@ -1303,8 +1306,8 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
           }
 
           PT_resolve_previous_save(HTS_BUF(previous_save), index->path,
-                                   previous_save_, r, url, &index->fixedPath,
-                                   &index->safeCache);
+                                   HTS_TRUE, previous_save_, r, url,
+                                   &index->fixedPath, &index->safeCache);
 
           /* The 32-bit zip writer cannot store an in-cache body of INT_MAX
              or more. */
@@ -1941,7 +1944,7 @@ static PT_Element PT_ReadCache__Old(PT_Index index_, const char *url,
         r->size = ok ? (size_t) size_read : 0;
       }
 
-      PT_resolve_previous_save(HTS_BUF(previous_save), cache->path,
+      PT_resolve_previous_save(HTS_BUF(previous_save), cache->path, HTS_FALSE,
                                previous_save_, r, url, &cache->fixedPath,
                                &cache->safeCache);
 

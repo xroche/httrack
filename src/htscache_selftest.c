@@ -2821,6 +2821,10 @@ static int cache_savename_bounds_selftest(httrackp *opt, const char *dir) {
   failures +=
       savebounds_expect(opt, writepath, adr, flat_fil, flat_save, flat_body);
 
+  /* a relative path named after the host begins the stored name too */
+  assertf(hts_path_join(HTS_BUF(expected), rel_head, rel));
+  failures += savebounds_expect(opt, rel_head, adr, fil, expected, body);
+
   /* deeper path, rebuilt name still fits to the last byte */
   assertf(hts_path_join(HTS_BUF(expected), path_fit, rel));
   failures += savebounds_expect(opt, path_fit, adr, fil, expected, body);

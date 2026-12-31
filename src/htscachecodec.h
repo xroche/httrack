@@ -187,6 +187,17 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   return HTS_TRUE;
 }
 
+/* Is a new.zip X-Save a pre-3.40 name that already holds root? Only a rooted
+   root can tell, because a relative one named after a host begins every name
+   stored for that host. */
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_cache_save_holds_root(const char *save, const char *root) {
+  const size_t len = strlen(root);
+
+  return len != 0 && !hts_path_is_relative_contained(root) &&
+         strncmp(save, root, len) == 0;
+}
+
 /* Append an entry's first line to headers at *used. A message too long for
    it points at X-StatusMessage instead. Returns HTS_FALSE when the line does
    not fit. */
