@@ -4157,12 +4157,9 @@ static hts_boolean host_has_registrable_domain(const char *source) {
 
   if (len != 0 && source[len - 1] == '.')
     len--;
-  // too long for a DNS name: refuse it, a clipped one would be another host
+  // refuse a name too long for DNS, because a clipped one is another host
   if (!hts_buf_put_span(HTS_BUF(host), hts_span_at(source, len)))
     return HTS_FALSE;
-  // list not loaded: only a single label can be told to be a suffix
-  if (!hts_psl_loaded())
-    return strchr(host, '.') != NULL;
   hts_lowcase(host);
   return hts_psl_registrable_domain(host) != NULL;
 }

@@ -1146,6 +1146,20 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
                           "/a"));
   assertf(hash_url_equals(opt, "www.foo.com.", "/a", "foo.com.", "/a"));
   assertf(!hash_url_equals(opt, "www12.com", "/a", "www34.com", "/a"));
+  assertf(strcmp(jump_normalized_const("www.foo.com/x"), "foo.com/x") == 0);
+  assertf(strcmp(jump_normalized_const("www.github.io/x"), "www.github.io/x") ==
+          0);
+  {
+    char lng[4 + 2 * 149 + 4];
+    int i;
+
+    // a host longer than DNS allows keeps its www
+    strcpybuff(lng, "www.");
+    for (i = 0; i < 149; i++)
+      strcatbuff(lng, "a.");
+    strcatbuff(lng, "com");
+    assertf(!hash_url_equals(opt, lng, "/a", lng + 4, "/a"));
+  }
   assertf(!hash_url_equals(opt, "www.co.uk.", "/a", "www2.co.uk.", "/a"));
   assertf(!hash_url_equals(opt, "www-1.s3.amazonaws.com", "/a",
                            "s3.amazonaws.com", "/a"));
