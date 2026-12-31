@@ -3121,8 +3121,9 @@ static void case_popup_refused(void) {
             final_url);
     }
     check_popup_traces(s.id, from, popup_main_paths);
-    /* A hidden javascript: popup that loaded a page reports its site. */
-    check_pages(s.id, pages, leaked > 0 ? 2 : 1);
+    /* A hidden javascript: popup that loaded a page reports its site, unless
+       the engine reports no popup pages at all. */
+    check_pages(s.id, pages, leaked > 0 && !engine_skips("popup") ? 2 : 1);
     api->forget("bl-popup-refused", HTS_BL_PROFILE_MEMORY, 2000);
   }
 }
