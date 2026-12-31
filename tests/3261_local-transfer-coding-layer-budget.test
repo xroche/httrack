@@ -1,0 +1,37 @@
+#!/bin/bash
+#
+# A transfer coding over a content coding is held near the bytes received,
+# because the content decoder's work follows its input.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3261.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+host=127.0.0.1_$SRV_PORT
+
+local_crawl "$BASEURL/tecode/layer.html" -O "$tmpdir/m" || fail "crawl failed"
+log=$tmpdir/m/hts-log.txt
+test ! -s "$tmpdir/m/$host/tecode/padded.bin" ||
+    fail_dump "the transfer layer fed the content decoder far more than was received" "$log"
+test "$(count_matching_lines 'Error when decompressing (Transfer-Encoding)' "$log")" = 1 ||
+    fail_dump "the refusal does not name the transfer layer" "$log"
+ok "a transfer coding over a content coding is held to the bytes received"
+test "$(wc -c <"$tmpdir/m/$host/tecode/lone.bin")" -eq 200000 ||
+    fail_dump "a transfer coding with no content coding lost its own budget" "$log"
+test "$(count_log_errors "$log")" = 1 || fail_dump "unexpected errors" "$log"
+ok "a transfer coding alone keeps the budget of a single layer"
+
+# Below the layer budget, -m keeps its own verdict.
+local_crawl "$BASEURL/tecode/padded.bin" -O "$tmpdir/c" -m30000 || fail "crawl failed"
+log=$tmpdir/c/hts-log.txt
+test "$(count_matching_lines 'File too big' "$log")" = 1 ||
+    fail_dump "-m below the layer budget did not report the file too big" "$log"
+ok "-m still decides when it is the lower limit"

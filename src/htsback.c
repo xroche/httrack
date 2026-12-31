@@ -1401,13 +1401,21 @@ static int back_unpack_layers(httrackp *opt, lien_back *const back,
                               hts_codec codec, const char *unpacked,
                               const char **layer, LLint cap) {
   const LLint coded = fsize_utf8(back->tmpfile);
+  /* the content decoder's work follows its input: tie that to coded too */
+  const LLint inner =
+      codec != HTS_CODEC_IDENTITY ? hts_codec_layer_budget(coded, cap) : cap;
   int size;
 
   *layer = back->r.contentencoding;
   if (back->r.transfer_coding == HTS_TE_NONE)
     return hts_codec_unpack_max(codec, back->tmpfile, unpacked, cap);
   *layer = "Transfer-Encoding";
-  size = hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, cap);
+  size =
+      hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, inner);
+  if (size == HTS_CODEC_TOOBIG && inner != cap) {
+    errno = 0; /* the layer budget stopped it, not -m: a bomb */
+    return -1;
+  }
   if (size < 0 || codec == HTS_CODEC_IDENTITY)
     return size;
   if (!hts_rename_over(opt, unpacked, back->tmpfile)) {
