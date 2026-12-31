@@ -675,11 +675,10 @@ typedef struct engine {
 } engine;
 
 static const char *const none[] = {NULL};
-/* The Qt and WKWebView backends open no popup window yet. */
 static const char *const wk_skips[] = {"accept_language", "crash_renderer",
-                                       "popup", NULL};
+                                       NULL};
 /* Qt cannot read a closed KEEP folder in cookies(). */
-static const char *const qt_skips[] = {"cookies", "popup", NULL};
+static const char *const qt_skips[] = {"cookies", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
    cookies under the real home folder, whatever HOME says, so its KEEP profile
