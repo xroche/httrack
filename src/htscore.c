@@ -1925,7 +1925,7 @@ static void mirror_purge_old(httrackp *opt) {
           if (!chop_to_parent(file, root, &dir))
             continue;
           line[dir - root + 1] = '\0';
-          if (listed_has_prefix(&listed, line)) // still in new.lst
+          if (listed_has_prefix(&listed, line)) // a file under it is listed
             continue;
           while (RMDIR(file) == 0) { // it existed and was empty
             purge = 1;
