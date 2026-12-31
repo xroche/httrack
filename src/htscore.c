@@ -453,6 +453,7 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
      hts_sitemap_robots() and its /sitemap.xml fallback. */
   if (upgraded) {
     hts_link_set_self_parented(opt, 0, hts_max_int(0, numero_passe));
+    heap_top(opt)->retry = 0; /* as the first probe: one try */
     hts_log_print(opt, LOG_DEBUG, "robots.txt added again at %s",
                   adr_nologin(opt, adr));
     return HTS_TRUE;
