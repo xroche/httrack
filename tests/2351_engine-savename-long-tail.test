@@ -29,10 +29,10 @@ name_is() {
     fi
 }
 
-# Each appended tail survives: .delayed, .html, an -N type 99 ext.
+# Each appended tail survives: .delayed, the type's, an -N type 99 ext.
 name_is "/dev/null/x/x/$(a 231).delayed" '/x/*.php' text/html 2030 \
     'userdef=%p/%p/%n' statuscode=301
-name_is "$host/$(a 234).html" '/*' application/x-unknown 2030 delayed=1
+name_is "$host/$(a 235).bin" '/*' application/x-unknown 2030 delayed=1
 # A long extension is dropped, as when it fits, and the name keeps a byte.
 for pad in 1900 2030 2035; do
     name_is "$host/$(a 238)/x" '/x.*' application/x-unknown "$pad" type=105

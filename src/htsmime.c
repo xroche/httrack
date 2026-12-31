@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsbase.h"
+#include "htssniff.h"
 
 /* Mime types kept as sent, since they often mean "unknown". */
 static const char *const hts_mime_keep[] = {"application/octet-stream",
@@ -562,8 +563,7 @@ hts_boolean get_userhttptype(httrackp *opt, hts_buf s, const char *fil) {
   return HTS_FALSE;
 }
 
-/* Would a browser open a file named *.EXT as a page or an XML document? */
-static hts_boolean ext_opens_as_page(hts_span ext) {
+hts_boolean hts_ext_opens_as_page(hts_span ext) {
   /* such names with no row in the tables */
   static const char *const page_exts[] = {
       HTS_SPAN_WORDS("xht", "xhtm", "xhtml", "xsl", "xslt", "svgz")};
@@ -589,7 +589,7 @@ static hts_boolean subtype_is_safe_ext(const char *sub) {
     if (!hts_isalnum((unsigned char) sub[i]))
       return HTS_FALSE;
   }
-  return !ext_opens_as_page(hts_span_of(sub));
+  return !hts_ext_opens_as_page(hts_span_of(sub));
 }
 
 // give the file extension for a mime type (e.g. "image/gif" -> "gif")
@@ -621,6 +621,40 @@ int give_mimext(hts_buf s, const char *st) {
     }
   }
   return ok;
+}
+
+hts_boolean hts_mime_browser_ext(hts_buf ext, const char *mime, hts_span body) {
+  const char *sub;
+
+  if (mime == NULL || mime[0] == '\0' || hts_streq_ci(mime, HTS_UNKNOWN_MIME))
+    mime = body.len != 0 ? hts_sniff_unknown_mime(body) : "text/html";
+  if (give_mimext(ext, mime))
+    return HTS_TRUE;
+  if (hts_streq_ci(mime, "application/xhtml+xml")) {
+    hts_buf_cpy(ext, "xhtml");
+    return HTS_TRUE;
+  }
+  sub = strchr(mime, '/');
+  if (sub != NULL) {
+    const hts_span whole = hts_span_of(++sub);
+
+    (void) !hts_skip_prefix_ci(&sub, "x-"); /* x-csv names a .csv */
+    if (subtype_is_safe_ext(sub)) {
+      hts_buf_cpy(ext, sub);
+      return HTS_TRUE;
+    }
+    /* a structured suffix opens as its syntax (WHATWG XML and JSON types) */
+    if (hts_span_ends_with_ci(whole, hts_span_of("+xml"))) {
+      hts_buf_cpy(ext, "xml");
+      return HTS_FALSE;
+    }
+    if (hts_span_ends_with_ci(whole, hts_span_of("+json"))) {
+      hts_buf_cpy(ext, "json");
+      return HTS_FALSE;
+    }
+  }
+  hts_buf_cpy(ext, "bin");
+  return HTS_FALSE;
 }
 
 // known extension? 0: no, 1: yes, 2: html

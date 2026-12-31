@@ -321,3 +321,85 @@ hts_boolean hts_sniff_mime_consistent(hts_span body, const char *mime) {
     return HTS_FALSE;
   return sniff_eval(SNIFF_QUERY_MATCH, body, mime);
 }
+
+/* Does s start, past WHATWG whitespace, with tag (any case) followed by a
+   space or '>'? */
+static hts_boolean has_html_tag(hts_span s, const char *tag) {
+  const size_t len = strlen(tag);
+
+  while (s.len != 0 && (s.p[0] == ' ' || s.p[0] == '\t' || s.p[0] == '\r' ||
+                        s.p[0] == '\n' || s.p[0] == '\f'))
+    s = hts_span_skip(s, 1);
+  return s.len > len && hts_span_starts_with_ci(s, hts_span_of(tag)) &&
+         (s.p[len] == ' ' || s.p[len] == '>');
+}
+
+const char *hts_sniff_unknown_mime(hts_span body) {
+  static const char *const html_tags[] = {"<!DOCTYPE HTML",
+                                          "<HTML",
+                                          "<HEAD",
+                                          "<SCRIPT",
+                                          "<IFRAME",
+                                          "<H1",
+                                          "<DIV",
+                                          "<FONT",
+                                          "<TABLE",
+                                          "<A",
+                                          "<STYLE",
+                                          "<TITLE",
+                                          "<B",
+                                          "<BODY",
+                                          "<BR",
+                                          "<P",
+                                          "<!--",
+                                          NULL};
+  /* the signatures the spec lists, in its order */
+  static const char *const signed_mimes[] = {"image/x-icon",
+                                             "image/bmp",
+                                             "image/gif",
+                                             "image/webp",
+                                             "image/png",
+                                             "image/jpeg",
+                                             "audio/x-aiff",
+                                             "audio/mid",
+                                             "application/ogg",
+                                             "audio/x-wav",
+                                             "video/x-msvideo",
+                                             "video/webm",
+                                             "video/mp4",
+                                             "application/x-gzip",
+                                             "application/zip",
+                                             "application/x-rar-compressed",
+                                             NULL};
+  hts_span text = body;
+  size_t i;
+
+  /* a UTF-8 BOM before a page stays a page (the spec says text/plain) */
+  if (hts_span_starts_with(text, hts_span_of("\xef\xbb\xbf")))
+    text = hts_span_skip(text, 3);
+  for (i = 0; html_tags[i] != NULL; i++)
+    if (has_html_tag(text, html_tags[i]))
+      return "text/html";
+  if (has_text_prefix(body, "<?xml") &&
+      !hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")))
+    return "text/xml";
+  if (has_bytes(body, 0, "%PDF-", 5))
+    return "application/pdf";
+  if (has_bytes(body, 0, "%!PS-Adobe-", 11))
+    return "application/postscript";
+  if (has_bytes(body, 0, "\xfe\xff", 2) || has_bytes(body, 0, "\xff\xfe", 2) ||
+      has_bytes(body, 0, "\xef\xbb\xbf", 3))
+    return "text/plain";
+  for (i = 0; signed_mimes[i] != NULL; i++)
+    if (sniff_eval(SNIFF_QUERY_MATCH, body, signed_mimes[i]))
+      return signed_mimes[i];
+  for (i = 0; i < body.len; i++) {
+    const unsigned char c = (unsigned char) body.p[i];
+
+    /* the spec's binary data bytes */
+    if (c <= 0x08 || c == 0x0b || (c >= 0x0e && c <= 0x1a) ||
+        (c >= 0x1c && c <= 0x1f))
+      return "application/octet-stream";
+  }
+  return "text/plain";
+}

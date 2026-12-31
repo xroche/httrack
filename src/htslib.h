@@ -804,6 +804,17 @@ HTS_CHECK_RESULT hts_boolean get_userhttptype(httrackp *opt, hts_buf s,
                                               const char *fil);
 int give_mimext(hts_buf s, const char *st);
 
+/* Would a browser open a file named *.EXT as a page or an XML document? */
+hts_boolean hts_ext_opens_as_page(hts_span ext);
+
+/* Write to ext, with no dot, the extension a browser would open a file of
+   this type with: the table's, else a short plain subtype or the syntax of a
+   +xml or +json suffix, else "bin". A missing or HTS_UNKNOWN_MIME type sniffs
+   body the WHATWG way, or is HTML when body is empty. Internal, any thread.
+   Is ext the type's own (not a suffix's syntax or bin)? */
+HTS_CHECK_RESULT hts_boolean hts_mime_browser_ext(hts_buf ext, const char *mime,
+                                                  hts_span body);
+
 int may_unknown2(httrackp * opt, const char *mime, const char *filename);
 
 /* Spans into one adr or URL string. An absent part has a NULL p, a present

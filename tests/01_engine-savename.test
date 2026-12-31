@@ -59,6 +59,40 @@ name '/files/notes.txt' 'application/x-html' 'notes.txt'
 name '/files/1' 'application/x-xml' '1'
 name '/files/1' 'application/x-htm.' '1'
 
+# A file is named after what a browser would open it as. A type with no table
+# row takes a short plain subtype or its +xml/+json syntax, else .bin in place
+# of a page's name.
+name '/v2/pages/notes.html' 'application/vnd.api+json' 'notes.json' 'body={"data"'
+name '/v2/pages/notes.html' 'application/vnd.foo' 'notes.bin' 'body={"data"'
+name '/a/page.xhtml' 'application/xhtml+xml' 'page.xhtml'
+name '/a/feed.atom' 'application/vnd.foo+xml' 'feed.atom' 'body=<feed>'
+name '/a/x.svg' 'application/vnd.foo+xml' 'x.svg' 'body=<feed>'
+name '/a/feed.html' 'application/vnd.foo+xml' 'feed.xml' 'body=<feed>'
+name '/a/feed.php' 'application/vnd.foo+json' 'feed.php'
+name '/a/notes.html' 'text/csv' 'notes.csv' 'body=x,y'
+name '/a/x.svg' 'application/vnd.foo' 'x.bin' 'body={'
+name '/a/p.php' 'text/csv' 'p.csv'
+name '/a/data.dat' 'application/vnd.foo' 'data.dat'
+name '/a/README' 'application/vnd.foo' 'README'
+# -%N1 and a %t template give a bare name its type's extension, not .html.
+name '/a/README' 'text/plain' 'README.txt' 'delayed=1'
+name '/a/README' 'text/csv' 'README.csv' 'delayed=1'
+name '/a/README' 'application/octet-stream' 'README.bin' 'delayed=1'
+name '/a/README' 'text/html' 'README.html' 'delayed=1'
+name '/a/README' 'application/xhtml+xml' 'README.xhtml' 'delayed=1'
+name '/a/README' 'text/plain' 'README.txt' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'application/vnd.foo' 'README.bin' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'text/html' 'README.html' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'text/csv' 'README.csv' 'userdef=%h%p/%n%q.%st'
+name '/a/README' 'application/vnd.foo+json' 'README.jso' 'userdef=%h%p/%n%q.%st'
+# XML or a playlist at a page name is renamed unless its body starts like HTML.
+name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'
+name '/a/x.html' 'application/xml' 'x.html' 'body=<!DOCTYPE html>'
+name '/a/x.htm' 'text/xml' 'x.htm' 'body=<html>'
+name '/a/x.html' 'audio/x-mpegurl' 'x.m3u' 'body=#EXTM3U'
+name '/a/x.html' 'text/plain' 'x.html' 'body=hi'
+name '/a/x.svg' 'text/xml' 'x.svg' 'body=<data/>'
+
 # Agreeing type must not rewrite the extension's casing (no strip-and-reappend).
 name '/x.JPG' 'image/jpeg' 'x.JPG'
 

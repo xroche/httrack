@@ -387,9 +387,31 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Does a type servers send when unsure (may_unknown2) keep the URL's
+   extension? Not XML or a playlist at a page name, which a browser would open
+   as a page. */
+static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
+                                       const char *file) {
+  if (!may_unknown2(opt, mime, file))
+    return HTS_FALSE;
+  return ishtml_ext(hts_fil_ext(file)) != 1 ||
+         !(hts_streq_ci(mime, "text/xml") ||
+           hts_streq_ci(mime, "application/xml") ||
+           may_be_hypertext_mime__(mime));
+}
+
+/* Does a generic ext (bin, or a +xml/+json syntax) replace this URL's name?
+   Only a page's name, and xml not an XML one. */
+static hts_boolean generic_ext_replaces(const char *file, const char *ext) {
+  const hts_span old = hts_fil_ext(file);
+
+  return hts_ext_opens_as_page(old) &&
+         (ishtml_ext(old) == 1 || strcmp(ext, "xml") != 0);
+}
+
 static wire_verdict wire_ext_verdict(httrackp *opt, const char *wiremime,
                                      const char *file, hts_buf urlmime) {
-  if (may_unknown2(opt, wiremime, file))
+  if (kept_type_keeps_ext(opt, wiremime, file))
     return WIRE_KEEPS_EXT; /* type kept verbatim (keep-list / bogus-multiple) */
   urlmime.p[0] = '\0';
   /* type implied by the URL extension, only when confidently known (flag 0) */
@@ -543,8 +565,10 @@ static int resolve_extension(httrackp *opt, const sniff_src *src,
     return 2;
   }
   if (wire_patches_ext(opt, src, contenttype, fil) &&
-      give_mimext(ext, contenttype))
+      (hts_mime_browser_ext(ext, contenttype, hts_span_at(NULL, 0)) ||
+       generic_ext_replaces(fil, ext.p)))
     return 1;
+  ext.p[0] = '\0';
   return 0;
 }
 
@@ -1103,6 +1127,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
+  /* the reply's type, for a name left with no extension; empty if unknown */
+  char named_type[HTS_MIMETYPE_SIZE] = "";
   /* status of the reply that gave the type; 0 when no reply did */
   int resolved_status = 0;
   hts_boolean mime_refused = HTS_FALSE;
@@ -1318,6 +1344,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
               const sniff_src src = {sback, NULL, adr, fil, previous_save};
 
               resolved_status = r.statuscode;
+              strcpybuff(named_type, r.contenttype);
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
                                           fil, HTS_BUF(ext));
             }
@@ -1340,15 +1367,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
               const sniff_src src = {sback, headers, adr, fil, NULL};
 
               resolved_status = headers->r.statuscode;
+              strcpybuff(named_type, headers->r.contenttype);
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
                                           headers->r.contenttype,
                                           headers->url_fil, HTS_BUF(ext));
             } else if (mime_type != NULL) {
               resolved_status = headers->r.statuscode;
+              strcpybuff(named_type, mime_type);
               ext[0] = '\0';
-              if (*mime_type) {
-                give_mimext(HTS_BUF(ext), mime_type);
-              }
+              if (*mime_type &&
+                  !hts_mime_browser_ext(HTS_BUF(ext), mime_type,
+                                        hts_span_at(NULL, 0)) &&
+                  !generic_ext_replaces(fil, ext))
+                ext[0] = '\0';
               if (strnotempty(ext)) {
                 char mime_from_file[128];
 
@@ -1359,7 +1390,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     hts_strcasecmp(mime_type, mime_from_file) !=
                         0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
-                  if (!may_unknown2(opt, mime_type, fil)) {
+                  if (!kept_type_keeps_ext(opt, mime_type, fil)) {
                     ext_chg = 1;
                   }
                 } else {
@@ -1610,6 +1641,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
                   // no error: change the type?
                   resolved_status = back[b].r.statuscode;
+                  strcpybuff(named_type, back[b].r.contenttype);
                   ext_chg = resolve_extension(opt, NULL, back[b].r.cdispo,
                                               back[b].r.contenttype,
                                               back[b].url_fil, HTS_BUF(ext));
@@ -1824,11 +1856,15 @@ static int url_savename_try(lien_adrfilsave *const afs,
               tmpl_tail(&t, dot_pos + 1);
             else
               tmpl_tailn(&t, dot_pos + 1, 3);
-          } else {
+          } else { // the reply's type, html when unknown
+            char type_ext[32];
+
+            (void) !hts_mime_browser_ext(HTS_BUF(type_ext), named_type,
+                                         hts_span_at(NULL, 0));
             if (!short_ver)
-              tmpl_tail(&t, &DEFAULT_EXT[1]); // skip the leading dot
+              tmpl_tail(&t, type_ext);
             else
-              tmpl_tail(&t, &DEFAULT_EXT_SHORT[1]); // skip the leading dot
+              tmpl_tailn(&t, type_ext, 3);
           }
           break;
         case 'p': // path without trailing /
@@ -2044,13 +2080,18 @@ static int url_savename_try(lien_adrfilsave *const afs,
       save_append_tail(HTS_BUF(afs->save), DEFAULT_HTML);
   }
 
-  // Without an extension, force .html (not used for delayed types)
+  // Without an extension, add the type's (not used for delayed types)
   // so /a/b and /a/b/index.html cannot clash.
   if (opt->savename_type != -1 &&
       opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD) {
     if (hts_path_ext_dot(afs->save, "/") == NULL) {
-      save_append_tail(HTS_BUF(afs->save), ".html");
-      hts_log_print(opt, LOG_DEBUG, "Default HTML type set for %s%s => %s",
+      char type_ext[32] = ".";
+
+      (void) !hts_mime_browser_ext(
+          hts_buf_at(type_ext + 1, sizeof(type_ext) - 1), named_type,
+          hts_span_at(NULL, 0));
+      save_append_tail(HTS_BUF(afs->save), type_ext);
+      hts_log_print(opt, LOG_DEBUG, "Default type extension set for %s%s => %s",
                     adr_nologin(opt, adr_complete), fil_complete, afs->save);
     }
   }
