@@ -5792,6 +5792,9 @@ static capture_link_status capture_link(parse_state *const ps,
               adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
               heap_relative_fil(opt, ptr, ln->from_parent),
               adr_nologin(opt, afs.af.adr), afs.af.fil);
+          // a start URL: the user typed its login, so keep it for its folder
+          if (ptr == 0)
+            hts_keep_typed_login(opt, afs.af.adr, afs.af.fil);
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,

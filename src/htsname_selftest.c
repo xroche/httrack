@@ -2052,6 +2052,16 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   assertf(bauth_check(cookie, "https://other.example.com", "/s/q.html") ==
           NULL);
 
+  /* bauth_known(): the same login, in any folder of the same scheme and host */
+  assertf(bauth_known(cookie, adr, "dXNlcjpwYXNz"));
+  assertf(bauth_known(cookie, "user:pass@www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, adr, "aHR0cHM="));
+  assertf(!bauth_known(cookie, "https://www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.co", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.com:81", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "other.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(NULL, adr, "dXNlcjpwYXNz"));
+
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */
   st_urlbounds_path(HTS_BUF(fil), bafits);

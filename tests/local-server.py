@@ -6312,6 +6312,13 @@ class Handler(SimpleHTTPRequestHandler):
             ).encode()
         self.send_raw(body, "text/html")
 
+    # A redirect into /basicauth/ that names the login in its Location.
+    def route_loginmoved(self):
+        self.send_redirect(
+            "http://user:secret@%s/basicauth/%s"
+            % (self.headers.get("Host"), self.path.rsplit("/", 1)[1])
+        )
+
     # --- a 100 Continue ahead of a header-less response (#1740) -------------
     # The interim block is not the final response's headers, so the WARC record
     # must carry what /warc100/plain.html (the same reply, no 100) produces.
@@ -7580,6 +7587,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/basicauth/"):
             self.route_basicauth()
+            return True
+        if path.startswith("/loginmoved/"):
+            self.route_loginmoved()
             return True
         if path.startswith("/charref/"):
             self.route_charref()
