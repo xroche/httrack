@@ -712,8 +712,9 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
     printf("savename-collide: %d names, %lu probes\n", count,
            (unsigned long) hash.savename_probes);
   /* Suffix INT_MAX takes no increment, so the names after it restart at -2.
-     Pass one takes WRAP+1 names below it, INT_MAX, and one after it. Pass two starts
-     one higher, so each of its walks crosses both runs and the step between. */
+     Pass one takes WRAP+1 names below it, INT_MAX, and one after it. Pass two
+     starts one higher, so each of its walks crosses both runs and the step
+     between. */
   if (rc == 0) {
     const int wrap = 1000;
     const size_t probes = hash.savename_probes;

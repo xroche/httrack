@@ -885,9 +885,9 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 
 /* Walk the collision names from SAVE, skipping names an earlier walk found
    taken, until one is free, which then lands in SAVE. An irregular step, one
-   onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and leaving the unprobed name it made in
-   SAVE. Set *LAST to the suffix of the last regular step. Return how many
-   regular steps were made. */
+   onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
+   leaving the unprobed name it made in SAVE. Set *LAST to the suffix of the
+   last regular step. Return how many regular steps were made. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
                          int max_char, char kind, int *last,
                          hts_boolean *regular) {
