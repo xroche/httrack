@@ -378,16 +378,27 @@ if [ -z "$comma_locale" ]; then
     rows=$(grep -v '^|comma|' <<<"$rows")
 fi
 
+rc=0
+mkdir -p "$tmp/s-skip"
+"$BLSUITE_BIN" --ready "$tmp/ready-1.json" --scratch "$tmp/s-skip" \
+    --skip-case no-such-case \
+    >"$tmp/skip-unknown.out" 2>&1 || rc=$?
+test "$rc" = 2 || fail_dump "an unknown --skip-case exited $rc, want 2" \
+    "$tmp/skip-unknown.out"
+grep -q 'unknown engine or --skip-case' "$tmp/skip-unknown.out" ||
+    fail_dump "an unknown --skip-case exited 2 for another reason" \
+        "$tmp/skip-unknown.out"
+
 # The popup case takes most of a run, so a mutant row of the normal leg leaves
 # it out unless the mutant is a popup one or a popup case must fail. A failed
 # abi case may end the run before the popup case says it was left out.
 names=() mutants=() legs=() cases=() wants=() skips=()
-n=0 skipped=0
+n=0
 while IFS='|' read -r mutant leg want_cases want; do
     skip=0
     case $leg/$mutant/,$want_cases, in
     normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,*) ;;
-    normal/*) skip=1 skipped=$((skipped + 1)) ;;
+    normal/*) skip=1 ;;
     esac
     skips+=("$skip")
     names+=("r$n")
@@ -453,7 +464,10 @@ pids=()
 mutant_rows=0
 for ((i = 0; i < n; i++)); do
     out=$tmp/${names[i]}.out label="${mutants[i]:-reference} (${legs[i]})"
-    test -e "$tmp/${names[i]}.rc" || continue
+    if ! test -e "$tmp/${names[i]}.rc"; then
+        test -e "$tmp/out-of-budget" || fail "suite run $label never ran"
+        continue
+    fi
     rc=$(cat "$tmp/${names[i]}.rc")
     test "$rc" != 124 || fail_dump "suite run $label wedged" "$out"
     want_rc=0
