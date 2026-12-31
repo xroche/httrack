@@ -5745,7 +5745,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
 
   // free the request buffer
   if (!noFreebuff) {
-    deleteaddr(&back[i].r);
+    /* r.headers stays: the cache stores the lines that confine the body */
+    freet(back[i].r.adr);
     back[i].r.size = 0;
   }
   // handle 206 (partial content)

@@ -1622,6 +1622,37 @@ class Handler(SimpleHTTPRequestHandler):
         imgs = "".join('<img src="i%d.png">\n' % i for i in range(1, 21))
         self.send_raw(f"<html><body>\n{imgs}</body></html>\n".encode(), "text/html", ka)
 
+    # Pages a site serves confined (3251). Any conditional request gets a bare
+    # 304, so an update must take the headers from its own cache.
+    CONFINE = {
+        "sandboxed.html": (("Content-Security-Policy", "sandbox"),),
+        "policies.html": (
+            ("Content-Security-Policy", "default-src 'none'; upgrade-insecure-requests"),
+            ("Content-Security-Policy", "block-all-mixed-content"),
+            ("Content-Security-Policy", "script-src 'none'"),
+        ),
+        "long.html": (("Content-Security-Policy", "default-src 'self' " + "a" * 3000),),
+        "nosniff.txt": (("X-Content-Type-Options", "nosniff"),),
+        "download.html": (("Content-Disposition", 'attachment; filename="d.html"'),),
+        "plain.html": (),
+    }
+
+    def route_confine(self, path):
+        name = path[len("/confine/"):]
+        if name == "index.html":
+            links = "".join('<a href="%s">%s</a>\n' % (n, n) for n in self.CONFINE)
+            self.send_html("<html><body>\n%s</body></html>\n" % links)
+        elif name not in self.CONFINE:
+            self.send_error(404)
+        elif self.headers.get("If-Modified-Since") or self.headers.get("If-None-Match"):
+            self.send_response(304)
+            self.send_header("ETag", '"%s"' % name)
+            self.end_headers()
+        else:
+            ctype = "text/plain" if name.endswith(".txt") else "text/html"
+            extra = (("ETag", '"%s"' % name),) + self.CONFINE[name]
+            self.send_raw(b"<script>CONFINED</script>\n", ctype, extra)
+
     # Fake-binary blobs for the image/pdf/typeless cases.
     FAKE_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
     FAKE_PDF = b"%PDF-1.4\n" + b"\x00" * 64
@@ -7499,6 +7530,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/confine/"):
+            self.route_confine(path)
             return True
         if path.startswith("/badpartial/"):
             self.route_badpartial(path)

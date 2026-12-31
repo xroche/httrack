@@ -187,6 +187,70 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   return HTS_TRUE;
 }
 
+/* A response header that keeps a served copy confined, so that a browser does
+   not run it as a page of its site. */
+typedef struct hts_cache_confine {
+  const char *reply;    /* name on the wire */
+  const char *field;    /* name in a cache entry */
+  const char *stand_in; /* stored when the value cannot be kept whole */
+} hts_cache_confine;
+
+/* The confining header called NAME on the wire, or in a cache entry when
+   FIELD. NULL when NAME is not one. */
+static HTS_UNUSED HTS_CHECK_RESULT const hts_cache_confine *
+hts_cache_confine_find(hts_span name, hts_boolean field) {
+  static const hts_cache_confine confines[] = {
+      /* an opaque origin, as WebHTTrack serves a mirror */
+      {"Content-Security-Policy", "Content-Security-Policy",
+       "sandbox allow-scripts allow-forms allow-popups allow-downloads"},
+      {"X-Content-Type-Options", "X-Content-Type-Options", "nosniff"},
+      /* the Content-Disposition field holds the bare file name */
+      {"Content-Disposition", "X-Content-Disposition", "attachment"},
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof(confines) / sizeof(confines[0]); i++) {
+    if (hts_span_eq_ci(
+            name, hts_span_of(field ? confines[i].field : confines[i].reply))) {
+      return &confines[i];
+    }
+  }
+  return NULL;
+}
+
+/* Append the confining lines of block, a response's headers or, when stored, a
+   cache entry's. A value not kept whole goes in as its stand-in, because part
+   of a policy may confine less. A line that does not fit counts in *dropped. */
+static HTS_UNUSED void hts_cache_put_confines(hts_buf headers, size_t *used,
+                                              int *dropped, hts_span block,
+                                              hts_boolean stored) {
+  hts_span rest = block;
+  hts_header_field f;
+
+  while (hts_header_next(&rest, &f)) {
+    const hts_cache_confine *const c = hts_cache_confine_find(f.name, stored);
+    hts_span look = rest;
+    hts_header_field next;
+    hts_boolean whole;
+
+    if (c == NULL || hts_span_empty(f.value)) {
+      continue;
+    }
+    whole = !hts_span_has_control(f.value, "\t") &&
+            f.value.len < HTS_CACHE_LINE_SIZE - strlen(c->field) - 8 &&
+            !(hts_header_next(&look, &next) && hts_span_empty(next.name) &&
+              (hts_span_first(next.line) == ' ' ||
+               hts_span_first(next.line) == '\t'));
+    if (!(whole &&
+          slcatprintfbuff(headers.p, headers.size, used, "%s: %.*s\r\n",
+                          c->field, (int) f.value.len, f.value.p)) &&
+        !slcatprintfbuff(headers.p, headers.size, used, "%s: %s\r\n", c->field,
+                         c->stand_in)) {
+      (*dropped)++;
+    }
+  }
+}
+
 /* Append an entry's first line to headers at *used. A message too long for
    it points at X-StatusMessage instead. Returns HTS_FALSE when the line does
    not fit. */

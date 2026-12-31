@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# ProxyTrack serves a page with the headers that confined it on the site,
+# after a crawl, a 304 update and a --convert, minus the https-only directives.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3251.XXXXXX")
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+check_replies() { # check_replies ROUND ZIP
+    start_proxytrack_files "$tmpdir/pt" "$2"
+    "$python" - "$proxyport" "$BASEURL" "$1" <<'PY' || fail_dump "ProxyTrack lost a confining header" "$ptlog"
+import http.client, sys
+
+port, base, round_ = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+stand_in = "sandbox allow-scripts allow-forms allow-popups allow-downloads"
+names = ("Content-Security-Policy", "X-Content-Type-Options", "Content-Disposition")
+want = {
+    "sandboxed.html": [("Content-Security-Policy", "sandbox")],
+    "policies.html": [("Content-Security-Policy", "default-src 'none'"),
+                      ("Content-Security-Policy", "script-src 'none'")],
+    "long.html": [("Content-Security-Policy", stand_in)],
+    "nosniff.txt": [("X-Content-Type-Options", "nosniff")],
+    "download.html": [("Content-Disposition", 'attachment; filename="d.html"')],
+    "plain.html": [],
+}
+bad = 0
+for page, expected in want.items():
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    conn.request("GET", "%s/confine/%s" % (base, page))
+    reply = conn.getresponse()
+    reply.read()
+    got = [(k, v) for k, v in reply.getheaders() if k in names]
+    if reply.status != 200 or got != expected:
+        print("FAIL %s %s: %d %r" % (round_, page, reply.status, got))
+        bad += 1
+sys.exit(1 if bad else 0)
+PY
+    stop_server "$ptpid"
+    ptpid=
+}
+
+local_crawl --log "$tmpdir/crawl1.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" ||
+    fail_dump "first crawl failed" "$tmpdir/crawl1.log"
+check_replies crawl "$tmpdir/m/hts-cache/new.zip"
+
+local_crawl --log "$tmpdir/crawl2.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" --update ||
+    fail_dump "update failed" "$tmpdir/crawl2.log"
+# every page must have come back 304, which the server sends bare
+n=$(grep -c "untouched.*/confine/[a-z]*\.[a-z]*[[:space:]]" "$tmpdir/m/hts-cache/new.txt" || true)
+test "$n" -eq 6 || fail_dump "$n pages untouched by the update, not 6" "$tmpdir/m/hts-cache/new.txt"
+check_replies update "$tmpdir/m/hts-cache/new.zip"
+
+proxytrack --convert "$tmpdir/conv.zip" "$tmpdir/m/hts-cache/new.zip" >"$tmpdir/conv.log" 2>&1 ||
+    fail_dump "proxytrack --convert failed" "$tmpdir/conv.log"
+check_replies convert "$tmpdir/conv.zip"
+
+echo "OK: ProxyTrack keeps the headers that confine a page"

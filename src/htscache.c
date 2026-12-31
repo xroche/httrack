@@ -237,6 +237,32 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
   }
 }
 
+/* Append the confining lines of the old cache's entry for adr fil. */
+static void cache_put_old_confines(cache_back *cache, const char *adr,
+                                   const char *fil, hts_buf headers,
+                                   size_t *used, int *dropped) {
+  char BIGSTK key[CACHE_KEY_SIZE];
+  char BIGSTK block[CACHE_HEADERS_SIZE + 2];
+  size_t keyLen = 0;
+  intptr_t pos;
+  int len;
+
+  if (cache->zipInput == NULL || cache->hashtable == NULL ||
+      !slcatprintfbuff(key, sizeof(key), &keyLen, "%s%s", adr, fil) ||
+      !coucal_read(cache->hashtable, key, &pos) ||
+      !hts_cache_seek_entry((unzFile) cache->zipInput, pos, key, NULL) ||
+      unzOpenCurrentFile((unzFile) cache->zipInput) != Z_OK) {
+    return;
+  }
+  len = unzGetLocalExtrafield((unzFile) cache->zipInput, block,
+                              sizeof(block) - 2);
+  if (len > 0) {
+    hts_cache_put_confines(headers, used, dropped,
+                           hts_span_at(block, (size_t) len), HTS_TRUE);
+  }
+  (void) !unzCloseCurrentFile((unzFile) cache->zipInput); /* read-only */
+}
+
 /* Store an entry. A kept one holds headers only (#1421). */
 static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
                          const char *url_adr, const char *url_fil,
@@ -346,6 +372,14 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
      must not drop it (X-Addr/X-Fil are pass-through metadata) */
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Save",
                    url_save_suffix); // Original save filename
+  /* A 304 entry comes from the old cache, which holds what the server sent. */
+  if (r->headers != NULL) {
+    hts_cache_put_confines(HTS_BUF(headers), &headersSize, &headersDropped,
+                           hts_span_of(r->headers), HTS_FALSE);
+  } else {
+    cache_put_old_confines(cache, url_adr, url_fil, HTS_BUF(headers),
+                           &headersSize, &headersDropped);
+  }
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Addr",
                    url_adr); // Original address
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Fil",

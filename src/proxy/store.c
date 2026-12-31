@@ -1475,6 +1475,9 @@ static int PT_SaveCache__New_Fun(void *arg, const char *url, PT_Element element)
                    url_fil); // Original URI filename
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Save",
                    ""); // Original save filename
+  hts_cache_put_confines(
+      HTS_BUF(headers), &headersSize, &headersDropped,
+      hts_span_of(element->headers != NULL ? element->headers : ""), HTS_TRUE);
   if (headersDropped != 0) {
     fprintf(stderr, "Headers of %s: %d field(s) dropped" LF, url,
             headersDropped);
