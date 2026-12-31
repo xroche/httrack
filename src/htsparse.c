@@ -4304,15 +4304,11 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* Is REF, which decodes to C ('\0' unless ASCII), decoded in a srcdoc? Not a
-   named no-break space, nor text after a byte >= 0x80 (AFTER_HIGH), which
-   that byte could take as its trail; those stay as written. */
-static hts_boolean ref_may_decode(const hts_span ref, const char c,
-                                  const hts_boolean after_high) {
+/* Is a reference that decodes to C ('\0' unless ASCII) decoded in a srcdoc? Not
+   text after a byte >= 0x80 (AFTER_HIGH), which that byte could take as its
+   trail; it stays as written. */
+static hts_boolean ref_may_decode(const char c, const hts_boolean after_high) {
   if (c == '\0')
-    return HTS_FALSE;
-  // the decoder reads a named no-break space as a space
-  if (c == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
   // markup decodes, as the tags and comment ends around it need it
   return !after_high || html_space(c) || strchr("\"&'-/<=>", c) != NULL;
@@ -4343,7 +4339,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
         hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX));
     const char c = html_ref_char(ref_at, v.len - i <= HTML_REF_MAX, &n);
 
-    if (ref_may_decode(ref_at, c, after_high)) {
+    if (ref_may_decode(c, after_high)) {
       const srcdoc_ref ref = {
           .dec = TypedArraySize(f->doc), .dec_len = 1, .enc = i, .enc_len = n};
 
