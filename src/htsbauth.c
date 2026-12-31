@@ -657,6 +657,21 @@ hts_boolean cookie_domain_match(const char *jar_dom, const char *host) {
   return HTS_TRUE;
 }
 
+/* See htsbauth.h. */
+hts_boolean cookie_domain_same_site(const char *dom, const char *host) {
+  const char *reg;
+
+  if (dom[0] == '.')
+    dom++;
+  if (!cookie_domain_match(dom, host))
+    return HTS_FALSE;
+  if (strlen(dom) == strlen(host) || !hts_psl_loaded())
+    return HTS_TRUE;
+  reg = hts_psl_registrable_domain(host);
+  // a parent above the host's own public suffix is another owner's site
+  return reg != NULL && cookie_domain_match(reg, dom);
+}
+
 /* Is DOMAIN a public suffix such as "com"? A leading or trailing dot is
    ignored. */
 static hts_boolean cookie_domain_is_suffix(const char *domain) {
@@ -690,9 +705,7 @@ hts_boolean cookie_domain_allowed(const char *domain, const char *host) {
   hts_lowcase(dom);
   if (strcmp(dom, host) == 0)
     return HTS_TRUE;
-  if (!cookie_domain_match(dom, host))
-    return HTS_FALSE;
-  return !cookie_domain_is_suffix(dom);
+  return cookie_domain_same_site(dom, host);
 }
 
 /* RFC 6265bis 5.6.1 caps a cookie's life at 400 days, which also keeps the

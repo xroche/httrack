@@ -205,9 +205,16 @@ const char *cookie_get(char *buffer, size_t buffer_size,
 HTS_CHECK_RESULT hts_boolean cookie_domain_match(const char *jar_dom,
                                                  const char *host);
 
+/** Does DOM cover HOST, as cookie_domain_match says, without crossing the
+    public suffix nearest HOST? evil.up.railway.app is not under railway.app,
+    because up.railway.app is a suffix. HOST is lowercase with no trailing dot.
+    When no suffix list is loaded, this is cookie_domain_match. */
+HTS_CHECK_RESULT hts_boolean cookie_domain_same_site(const char *dom,
+                                                     const char *host);
+
 /** May a Set-Cookie from HOST, normalised by cookie_host, carry the Domain
     attribute DOMAIN? RFC 6265 5.3 says yes when DOMAIN is HOST itself, or a
-    parent of it that is not a public suffix. A leading '.' on DOMAIN is
+    parent of it below HOST's nearest public suffix. A leading '.' on DOMAIN is
     accepted. When no suffix list is loaded, every parent domain is allowed. */
 HTS_CHECK_RESULT hts_boolean cookie_domain_allowed(const char *domain,
                                                    const char *host);

@@ -1435,6 +1435,11 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        HTS_TRUE},
       {"a.b.co.uk", "Set-Cookie: ucu=1; Domain=CO.UK", "c.d.co.uk", "ucu=1",
        HTS_FALSE},
+      // a domain above the sender's own suffix is another owner's site
+      {"evil.eu.platform.sh", "Set-Cookie: ns=1; Domain=platform.sh",
+       "platform.sh", "ns=1", HTS_FALSE},
+      {"www.platform.sh", "Set-Cookie: nb=1; Domain=platform.sh", "platform.sh",
+       "nb=1", HTS_TRUE},
       // a public suffix may still name itself
       {"localhost:8080", "Set-Cookie: lh=1; Domain=localhost", "localhost",
        "lh=1", HTS_TRUE},
