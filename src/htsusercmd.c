@@ -292,19 +292,30 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
   size_t depth = 0;
   shell_ctx_t ctx = SHELL_CTX_PLAIN;
   hts_boolean escaped = HTS_FALSE;
+  /* inside $'...', where a backslash escapes the closing quote */
+  hts_boolean ansi = HTS_FALSE;
+  hts_boolean after_dollar = HTS_FALSE;
   size_t pos = 0;
   size_t i;
 
   (void) file; /* the name travels as a parameter, not in the command text */
   if (dest.size == 0)
     return USERCOMMAND_EXPAND_TOOLONG;
+  /* comments, heredocs and backslash-newline hide quotes from the scanner */
+  if (strchr(cmd, '\n') != NULL && strstr(cmd, "$0") != NULL)
+    return usercommand_refuse(why, "a template using $0 must fit on one line");
   dest.p[0] = '\0';
   for (i = 0; cmd[i] != '\0'; i++) {
     const char c = cmd[i];
+    const hts_boolean opens_ansi = after_dollar;
+
+    after_dollar = HTS_FALSE;
 
     if ((c == '$') && (cmd[i + 1] == '0')) {
       /* $0 is data only in a plain word, "..." and '...'. Elsewhere bash may
          re-expand or evaluate it, so every region the scanner opens refuses. */
+      if (ansi)
+        return usercommand_refuse(why, "$0 must not be inside $'...'");
       if (depth != 0)
         return usercommand_refuse(why, "$0 must be a plain word, or inside "
                                        "\"...\" or '...'; it is inside a "
@@ -334,7 +345,7 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
 
     /* A backslash only suppresses the quote transition of the next character;
        it is still copied through verbatim. */
-    if (!escaped && ctx != SHELL_CTX_SINGLE && c == '\\') {
+    if (!escaped && (ctx != SHELL_CTX_SINGLE || ansi) && c == '\\') {
       escaped = HTS_TRUE;
     } else {
       const hts_boolean in_word = depth != 0 && stack[depth - 1].word;
@@ -448,14 +459,17 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
       } else if (!escaped) {
         switch (ctx) {
         case SHELL_CTX_PLAIN:
-          if (c == '\'')
+          if (c == '\'') {
             ctx = SHELL_CTX_SINGLE;
-          else if (c == '\"')
+            ansi = opens_ansi;
+          } else if (c == '\"')
             ctx = SHELL_CTX_DOUBLE;
           break;
         case SHELL_CTX_SINGLE:
-          if (c == '\'')
+          if (c == '\'') {
             ctx = SHELL_CTX_PLAIN;
+            ansi = HTS_FALSE;
+          }
           break;
         case SHELL_CTX_DOUBLE:
           if (c == '\"')
@@ -466,6 +480,9 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
           break;
         }
       }
+      /* $$ is a parameter, so its second $ opens no $'...' */
+      after_dollar =
+          !escaped && !opens_ansi && ctx == SHELL_CTX_PLAIN && c == '$';
       escaped = HTS_FALSE;
     }
 

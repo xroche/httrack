@@ -197,6 +197,14 @@ refused_for 'echo $( (true) (true) $0 )' 'plain word'
 deep=$(repeat_chars 17 '(')
 refused_for "echo ${deep//(/\$(}$0" 'nests substitutions'
 
+# In $'...' a backslash escapes the closing quote, so \' must not end it.
+refused_for $'echo $\'\\\'\' \' " \'; ((n=$0))' 'plain word'
+refused_for $'echo $\'$0\'' "\$'...'"
+roundtrip_bash $'printf %s $\'a\\\'b\' "$0"' 'a b.html' "a'ba b.html"
+# $$ and \$ open a plain '...', where a backslash escapes nothing.
+refused_for $'echo $$\'\\\' ((n=$0)) \'' 'plain word'
+roundtrip $'printf %s \\$\'\\\' "$0"' 'a b.html' '$\a b.html'
+
 # ${ } without a subscript is inert but refused too, to keep one rule.
 refused_for 'printf %s ${x:-$0}' 'plain word'
 
@@ -345,6 +353,14 @@ for n in "${names[@]}"; do
     assert_eq "$n" "$OUTPUT" "spawned child read back [$n]"
     assert_eq 0 "$EXIT" "spawned child status for [$n]"
 done
+
+# Queued, because the argv handling of a direct -#test turns a newline into a
+# space. Comments, heredocs and backslash-newline all need one.
+one_line='REFUSED a template using $0 must fit on one line'
+selftest_queue "$one_line" usercmd $'# "\n((n=$0))' x.html
+selftest_queue "$one_line" usercmd $'cat <<E\n"\nE\n((n=$0))' x.html
+selftest_queue "$one_line" usercmd $'(\\\n(n=$0))' x.html
+selftest_run_queued
 
 # No gadget in any payload ever ran.
 test ! -e "$canary" || fail "a payload executed: canary $canary exists"
