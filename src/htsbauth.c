@@ -659,17 +659,27 @@ hts_boolean cookie_domain_match(const char *jar_dom, const char *host) {
 
 /* See htsbauth.h. */
 hts_boolean cookie_domain_same_site(const char *dom, const char *host) {
+  char bare[COOKIE_MAX_DOMAIN];
+  size_t len = strlen(host), dom_len;
   const char *reg;
 
   if (dom[0] == '.')
     dom++;
   if (!cookie_domain_match(dom, host))
     return HTS_FALSE;
-  if (strlen(dom) == strlen(host) || !hts_psl_loaded())
+  dom_len = strlen(dom);
+  if (dom_len == len || !hts_psl_loaded())
     return HTS_TRUE;
-  reg = hts_psl_registrable_domain(host);
-  // a parent above the host's own public suffix is another owner's site
-  return reg != NULL && cookie_domain_match(reg, dom);
+  // the suffix list knows no trailing dot, and DOM ends like HOST
+  if (len != 0 && host[len - 1] == '.') {
+    len--;
+    dom_len--;
+  }
+  if (!hts_buf_put_span(HTS_BUF(bare), hts_span_at(host, len)))
+    return HTS_FALSE;
+  reg = hts_psl_registrable_domain(bare);
+  // DOM and REG both end HOST, so DOM covers REG when it is no shorter
+  return reg != NULL && dom_len >= strlen(reg);
 }
 
 /* Is DOMAIN a public suffix such as "com"? A leading or trailing dot is

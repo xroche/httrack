@@ -1441,6 +1441,11 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
       {"www.platform.sh", "Set-Cookie: nb=1; Domain=platform.sh", "platform.sh",
        "nb=1", HTS_TRUE},
       {"www.platform.sh", NULL, "evil.eu.platform.sh", "nb=1", HTS_FALSE},
+      {"s3.amazonaws.com", "Set-Cookie: sa=1; Domain=amazonaws.com",
+       "www.amazonaws.com", "sa=1", HTS_FALSE},
+      // a trailing dot names the same site
+      {"www.example.com.", "Set-Cookie: td=1; Domain=example.com.",
+       "example.com.", "td=1", HTS_TRUE},
       // a public suffix may still name itself
       {"localhost:8080", "Set-Cookie: lh=1; Domain=localhost", "localhost",
        "lh=1", HTS_TRUE},
