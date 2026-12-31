@@ -1,0 +1,80 @@
+#!/bin/bash
+#
+# A cached 204, 205 or 304 goes out without its stored body, and a cached 1xx
+# as a 502, so the next reply on a kept-alive connection is the real one.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+"$python" - "$(nativepath "$dir")" <<'PY'
+import os, sys, zipfile
+
+forged = b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nFORGED"
+
+
+def meta(status, size):
+    return (b"X-In-Cache: 1\r\nX-StatusCode: %d\r\nX-StatusMessage: x\r\n"
+            b"X-Size: %d\r\nContent-Type: text/html\r\n" % (status, size))
+
+
+with zipfile.ZipFile(os.path.join(sys.argv[1], "c.zip"), "w") as z:
+    for name, status, body in [("a", 200, b"PAGE"), ("s204", 204, forged),
+                               ("s205", 205, forged), ("s304", 304, forged),
+                               ("s101", 101, forged)]:
+        zi = zipfile.ZipInfo("example.com/" + name)
+        zi.compress_type = zipfile.ZIP_STORED
+        zi.extra = meta(status, len(body))
+        z.writestr(zi, body)
+PY
+
+start_proxytrack_files "$dir/pt" "$dir/c.zip"
+
+"$python" - "$proxyport" <<'PY' || fail_dump "proxytrack replied wrongly" "$ptlog"
+import re, socket, sys
+
+port = int(sys.argv[1])
+get = b"GET http://example.com/%s HTTP/1.1\r\nHost: example.com\r\n"
+
+
+def pair(name):
+    """Send name then /a at once on one connection, return all it answers."""
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
+        s.sendall(get % name.encode() + b"\r\n" + get % b"a" +
+                  b"Connection: close\r\n\r\n")
+        data = b""
+        while True:
+            chunk = s.recv(4096)
+            if not chunk:
+                return data
+            data += chunk
+
+
+bad = 0
+for name, want in [("s204", 204), ("s205", 205), ("s304", 304), ("s101", 502)]:
+    data = pair(name)
+    head, _, rest = data.partition(b"\r\n\r\n")
+    length = re.search(rb"(?mi)^content-length: *(\d+)", head)
+    body = rest[:int(length.group(1))] if length else b""
+    after = rest[len(body):]
+    if (not head.startswith(b"HTTP/1.1 %d " % want)
+            or (want != 502 and body)
+            or b"FORGED" in after
+            or not after.startswith(b"HTTP/1.1 200 ")
+            or not after.endswith(b"\r\n\r\nPAGE")):
+        print("FAIL: %s then /a gave %r" % (name, data))
+        bad += 1
+sys.exit(bad != 0)
+PY
+ok "a cached bodiless status sends no body"
