@@ -3020,7 +3020,7 @@ static int st_cachedreplay(httrackp *opt, int argc, char **argv) {
     else
       assertf(hts_path_join(HTS_BUF(save), argv[0], cases[i].save));
     assertf(back_add(sback, opt, &cache, adr, cases[i].fil, save, NULL, NULL,
-                     test, HTS_FALSE, NULL) == 0);
+                     test, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, adr, cases[i].fil, save);
     assertf(b >= 0);
     ST_CHECK_MSG(err,
