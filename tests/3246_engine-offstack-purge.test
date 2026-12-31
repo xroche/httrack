@@ -6,7 +6,7 @@ set -euo pipefail
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
-# A stored link with no free slot to read it back holds the update purge.
+# A stored page waits for a free slot, and one it must skip holds the update purge.
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_offstack.XXXXXX") || exit 1
 trap 'set +e; rm -rf "$tmpdir"' EXIT
 

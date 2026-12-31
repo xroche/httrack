@@ -1935,16 +1935,93 @@ static int st_spoolmem_grown(httrackp *opt, const char *dir, size_t unit) {
 }
 
 // -#test=spoolmem <dir>: spooled slots stay in memory within the budget.
-/* A stored link with no free slot to come back to holds the update purge, and
-   a link done in background does not. */
+/* Run hts_mirror_wait_for_next_file() on link ptr. A page it hands over
+   must be sK.html with its body whole. */
+static hts_next_file st_offstack_wait(httrackp *opt, struct_back *sback,
+                                      cache_back *cache, int ptr, int k,
+                                      int *err) {
+  htsmoduleStruct str;
+  htsmoduleStructExtended stre;
+  htsblk r;
+  char loc[HTS_URLMAXSIZE * 2];
+  char body[100];
+  volatile int exit_xh = 0;
+  hts_fetch_end end;
+  LLint frag = 0, total = 0;
+  TStamp stat_time = 0, info_time = 0;
+  int lnk = 0, info = 0;
+  hts_next_file next;
+
+  memset(&str, 0, sizeof(str));
+  memset(&stre, 0, sizeof(stre));
+  memset(&r, 0, sizeof(r));
+  memset(&end, 0, sizeof(end));
+  str.opt = opt;
+  str.sback = sback;
+  str.cache = cache;
+  str.hashptr = opt->hash;
+  str.ptr_ = &ptr;
+  stre.r_ = &r;
+  stre.exit_xh_ = &exit_xh;
+  stre.end_ = &end;
+  stre.loc_ = loc;
+  stre.stat_fragment_ = &frag;
+  stre.makestat_total_ = &total;
+  stre.makestat_time_ = &stat_time;
+  stre.makestat_lnk_ = &lnk;
+  stre.last_info_shell_ = &info_time;
+  stre.info_shell_ = &info;
+  next = hts_mirror_wait_for_next_file(&str, &stre);
+  if (next == HTS_NEXT_FILE_CONTINUE) {
+    memset(body, 'a' + k, sizeof(body));
+    ST_CHECK(*err, r.statuscode == 200 && r.adr != NULL && r.size == 100 &&
+                       memcmp(r.adr, body, sizeof(body)) == 0);
+  }
+  freet(r.adr);
+  return next;
+}
+
+/* Is sK.html still in the ready store? */
+static hts_boolean st_offstack_stored(httrackp *opt, struct_back *sback,
+                                      const char *dir, int k) {
+  char fil[32];
+  char sav[HTS_URLMAXSIZE * 2];
+
+  snprintf(fil, sizeof(fil), "/s%d.html", k);
+  snprintf(sav, sizeof(sav), "%s%s", dir, fil);
+  return back_index_peek(opt, sback, "example.com", fil, sav) >= 0;
+}
+
+/* Take every slot from i on with a finished, locked slot of another link. */
+static void st_offstack_pin(struct_back *sback, int i) {
+  for (; i < sback->count; i++) {
+    back_clear_entry(&sback->lnk[i]);
+    sback->lnk[i].status = STATUS_READY;
+    sback->lnk[i].locked = 1;
+    strcpybuff(sback->lnk[i].url_adr, "other.example.com");
+    snprintf(sback->lnk[i].url_fil, sizeof(sback->lnk[i].url_fil), "/p%d", i);
+  }
+}
+
+/* Store sK.html in the ready store, through slot 0. */
+static void st_offstack_store(httrackp *opt, struct_back *sback,
+                              cache_back *cache, const char *dir, int k,
+                              int *err) {
+  back_clear_entry(&sback->lnk[0]);
+  ST_CHECK(*err, st_spoolmem_slot(&sback->lnk[0], dir, k));
+  ST_CHECK(*err, back_cleanup_background(opt, cache, sback) == 1);
+}
+
+/* hts_mirror_wait_for_next_file() on a stored page that finds no free slot:
+   it waits for one, and only a page it must skip holds the update purge. */
 static int st_offstack(httrackp *opt, int argc, char **argv) {
   char base[HTS_URLMAXSIZE];
-  char sav[HTS_URLMAXSIZE * 2];
-  char none[HTS_URLMAXSIZE * 2];
-  struct_back *sback;
+  struct_back *sback = NULL;
+  struct_back *wired = NULL;
+  hash_struct hash;
   cache_back cache;
   int err = 0;
-  int i;
+  int k;
 
   if (argc < 1) {
     fprintf(stderr, "usage: -#test=offstack <writable directory>\n");
@@ -1952,34 +2029,82 @@ static int st_offstack(httrackp *opt, int argc, char **argv) {
   }
   snprintf(base, sizeof(base), "%s/", argv[0]);
   StringCopy(opt->path_html_utf8, base);
-  snprintf(sav, sizeof(sav), "%s/s0.html", argv[0]);
-  snprintf(none, sizeof(none), "%s/done.html", argv[0]);
+  StringCopy(opt->path_log, base);
   memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &wired, &hash, HTS_FALSE);
   if ((sback = back_new(opt, 2)) == NULL)
     return 1;
-  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 0));
-  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
-  /* every slot taken by another link */
-  for (i = 0; i < sback->count; i++) {
-    sback->lnk[i].status = STATUS_READY;
-    sback->lnk[i].locked = 1;
-    strcpybuff(sback->lnk[i].url_adr, "other.example.com");
-  }
-  ST_CHECK(err, back_index(opt, sback, "example.com", "/s0.html", sav) == -1);
+  for (k = 0; k < 6; k++) {
+    char fil[32];
+    char sav[HTS_URLMAXSIZE * 2];
 
+    snprintf(fil, sizeof(fil), "/s%d.html", k);
+    snprintf(sav, sizeof(sav), "%s%s", argv[0], fil);
+    assertf(hts_record_link(opt, "example.com", fil, sav, "", "", NULL));
+  }
   opt->links_unqueued = HTS_FALSE;
-  hts_mirror_link_off_stack(opt, sback, "example.com", "/done.html", none);
+
+  /* a finished slot the wait stores away makes room: s0 comes back whole */
+  st_offstack_store(opt, sback, &cache, argv[0], 0, &err);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 5));
+  st_offstack_pin(sback, 1);
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 0, 0, &err) ==
+                    HTS_NEXT_FILE_CONTINUE);
   ST_CHECK(err, !opt->links_unqueued);
-  hts_mirror_link_off_stack(opt, sback, "example.com", "/s0.html", sav);
+
+  /* no room at all: s1 stays stored, skipped, and holds the purge */
+  st_offstack_store(opt, sback, &cache, argv[0], 1, &err);
+  st_offstack_pin(sback, 0);
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 1, 1, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  ST_CHECK(err, opt->links_unqueued);
+  ST_CHECK(err, st_offstack_stored(opt, sback, argv[0], 1));
+
+  /* s2 is never fetched: no slot to queue it either */
+  opt->links_unqueued = HTS_FALSE;
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 2, 2, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  ST_CHECK(err, opt->links_unqueued);
+
+  /* a probe has no links to lose */
+  opt->links_unqueued = HTS_FALSE;
+  assertf(hts_record_probe(opt, "example.com", "/probe.html"));
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 6, 6, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  {
+    char sav[HTS_URLMAXSIZE * 2];
+
+    snprintf(sav, sizeof(sav), "%s/s1.html", argv[0]);
+    ST_CHECK(err, hts_mirror_link_off_stack(opt, sback, &cache, "example.com",
+                                            "/s1.html", sav, HTS_TRUE) == -1);
+  }
+  ST_CHECK(err, !opt->links_unqueued);
+
+  /* s4's spool file is lost: once the wait makes room, it holds the purge */
+  opt->links_unqueued = HTS_FALSE;
+  sback->ready_mem_max = 0;
+  st_offstack_store(opt, sback, &cache, argv[0], 4, &err);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 7));
+  {
+    char sav[HTS_URLMAXSIZE * 2];
+    void *spooled = NULL;
+
+    snprintf(sav, sizeof(sav), "%s/s4.html", argv[0]);
+    ST_CHECK(err, coucal_read_pvoid(sback->ready, sav, &spooled) &&
+                      spooled != NULL && back_spooled_file(spooled) != NULL);
+    if (spooled != NULL && back_spooled_file(spooled) != NULL)
+      (void) UNLINK(back_spooled_file(spooled));
+  }
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 4, 4, &err) ==
+                    HTS_NEXT_FILE_DONE);
   ST_CHECK(err, opt->links_unqueued);
   opt->links_unqueued = HTS_FALSE;
 
-  /* the entry is still there once a slot frees up */
-  back_clear_entry(&sback->lnk[1]);
-  err += st_spoolmem_wake(opt, sback, argv[0], 0);
-  for (i = 0; i < sback->count; i++)
-    back_clear_entry(&sback->lnk[i]);
+  back_delete_all(opt, &cache, sback);
+  for (k = 0; k < sback->count; k++)
+    back_clear_entry(&sback->lnk[k]);
   back_free(&sback);
+  st_mirror_wiring_free(opt, &cache, &wired, &hash);
   return st_verdict("offstack", err);
 }
 
@@ -5252,7 +5377,7 @@ const struct selftest_entry selftests_back[] = {
     {"spoolmem", "<dir>", "spooled slots stay in memory up to a byte cap",
      st_spoolmem},
     {"offstack", "<dir>",
-     "a stored link left with no free slot holds the update purge",
+     "a stored page waits for a free slot, and one skipped holds the purge",
      st_offstack},
     {"spoolsweep", "<dir>", "startup removes the spool of a dead process only",
      st_spoolsweep},
