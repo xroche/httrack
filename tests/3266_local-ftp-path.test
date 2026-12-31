@@ -26,11 +26,13 @@ printf 'note\n' >"${root}/pub/note.txt"
 ftp_server_start --root "$root" --log "$(nativepath "$cmds")"
 
 crawl() { # crawl NAME URL: the RETR and LIST lines the server received
+    local rc=0
     : >"$cmds"
     run_with_timeout 60 httrack "$2" -O "${tmpdir}/$1" --quiet \
         --disable-security-limits --robots=0 --timeout=20 --max-time=45 \
-        --retries=1 -c1 >"${tmpdir}/$1.log" 2>&1 ||
-        fail "the crawl $1 did not finish"
+        --retries=1 -c1 >"${tmpdir}/$1.log" 2>&1 || rc=$?
+    test "$rc" -eq 0 || fail "the crawl $1 exited ${rc}: $(cat "${tmpdir}/$1.log" \
+        "${tmpdir}/$1/hts-log.txt" 2>/dev/null || true)"
     grep -aE '^(RETR|LIST) ' "$cmds" || true
 }
 
