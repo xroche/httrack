@@ -24,10 +24,10 @@ import sys, zipfile
 
 body = b"From: bob\n\n<script>alert(1)</script>\n"
 
-def entry(z, url, mime):
+def entry(z, url, mime, extra=""):
     meta = (
         "X-In-Cache: 1\r\nX-StatusCode: 200\r\nX-StatusMessage: OK\r\n"
-        "X-Size: %d\r\nContent-Type: %s\r\n" % (len(body), mime)
+        "X-Size: %d\r\nContent-Type: %s\r\n%s" % (len(body), mime, extra)
     ).encode()
     zi = zipfile.ZipInfo(url)
     zi.compress_type = zipfile.ZIP_STORED
@@ -35,9 +35,21 @@ def entry(z, url, mime):
     z.writestr(zi, body)
 
 with zipfile.ZipFile(sys.argv[1], "w") as z:
-    entry(z, "site.example/notype.patch", "unknown/unknown")
+    entry(z, "site.example/notype.patch", "unknown/unknown", "X-Charset: utf-8\r\n")
     entry(z, "site.example/typed.patch", "text/plain")
 PY
+
+# -#C lists no type for the untyped entry
+mkdir -p "$dir/c/hts-cache"
+cp "$dir/new.zip" "$dir/c/hts-cache/new.zip"
+# -#C reads the cache only beside a stored command line
+printf '%s\n' '-O x http://site.example/' >"$dir/c/hts-cache/doit.log"
+listing=$(httrack -O "$(nativepath "$dir/c")" -#C '*' 2>&1 | tr -d '\r')
+grep -q '^Content-Type: text/plain$' <<<"$listing" ||
+    fail "-#C lost the declared type: $listing"
+test "$(grep -c '^Content-Type:' <<<"$listing")" = 1 ||
+    fail "-#C gave the untyped entry a type: $listing"
+ok "-#C lists no type for an untyped entry"
 
 # type_of NAME: the Content-Type the proxy sends with NAME, "none" if it sends
 # no such header

@@ -1275,8 +1275,8 @@ static inline HTS_UNUSED hts_boolean hts_mime_declared(const char *m) {
   return m[0] != '\0' && !hts_streq_ci(m, HTS_UNKNOWN_MIME);
 }
 
-/* Read the sentinel as html, for naming only: hts_mime_declared() decides
-   whether a Content-Type goes out. */
+/* Read the sentinel as html. Use it for naming only, and hts_mime_declared()
+   to decide whether a Content-Type goes out. */
 static inline HTS_UNUSED const char *hts_effective_mime(const char *m) {
   return hts_streq_ci(m, HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : m;
 }

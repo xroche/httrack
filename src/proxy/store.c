@@ -2678,7 +2678,6 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
   char uri[ARC_WRITE_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
   char location[ARC_WRITE_LINE_MAX + 1], line[ARC_WRITE_LINE_MAX + 1];
-  /* an untyped entry gets no type, and "no-type" in the record line */
   const hts_boolean typed = hts_mime_declared(element->contenttype);
   const hts_boolean charset = typed && element->charset[0] != '\0';
   hts_boolean fit;
