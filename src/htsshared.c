@@ -131,6 +131,7 @@ int hts_shared_linputsoc(T_SOC soc, hts_buf s, time_t deadline,
                          hts_boolean *cut) {
   int c;
   size_t j = 0;
+  hts_boolean ended = HTS_FALSE;
 
   *cut = HTS_FALSE;
   hts_buf_cpy(s, "");
@@ -152,7 +153,7 @@ int hts_shared_linputsoc(T_SOC soc, hts_buf s, time_t deadline,
     case 12:
       break;
     case 10:
-      c = -1;
+      ended = HTS_TRUE;
       break;
     default:
       if (j + 1 < s.size)
@@ -161,7 +162,12 @@ int hts_shared_linputsoc(T_SOC soc, hts_buf s, time_t deadline,
         *cut = HTS_TRUE;
       break;
     }
-  } while (c != -1 && c != EOF);
+  } while (!ended && c != EOF);
+  if (!ended) {
+    /* a line the deadline or the peer cut off is not a line */
+    hts_buf_cpy(s, "");
+    return -1;
+  }
   s.p[j] = '\0';
   return (int) j;
 }

@@ -8,10 +8,14 @@ set -euo pipefail
 
 # sharedline CAP HEX: [line] per read into an exact CAP-byte heap buffer, "!"
 # before a cut one, then the last return. A cut line is drained to its newline.
-selftest_queue "[abc][z](0)" sharedline 4 hex:6162630a7a
-selftest_queue "![abc][z](0)" sharedline 4 hex:616263640a7a
-selftest_queue "[ab][z](0)" sharedline 4 hex:61090d620c0a7a
-selftest_queue "![a][z](0)" sharedline 2 hex:61620a7a
+selftest_queue "[abc][z](-1)" sharedline 4 hex:6162630a7a0a
+selftest_queue "![abc][z](-1)" sharedline 4 hex:616263640a7a0a
+selftest_queue "[ab][z](-1)" sharedline 4 hex:61090d620c0a7a0a
+selftest_queue "![a][z](-1)" sharedline 2 hex:61620a7a0a
+# A line with no newline before the peer stops is no line, and a blank one is 0.
+selftest_queue "[abc](-1)" sharedline 8 hex:6162630a7a
+selftest_queue "(-1)" sharedline 2 hex:616263
+selftest_queue "[a](0)" sharedline 8 hex:610a0d0a62
 selftest_run_queued
 
 ok "the socket line reader stops at the buffer's edge"

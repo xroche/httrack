@@ -608,6 +608,7 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
   const int timeout = 30; /* seconds a request may take */
   time_t deadline = 0;
   hts_boolean cut;
+  int got;
   int buffer_size = 32768;
   char *buffer = (char *) malloct(buffer_size);
   const size_t line1Size = 1024;
@@ -685,9 +686,8 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
       /* Set first, so Connection: and the errors below can clear it. */
       keepAlive = hts_strcasecmp(proto, "http/1.1") == 0;
       /* Flush headers */
-      while (hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
-                                  deadline, &cut) > 0 &&
-             line[0] != 0) {
+      while ((got = hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
+                                         deadline, &cut)) > 0) {
         const char *a = line;
 
         if (cut) {
@@ -722,6 +722,9 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
                          : 0;
         }
       }
+      /* the unread rest of a cut-short request must not become the next one */
+      if (got < 0)
+        break;
 
       /* Flush body */
       if (length > 0) {

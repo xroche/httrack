@@ -1605,6 +1605,7 @@ static hts_boolean read_request(smallserver_request *req, char **body,
   /* A Content-length we cannot read as a size refuses the body. */
   hts_boolean bad_length = HTS_FALSE;
   hts_boolean cut;
+  int got;
 
   line[0] = '\0';
   /* A request line too long for line1 is served clipped. */
@@ -1623,8 +1624,9 @@ static hts_boolean read_request(smallserver_request *req, char **body,
   if (!req->meth)
     return HTS_TRUE;
   /* Flush headers */
-  while (hts_shared_linputsoc(req->soc, HTS_BUF_N(line, sizeof(line) - 2),
-                              req->deadline, &cut) > 0) {
+  while (
+      (got = hts_shared_linputsoc(req->soc, HTS_BUF_N(line, sizeof(line) - 2),
+                                  req->deadline, &cut)) > 0) {
     const char *value = line;
 
     if (cut) {
@@ -1643,6 +1645,9 @@ static hts_boolean read_request(smallserver_request *req, char **body,
       copy_header_value(HTS_BUF(req->host), value);
     }
   }
+  /* headers cut short may have lost the Host line the check needs */
+  if (got < 0)
+    return HTS_FALSE;
   if (req->meth == SMALLSERVER_POST)
     read_post_body(req, length, bad_length, body, body_size);
   return HTS_TRUE;
