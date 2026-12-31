@@ -675,10 +675,10 @@ typedef struct engine {
 } engine;
 
 static const char *const none[] = {NULL};
-/* The Qt and WKWebView backends open no popup window yet. */
 static const char *const wk_skips[] = {"accept_language", "crash_renderer",
-                                       "popup", NULL};
-/* Qt cannot read a closed KEEP folder in cookies(). */
+                                       NULL};
+/* Qt cannot read a closed KEEP folder in cookies(), and on_page does not
+   report its popups' pages yet. */
 static const char *const qt_skips[] = {"cookies", "popup", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
@@ -2347,6 +2347,7 @@ static void check_login_cookies(hts_browser_login_id id, const char *host) {
 typedef struct page_want {
   const char *origin; /* a ready-file key */
   int redirect_only;
+  int popup_only; /* a popup's page, which an engine skipping popup may omit */
 } page_want;
 
 /* Checks the session's on_page sites: the expected ones, in this order. */
@@ -2384,7 +2385,8 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   for (k = 0; k < n; k++) {
     const char *site = ready_str(want[k].origin);
 
-    if (want[k].redirect_only && !eng->reports_redirect_sites)
+    if ((want[k].redirect_only && !eng->reports_redirect_sites) ||
+        (want[k].popup_only && engine_skips("popup")))
       continue;
     check(count_kind(id, K_PAGE, site) > 0,
           want[k].redirect_only
@@ -3022,7 +3024,7 @@ static void case_popup(void) {
   if (host_skips("popup"))
     return;
   if (engine_skips("popup")) {
-    skip("%s opens no popup window yet", eng->name);
+    skip("%s does not report its popups' pages yet", eng->name);
     return;
   }
   host_of(host, sizeof(host), "https_bl");
@@ -3087,8 +3089,8 @@ static void case_popup(void) {
    popup may stay hidden, so its load is only noted. */
 static void case_popup_refused(void) {
   static const char *const kinds[] = {"data", "blob", "javascript"};
-  static const page_want pages[] = {{.origin = "https_bl"},
-                                    {.origin = "https_localhost"}};
+  static const page_want pages[] = {
+      {.origin = "https_bl"}, {.origin = "https_localhost", .popup_only = 1}};
   sess s;
   char final_url[600];
   size_t i;

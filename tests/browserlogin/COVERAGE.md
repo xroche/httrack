@@ -101,7 +101,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 
 ## Popups
 
-These rows come from the popup rule of httrack-works commit 1054099, which says: "The first address must be http or https with a host, or blank. [...] Any other first address opens nothing." The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup. The Qt and WKWebView rows skip the popup case until their backends open popup windows. WebView2 runs it.
+These rows come from the popup rule of httrack-works commit 1054099, which says: "The first address must be http or https with a host, or blank. [...] Any other first address opens nothing." The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup. The Qt row skips the popup case until its backend reports the pages of its popups. WebView2 and WKWebView run it.
 
 | Rule | Cases | Mutants |
 |---|---|---|
