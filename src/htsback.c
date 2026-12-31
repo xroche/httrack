@@ -75,6 +75,7 @@ static HTS_CHECK_RESULT hts_boolean back_headers_too_big(
 #include "htscodec.h"
 #include "htsproxy.h"
 #include "htslines.h"
+#include "htscachecodec.h"
 
 #ifdef _WIN32
 #ifndef __cplusplus
@@ -5745,7 +5746,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
 
   // free the request buffer
   if (!noFreebuff) {
-    /* r.headers stays: the cache stores the lines that confine the body */
+    /* the cache stores the lines that confine the body */
+    hts_cache_trim_confines(&back[i].r.headers);
     freet(back[i].r.adr);
     back[i].r.size = 0;
   }

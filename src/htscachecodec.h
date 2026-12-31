@@ -142,6 +142,43 @@ hts_cache_store_field(const hts_cache_field *fields, size_t count,
   return HTS_TRUE;
 }
 
+/* A response header that keeps a served copy confined, so that a browser does
+   not run it as a page of its site. */
+typedef struct hts_cache_confine {
+  const char *reply;    /* name on the wire */
+  const char *field;    /* name in a cache entry */
+  const char *stand_in; /* stored when the value cannot be kept whole */
+  unsigned id;          /* below HTS_CACHE_CONFINES */
+} hts_cache_confine;
+
+#define HTS_CACHE_CONFINES 3
+
+/* A confining line may fill an entry's header block, its NUL included. */
+#define HTS_CACHE_CONFINE_LINE_SIZE 8192 /* CACHE_HEADERS_SIZE */
+
+/* The confining header called NAME on the wire, or in a cache entry when
+   FIELD. NULL when NAME is not one. */
+static HTS_UNUSED HTS_CHECK_RESULT const hts_cache_confine *
+hts_cache_confine_find(hts_span name, hts_boolean field) {
+  static const hts_cache_confine confines[] = {
+      /* an opaque origin, as WebHTTrack serves a mirror */
+      {"Content-Security-Policy", "Content-Security-Policy",
+       "sandbox allow-scripts allow-forms allow-popups allow-downloads", 0},
+      {"X-Content-Type-Options", "X-Content-Type-Options", "nosniff", 1},
+      /* the Content-Disposition field holds the bare file name */
+      {"Content-Disposition", "X-Content-Disposition", "attachment", 2},
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof(confines) / sizeof(confines[0]); i++) {
+    if (hts_span_eq_ci(
+            name, hts_span_of(field ? confines[i].field : confines[i].reply))) {
+      return &confines[i];
+    }
+  }
+  return NULL;
+}
+
 /* Receives a header line no field names; may be NULL. */
 typedef void (*hts_cache_field_other)(void *arg, const char *name,
                                       const char *value);
@@ -157,7 +194,7 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
                       size_t count, hts_cache_field_other other, void *arg) {
   const char *p = block.p;
   const char *const end = block.p + block.len;
-  char BIGSTK line[HTS_CACHE_LINE_SIZE];
+  char BIGSTK line[HTS_CACHE_CONFINE_LINE_SIZE];
 
   if (hts_span_find(block, '\0') < block.len) {
     return HTS_FALSE;
@@ -165,11 +202,13 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   while (p < end) {
     hts_boolean cut;
     char *value;
+    size_t len;
 
     p = hts_cache_line(p, end, HTS_BUF(line), &cut);
     if (line[0] == '\0') {
       break;
     }
+    len = strlen(line);
     /* no line we write is this long, so a cut one is foreign or damaged and
        its prefix would parse as a wrong value */
     value = cut ? NULL : strchr(line, ':');
@@ -177,6 +216,11 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
       continue;
     }
     *value++ = '\0';
+    /* only a confining line may outgrow the line cap of the other fields */
+    if (len >= HTS_CACHE_LINE_SIZE &&
+        hts_cache_confine_find(hts_span_of(line), HTS_TRUE) == NULL) {
+      continue;
+    }
     if (*value == ' ' || *value == '\t') {
       value++;
     }
@@ -187,68 +231,131 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   return HTS_TRUE;
 }
 
-/* A response header that keeps a served copy confined, so that a browser does
-   not run it as a page of its site. */
-typedef struct hts_cache_confine {
-  const char *reply;    /* name on the wire */
-  const char *field;    /* name in a cache entry */
-  const char *stand_in; /* stored when the value cannot be kept whole */
-} hts_cache_confine;
+/* Bytes the stand-in line of each type still to come in block needs, the
+   types already stored as their stand-in in done aside. */
+static HTS_UNUSED size_t hts_cache_confine_need(
+    const hts_cache_confine *const *pending, const hts_boolean *done) {
+  size_t need = 0;
+  unsigned i;
 
-/* The confining header called NAME on the wire, or in a cache entry when
-   FIELD. NULL when NAME is not one. */
-static HTS_UNUSED HTS_CHECK_RESULT const hts_cache_confine *
-hts_cache_confine_find(hts_span name, hts_boolean field) {
-  static const hts_cache_confine confines[] = {
-      /* an opaque origin, as WebHTTrack serves a mirror */
-      {"Content-Security-Policy", "Content-Security-Policy",
-       "sandbox allow-scripts allow-forms allow-popups allow-downloads"},
-      {"X-Content-Type-Options", "X-Content-Type-Options", "nosniff"},
-      /* the Content-Disposition field holds the bare file name */
-      {"Content-Disposition", "X-Content-Disposition", "attachment"},
-  };
-  size_t i;
-
-  for (i = 0; i < sizeof(confines) / sizeof(confines[0]); i++) {
-    if (hts_span_eq_ci(
-            name, hts_span_of(field ? confines[i].field : confines[i].reply))) {
-      return &confines[i];
+  for (i = 0; i < HTS_CACHE_CONFINES; i++) {
+    if (pending[i] != NULL && !done[i]) {
+      need += strlen(pending[i]->field) + strlen(pending[i]->stand_in) + 4;
     }
   }
-  return NULL;
+  return need;
 }
 
 /* Append the confining lines of block, a response's headers or, when stored, a
-   cache entry's. A value not kept whole goes in as its stand-in, because part
-   of a policy may confine less. A line that does not fit counts in *dropped. */
-static HTS_UNUSED void hts_cache_put_confines(hts_buf headers, size_t *used,
-                                              int *dropped, hts_span block,
-                                              hts_boolean stored) {
+   cache entry's, leaving reserve bytes free for the lines that follow. A value
+   not kept whole, or with no room, goes in as its stand-in, because part of a
+   policy may confine less: room for each type's stand-in is held until the
+   type's last line. Returns how many lines went in as their stand-in, and
+   counts in *dropped any that did not fit at all. */
+static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
+                                             int *dropped, size_t reserve,
+                                             hts_span block,
+                                             hts_boolean stored) {
+  const hts_cache_confine *pending[HTS_CACHE_CONFINES] = {NULL};
+  unsigned left[HTS_CACHE_CONFINES] = {0};
+  hts_boolean done[HTS_CACHE_CONFINES] = {HTS_FALSE};
   hts_span rest = block;
   hts_header_field f;
+  int replaced = 0;
 
+  while (hts_header_next(&rest, &f)) {
+    const hts_cache_confine *const c = hts_cache_confine_find(f.name, stored);
+
+    if (c != NULL && !hts_span_empty(f.value)) {
+      pending[c->id] = c;
+      left[c->id]++;
+    }
+  }
+  rest = block;
   while (hts_header_next(&rest, &f)) {
     const hts_cache_confine *const c = hts_cache_confine_find(f.name, stored);
     hts_span look = rest;
     hts_header_field next;
     hts_boolean whole;
+    size_t others, own, room;
 
     if (c == NULL || hts_span_empty(f.value)) {
       continue;
     }
+    if (--left[c->id] == 0) {
+      pending[c->id] = NULL;
+    }
+    /* stand-ins of the other types, then this one's when more lines follow */
+    own = hts_cache_confine_need(pending, done);
+    pending[c->id] = NULL;
+    others = hts_cache_confine_need(pending, done);
+    pending[c->id] = left[c->id] != 0 ? c : NULL;
+    room = reserve < headers.size - *used ? headers.size - reserve : *used;
     whole = !hts_span_has_control(f.value, "\t") &&
-            f.value.len < HTS_CACHE_LINE_SIZE - strlen(c->field) - 8 &&
+            f.value.len < HTS_CACHE_CONFINE_LINE_SIZE - strlen(c->field) - 8 &&
             !(hts_header_next(&look, &next) && hts_span_empty(next.name) &&
               (hts_span_first(next.line) == ' ' ||
                hts_span_first(next.line) == '\t'));
-    if (!(whole &&
-          slcatprintfbuff(headers.p, headers.size, used, "%s: %.*s\r\n",
-                          c->field, (int) f.value.len, f.value.p)) &&
-        !slcatprintfbuff(headers.p, headers.size, used, "%s: %s\r\n", c->field,
-                         c->stand_in)) {
+    if (whole && own < room - *used &&
+        slcatprintfbuff(headers.p, room - own, used, "%s: %.*s\r\n", c->field,
+                        (int) f.value.len, f.value.p)) {
+      continue;
+    }
+    replaced++;
+    if (done[c->id]) {
+      continue;
+    }
+    if (others < room - *used &&
+        slcatprintfbuff(headers.p, room - others, used, "%s: %s\r\n", c->field,
+                        c->stand_in)) {
+      done[c->id] = HTS_TRUE;
+    } else {
       (*dropped)++;
     }
   }
+  return replaced;
+}
+
+/* Cut *headers, a response's header block, down to its confining lines and
+   their folds, so a slot carries no more than the cache will store. An empty
+   string, not NULL, says the response confined nothing. Keeps it whole when
+   out of memory. */
+static HTS_UNUSED void hts_cache_trim_confines(char **headers) {
+  size_t size = 0, used = 0;
+  char *kept = NULL;
+  int pass;
+
+  if (*headers == NULL) {
+    return;
+  }
+  for (pass = 0; pass < 2; pass++) {
+    hts_span rest = hts_span_of(*headers);
+    hts_header_field f;
+    hts_boolean keep = HTS_FALSE;
+
+    while (hts_header_next(&rest, &f)) {
+      if (!hts_span_empty(f.name) ||
+          (hts_span_first(f.line) != ' ' && hts_span_first(f.line) != '\t')) {
+        keep = hts_cache_confine_find(f.name, HTS_FALSE) != NULL;
+      }
+      if (keep && pass == 0) {
+        size += f.line.len + 2;
+      } else if (keep) {
+        memcpy(kept + used, f.line.p, f.line.len);
+        memcpy(kept + used + f.line.len, "\r\n", 2);
+        used += f.line.len + 2;
+      }
+    }
+    if (pass == 0) {
+      kept = (char *) malloct(size + 1);
+      if (kept == NULL) {
+        return;
+      }
+    }
+  }
+  kept[used] = '\0';
+  freet(*headers);
+  *headers = kept;
 }
 
 /* Append an entry's first line to headers at *used. A message too long for

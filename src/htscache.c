@@ -238,29 +238,30 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
 }
 
 /* Append the confining lines of the old cache's entry for adr fil. */
-static void cache_put_old_confines(cache_back *cache, const char *adr,
-                                   const char *fil, hts_buf headers,
-                                   size_t *used, int *dropped) {
+static int cache_put_old_confines(cache_back *cache, const char *adr,
+                                  const char *fil, hts_buf headers,
+                                  size_t *used, int *dropped, size_t reserve) {
   char BIGSTK key[CACHE_KEY_SIZE];
   char BIGSTK block[CACHE_HEADERS_SIZE + 2];
   size_t keyLen = 0;
   intptr_t pos;
-  int len;
+  int len, replaced;
 
   if (cache->zipInput == NULL || cache->hashtable == NULL ||
       !slcatprintfbuff(key, sizeof(key), &keyLen, "%s%s", adr, fil) ||
       !coucal_read(cache->hashtable, key, &pos) ||
       !hts_cache_seek_entry((unzFile) cache->zipInput, pos, key, NULL) ||
       unzOpenCurrentFile((unzFile) cache->zipInput) != Z_OK) {
-    return;
+    return 0;
   }
   len = unzGetLocalExtrafield((unzFile) cache->zipInput, block,
                               sizeof(block) - 2);
-  if (len > 0) {
-    hts_cache_put_confines(headers, used, dropped,
-                           hts_span_at(block, (size_t) len), HTS_TRUE);
-  }
+  replaced = len > 0 ? hts_cache_put_confines(headers, used, dropped, reserve,
+                                              hts_span_at(block, (size_t) len),
+                                              HTS_TRUE)
+                     : 0;
   (void) !unzCloseCurrentFile((unzFile) cache->zipInput); /* read-only */
+  return replaced;
 }
 
 /* Store an entry. A kept one holds headers only (#1421). */
@@ -274,6 +275,8 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
   char BIGSTK headers[CACHE_HEADERS_SIZE];
   size_t headersSize = 0;
   int headersDropped = 0;
+  size_t confinesReserve;
+  int confinesReplaced;
 
   zip_fileinfo fi;
   const char *url_save_suffix = url_save;
@@ -373,12 +376,20 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Save",
                    url_save_suffix); // Original save filename
   /* A 304 entry comes from the old cache, which holds what the server sent. */
-  if (r->headers != NULL) {
-    hts_cache_put_confines(HTS_BUF(headers), &headersSize, &headersDropped,
-                           hts_span_of(r->headers), HTS_FALSE);
-  } else {
-    cache_put_old_confines(cache, url_adr, url_fil, HTS_BUF(headers),
-                           &headersSize, &headersDropped);
+  confinesReserve = strlen(url_adr) + strlen(url_fil) + sizeof("X-Addr: \r\n") +
+                    sizeof("X-Fil: \r\n");
+  confinesReplaced =
+      r->headers != NULL
+          ? hts_cache_put_confines(HTS_BUF(headers), &headersSize,
+                                   &headersDropped, confinesReserve,
+                                   hts_span_of(r->headers), HTS_FALSE)
+          : cache_put_old_confines(cache, url_adr, url_fil, HTS_BUF(headers),
+                                   &headersSize, &headersDropped,
+                                   confinesReserve);
+  if (confinesReplaced != 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "%d confining header(s) cached as a stricter stand-in: %s%s",
+                  confinesReplaced, adr_nologin(opt, url_adr), url_fil);
   }
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Addr",
                    url_adr); // Original address
