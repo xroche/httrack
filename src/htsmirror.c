@@ -285,7 +285,7 @@ static hts_boolean savename_is_active(httrackp *opt, const char *save) {
 
 /* May the redirect target at path fil be saved under link ptr's name? Only
    when that gives it no more active a type than its own extension, or when an
-   image link keeps its picture. */
+   image, style or script link keeps a target of the type it loads. */
 static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
                                           const char *fil) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
@@ -302,8 +302,18 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   (void) !guess_httptype_sized(opt, got, sizeof(got), path);
   if (hts_streq_ci(want, got))
     return HTS_TRUE;
-  return heap_at(opt, ptr)->fetch.dest == HTS_FETCH_DEST_IMAGE &&
-         hts_starts_with_ci(got, "image/") && !savename_is_active(opt, path);
+  if (savename_is_active(opt, path))
+    return HTS_FALSE;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_IMAGE:
+    return hts_starts_with_ci(got, "image/");
+  case HTS_FETCH_DEST_STYLE:
+    return hts_streq_ci(got, "text/css");
+  case HTS_FETCH_DEST_SCRIPT:
+    return is_javascript_mime_type(got);
+  default:
+    return HTS_FALSE;
+  }
 }
 
 /*

@@ -6125,39 +6125,65 @@ class Handler(SimpleHTTPRequestHandler):
             )
 
     # --- a redirect to a target whose type is not the link's name's ---------
-    # /redirtype/f12 is a page on the first crawl and a redirect to a text later,
-    # and pic is an SVG that becomes a redirect to another SVG.
+    # The names in REDIRTYPE_LATE answer on the first crawl and redirect later.
     REDIRTYPE_TEXT = b"REDIRTYPE <script>document.title = 1</script>\n"
     REDIRTYPE_PNG = b"\x89PNG\r\n\x1a\nREDIRTYPE-PNG"
     REDIRTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg">REDIRTYPE-SVG</svg>'
+    REDIRTYPE_MOVED = {
+        "dl/": "up/dl.txt",
+        "av/": "up/av.png",
+        "isvg/": "up/i.svg",
+        "itxt/": "up/i.txt",
+        "st/": "up/st.css",
+        "sc/": "up/sc.js",
+        "sv/": "up/sv.svg",
+        "f12": "up/note.txt",
+        "pic": "up/pic.svg",
+        "x.txt": "up/x.png",
+        "s.svg": "up/s.txt",
+        "blob.qqq": "up/blob.txt",
+        "q.svg": "up/q.svg?v=1",
+    }
+    REDIRTYPE_LATE = {
+        "f12": "text/html",
+        "pic": "image/svg+xml",
+        "x.txt": "text/plain",
+        "s.svg": "image/svg+xml",
+        "blob.qqq": "application/x-qqq",
+        "q.svg": "image/svg+xml",
+    }
+    REDIRTYPE_TARGETS = {
+        ".txt": (REDIRTYPE_TEXT, "text/plain"),
+        ".png": (REDIRTYPE_PNG, "image/png"),
+        ".svg": (REDIRTYPE_SVG, "image/svg+xml"),
+        ".css": (b"p{} /* REDIRTYPE-CSS */", "text/css"),
+        ".js": (b"var REDIRTYPE_JS;", "application/javascript"),
+    }
 
     def route_redirtype(self, path):
         name = path[len("/redirtype/") :]
-        moved = {
-            "dl/": "/redirtype/up/dl.txt",
-            "av/": "/redirtype/up/av.png",
-            "pic": "/redirtype/up/pic.svg",
-        }
+        first = Handler.REFETCH_SEEN.get("redirtype", 1) <= 1
+        ext = "." + name.rsplit(".", 1)[-1]
         if name == "index.html":
-            crawl = self.refetch_pass()
-            Handler.REFETCH_SEEN["redirtype"] = crawl
+            Handler.REFETCH_SEEN["redirtype"] = self.refetch_pass()
             self.send_html(
                 '<a href="f12">f</a> <a href="dl/">d</a> <img src="av/">'
-                ' <a href="pic">s</a>'
+                ' <a href="pic">s</a> <img src="isvg/"> <img src="itxt/">'
+                ' <a href="x.txt">x</a> <a href="s.svg">s</a>'
+                ' <a href="blob.qqq">b</a> <a href="q.svg">q</a>'
+                ' <link rel="stylesheet" href="st/"><script src="sc/"></script>'
+                ' <script src="sv/"></script>'
             )
-        elif name == "f12" and Handler.REFETCH_SEEN.get("redirtype", 1) <= 1:
-            self.send_html("<p>REDIRTYPE-PREVIEW</p>")
-        elif name == "pic" and Handler.REFETCH_SEEN.get("redirtype", 1) <= 1:
-            self.send_raw(self.REDIRTYPE_SVG.replace(b"SVG", b"OLD"), "image/svg+xml")
-        elif name in moved or name == "f12":
-            target = moved.get(name, "/redirtype/up/note.txt")
+        elif name in self.REDIRTYPE_LATE and first:
+            body = b"<p>REDIRTYPE-PREVIEW</p>"
+            if self.REDIRTYPE_LATE[name] == "image/svg+xml":
+                body = self.REDIRTYPE_SVG.replace(b"SVG", b"OLD")
+            self.send_raw(body, self.REDIRTYPE_LATE[name])
+        elif name in self.REDIRTYPE_MOVED:
+            target = "/redirtype/" + self.REDIRTYPE_MOVED[name]
             self.send_raw(b"", "text/html", [("Location", target)], status=302)
-        elif name in ("up/note.txt", "up/dl.txt"):
-            self.send_raw(self.REDIRTYPE_TEXT, "text/plain")
-        elif name == "up/av.png":
-            self.send_raw(self.REDIRTYPE_PNG, "image/png")
-        elif name == "up/pic.svg":
-            self.send_raw(self.REDIRTYPE_SVG, "image/svg+xml")
+        elif name.startswith("up/") and ext in self.REDIRTYPE_TARGETS:
+            self.send_raw(*self.REDIRTYPE_TARGETS[ext])
         else:
             self.send_error(404)
 
