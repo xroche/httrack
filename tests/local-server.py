@@ -6124,6 +6124,43 @@ class Handler(SimpleHTTPRequestHandler):
                 ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
             )
 
+    # --- a redirect to a target whose type is not the link's name's ---------
+    # /redirtype/f12 is a page on the first crawl and a redirect to a text later,
+    # and pic is an SVG that becomes a redirect to another SVG.
+    REDIRTYPE_TEXT = b"REDIRTYPE <script>document.title = 1</script>\n"
+    REDIRTYPE_PNG = b"\x89PNG\r\n\x1a\nREDIRTYPE-PNG"
+    REDIRTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg">REDIRTYPE-SVG</svg>'
+
+    def route_redirtype(self, path):
+        name = path[len("/redirtype/") :]
+        moved = {
+            "dl/": "/redirtype/up/dl.txt",
+            "av/": "/redirtype/up/av.png",
+            "pic": "/redirtype/up/pic.svg",
+        }
+        if name == "index.html":
+            crawl = self.refetch_pass()
+            Handler.REFETCH_SEEN["redirtype"] = crawl
+            self.send_html(
+                '<a href="f12">f</a> <a href="dl/">d</a> <img src="av/">'
+                ' <a href="pic">s</a>'
+            )
+        elif name == "f12" and Handler.REFETCH_SEEN.get("redirtype", 1) <= 1:
+            self.send_html("<p>REDIRTYPE-PREVIEW</p>")
+        elif name == "pic" and Handler.REFETCH_SEEN.get("redirtype", 1) <= 1:
+            self.send_raw(self.REDIRTYPE_SVG.replace(b"SVG", b"OLD"), "image/svg+xml")
+        elif name in moved or name == "f12":
+            target = moved.get(name, "/redirtype/up/note.txt")
+            self.send_raw(b"", "text/html", [("Location", target)], status=302)
+        elif name in ("up/note.txt", "up/dl.txt"):
+            self.send_raw(self.REDIRTYPE_TEXT, "text/plain")
+        elif name == "up/av.png":
+            self.send_raw(self.REDIRTYPE_PNG, "image/png")
+        elif name == "up/pic.svg":
+            self.send_raw(self.REDIRTYPE_SVG, "image/svg+xml")
+        else:
+            self.send_error(404)
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -7487,6 +7524,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/typeflip/"):
             self.route_typeflip()
+            return True
+        if path.startswith("/redirtype/"):
+            self.route_redirtype(path)
             return True
         if path.startswith("/skipadd/"):
             self.route_skipadd(path)
