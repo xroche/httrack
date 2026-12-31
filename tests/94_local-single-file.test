@@ -238,6 +238,46 @@ if grep -q 'src="app_noext"' "$page"; then
 fi
 echo OK
 
+printf '[an untyped file of another origin keeps its link] ..\t'
+# A tag vouches for an untyped file only on its page's own origin. The other
+# origin is this server under another host name.
+if test "${V6_SUPPORT:-}" == "no"; then
+    echo "SKIP (resolver override compiled out)"
+else
+    printf 'client;balance\nsmith;42\n' >"${doc}/export.csv"
+    printf '<html><body>peer</body></html>\n' >"${doc}/peer.html"
+    peer="peer.invalid"
+    cat >"${doc}/cross.html" <<EOF
+<html><head>
+<link rel="stylesheet" href="http://${peer}:${SRV_PORT}/style_noext">
+</head><body>
+<script src="http://${peer}:${SRV_PORT}/export.csv"></script>
+<script src="http://${peer}:${SRV_PORT}/app.js"></script>
+<script src="app_noext"></script>
+</body></html>
+EOF
+    xo="${tmpdir}/cross"
+    mkdir "$xo"
+    HTTRACK_DEBUG_RESOLVE="${peer}:127.0.0.1" local_crawl --log "${tmpdir}/log7" \
+        -O "$xo" "${opts[@]}" --single-file \
+        "${BASEURL}/cross.html" "http://${peer}:${SRV_PORT}/peer.html"
+    xpage="${xo}/127.0.0.1_${SRV_PORT}/cross.html"
+    test -f "$xpage" || fail "no mirrored page at $xpage"
+    for f in export.csv style_noext app.js; do
+        test -f "${xo}/${peer}_${SRV_PORT}/$f" || fail "the other origin's $f was never downloaded, so nothing was proven"
+    done
+    grep -q "<script src=\"../${peer}_${SRV_PORT}/export.csv\">" "$xpage" || fail "another origin's .csv was inlined as a script"
+    grep -q "href=\"../${peer}_${SRV_PORT}/style_noext\"" "$xpage" || fail "another origin's untyped file was inlined as a stylesheet"
+    # Controls: a crawl that inlined nothing passes the two checks above.
+    grep -q '<script src="data:text/javascript;base64,' "$xpage" || fail "the page's own extensionless script was not inlined"
+    grep -q '<script src="data:application/x-javascript;base64,' "$xpage" || fail "another origin's .js was not inlined"
+    grep -q 'export.csv has no asset type and was referenced as a script from another origin' "${xo}/hts-log.txt" ||
+        fail "the refused script was not reported in the log"
+    grep -q 'style_noext has no asset type and was referenced as a stylesheet from another origin' "${xo}/hts-log.txt" ||
+        fail "the refused stylesheet was not reported in the log"
+    echo OK
+fi
+
 printf '[a fragment survives onto the data: URI] ..\t'
 # An SVG fragment selects a view, so dropping it renders the wrong thing (#766).
 grep -q 'data:image/svg+xml;base64,[A-Za-z0-9+/=]*#icon' "$page" || fail "the fragment was dropped"
