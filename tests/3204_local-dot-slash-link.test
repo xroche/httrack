@@ -26,6 +26,7 @@ cat >"$root/site/index.html" <<'HTML'
 <a href="./name:colon.html">colon</a>
 <a href="./?v=2">query</a>
 <applet code="./http://other.example/App.class"></applet>
+<applet code="..other.example.Dots"></applet>
 </body></html>
 HTML
 printf 'reached\n' >"$root/site/plain.html"
@@ -46,8 +47,8 @@ base_page seg './dir/'
 printf 'reached\n' >"$root/base/cdn.example.co.uk/page.html"
 printf 'reached\n' >"$root/seg/dir/page.html"
 
-# --debug-log shows where each link is asked from, and nothing serves the two
-# scripts, the colon name or the applet
+# nothing serves the scripts, the colon name or the applets, so --debug-log
+# shows each URL asked
 crawl() {
     bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "$@" --debug-log
 }
@@ -60,6 +61,7 @@ crawl --found site/plain.html --found site/twice.html --found site/slash.html \
     --log-found ' -> 127\.0\.0\.1:[0-9]+/site/http://other/example/App\.class' \
     --log-not-found ' -> other\.example/' \
     --log-not-found ' -> other/example/' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other\.example\.Dots\.class' \
     --log-not-found ' -> 127\.0\.0\.1:[0-9]+/site/index\.html\?v=2' \
     --file-not-matches site/index.html 'src="[^"]*//other\.example' \
     httrack BASEURL/site/index.html -q -%v0 -r3

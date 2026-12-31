@@ -2204,8 +2204,7 @@ static hts_boolean base_check_host(hts_buf link, const char *page_adr,
 }
 
 /* May the "./" in front of link be dropped? Only before a plain name, because
-   the rest alone could name another host, folder or query (RFC 3986 4.2). A
-   <base href> also keeps it before a name it would take for a host. */
+   the rest alone could name another host, folder or query (RFC 3986 4.2). */
 static hts_boolean link_dot_slash_is_redundant(const char *link,
                                                const hts_link_role p_type) {
   size_t name;
@@ -2214,7 +2213,7 @@ static hts_boolean link_dot_slash_is_redundant(const char *link,
     return HTS_FALSE;
   if (p_type == HTS_LINK_BASE && link_base_is_hostname(link + 2))
     return HTS_FALSE;
-  name = strcspn(link + 2, ":/?#");
+  name = strcspn(link + 2, ":/?");
   return name != 0 && link[2 + name] != ':';
 }
 
@@ -5724,7 +5723,7 @@ static capture_link_status capture_link(parse_state *const ps,
         }
       }
 
-      // supprimer le(s) ./
+      // drop each redundant "./"
       while (link_dot_slash_is_redundant(lien, lk->p_type)) {
         char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
@@ -5738,9 +5737,10 @@ static capture_link_status capture_link(parse_state *const ps,
       // CODE="mixer/MixerApplet.class" yes, this is dirty but I'm so lazzy..
       // and besides the java "code" convention is really a pain in html code
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
-        // only the class name has dots to convert: skip a "./" left in front
+        // skip a kept "./", because only the class name has dots
         char *const name = lien + (lien[0] == '.' && lien[1] == '/' ? 2 : 0);
-        char *a = strrchr(name, '.');
+        // a class name never starts with a dot, which would become "//host"
+        char *a = name[0] != '.' ? strrchr(name, '.') : NULL;
 
         *ln->add_class_dots_to_patch = 0;
         if (a) {
