@@ -36,8 +36,11 @@ LOGIN_FORM = """<!DOCTYPE html>
 <label>User <input id="user" name="user" type="text"></label>
 <label>Password <input id="pass" name="pass" type="password"></label>
 <button id="go" type="submit">Log in</button>
-</form></body></html>
+</form>{heartbeat}</body></html>
 """
+
+# A popup's login page polls this while its window lives.
+HEARTBEAT = '<script>setInterval(function () { fetch("/popup/alive"); }, 200);</script>'
 
 STORAGE_PAGE = """<!DOCTYPE html>
 <html><head><title>Storage</title></head><body>
@@ -134,6 +137,87 @@ def der_pins(der):
     return ":".join(cert_hex[i : i + 2] for i in range(0, 64, 2)), spki.decode()
 
 
+POPUP_PAGE = """<!DOCTYPE html>
+<html><head><title>Popup login</title></head><body>
+<p id="popup">POPUP-WAITING</p>
+<script>
+(function () {
+    var kind = %(kind)s;
+    var then = %(then)s;
+    var leak = %(leak)s;
+    var token = %(token)s;
+    var stay = %(stay)s;
+    var watch = %(watch)s;
+    var fallback = "/popup/done?via=timeout";
+    var wait = %(wait)d;
+    var gone = false;
+    function go(url) {
+        if (!gone) {
+            gone = true;
+            location.href = url;
+        }
+    }
+    var load = "location.href = " + JSON.stringify(leak) + ";";
+    var script = "opener.postMessage({blToken: " + JSON.stringify(token) +
+        "}, '*'); " + load;
+    var html = "<script>" + script + "<\\/script>";
+    var first = "about:blank";
+    if (kind === "https") {
+        first = then;
+    } else if (kind === "data") {
+        first = "data:text/html," + encodeURIComponent(html);
+    } else if (kind === "blob") {
+        first = URL.createObjectURL(new Blob([html], {type: "text/html"}));
+    } else if (kind === "javascript") {
+        // the leak page posts the token once it loads, so the session waits for it
+        first = "javascript:" + load + "void 0";
+    }
+    var w = window.open(first, "blpopup", "width=480,height=360");
+    if (w && kind === "blank") {
+        w.location.href = then;
+    }
+    if (stay === "1") {
+        if (watch === "1" && w) {
+            var poll = setInterval(function () {
+                if (w.closed) {
+                    clearInterval(poll);
+                    fetch("/popup/closed");
+                }
+            }, 100);
+        }
+        return;
+    }
+    window.addEventListener("message", function (e) {
+        if (e.data && typeof e.data.blToken === "string") {
+            go("/popup/redeem?token=" + encodeURIComponent(e.data.blToken));
+        }
+    });
+    setTimeout(function () {
+        go(fallback);
+    }, wait);
+})();
+</script></body></html>
+"""
+
+# The popup's page: with the seed cookie, it hands a token to its opener, then
+# closes itself.
+POPUP_AUTH_PAGE = """<!DOCTYPE html>
+<html><head><title>Popup sign-in</title></head><body>
+<p id="ok">POPUP-AUTH</p>
+<script>
+var token = %s;
+if (window.opener) {
+    window.opener.postMessage({blToken: token}, "*");
+}
+window.close();
+</script></body></html>
+"""
+
+
+# Where a popup lands on its opener's host: the login form automation.js fills.
+LANDING = "/login?next=/popup/landed&popup="
+
+
 class State:
     """Sessions and hit counts, shared by the HTTP and HTTPS servers."""
 
@@ -155,6 +239,9 @@ class State:
         self.last_cookie_header = None
         self.storage_marker = None
         self.storage_seen = None
+        self.popup_tokens = set()
+        self.popup_seeds = set()
+        self.popupck = None  # the last popupck value set
 
     def snapshot(self):
         """Return /state's JSON object. Hold the lock."""
@@ -168,6 +255,7 @@ class State:
             "last_cookie_header": self.last_cookie_header,
             "storage_marker": self.storage_marker,
             "storage_seen": self.storage_seen,
+            "popupck": self.popupck,
         }
 
 
@@ -305,11 +393,14 @@ class Handler(BaseHTTPRequestHandler):
     def to_login(self, path):
         self.redirect("/login?next=" + urllib.parse.quote(path, safe="/"))
 
-    def form(self, next_path, scenario="", error=""):
+    def form(self, next_path, scenario="", error="", heartbeat=False):
         if error:
             error = f'<p id="error">LOGIN-FAILED: {html.escape(error)}</p>'
         page = LOGIN_FORM.format(
-            error=error, next=html.escape(next_path), scenario=html.escape(scenario)
+            error=error,
+            next=html.escape(next_path),
+            scenario=html.escape(scenario),
+            heartbeat=HEARTBEAT if heartbeat else "",
         )
         self.send(200, page)
 
@@ -366,7 +457,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed["slow"]:
                 time.sleep(SLOW_SECONDS)
-            self.form(safe_next(query.get("next", ["/protected"])[0]), scenario)
+            self.form(
+                safe_next(query.get("next", ["/protected"])[0]),
+                scenario,
+                heartbeat="popup" in query,
+            )
         elif path == "/protected":
             if not self.has_session():
                 self.to_login("/protected")
@@ -394,6 +489,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.state.lock:
                 self.state.storage_seen = seen
             self.send_json({"recorded": True})
+        elif path == "/popup" or path.startswith("/popup/"):
+            self.popup(path, query)
         elif path == "/cookies":
             raw = self.headers.get_all("Cookie") or []
             self.send_json({"cookies": self.request_cookies(), "raw": raw})
@@ -453,6 +550,95 @@ class Handler(BaseHTTPRequestHandler):
             self.redirect(self.host_url(self.server.scheme, self.other_host(), away))
         else:
             self.send(200, '<p id="ok">XORIGIN-OK</p>')
+
+    def new_popup_token(self):
+        """Return a token that /popup/redeem accepts once."""
+        token = secrets.token_hex(8)
+        with self.state.lock:
+            self.state.popup_tokens.add(token)
+        return token
+
+    def popup(self, path, query):
+        """Serve the popup sign-in pages, modelled on msal-browser loginPopup."""
+        scheme = self.server.scheme
+        other = self.other_host()
+        if path == "/popup":
+            kind = query.get("open", ["blank"])[0]
+            stay = query.get("stay", ["0"])[0] == "1"
+            closes = query.get("close", ["0"])[0] == "1"
+            lands = query.get("land", ["0"])[0]
+            if kind not in ("blank", "https", "data", "blob", "javascript"):
+                self.send(400, "unknown popup kind", "text/plain; charset=utf-8")
+                return
+            then = "/login?next=/popup/auth&popup=stay" if stay else "/popup/auth"
+            if closes:
+                then = "/popup/close"
+            elif lands == "1":
+                then = "/popup/bounce?host=" + urllib.parse.quote(self.host_name())
+            leak = self.host_url(scheme, other, "/popup/leak?kind=" + kind)
+            fields = {
+                "kind": json.dumps(kind),
+                "then": json.dumps(
+                    self.host_url(scheme, self.host_name(), LANDING + "direct")
+                    if lands == "direct"
+                    else self.host_url(scheme, other, then)
+                ),
+                "leak": json.dumps(leak),
+                "token": json.dumps(self.new_popup_token()),
+                "stay": json.dumps("1" if stay else "0"),
+                "watch": json.dumps("1" if stay else "0"),
+                "wait": 10000 if kind in ("blank", "https") else 3000,
+            }
+            self.send(200, POPUP_PAGE % fields)
+        elif path == "/popup/seed":
+            seed = secrets.token_hex(8)
+            with self.state.lock:
+                self.state.popup_seeds.add(seed)
+            self.redirect(
+                "/popup/seeded", [("Set-Cookie", f"popupseed={seed}; Path=/")]
+            )
+        elif path == "/popup/seeded":
+            self.send(200, '<p id="ok">POPUP-SEEDED</p>')
+        elif path == "/popup/bounce":
+            # msal's shape: the sign-in host sends the popup to the app's host.
+            host = query.get("host", [""])[0]
+            if not self.known_host(host):
+                self.send(400, "unknown host", "text/plain; charset=utf-8")
+                return
+            self.redirect(self.host_url(scheme, host, LANDING + "land"))
+        elif path in ("/popup/closed", "/popup/alive"):
+            self.send(200, path[7:], "text/plain; charset=utf-8")
+        elif path == "/popup/close":
+            self.send(200, '<p id="ok">POPUP-CLOSE</p><script>window.close();</script>')
+        elif path == "/popup/auth" and not self.has_popup_seed():
+            self.send(403, '<p id="error">POPUP-NO-SEED</p>')
+        elif path in ("/popup/auth", "/popup/leak"):
+            value = secrets.token_hex(8)
+            with self.state.lock:
+                self.state.popupck = value
+            cookie = "popupck=" + value + "; Path=/"
+            body = POPUP_AUTH_PAGE % json.dumps(self.new_popup_token())
+            self.send(200, body, headers=[("Set-Cookie", cookie)])
+        elif path == "/popup/redeem":
+            token = query.get("token", [""])[0]
+            with self.state.lock:
+                valid = token in self.state.popup_tokens
+                self.state.popup_tokens.discard(token)
+            if valid:
+                self.login("/popup/done?via=token", "popup", parse_scenario(""))
+            else:
+                self.send(403, '<p id="error">POPUP-BAD-TOKEN</p>')
+        elif path == "/popup/done":
+            via = html.escape(query.get("via", [""])[0])
+            self.send(200, f'<p id="ok">POPUP-DONE via={via}</p>')
+        else:
+            self.send(404, "not found", "text/plain; charset=utf-8")
+
+    def has_popup_seed(self):
+        """Does the request carry a popupseed cookie that /popup/seed set?"""
+        seed = self.request_cookies().get("popupseed")
+        with self.state.lock:
+            return seed in self.state.popup_seeds
 
     def storage(self, query):
         """Serve the storage marker page. ?set=1 writes a new random marker."""

@@ -90,7 +90,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | on_info reports user-agent, final-url and window-size at the end. If no page loaded, final-url is the request url, or "" if the request had none | big-request, done, window, expired, http-to-https, reentrancy, configure | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `final-url-first-unless-done`, `final-url-omitted-when-empty`, `final-url-about-blank`, `winsize-ignored` |
 | on_info reports tls-error only when one happens | big-request | `spurious-tls-error` |
 | A renderer crash keeps the window, reports renderer-crash, and Done still harvests | renderer-crash | `crash-ends`, `crash-no-info` |
-| on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
+| on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window, popup | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
 | on_page or on_cookie answering 0 takes no more, at any page or cookie | takes-no-more | `page-budget-ignored`, `page-budget-first-only`, `cookie-budget-ignored`, `cookie-budget-first-only` |
 | Done ends as DONE_BUTTON, the close button as DONE_WINDOW, both harvest | done, window | `done-as-host`, `window-as-done`, `partial-harvest` |
 | done_url_prefix matches any page that starts with it | done | `done-prefix-exact` |
@@ -99,6 +99,28 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | A cookie stays on its own origin | cross-origin | `cookie-any-host` |
 | The window size is the request's width and height, unless configure() fixes one | window-size, big-request | `req-size-ignored`, `winsize-ignored` |
 
+## Popups
+
+These rows come from the popup rule of httrack-works commit 1054099, which says: "The first address must be http or https with a host, or blank. [...] Any other first address opens nothing." The cases load `/popup`, a sign-in page modelled on msal-browser's loginPopup. The Qt and WKWebView rows skip the popup case until their backends open popup windows. WebView2 runs it.
+
+| Rule | Cases | Mutants |
+|---|---|---|
+| A popup opens in a window of its own, and its blank first address may be set later | popup | `popup-never-opens`, `popup-same-window` |
+| An https first address opens and loads | popup | `popup-refuses-https` |
+| The page keeps `window.opener`, so the popup's postMessage reaches it | popup | `popup-ignores-message` |
+| `window.close()` in a popup closes only that popup, and the opener sees it closed. A popup that does not call it stays open until the host closes the session, even 3 s after its load, blank or https | popup | `popup-close-ends`, `popup-close-ends-stay`, `popup-close-ignored`, `popup-same-window`, `r7-late-close`, `r8-blank-late-close` |
+| A session whose popup matched done-prefix still ends as DONE_HOST when the host closes it, and does not end on its own 2.5 s after the popup's load | popup | `popup-done-prefix-late`, `r8-late-done-slow`, `r8-self-done-host` |
+| A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-own-jar-https`, `popup-cookie-host`, `popup-cookie-both` |
+| A popup's sites go into on_page, the final page of a popup that stays and those of a javascript: popup that loaded a page included. On an engine that reports redirect sites, a popup's redirect site is included too | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages`, `r6-pages-on-close`, `r7-popup-no-redirect-site` |
+| A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `r5-blank-url-id0`, `r5-refused-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
+| A popup is no session of its own: the session has one OPEN trace and at most one CLOSE, and no other id, id 0 included, has either | popup | `popup-extra-open`, `popup-extra-close`, `r4-open-new-id`, `r4-open-id0` |
+| A popup never changes final-url, even when its load or its `window.close()` is the session's last | popup | `popup-final-url`, `popup-final-url-https`, `popup-close-final-url` |
+| done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly, blank or https, and even 700 ms after its load | popup | `r6-late-done`, `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `r5-https-redirect`, `r5-https-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home`, `r5-automation-home-path` |
+| A popup that lands on its opener's host stays open | popup | `r5-close-on-home` |
+| The session's end closes its popups, so their pages stop polling, even at 1 Hz, blank or https | popup | `r5-popup-outlives`, `r7-slow-outlive`, `r8-blank-slow-outlive` |
+| A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
+| A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
+
 ## Profile modes
 
 | Rule | Cases | Mutants |
@@ -106,7 +128,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | KEEP keeps cookies and storage in the named folder | keep | `keep-forgets-cookies`, `keep-drops-storage`, `keep-not-on-disk`, `cookies-keep-empty` |
 | FRESH empties the profile before the window opens | fresh | `fresh-keeps-cookies`, `fresh-keeps-persist`, `fresh-keeps-storage` |
 | FRESH and forget() of one profile leave a MEMORY profile alone | fresh, memory | `fresh-wipes-memory`, `forget-all-memory` |
-| MEMORY writes no login value to disk, during the session, after it or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget`, `memory-transient-file`, `memory-in-var-tmp` |
+| MEMORY writes no login value to disk, during the session, after it or at forget() | memory | `memory-writes-disk`, `memory-cwd`, `memory-runtime-dir`, `memory-disk-at-forget`, `memory-transient-file`, `memory-in-var-tmp`, `r7-big-leak`, `r8-tail-leak`, `r8-deep-leak` |
 | Two MEMORY names are two profiles | done, memory | `memory-shared` |
 | A second session on a live profile opens, MEMORY or KEEP | two-sessions, keep | `open-shared-profile-refused`, `open-shared-keep-refused` |
 
@@ -128,7 +150,12 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | Rule | Why |
 |---|---|
 | Clear, on_clear, on_help, Go, Enter and the address bar | untestable here: nothing can press a button of the fake |
-| Popups open in the same window | untestable here: the fake has no window |
+| A popup shows only once an http or https page starts loading in it, and Clear closes it | untestable here: no hook sees a popup window, and nothing can press Clear |
+| A popup whose first address is on the opener's host | not tested: every popup case starts on the other host |
+| A session that ends by DONE_BUTTON closes its live popup | not tested: only the host's close ends a session while its popup lives |
+| An ignored `window.close()` in a popup, on an engine without site isolation | not tested: there `w.closed` can turn true before the popup closes |
+| A file: first address opens nothing | untestable here: a browser refuses a file: load from a web page itself, so a backend that allowed it would still pass |
+| An http first address without a host opens nothing | untestable here: a page cannot write one, because the URL parser reads the first path segment of http:///x as its host, and refuses a bare http: |
 | The TLS error page and its tls-error on_info | untestable here: the backend pins the test certificate, so no TLS error can happen |
 | The parent stays disabled, and is enabled again after the last session | untestable here: the fake has no parent window |
 | The texts table is shown | untestable here: the fake shows nothing |
@@ -136,6 +163,6 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | NO_WINDOW, NO_BROWSER at open(), NO_APARTMENT | untestable here: no fault can be injected into a real engine |
 | A DEFERRED folder is deleted at the next load | untestable here: the fake never holds a lock on a folder |
 | automation_script | every automated case relies on it, but a mutant that ignores it waits 15 s per session |
-| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp two levels down, only files written during the run |
+| A MEMORY value written outside the scratch tree, /tmp and /var/tmp | untestable here: the scan cannot read the whole disk; it reads /tmp and /var/tmp five levels down, below the first level only into folders changed during the run (so a new file two levels under an older folder, such as a reused browser profile, is missed), only files written during the run, and only the first and last 8 MiB of each |
 | Where WKWebView keeps a KEEP profile | a recorded difference of that backend, not a rule for every backend |
 | The host's duties, its teardown, and the ABI 4 loader | rules for the host, not the backend |

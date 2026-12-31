@@ -62,6 +62,9 @@ typedef struct blsuite_options {
      stdout as "FAIL case: text [blsuite.c:LINE]". */
   blsuite_report_fn report;
   void *report_ctx;
+  /* Optional: a NULL-terminated list of cases to leave out, each reported as
+     a NOTE. Only "popup" can be left out. */
+  const char *const *skip_cases;
 } blsuite_options;
 
 /* Runs the conformance suite against API and TEST_API, using LOOP with
@@ -72,8 +75,9 @@ typedef struct blsuite_options {
    XDG_RUNTIME_DIR counts too. Each FAIL, SKIP and NOTE goes to
    OPTIONS->report, then the summary does. Returns the number of failed
    checks. Returns -1, with no report, when a pointer argument or a required
-   option is NULL, the engine is unknown, the ready file or the automation
-   script it names cannot be read, or the server address in it is unusable. */
+   option is NULL, the engine is unknown, a skipped case cannot be left out,
+   the ready file or the automation script it names cannot be read, or the
+   server address in it is unusable. */
 int blsuite_run(const hts_browser_login_api *api,
                 const hts_browser_login_test_api *test_api,
                 blsuite_host_loop_fn loop, void *loop_ctx,
