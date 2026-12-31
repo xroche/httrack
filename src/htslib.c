@@ -2993,9 +2993,10 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
 
     SOCaddr_clear(server);
 
-    // tester un éventuel port
+    // look for a port
     if (port == -1) {
-      const char *a = jump_toport_const(iadr);
+      // looked up in the whole address: alone, "ftp:name" reads as a scheme
+      const char *a = jump_toport_const(_iadr);
 
 #if HTS_USEOPENSSL
       if (retour->ssl)
@@ -3006,7 +3007,7 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
       port = 80;                // port par défaut
 #endif
 
-      if (a != NULL) {
+      if (a != NULL && a >= iadr) {
         // folding a nonsense port into 0..65535 crawls one neither the link nor
         // a port filter named; an empty "host:" just means the default (#614)
         if (a[1] != '\0' && !hts_parse_url_port(a + 1, &port)) {
