@@ -67,7 +67,6 @@ typedef struct {
   char closer;       /* ')', ']', '}', or '`' for a backquote */
   unsigned int open; /* openers not yet matched, including this one */
   hts_boolean word; /* a subscript opened in quotes, which ends with its word */
-  unsigned int cases; /* each case awaiting its esac, whose patterns end in ) */
 } shell_frame_t;
 
 /* A template nested deeper than this is refused rather than mis-tracked. */
@@ -96,7 +95,6 @@ static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
   stack[*depth].closer = closer;
   stack[*depth].open = open;
   stack[*depth].word = HTS_FALSE;
-  stack[*depth].cases = 0;
   (*depth)++;
   return HTS_TRUE;
 }
@@ -437,29 +435,32 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         continue;
       } else if (!escaped && ctx == SHELL_CTX_PLAIN && depth != 0 &&
                  stack[depth - 1].closer == ')' &&
-                 usercommand_keyword(cmd, i, "case")) {
-        stack[depth - 1].cases++;
-      } else if (!escaped && ctx == SHELL_CTX_PLAIN && depth != 0 &&
-                 stack[depth - 1].cases != 0 &&
-                 usercommand_keyword(cmd, i, "esac")) {
-        stack[depth - 1].cases--;
+                 usercommand_keyword(cmd, i, "case") &&
+                 strstr(cmd, "$0") != NULL) {
+        /* a pattern's ) closes nothing, and only bash knows which esac ends
+           the case */
+        return usercommand_refuse(why, "a template using $0 must not nest a "
+                                       "case inside $( )");
       } else if (!escaped && depth != 0 && stack[depth - 1].closer != '`' &&
                  (ctx == SHELL_CTX_PLAIN || ctx == SHELL_CTX_OPAQUE) &&
                  (c == stack[depth - 1].closer ||
                   c == usercommand_opener(stack[depth - 1].closer))) {
-        /* inside a case, a pattern's ( and ) close nothing */
-        if (stack[depth - 1].cases == 0) {
-          if (c == stack[depth - 1].closer) {
-            if (--stack[depth - 1].open == 0)
-              ctx = stack[--depth].ctx;
-          } else {
-            stack[depth - 1].open++;
-          }
+        if (c == stack[depth - 1].closer) {
+          if (--stack[depth - 1].open == 0)
+            ctx = stack[--depth].ctx;
+        } else {
+          stack[depth - 1].open++;
         }
       } else if (!escaped) {
         switch (ctx) {
         case SHELL_CTX_PLAIN:
           if (c == '\'') {
+            /* in "${x:-'...'}", bash quotes but bash --posix does not */
+            if (depth != 0 && stack[depth - 1].closer == '}' &&
+                stack[depth - 1].ctx == SHELL_CTX_DOUBLE &&
+                strstr(cmd, "$0") != NULL)
+              return usercommand_refuse(why, "a ' inside \"${...}\" is read "
+                                             "differently by bash and sh");
             ctx = SHELL_CTX_SINGLE;
             ansi = opens_ansi;
           } else if (c == '\"')
