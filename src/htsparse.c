@@ -5647,7 +5647,7 @@ static capture_link_status capture_link(parse_state *const ps,
     // in a value, the rewrite would lose the backslash escaping the quote
     if (ok == 0 && lk->scan_end != NULL &&
         (eadr[-1] == '"' || eadr[-1] == '\'' ||
-         (eadr[-1] == '&' && lk->entity_end != '\0')) &&
+         eadr[-1] == '&') && // a quote ends it, raw or as an entity
         value_ends_escaped(value))
       ok = -1;
     if (ok == 0 && lk->dataattr_p && data_attr_is_not_url(value)) {
