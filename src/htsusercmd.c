@@ -479,7 +479,8 @@ static int usercommand_spawn(httrackp *opt, const char *command,
 #endif
 
 /* Returns the shell's exit status, or -1 when the command was not run. */
-int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
+static int usercommand_exe_name(httrackp *opt, const char *cmd,
+                                const char *file) {
   char BIGSTK temp[8192];
   const char *why = "$0 cannot be quoted safely here";
 
@@ -518,4 +519,26 @@ int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
 #else
   return usercommand_spawn(opt, temp, file);
 #endif
+}
+
+int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
+  const size_t len = strlen(file);
+  char *dotted;
+  int status;
+
+  /* a name starting with - or + would reach the command as an option */
+  if (file[0] != '-' && file[0] != '+')
+    return usercommand_exe_name(opt, cmd, file);
+  dotted = malloct(len + 3);
+  if (dotted == NULL) {
+    hts_log_print(opt, LOG_ERROR, "User command not run, out of memory: %.64s",
+                  cmd);
+    return -1;
+  }
+  dotted[0] = '.';
+  dotted[1] = PATH_SEPARATOR;
+  memcpy(dotted + 2, file, len + 1);
+  status = usercommand_exe_name(opt, cmd, dotted);
+  freet(dotted);
+  return status;
 }
