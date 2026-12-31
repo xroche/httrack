@@ -1899,7 +1899,7 @@ static void mirror_purge_old(httrackp *opt) {
         if (engine_reserved_path(file + root))
           continue;
         if (!listed_has(&listed, line)) { // not found in the new list?
-          if (fexist_utf8(file) &&      // still on disk
+          if (fexist_utf8(file) &&        // still on disk
               !listed_in_other_case(opt, &listed, line, file)) {
             /* A transfer killed mid-flight also drops out of new.lst.
                Unless purged, its previous copy stands. */
