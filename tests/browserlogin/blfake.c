@@ -56,9 +56,9 @@ typedef struct session {
   pid_t child;
   int nav_pending, redirects, crash_pending;
   int submits; /* login forms posted, capped so a login loop cannot flood */
-  int popup_done; /* mutant popup-done-prefix-late */
-  struct timespec late_done; /* mutant r6-late-done: when it ends, or zero */
-  int32_t late_result;       /* how it ends then */
+  int popup_done;             /* mutant popup-done-prefix-late */
+  struct timespec late_done;  /* mutant r6-late-done: when it ends, or zero */
+  int32_t late_result;        /* how it ends then */
   struct timespec late_close; /* mutant r7-late-close: when, or zero */
   bl_url late_close_page;     /* the opener page that sees the close */
   bl_url nav;
