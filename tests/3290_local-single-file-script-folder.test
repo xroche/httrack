@@ -44,9 +44,12 @@ printf 'GIF89a the file the link names' >"${doc}/${host}/pic.gif"
 echo "var far = new Image(); far.src = \"../${host}/pic.gif\";" >"${doc}/far.js"
 echo "var near = new Image(); near.src = \"../${host}/pic.gif\";" >"${doc}/a/near.js"
 
+# A relative -O keeps a leading "./" in every saved name.
+httrack_dir=$(cd "$(dirname "$(command -v httrack)")" && pwd)
 out="${tmpdir}/crawl"
 mkdir "$out"
-local_crawl --log "${tmpdir}/log" -O "$out" --quiet --robots=0 --timeout=30 --retries=0 --single-file "${BASEURL}/index.html"
+(cd "$tmpdir" && PATH="$httrack_dir:$PATH" local_crawl --log "${tmpdir}/log" -O ./crawl --quiet --robots=0 --timeout=30 --retries=0 --single-file "${BASEURL}/index.html")
+subshell_ok $?
 site="${out}/${host}"
 for f in a/page.html b/page.html far.js a/near.js assets/app.js assets/logo.gif pic.gif "${host}/pic.gif"; do
     test -f "${site}/$f" || fail "$f was not mirrored"
