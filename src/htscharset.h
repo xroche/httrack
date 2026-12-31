@@ -66,6 +66,7 @@ HTS_OWNED extern char *hts_convertStringFromUTF8Strict(hts_span s,
 
 /**
  * Convert an UTF-8 string to an IDNA (RFC 3492) string.
+ * NULL if a label to encode is invalid UTF-8, or too long for a DNS label.
  **/
 HTS_OWNED extern char *hts_convertStringUTF8ToIDNA(hts_span s);
 

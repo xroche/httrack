@@ -46,6 +46,14 @@ dec 'xn--already-encoded.com' 'ǮalǭǮreaǭǫdy.com'
 # because a Windows command line turns invalid UTF-8 into U+FFFD.
 enc_bad 'hex:62c3bc636865762ee4be8be5ad62c3bc636865706c65'
 
+# 59 characters fit a 63-byte label with its "xn--", and 60 never do.
+u59=$(printf 'c280%.0s' $(seq 59))
+a59=$(repeat_chars 59 a)
+enc "hex:$u59" "xn--$a59"
+enc_bad "hex:${u59}c280"
+# the limit applies to one label, not to the whole host
+enc "hex:${u59}2e${u59}" "xn--$a59.xn--$a59"
+
 # an xn-- label is found wherever it sits, the last one included
 idna() { selftest_queue "$2" isidna "$1"; }
 idna 'xn--caf-dma.com' 1
