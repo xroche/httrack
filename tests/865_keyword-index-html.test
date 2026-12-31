@@ -25,10 +25,11 @@ mkdir "$tmp/a"
     for _ in $(seq 1 30); do printf ' the'; done
     printf '</body></html>'
 } >"$tmp/a/index.html"
-echo '<html><body>alpha gamma <a href="j%26colon%3Bk.html">y</a></body></html>' \
+echo '<html><body>alpha gamma <a href="j%26colon%3Bk.html">y</a> <a href="h%23a%2541.html">z</a></body></html>' \
     >"$tmp/a/p2.html"
 # Unescaped, "&colon;" in this saved name reads as ':' in a browser.
 echo '<html><body>delta</body></html>' >"$tmp/a/j&colon;k.html"
+echo '<html><body>delta</body></html>' >"$tmp/a/h#a%41.html"
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
     --file-matches ../sindex.html '^ <a href="#a">a</a>' \
@@ -40,6 +41,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
     --file-matches ../sindex.html '^<a href="[^"]*p2.html">[^<]*</a> \[[0-9]+ hits\]<br>' \
     --file-matches ../sindex.html '^<a href="[^"&]*j%26colon%3bk.html">[^<]*j&amp;colon;k.html</a> \[[0-9]+ hits\]<br>' \
     --file-not-matches ../sindex.html '&colon;' \
+    --file-matches ../sindex.html '^<a href="[^"#%]*h%23a%2541.html">' \
     --file-matches ../sindex.html '^\(ignored\) \[[0-9]+ hits\]<br>' \
     --file-matches ../sindex.html '^</table>' \
     --file-matches ../sindex.html '^<td>the</td>' \
