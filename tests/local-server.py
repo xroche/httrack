@@ -2197,6 +2197,57 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(self.BADPART_V2)
 
+    # 3240: localhost serves an image cut short, and redirects the retry to a
+    # file of 127.0.0.1, which then takes over the image's name.
+    LEFTOVER_OURS = b"\x89PNG" + bytes((i * 11 + 5) % 256 for i in range(8192))
+    LEFTOVER_THEIRS = bytes(b ^ 0x55 for b in LEFTOVER_OURS)
+
+    def leftover_log(self):
+        log = os.environ.get("LEFTOVER_LOG")
+        if log:
+            name = self.path.rsplit("/", 1)[-1]
+            rng = self.headers.get("Range", "-")
+            ims = "if-modified" if self.headers.get("If-Modified-Since") else "-"
+            self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
+
+    def route_leftover_index(self):
+        there = "http://localhost:%d/leftover/" % self.server.server_address[1]
+        names = ("whole.png", "short.png", "none.png", "done.png")
+        self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
+
+    # The first reply announces one byte more than it sends: whole.png sends
+    # the target's full length, short.png part of it, none.png fails instead.
+    # done.png arrives whole, and redirects only on --update.
+    def route_leftover_theirs(self):
+        name = self.path.rsplit("/", 1)[-1]
+        self.leftover_log()
+        if self.refetch_pass() > 1:
+            here = "http://127.0.0.1:%d/leftover/" % self.server.server_address[1]
+            self.send_redirect(here + "ours-" + name)
+            return
+        if name == "none.png":
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        sent = 4096 if name == "short.png" else len(self.LEFTOVER_THEIRS)
+        extra = 0 if name == "done.png" else 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(self.LEFTOVER_THEIRS) + extra))
+        self.end_headers()
+        self.wfile.write(self.LEFTOVER_THEIRS[:sent])
+        self.close_connection = True
+
+    def route_leftover_ours(self):
+        self.leftover_log()
+        if self.headers.get("If-Modified-Since") and not self.headers.get("Range"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
 
@@ -6891,6 +6942,15 @@ class Handler(SimpleHTTPRequestHandler):
         "/u16resume/u8.css": route_u16resume_u8,
         "/u16resume/zero.css": route_u16resume_zero,
         "/u16resume/bad.css": route_u16resume_bad,
+        "/leftover/index.html": route_leftover_index,
+        "/leftover/whole.png": route_leftover_theirs,
+        "/leftover/short.png": route_leftover_theirs,
+        "/leftover/none.png": route_leftover_theirs,
+        "/leftover/done.png": route_leftover_theirs,
+        "/leftover/ours-whole.png": route_leftover_ours,
+        "/leftover/ours-short.png": route_leftover_ours,
+        "/leftover/ours-none.png": route_leftover_ours,
+        "/leftover/ours-done.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,

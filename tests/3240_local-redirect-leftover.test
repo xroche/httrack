@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# A redirect target saved under the source's name must not resume from the
+# source's bytes.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3240.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+reqlog="${tmpdir}/requests"
+local_server_start --env LEFTOVER_LOG="$(nativepath "$reqlog")"
+ours="127.0.0.1_${SRV_PORT}/leftover"
+theirs="localhost_${SRV_PORT}/leftover"
+
+crawl() { # crawl <label> <outdir> [args...]
+    local label=$1 out=$2
+    shift 2
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "$out" --quiet \
+        --robots=0 --timeout=30 "$@" || fail "${label}: crawl failed"
+}
+
+# Each request for one file, in order: its Range, then its validator.
+requests() { # requests <name>
+    awk -F'\t' -v n="$1" '$1 == n { printf "%s %s,", $2, $3 }' "$reqlog"
+}
+
+ref="${tmpdir}/ref"
+crawl ref "$ref" "${BASEURL}/leftover/ours-none.png"
+want="${ref}/${ours}/ours-none.png"
+assert_file "$want" "reference copy"
+
+# none.png is the control: its first reply leaves no bytes behind. done.png
+# is complete and does not redirect yet.
+out="${tmpdir}/out"
+: >"$reqlog"
+crawl first "$out" "${BASEURL}/leftover/index.html" "+localhost*"
+for name in whole short none; do
+    assert_eq "- -," "$(requests "ours-${name}.png")" "ours-${name}.png"
+    cmp -s "${out}/${theirs}/${name}.png" "$want" ||
+        fail "${name}.png does not hold the file it redirects to"
+    ok "${name}.png: redirect target fetched whole"
+done
+
+# The cache now gives each copy to the target, so an update revalidates it.
+: >"$reqlog"
+crawl update "$out" "${BASEURL}/leftover/index.html" "+localhost*" --update
+for name in whole short none; do
+    assert_eq "- if-modified," "$(requests "ours-${name}.png")" \
+        "update of ours-${name}.png"
+    cmp -s "${out}/${theirs}/${name}.png" "$want" ||
+        fail "${name}.png lost the file it redirects to on update"
+    ok "${name}.png: kept on update"
+done
+
+# done.png redirects only now, so the target replaces its complete old copy.
+assert_eq "- -," "$(requests ours-done.png)" "update of ours-done.png"
+cmp -s "${out}/${theirs}/done.png" "$want" ||
+    fail "done.png does not hold the file it now redirects to"
+ok "done.png: redirect target fetched whole on update"
