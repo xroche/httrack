@@ -973,16 +973,6 @@ static int unsupported_at(int line, const char *call, int32_t result) {
 
 #define unsupported(call, result) unsupported_at(__LINE__, call, result)
 
-/* Does the engine's row of allowed skips name CASE_NAME? */
-static int engine_skips(const char *case_name) {
-  const char *const *p;
-
-  for (p = eng->unsupported; *p != NULL; p++)
-    if (strcmp(*p, case_name) == 0)
-      return 1;
-  return 0;
-}
-
 /* The cases a host may leave out. */
 static const char *const host_skippable[] = {"popup", NULL};
 
@@ -3020,10 +3010,6 @@ static void case_popup(void) {
   set_case("popup");
   if (host_skips("popup"))
     return;
-  if (engine_skips("popup")) {
-    skip("%s opens no popup window yet", eng->name);
-    return;
-  }
   host_of(host, sizeof(host), "https_bl");
   host_of(popup_host, sizeof(popup_host), "https_localhost");
   for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
