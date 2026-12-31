@@ -5105,6 +5105,7 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
   struct_back *sback;
   cache_back cache;
   hash_struct hash;
+  char cut[HTS_URLMAXSIZE];
   int err = 0;
   int i;
 
@@ -5122,7 +5123,7 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
 
   /* refused: a whole body, and a cut one also written under its name */
   st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
-  st_refused_slot(sback, 1, argv[0], "1.delayed", STATUSCODE_INVALID)
+  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)
       ->r.is_write = 1;
   {
     FILE *const fp = FOPEN(sback->lnk[1].url_sav, "wb");
@@ -5136,6 +5137,7 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
   st_refused_slot(sback, 4, argv[0], "4.html", HTTP_OK);
   st_refused_slot(sback, 5, argv[0], "5.delayed", HTTP_OK)->early_add = 0;
   st_refused_slot(sback, 6, argv[0], "6.delayed", HTTP_OK)->testmode = 1;
+  strcpybuff(cut, sback->lnk[1].url_sav); /* back_clean() clears the slot */
 
   back_clean(opt, &cache, sback);
   for (i = 0; i < 2; i++) {
@@ -5145,7 +5147,7 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
     snprintf(name, sizeof(name), "%s/%d.z", argv[0], i);
     ST_CHECK(err, !fexist(name));
   }
-  ST_CHECK(err, !fexist(sback->lnk[1].url_sav));
+  ST_CHECK(err, !fexist(cut));
   for (i = 2; i <= 6; i++) {
     ST_CHECK(err, sback->lnk[i].status == STATUS_READY);
     ST_CHECK(err, fexist(sback->lnk[i].tmpfile));
