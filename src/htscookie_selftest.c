@@ -1440,6 +1440,7 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        "platform.sh", "ns=1", HTS_FALSE},
       {"www.platform.sh", "Set-Cookie: nb=1; Domain=platform.sh", "platform.sh",
        "nb=1", HTS_TRUE},
+      {"www.platform.sh", NULL, "evil.eu.platform.sh", "nb=1", HTS_FALSE},
       // a public suffix may still name itself
       {"localhost:8080", "Set-Cookie: lh=1; Domain=localhost", "localhost",
        "lh=1", HTS_TRUE},

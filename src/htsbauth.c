@@ -798,7 +798,7 @@ char *cookie_find(char *s, const char *cook_name, const char *domain, const char
 
       /* The path below is byte-exact where the domain is not, because RFC 6265
          folds a host name and matches a path literally. */
-      if (cookie_domain_match(chk_dom, domain) &&
+      if (cookie_domain_same_site(chk_dom, domain) &&
           (!cookie_is_host_only(a) ||
            cookie_same_domain(hts_span_of(chk_dom), domain)) &&
           cookie_path_covers(cookie_field(a, 2), path))

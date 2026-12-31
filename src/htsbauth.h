@@ -207,7 +207,7 @@ HTS_CHECK_RESULT hts_boolean cookie_domain_match(const char *jar_dom,
 
 /** Does DOM cover HOST, as cookie_domain_match says, without crossing the
     public suffix nearest HOST? evil.up.railway.app is not under railway.app,
-    because up.railway.app is a suffix. HOST is lowercase with no trailing dot.
+    because up.railway.app is a suffix. Pass HOST through cookie_host first.
     When no suffix list is loaded, this is cookie_domain_match. */
 HTS_CHECK_RESULT hts_boolean cookie_domain_same_site(const char *dom,
                                                      const char *host);
