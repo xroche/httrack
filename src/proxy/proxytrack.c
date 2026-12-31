@@ -722,7 +722,7 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
                          : 0;
         }
       }
-      /* the unread rest of a cut-short request must not become the next one */
+      /* Never parse the rest of a cut request as the next one. */
       if (got < 0)
         break;
 

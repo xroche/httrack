@@ -164,7 +164,7 @@ int hts_shared_linputsoc(T_SOC soc, hts_buf s, time_t deadline,
     }
   } while (!ended && c != EOF);
   if (!ended) {
-    /* a line the deadline or the peer cut off is not a line */
+    /* Without its newline, the line was cut short. */
     hts_buf_cpy(s, "");
     return -1;
   }

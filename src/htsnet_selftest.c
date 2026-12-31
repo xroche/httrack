@@ -777,12 +777,14 @@ static void socwait_delayed_send(void *arg) {
   (void) send(*(T_SOC *) arg, "x", 1, 0);
 }
 
-/* sharedline CAP TEXT: each line hts_shared_linputsoc() gives into an exact
-   CAP-byte heap buffer, "!" before a cut one, then the last return. */
+/* sharedline CAP TEXT [open]: each line hts_shared_linputsoc() gives into an
+   exact CAP-byte heap buffer, "!" before a cut one, then the last return.
+   "open" keeps the writer open, so only a 1 s deadline ends the read. */
 static int st_sharedline(httrackp *opt, int argc, char **argv) {
   char data[4096];
   const int cap = argc >= 2 ? atoi(argv[0]) : 0;
   const size_t len = argc >= 2 ? st_decode_body(argv[1], HTS_BUF(data)) : 0;
+  const hts_boolean keep_open = argc >= 3 && strcmp(argv[2], "open") == 0;
   char *line;
   T_SOC sv[2];
   hts_boolean cut;
@@ -795,13 +797,17 @@ static int st_sharedline(httrackp *opt, int argc, char **argv) {
   line = malloct((size_t) cap);
   assertf(line != NULL && st_socketpair(sv) == 0);
   assertf(send(sv[0], data, (int) len, 0) == (int) len);
-  deletesoc(sv[0]);
+  if (!keep_open)
+    deletesoc(sv[0]);
   while ((n = hts_shared_linputsoc(sv[1], hts_buf_at(line, (size_t) cap),
-                                   time(NULL) + 10, &cut)) > 0) {
+                                   time(NULL) + (keep_open ? 1 : 10), &cut)) >
+         0) {
     assertf(line[n] == '\0');
     printf("%s[%s]", cut ? "!" : "", line);
   }
   printf("(%d)\n", n);
+  if (keep_open)
+    deletesoc(sv[0]);
   deletesoc(sv[1]);
   freet(line);
   return 0;
@@ -2853,7 +2859,7 @@ const struct selftest_entry selftests_net[] = {
      st_socwait},
     {"urlabsolute", "", "an absolute URL gets its default scheme and slash",
      st_urlabsolute},
-    {"sharedline", "<cap> <text|hex:..>",
+    {"sharedline", "<cap> <text|hex:..> [open]",
      "the htsserver and proxytrack socket line reader at its buffer's edge",
      st_sharedline},
     {"xfread-lines", "",

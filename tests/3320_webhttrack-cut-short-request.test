@@ -46,6 +46,7 @@ checks = [
     (get + b"Ho", ""),
     (get + b"Host: evil.example\r\n", ""),
     (b"GET /server/index.ht", ""),
+    (get + b"\r\n", "HTTP/1.0 200 "),  # still serving
 ]
 bad = 0
 for raw, want in checks:

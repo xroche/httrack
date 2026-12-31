@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A request whose headers stop mid-line, as at the request deadline, is dropped
-# rather than served, so its unread rest can never become the next request.
+# rather than served.
 
 set -euo pipefail
 
@@ -57,6 +57,7 @@ checks = [
     (get + b"Connection: close\r\n\r\n", "HTTP/1.1 200 "),  # control
     (get + b"X-Pad: 1", ""),
     (get, ""),
+    (get + b"Connection: close\r\n\r\n", "HTTP/1.1 200 "),  # still serving
 ]
 bad = 0
 for raw, want in checks:

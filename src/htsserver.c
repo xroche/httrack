@@ -1645,7 +1645,7 @@ static hts_boolean read_request(smallserver_request *req, char **body,
       copy_header_value(HTS_BUF(req->host), value);
     }
   }
-  /* headers cut short may have lost the Host line the check needs */
+  /* Cut-short headers may lack the Host line the check needs. */
   if (got < 0)
     return HTS_FALSE;
   if (req->meth == SMALLSERVER_POST)

@@ -16,6 +16,7 @@ selftest_queue "![a][z](-1)" sharedline 2 hex:61620a7a0a
 selftest_queue "[abc](-1)" sharedline 8 hex:6162630a7a
 selftest_queue "(-1)" sharedline 2 hex:616263
 selftest_queue "[a](0)" sharedline 8 hex:610a0d0a62
+selftest_queue "[abc](-1)" sharedline 8 hex:6162630a7a open
 selftest_run_queued
 
 ok "the socket line reader stops at the buffer's edge"
