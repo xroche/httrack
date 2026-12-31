@@ -4226,6 +4226,7 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
                        heap_at(opt, heap_at(opt, p)->precedent)->fil,
                        heap_at(opt, p)->testmode,
                        heap_at(opt, p)->refetch_whole,
+                       heap_at(opt, p)->disk_copy_foreign,
                        &heap_at(opt, p)->fetch) == -1) {
             hts_log_print(opt, LOG_DEBUG,
                           "error: unable to add more links through back_add "

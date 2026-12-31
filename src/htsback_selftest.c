@@ -2915,7 +2915,7 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
     sback->lnk[0].ka_time_start = time_local();
     sback->lnk[0].finalized = 1;
     assertf(back_add(sback, opt, &cache, "www.example.com", "/a.html", "a.html",
-                     NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                     NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, "www.example.com", "/a.html", "a.html");
     assertf(b >= 0);
     ST_CHECK(err, strcmp(sback->lnk[b].r.req.user_agent, "Old/1") == 0);
@@ -4519,9 +4519,9 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
   back_slot_attach(sback, LIVE, STATUS_ALIVE, &live, "example.com", "/");
   sback->lnk[LIVE].ka_time_start = time_local();
   sback->lnk[LIVE].finalized = 1;
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/ka.png",
-                    "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ka.png",
+                         "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ka.png", "ka.png.1.delayed");
   ST_CHECK(err, b >= 0 && b != LIVE);
   if (b >= 0) {
@@ -4536,9 +4536,9 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
 
   /* a slot back_add() settled with no reply and no body */
   hts_request_stop(opt, 0);
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/st.png",
-                    "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/st.png",
+                         "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   opt->state.stop = 0;
   b = back_index(opt, sback, "example.com", "/st.png", "st.png.2.delayed");
   ST_CHECK(err, b >= 0);
@@ -4622,7 +4622,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   sback->lnk[2].ka_time_start = time_local();
   sback->lnk[2].finalized = 1;
   ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua.png", "ua.png",
-                         NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                         NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ua.png", "ua.png");
   ST_CHECK(err, b >= 0);
   if (b >= 0) {
@@ -4670,8 +4670,9 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
     back_slot_attach(sback, 3, STATUS_ALIVE, &live, "example.com", "/");
     sback->lnk[3].ka_time_start = time_local();
     sback->lnk[3].finalized = 1;
-    ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua2.png",
-                           "ua2.png", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+    ST_CHECK(err,
+             back_add(sback, opt, &cache, "example.com", "/ua2.png", "ua2.png",
+                      NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b2 = back_index(opt, sback, "example.com", "/ua2.png", "ua2.png");
     ST_CHECK(err, b2 >= 0 && b2 != b);
     if (b2 >= 0) {

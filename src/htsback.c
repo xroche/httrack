@@ -3337,7 +3337,7 @@ int back_add_if_not_exists(struct_back *sback, httrackp *opt, cache_back *cache,
   back_clean(opt, cache, sback);        /* first cleanup the backlog to ensure that we have some entry left */
   if (!back_exist(sback, opt, adr, fil, save)) {
     return back_add(sback, opt, cache, adr, fil, save, referer_adr, referer_fil,
-                    test, HTS_FALSE, fetch);
+                    test, HTS_FALSE, HTS_FALSE, fetch);
   }
   return 0;
 }
@@ -3487,7 +3487,8 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
-             hts_boolean refetch_whole, const hts_fetch_meta *fetch) {
+             hts_boolean refetch_whole, hts_boolean disk_copy_foreign,
+             const hts_fetch_meta *fetch) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   int p = 0;
@@ -3779,7 +3780,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
+      else if (!refetch_whole && !disk_copy_foreign && !IS_DELAYED_EXT(save) &&
+               fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré

@@ -43,16 +43,27 @@ assert_file "$want" "reference copy"
 out="${tmpdir}/out"
 : >"$reqlog"
 crawl first "$out" "${BASEURL}/leftover/index.html" "+localhost*"
+# A failed target is fetched whole again while the leftover is back under its
+# name, and resumes from its own bytes when there was no leftover.
 assert_eq "- -,- -," "$(requests ours-flaky.png)" "ours-flaky.png"
-for name in whole short none flaky; do
+assert_eq "- -,- -," "$(requests ours-dropy.png)" "ours-dropy.png"
+assert_eq "- -,- -," "$(requests ours-cutt.png)" "ours-cutt.png"
+assert_eq "- -,bytes=4096- -," "$(requests ours-nocut.png)" "ours-nocut.png"
+for name in whole short none flaky dropy cutt nocut; do
     case $name in
-    flaky) ;;
+    flaky | dropy | cutt | nocut) ;;
     *) assert_eq "- -," "$(requests "ours-${name}.png")" "ours-${name}.png" ;;
     esac
     cmp -s "${out}/${theirs}/${name}.png" "$want" ||
         fail "${name}.png does not hold the file it redirects to"
     ok "${name}.png: redirect target fetched whole"
 done
+
+# Without a redirect, a resume restarted whole (#581) and cut again resumes.
+assert_eq "- -,bytes=4096- -,- -,bytes=6000- -," "$(requests c581.png)" \
+    "c581.png"
+cmp -s "${out}/${theirs}/c581.png" "$want" || fail "c581.png is not whole"
+ok "c581.png: resumed after a whole refetch was cut"
 
 gone="${tmpdir}/gone.png"
 cp "${out}/${theirs}/gone.png" "$gone"
@@ -75,7 +86,18 @@ cmp -s "${out}/${theirs}/done.png" "$want" ||
     fail "done.png does not hold the file it now redirects to"
 ok "done.png: redirect target fetched whole on update"
 
-# gone.png now redirects to a closed port, so its old copy must stay.
+# gone.png now redirects to a port that refuses the connection, so its old
+# copy must stay.
 cmp -s "${out}/${theirs}/gone.png" "$gone" ||
-    fail "gone.png lost its copy to a redirect that failed"
-ok "gone.png: kept when its redirect target fails"
+    fail "gone.png lost its copy to a refused connection"
+ok "gone.png: kept when its redirect target refuses the connection"
+
+# With no cache there is no temp-ref, so a link cut short resumes from the
+# file on disk.
+: >"$reqlog"
+crawl nocache "${tmpdir}/nocache" "${BASEURL}/leftover/ours-plain.png" -C0
+plain=$(requests ours-plain.png)
+assert_eq "- -,bytes=4096- -," "${plain:0:18}" "ours-plain.png: $plain"
+cmp -s "${tmpdir}/nocache/${ours}/ours-plain.png" "$want" ||
+    fail "ours-plain.png is not whole"
+ok "ours-plain.png: resumed from the file on disk"
