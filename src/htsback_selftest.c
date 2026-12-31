@@ -5123,8 +5123,7 @@ static int st_refusedslot(httrackp *opt, int argc, char **argv) {
 
   /* refused: a whole body, and a cut one also written under its name */
   st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
-  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)
-      ->r.is_write = 1;
+  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)->r.is_write = 1;
   {
     FILE *const fp = FOPEN(sback->lnk[1].url_sav, "wb");
 
