@@ -104,12 +104,13 @@ hts_boolean link_dir_is_multisegment(const char *lien);
    the source bytes, because unescape_amp forges a '#' out of "&#35;". */
 HTS_CHECK_RESULT hts_boolean link_dir_has_fragment_or_query(const char *lien);
 int link_has_authorization(const char *lien);
-/* Writes into out the address to request to_fil with, for a link adr/from_fil:
-   adr itself when its login covers to_fil, which bauth_prefix() limits to the
-   folder of from_fil, else adr without its login. HTS_FALSE if out is short. */
+/* Writes adr into out, keeping its login only when to_fil is in the folder of
+   from_fil, as bauth_prefix() scopes it. HTS_FALSE if out is short. */
 HTS_CHECK_RESULT hts_boolean adr_login_for_path(hts_buf out, const char *adr,
                                                 const char *from_fil,
                                                 const char *to_fil);
+/* Writes adr without its login into out. HTS_FALSE if out is short. */
+HTS_CHECK_RESULT hts_boolean adr_drop_login(hts_buf out, const char *adr);
 void long_to_83(int mode, hts_buf n83, char *save);
 void longfile_to_83(int mode, hts_buf n83, char *save);
 /* Byte before adr, or a space where adr[-1] would underflow, because the tag

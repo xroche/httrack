@@ -125,11 +125,10 @@ static hts_boolean robots_pattern_match(const char *pattern, const char *path) {
   return HTS_TRUE;
 }
 
-/* Write into key the record name of adr: one robots.txt answers for a host
-   whatever login asks for it. HTS_FALSE when adr does not fit. */
+/* Writes adr without its login into key, because one robots.txt serves every
+   login. HTS_FALSE if it does not fit. */
 static hts_boolean robots_key(hts_buf key, const char *adr) {
-  return strlen(adr) < key.size &&
-         hts_url_drop_login(key, adr, HTS_URL_STORED) != NULL;
+  return adr_drop_login(key, adr);
 }
 
 /* Find the node below the list head `head` that holds the rules of `adr`. */
@@ -353,16 +352,35 @@ hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
 }
 
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *probe) {
-  robots_wizard *node;
+  robots_wizard *node = NULL;
 
-  if (!checkrobots_set(robots, probe, "") ||
-      (node = robots_host(robots, probe)) == NULL ||
-      (node->probe == NULL && (node->probe = strdupt(probe)) == NULL)) {
+  if (checkrobots_set(robots, probe, ""))
+    node = robots_host(robots, probe);
+  if (node != NULL && node->probe == NULL)
+    node->probe = strdupt(probe);
+  if (node == NULL || node->probe == NULL) {
     hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
                   adr_nologin(opt, probe));
     return;
   }
   node->pending = HTS_TRUE;
+}
+
+hts_boolean robots_upgrade_probe(robots_wizard *robots, const char *probe) {
+  robots_wizard *const node = robots_host(robots, probe);
+  char *copy;
+
+  if (node == NULL || !link_has_authorization(probe) ||
+      (node->probe != NULL && link_has_authorization(node->probe)) ||
+      (node->loaded && strnotempty(node->token)))
+    return HTS_FALSE;
+  copy = strdupt(probe);
+  if (copy == NULL)
+    return HTS_FALSE;
+  freet(node->probe);
+  node->probe = copy;
+  node->pending = HTS_TRUE;
+  return HTS_TRUE;
 }
 
 const char *robots_probe(const robots_wizard *robots, const char *adr) {

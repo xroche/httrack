@@ -78,13 +78,17 @@ void checkrobots_free(robots_wizard * robots);
    the allocation failed. */
 HTS_CHECK_RESULT hts_boolean checkrobots_set(robots_wizard *robots,
                                              const char *adr, const char *data);
-/* Record an empty rule set for the host of `probe`, the address its robots.txt
-   is requested under, so robots.txt is queued once, and mark it pending until
+/* Queue robots.txt once for the host of `probe`, pending until
    robots_answered(); a failure is logged through `opt`. */
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *probe);
 /* Returns the address the robots.txt of the host of `adr` is requested under,
    or NULL when none was claimed. */
 const char *robots_probe(const robots_wizard *robots, const char *adr);
+/* Should robots.txt be asked again under `probe`, because it has a login and
+   the host was asked without one and holds no rules? If so, `probe` becomes
+   the host's probe and it is pending. Happens at most once per host. */
+HTS_CHECK_RESULT hts_boolean robots_upgrade_probe(robots_wizard *robots,
+                                                  const char *probe);
 /* Mark the robots.txt of `adr` as answered, whether it was read or failed. */
 void robots_answered(robots_wizard *robots, const char *adr);
 /* Should a parse still wait for the unread robots.txt of `adr`? */

@@ -7625,6 +7625,15 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Authorization"):
             sys.stderr.write("LOGIN-SENT-TO %s\n" % urlsplit(self.path).path)
             sys.stderr.flush()
+        if urlsplit(self.path).path == "/robots.txt":
+            sys.stderr.write(
+                "ROBOTS-GET %s login=%s\n"
+                % (
+                    self.headers.get("Host"),
+                    "yes" if self.headers.get("Authorization") else "no",
+                )
+            )
+            sys.stderr.flush()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()

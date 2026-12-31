@@ -423,17 +423,20 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
 
-  /* a known host has its robots.txt queued already */
-  if (checkrobots(robots, adr, "") == -1)
-    return HTS_TRUE;
-  /* a login typed for a folder is not the root's (CWE-522) */
+  /* a login typed for a folder is not the root's */
   if (!adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt"))
     return HTS_FALSE;
-  robots_claim(opt, robots, probe);
-  if (checkrobots(robots, adr, "") != -1) {
-    hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
-                  __LINE__);
-    return HTS_TRUE;
+  if (checkrobots(robots, adr, "") == -1) {
+    /* a known host is queued already, unless it was asked without a login */
+    if (!robots_upgrade_probe(robots, probe))
+      return HTS_TRUE;
+  } else {
+    robots_claim(opt, robots, probe);
+    if (checkrobots(robots, adr, "") != -1) {
+      hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
+                    __LINE__);
+      return HTS_TRUE;
+    }
   }
   if (!hts_record_link(opt, probe, "/robots.txt", "", "", "", NULL))
     return HTS_FALSE;
@@ -4044,7 +4047,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
                                  cache_back *cache, int ptr, const char *adr,
                                  hts_mono deadline) {
   lien_back *const back = sback->lnk;
-  /* the probe's own address, which may lack the login of adr */
+  /* robots.txt goes to the address the host was claimed under */
   const char *const probe =
       robots_probe((const robots_wizard *) opt->robotsptr, adr);
   int b;

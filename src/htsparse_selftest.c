@@ -2297,6 +2297,26 @@ static int st_robots(httrackp *opt, int argc, char **argv) {
         !adr_login_for_path(HTS_BUF(small), "u:p@h.test", "/", "/robots.txt"));
   }
 
+  /* A root login asks again, once, for a host asked without one */
+  {
+    robots_wizard rb;
+
+    memset(&rb, 0, sizeof(rb));
+    assertf(!robots_upgrade_probe(&rb, "u@h.test"));
+    robots_claim(opt, &rb, "h.test");
+    assertf(!robots_upgrade_probe(&rb, "h.test"));
+    assertf(robots_upgrade_probe(&rb, "u:p@h.test"));
+    assertf(strcmp(robots_probe(&rb, "h.test"), "u:p@h.test") == 0);
+    assertf(robots_awaitable(&rb, "h.test"));
+    assertf(!robots_upgrade_probe(&rb, "v:q@h.test"));
+    robots_claim(opt, &rb, "h2.test");
+    assertf(checkrobots_set(&rb, "h2.test", "D/x\n"));
+    robots_mark_loaded(opt, &rb, "h2.test");
+    assertf(!robots_upgrade_probe(&rb, "u@h2.test"));
+    assertf(strcmp(robots_probe(&rb, "h2.test"), "h2.test") == 0);
+    checkrobots_free(&rb);
+  }
+
   checkrobots_free(&robots);
   printf("robots self-test OK\n");
   return 0;

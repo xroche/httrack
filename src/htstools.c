@@ -441,9 +441,15 @@ hts_boolean adr_login_for_path(hts_buf out, const char *adr,
     folder--;
   if (!link_has_authorization(adr) || strncmp(to_fil, from_fil, folder) == 0)
     return hts_buf_try_cpy(out, adr);
+  return adr_drop_login(out, adr);
+}
+
+hts_boolean adr_drop_login(hts_buf out, const char *adr) {
   /* when adr fits, its copy without the login fits too */
-  return strlen(adr) < out.size &&
-         hts_url_drop_login(out, adr, HTS_URL_STORED) != NULL;
+  if (strlen(adr) >= out.size)
+    return HTS_FALSE;
+  hts_url_drop_login(out, adr, HTS_URL_STORED);
+  return HTS_TRUE;
 }
 
 // conversion chemin de fichier/dossier vers 8-3 ou ISO9660
