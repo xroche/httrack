@@ -2019,14 +2019,6 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
     }
   }
 
-  // Unescape %XX, but not yet high-chars (supposedly encoded with UTF-8)
-  hts_buf_cpy(link,
-              unescape_http_unharm(catbuff.p, catbuff.size, lien,
-                                   1 | 2)); /* note: '%' is still escaped */
-
-  if (!escape_link_controls(opt, stre, link))
-    return HTS_FALSE;
-
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
   // converting those would double-encode them (#180)
@@ -2058,6 +2050,14 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
     hts_log_print(opt, LOG_WARNING, "could not decode URI '%s' as UTF-8",
                   url_nologin(opt, lien));
   }
+
+  // Unescape %XX, but not yet high-chars, after the entities as a browser
+  // does: "&%73ol;" is no entity, and must not become "&sol;" then '/'
+  hts_buf_cpy(link,
+              unescape_http_unharm(catbuff.p, catbuff.size, lien,
+                                   1 | 2)); /* note: '%' is still escaped */
+  if (!escape_link_controls(opt, stre, link))
+    return HTS_FALSE;
 
   // decode query entities with the page charset, out-of-place
   // because the escape grows it (#854)

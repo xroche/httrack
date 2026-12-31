@@ -1,0 +1,79 @@
+#!/bin/bash
+#
+# A link's entities are decoded before its %XX escapes, as a browser does, so
+# "&%73ol;&%73ol;host/x" stays a path of the site and never becomes "//host/x".
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3202.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+root=$tmpdir/root
+mkdir -p "$root/b"
+printf 'var a;\n' >"$root/b/app.js"
+
+H=other.invalid/app.js
+pages=()
+page() { # page NAME SRC
+    printf '<html><body><script src="%s"></script></body></html>\n' "$2" \
+        >"$root/b/$1.html"
+    pages+=("$1")
+}
+# A path of the site: its "&" opens no entity. The twin page spells that "&"
+# as "&amp;", the same URL for a browser, and one that no escape can complete.
+site() { # site NAME SRC
+    page "$1" "$2"
+    page "$1-amp" "$(printf '%s' "$2" | sed 's/&/\&amp;/g')"
+}
+site pct-in-sol "&%73ol;&%73ol;$H"
+site pct-in-name "&s%6fl;&s%6fl;$H"
+site pct-in-colon "http&%63olon;//$H"
+site pct-in-quest "app.js&%71uest;v=1"
+# twinless: "&amp;#" would open a fragment
+page pct-in-numeric "&#%34%37;&#x%32f;$H"
+# these do name the other host: a real entity is decoded, then a later escape
+page abs "http://$H"
+page abs-sol "&sol;&sol;$H"
+page abs-colon "http&colon;//$H"
+page abs-numeric "&#47;&#x2f;$H"
+page abs-pct "http://other.invalid/%61pp.js"
+page abs-entity-pct "http://other.invalid/&percnt;61pp.js"
+# a relative link still loses its escape, whether an entity spells it or not
+page rel "%61pp.js"
+page rel-entity-pct "&#37;61pp.js"
+for p in "${pages[@]}"; do
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/b/index.html"
+
+local_server_start --root "$root"
+mir=$tmpdir/out/127.0.0.1_$SRV_PORT/b
+# those paths exist nowhere on the site, so the crawl ends with errors
+local_crawl --log "$tmpdir/log" "$BASEURL/b/index.html" -O "$tmpdir/out" \
+    --quiet --robots=0 --timeout=30 --retries=0 || true
+test -f "$mir/index.html" || fail_dump "no index.html" "$tmpdir/log"
+
+src_of() { # src_of NAME: the script link in the saved page NAME
+    sed -n 's/.*<script src="\([^"]*\)">.*/\1/p' "$mir/$1.html"
+}
+bad=
+for p in "${pages[@]}"; do
+    got=$(src_of "$p")
+    case $p in
+    abs*) test "$got" = "http://other.invalid/app.js" && continue ;;
+    rel*) test "$got" = "app.js" && continue ;;
+    *)
+        # a name in the mirror: no scheme, no host, the same as the twin's
+        twin=$got
+        test ! -f "$mir/$p-amp.html" || twin=$(src_of "$p-amp")
+        case $got in
+        "" | /* | *:*) ;;
+        "$twin") continue ;;
+        esac
+        ;;
+    esac
+    echo "$p: got '$got'" >&2
+    bad="$bad $p"
+done
+test -z "$bad" || fail "wrong link in:$bad"
