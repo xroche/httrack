@@ -427,8 +427,9 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
   if (!adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt"))
     return HTS_FALSE;
   if (checkrobots(robots, adr, "") == -1) {
-    /* a known host is queued already, unless it was asked without a login */
-    if (!robots_upgrade_probe(robots, probe))
+    /* only a start URL (page 0) has a login typed for its own folder, because
+       a link by path inherits its page's login */
+    if (ptr != 0 || !robots_upgrade_probe(robots, probe))
       return HTS_TRUE;
   } else {
     robots_claim(opt, robots, probe);
@@ -4094,7 +4095,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   } else if (robots_status_sets_none(back[b].r.statuscode)) {
     robots_mark_loaded(opt, (robots_wizard *) opt->robotsptr, adr);
   }
-  robots_answered((robots_wizard *) opt->robotsptr, adr);
+  robots_answered((robots_wizard *) opt->robotsptr, probe);
 }
 
 /* A page's links wait this long for robots.txt files when -T is 0. */

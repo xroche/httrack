@@ -89,7 +89,8 @@ const char *robots_probe(const robots_wizard *robots, const char *adr);
    the host's probe and it is pending. Happens at most once per host. */
 HTS_CHECK_RESULT hts_boolean robots_upgrade_probe(robots_wizard *robots,
                                                   const char *probe);
-/* Mark the robots.txt of `adr` as answered, whether it was read or failed. */
+/* Mark the robots.txt of `adr` as answered, whether it was read or failed,
+   unless `adr` is no longer the address the host's robots.txt is asked at. */
 void robots_answered(robots_wizard *robots, const char *adr);
 /* Should a parse still wait for the unread robots.txt of `adr`? */
 HTS_CHECK_RESULT hts_boolean robots_awaitable(const robots_wizard *robots,

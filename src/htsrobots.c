@@ -392,7 +392,8 @@ const char *robots_probe(const robots_wizard *robots, const char *adr) {
 void robots_answered(robots_wizard *robots, const char *adr) {
   robots_wizard *const node = robots_host(robots, adr);
 
-  if (node != NULL)
+  /* the answer to a probe since upgraded leaves the new one pending */
+  if (node != NULL && (node->probe == NULL || hts_streq_ci(node->probe, adr)))
     node->pending = HTS_FALSE;
 }
 

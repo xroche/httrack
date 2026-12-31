@@ -79,3 +79,22 @@ for target in folder/page.html:no page.html:yes; do
     test "$(grep -c 'ROBOTS-GET localhost:' <<<"$srv")" = 1 ||
         fail "robots.txt of localhost was read twice for $path"
 done
+
+# a link by path out of the folder inherits the folder's login
+printf '<a href="/top.html">t</a> <a href="../up.html">u</a>\n' \
+    >"$tmpdir/www/folder/index.html"
+printf 'top\n' >"$tmpdir/www/top.html"
+printf 'up\n' >"$tmpdir/www/up.html"
+before=$(wc -l <"$tmpdir/srv.log")
+rm -rf "$tmpdir/out"
+local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
+    -s2 "http://user:secret@localhost:$SRV_PORT/folder/index.html" "+*"
+srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+test -f "$tmpdir/out/localhost_$SRV_PORT/top.html" ||
+    fail "/top.html was not crawled"
+test -f "$tmpdir/out/localhost_$SRV_PORT/up.html" ||
+    fail "../up.html was not crawled"
+test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
+    fail "robots.txt was not read once without the login"
+test "$(grep -c 'ROBOTS-GET' <<<"$srv")" = 1 ||
+    fail "robots.txt was read again for a link by path"

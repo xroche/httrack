@@ -3076,6 +3076,18 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   before = opt->lien_tot;
   assertf(hts_record_robots_txt(opt, "www.example.com", "/", 2, 0));
   err |= opt->lien_tot != before;
+  /* a page's link may carry an inherited login, a start URL may not */
+  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/a.html", 2, 0));
+  err |= opt->lien_tot != before ||
+         strcmp(robots_probe(&robots, "www.example.com"), "www.example.com");
+  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/", 0, 0));
+  err |= opt->lien_tot != before + 1 ||
+         strcmp(heap_top(opt)->adr, "u:p@www.example.com") != 0;
+  /* the first probe's answer leaves the upgraded one pending */
+  robots_answered(&robots, "www.example.com");
+  err |= !robots_awaitable(&robots, "www.example.com");
+  robots_answered(&robots, "u:p@www.example.com");
+  err |= robots_awaitable(&robots, "www.example.com");
   /* a negative pass, before the crawl starts, counts as the first */
   assertf(hts_record_robots_txt(opt, "other.example.com", "/", 2, -1));
   err |= heap_top(opt)->precedent != 2 || heap_top(opt)->pass2 != 0;
