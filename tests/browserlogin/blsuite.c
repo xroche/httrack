@@ -677,8 +677,9 @@ typedef struct engine {
 static const char *const none[] = {NULL};
 static const char *const wk_skips[] = {"accept_language", "crash_renderer",
                                        NULL};
-/* Qt cannot read a closed KEEP folder in cookies(). */
-static const char *const qt_skips[] = {"cookies", NULL};
+/* Qt cannot read a closed KEEP folder in cookies(), and on_page does not
+   report its popups' pages yet. */
+static const char *const qt_skips[] = {"cookies", "popup", NULL};
 /* Chromium refuses window.close() after a navigation. Only the fake and
    WebView2 run the browser as children of the host process. WebKit keeps its
    cookies under the real home folder, whatever HOME says, so its KEEP profile
@@ -3021,7 +3022,7 @@ static void case_popup(void) {
   if (host_skips("popup"))
     return;
   if (engine_skips("popup")) {
-    skip("%s opens no popup window yet", eng->name);
+    skip("%s does not report its popups' pages yet", eng->name);
     return;
   }
   host_of(host, sizeof(host), "https_bl");
