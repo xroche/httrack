@@ -1624,3 +1624,5 @@ Inna
 (brak)
 Messages to show
 Komunikaty do wyświetlenia
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Nie udało się usunąć niektórych plików tego projektu. Sprawdź, czy masz uprawnienia do zmiany tego folderu, a potem spróbuj ponownie.\n%1

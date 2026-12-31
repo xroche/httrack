@@ -1624,3 +1624,5 @@ Iný
 (žiadny)
 Messages to show
 Hlásenia na zobrazenie
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Niektoré súbory tohto projektu sa nepodarilo odstrániť. Skontrolujte, či máte oprávnenie meniť tento adresár, a potom to skúste znova.\n%1

@@ -1624,3 +1624,5 @@ Muu
 (puudub)
 Messages to show
 Näidatavad teated
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Mõnda selle projekti faili ei õnnestunud eemaldada. Kontrolli, et sul on õigus seda kausta muuta, ja proovi siis uuesti.\n%1

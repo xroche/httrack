@@ -1624,3 +1624,5 @@ Anderer
 (keiner)
 Messages to show
 Anzuzeigende Meldungen
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Einige Dateien dieses Projekts konnten nicht entfernt werden. Prüfen Sie, ob Sie diesen Ordner ändern dürfen, und versuchen Sie es dann erneut.\n%1

@@ -1624,3 +1624,5 @@ Muu
 (ei mitään)
 Messages to show
 Näytettävät viestit
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Joitakin tämän projektin tiedostoja ei voitu poistaa. Tarkista, että sinulla on oikeus muokata tätä kansiota, ja yritä sitten uudelleen.\n%1

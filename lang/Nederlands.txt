@@ -1624,3 +1624,5 @@ Andere
 (geen)
 Messages to show
 Te tonen mededelingen
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Sommige bestanden van dit project konden niet verwijderd worden. Controleer of je deze map mag wijzigen en probeer het dan opnieuw.\n%1

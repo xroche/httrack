@@ -1624,3 +1624,5 @@ Altro
 (nessuno)
 Messages to show
 Messaggi da mostrare
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Non è stato possibile rimuovere alcuni file di questo progetto. Verifica di avere i permessi per modificare questa cartella, poi riprova.\n%1

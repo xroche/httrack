@@ -1624,3 +1624,5 @@ Drugi
 (nema)
 Messages to show
 Dojave za prikaz
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Neke datoteke tog projekta nije bilo moguće ukloniti. Provjerite imate li dopuštenje za mijenjanje ove mape, a zatim pokušajte ponovno.\n%1
