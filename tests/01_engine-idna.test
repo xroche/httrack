@@ -46,11 +46,15 @@ dec 'xn--already-encoded.com' 'ǮalǭǮreaǭǫdy.com'
 # because a Windows command line turns invalid UTF-8 into U+FFFD.
 enc_bad 'hex:62c3bc636865762ee4be8be5ad62c3bc636865706c65'
 
-# 59 characters fit a 63-byte label with its "xn--", and 60 never do.
+# 59 U+0080 encode to exactly 63 bytes, and 60 characters never fit.
 u59=$(printf 'c280%.0s' $(seq 59))
 a59=$(repeat_chars 59 a)
 enc "hex:$u59" "xn--$a59"
 enc_bad "hex:${u59}c280"
+# ASCII characters count, but an ASCII-only label is not capped
+enc_bad "hex:$(printf '61%.0s' $(seq 59))c3a9"
+l60=$(repeat_chars 60 a)
+enc "$l60.é" "$l60.xn--9ca"
 # the limit applies to one label, not to the whole host
 enc "hex:${u59}2e${u59}" "xn--$a59.xn--$a59"
 

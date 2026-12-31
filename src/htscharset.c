@@ -961,8 +961,8 @@ static size_t utf8_encode(hts_UCS4 uc, unsigned char *out) {
   } while (0)
 #define ADD_BYTE(D, C) GROWN(TypedArrayPush(D, (C)))
 
-/* A DNS label is 63 bytes, "xn--" included, and punycode takes a byte or more
-   per code point, so a longer label is no host name. */
+/* A DNS label holds 63 bytes, "xn--" included, and punycode needs a byte or
+   more per code point. */
 #define IDNA_LABEL_MAX (63 - 4)
 
 char *hts_convertStringUTF8ToIDNA(hts_span s) {
