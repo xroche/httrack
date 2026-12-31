@@ -2347,6 +2347,7 @@ static void check_login_cookies(hts_browser_login_id id, const char *host) {
 typedef struct page_want {
   const char *origin; /* a ready-file key */
   int redirect_only;
+  int popup_only; /* a popup's page, which an engine skipping popup may omit */
 } page_want;
 
 /* Checks the session's on_page sites: the expected ones, in this order. */
@@ -2384,7 +2385,8 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   for (k = 0; k < n; k++) {
     const char *site = ready_str(want[k].origin);
 
-    if (want[k].redirect_only && !eng->reports_redirect_sites)
+    if ((want[k].redirect_only && !eng->reports_redirect_sites) ||
+        (want[k].popup_only && engine_skips("popup")))
       continue;
     check(count_kind(id, K_PAGE, site) > 0,
           want[k].redirect_only
@@ -3087,8 +3089,8 @@ static void case_popup(void) {
    popup may stay hidden, so its load is only noted. */
 static void case_popup_refused(void) {
   static const char *const kinds[] = {"data", "blob", "javascript"};
-  static const page_want pages[] = {{.origin = "https_bl"},
-                                    {.origin = "https_localhost"}};
+  static const page_want pages[] = {
+      {.origin = "https_bl"}, {.origin = "https_localhost", .popup_only = 1}};
   sess s;
   char final_url[600];
   size_t i;
@@ -3121,9 +3123,8 @@ static void case_popup_refused(void) {
             final_url);
     }
     check_popup_traces(s.id, from, popup_main_paths);
-    /* A hidden javascript: popup that loaded a page reports its site, unless
-       the engine reports no popup pages at all. */
-    check_pages(s.id, pages, leaked > 0 && !engine_skips("popup") ? 2 : 1);
+    /* A hidden javascript: popup that loaded a page reports its site. */
+    check_pages(s.id, pages, leaked > 0 ? 2 : 1);
     api->forget("bl-popup-refused", HTS_BL_PROFILE_MEMORY, 2000);
   }
 }
