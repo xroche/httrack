@@ -425,7 +425,7 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
   char BIGSTK typed_host[HTS_URLMAXSIZE * 2];
-  hts_boolean typed;
+  hts_boolean typed, upgraded = HTS_FALSE;
 
   if (!adr_drop_login(HTS_BUF(probe), adr))
     return HTS_FALSE;
@@ -438,6 +438,7 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
   if (checkrobots(robots, adr, "") == -1) {
     if (!typed || !robots_upgrade_probe(robots, probe))
       return HTS_TRUE;
+    upgraded = HTS_TRUE;
   } else {
     robots_claim(opt, robots, probe);
     if (checkrobots(robots, adr, "") != -1) {
@@ -448,6 +449,14 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
   }
   if (!hts_record_link(opt, probe, "/robots.txt", "", "", "", NULL))
     return HTS_FALSE;
+  /* Like the sitemap seed's probe, so a failed answer still reaches
+     hts_sitemap_robots() and its /sitemap.xml fallback. */
+  if (upgraded) {
+    hts_link_set_self_parented(opt, 0, hts_max_int(0, numero_passe));
+    hts_log_print(opt, LOG_DEBUG, "robots.txt added again at %s",
+                  adr_nologin(opt, adr));
+    return HTS_TRUE;
+  }
   heap_top(opt)->testmode = 0;
   heap_top(opt)->premier = heap_top_index(opt);
   heap_top(opt)->precedent = ptr;
