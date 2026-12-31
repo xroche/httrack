@@ -2478,6 +2478,39 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     StringFree(marked);
     StringFree(got);
   }
+  /* A name the site chose reaches the page only percent-encoded: in the type
+     of a data: URI, and in a link an inlined script keeps. */
+  {
+    static const char epage[] =
+        "<img src='\001img/q.font%27%20onerror%3D%27x\002'>\n"
+        "<script src=\"\001t.js\002\"></script>\n";
+    static const char ejs[] =
+        "e.innerHTML = `<a href=\"\001dl/%24%7Ba%601%60%7D.zip\002\">`;\n";
+    char BIGSTK eroot[HTS_URLMAXSIZE];
+    char BIGSTK epath[HTS_URLMAXSIZE * 2];
+    char *got, *js;
+
+    assertf(hts_fpath_join(HTS_BUF(eroot), argv[0], "mirror-esc/"));
+    opt->single_file_max_size = 1024;
+    sf_put_marked(opt, eroot, "sub/page.html",
+                  hts_span_at(epage, sizeof(epage) - 1));
+    sf_put_marked(opt, eroot, "sub/t.js", hts_span_at(ejs, sizeof(ejs) - 1));
+    sf_put(eroot, "sub/img/q.font' onerror='x",
+           hts_span_at(sf_png, SF_PNG_LEN));
+    sf_put(eroot, "sub/dl/${a`1`}.zip", hts_span_of("PK"));
+    assertf(hts_fpath_join(HTS_BUF(epath), eroot, "sub/page.html"));
+    sf_check(singlefile_rewrite_file(opt, eroot, epath),
+             "escaping fixture not rewritten");
+    got = readfile_utf8(epath);
+    assertf(got != NULL);
+    sf_check(strstr(got, "src='data:application/font%27%20onerror") != NULL,
+             "a quote in an unlisted extension reached the data: type");
+    js = sf_decode(got, "application/x-javascript", NULL);
+    sf_check(js != NULL && strstr(js, "dl/%24%7Ba%601%60%7D.zip") != NULL,
+             "a link kept in an inlined script came back unescaped");
+    freet(js);
+    freet(got);
+  }
   (void) outlen;
 
   /* The pass must read back any mark singlefile_mark writes. emit_max derives
