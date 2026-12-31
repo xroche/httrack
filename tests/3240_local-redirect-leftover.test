@@ -43,16 +43,24 @@ assert_file "$want" "reference copy"
 out="${tmpdir}/out"
 : >"$reqlog"
 crawl first "$out" "${BASEURL}/leftover/index.html" "+localhost*"
-for name in whole short none; do
-    assert_eq "- -," "$(requests "ours-${name}.png")" "ours-${name}.png"
+assert_eq "- -,- -," "$(requests ours-flaky.png)" "ours-flaky.png"
+for name in whole short none flaky; do
+    case $name in
+    flaky) ;;
+    *) assert_eq "- -," "$(requests "ours-${name}.png")" "ours-${name}.png" ;;
+    esac
     cmp -s "${out}/${theirs}/${name}.png" "$want" ||
         fail "${name}.png does not hold the file it redirects to"
     ok "${name}.png: redirect target fetched whole"
 done
 
+gone="${tmpdir}/gone.png"
+cp "${out}/${theirs}/gone.png" "$gone"
+
 # The cache now gives each copy to the target, so an update revalidates it.
 : >"$reqlog"
-crawl update "$out" "${BASEURL}/leftover/index.html" "+localhost*" --update
+crawl update "$out" "${BASEURL}/leftover/index.html" "+localhost*" \
+    "+127.0.0.1:1/*" --update
 for name in whole short none; do
     assert_eq "- if-modified," "$(requests "ours-${name}.png")" \
         "update of ours-${name}.png"
@@ -66,3 +74,8 @@ assert_eq "- -," "$(requests ours-done.png)" "update of ours-done.png"
 cmp -s "${out}/${theirs}/done.png" "$want" ||
     fail "done.png does not hold the file it now redirects to"
 ok "done.png: redirect target fetched whole on update"
+
+# gone.png now redirects to a closed port, so its old copy must stay.
+cmp -s "${out}/${theirs}/gone.png" "$gone" ||
+    fail "gone.png lost its copy to a redirect that failed"
+ok "gone.png: kept when its redirect target fails"

@@ -256,46 +256,14 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
-/* Drop the temp-ref of link ptr and the partial it names. Did one exist?
-   ref_gone tells whether the ref is gone now. */
-static hts_boolean drop_partial_ref(httrackp *opt, int ptr,
-                                    hts_boolean *ref_gone) {
-  lien_back *itemback = NULL;
-  hts_boolean had = HTS_FALSE;
+/* Does the cache know adr/fil? A known target is revalidated, never resumed. */
+static hts_boolean cache_knows(httrackp *opt, cache_back *cache,
+                               const char *adr, const char *fil) {
+  char BIGSTK sav[HTS_URLMAXSIZE * 2];
 
-  if (back_unserialize_ref(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                           &itemback) == 0) {
-    had = HTS_TRUE;
-    // best-effort: an orphaned partial cannot re-Range once the ref is gone
-    if (fexist_utf8(itemback->url_sav))
-      (void) UNLINK(
-          fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), itemback->url_sav));
-    back_clear_entry(itemback);
-    freet(itemback);
-  }
-  // don't re-record if the ref survived (it would re-Range and loop)
-  *ref_gone =
-      url_savename_refname_remove(opt, heap_adr(opt, ptr), heap_fil(opt, ptr));
-  return had;
-}
-
-/* Remove what link ptr left under its save name, which its redirect target
-   takes, or back_add() resumes the target from it. A cached target is kept. */
-static void drop_redirect_leftover(httrackp *opt, cache_back *cache, int ptr,
-                                   const lien_adrfil *moved) {
-  const char *const sav = heap_sav(opt, ptr);
-  hts_boolean ref_gone;
-
-  if (!drop_partial_ref(opt, ptr, &ref_gone)) {
-    char BIGSTK target_sav[HTS_URLMAXSIZE * 2];
-
-    (void) cache_read_including_broken(opt, cache, moved->adr, moved->fil,
-                                       HTS_BUF(target_sav), hts_buf_none());
-    if (target_sav[0] != '\0')
-      return;
-  }
-  if (!IS_DELAYED_EXT(sav) && fexist_utf8(sav))
-    (void) UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), sav));
+  (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(sav),
+                                     hts_buf_none());
+  return sav[0] != '\0';
 }
 
 /*
@@ -458,12 +426,14 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 // so record anyway.
                 if (same_savefile ||
                     !hash_savename_taken(hash, savedmoved.save)) {
-                  if (!same_savefile)
-                    drop_redirect_leftover(opt, cache, ptr, moved);
                   // record the link under the same save name
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
                                        same_savefile, HTS_FALSE);
+                    // the source's bytes under this name are not the target's
+                    if (!same_savefile &&
+                        !cache_knows(opt, cache, moved->adr, moved->fil))
+                      heap_top(opt)->refetch_whole = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -511,12 +481,25 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
     } else if ((r->statuscode == HTTP_PRECONDITION_FAILED) ||
                (r->statuscode == HTTP_REQUESTED_RANGE_NOT_SATISFIABLE)) {
       // 412/416: the resume partial is stale; re-get the whole file (#206)
+      lien_back *itemback = NULL;
+      int had_partial = 0;
       hts_boolean ref_gone;
 
       // Drop the temp-ref, its partial, and heap->sav so the re-get carries no
       // Range; else back_add rebuilds the same Range and loops.
-      int had_partial = drop_partial_ref(opt, ptr, &ref_gone);
-
+      if (back_unserialize_ref(opt, heap_at(opt, ptr)->adr,
+                               heap_at(opt, ptr)->fil, &itemback) == 0) {
+        had_partial = 1;
+        // best-effort: an orphaned partial cannot re-Range once the ref is gone
+        if (fexist_utf8(itemback->url_sav))
+          (void) UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                              itemback->url_sav));
+        back_clear_entry(itemback);
+        freet(itemback);
+      }
+      // don't re-record if the ref survived (it would re-Range and loop)
+      ref_gone = url_savename_refname_remove(opt, heap_at(opt, ptr)->adr,
+                                             heap_at(opt, ptr)->fil);
       if (fexist_utf8(heap_at(opt, ptr)->sav)) {
         had_partial = 1;
         UNLINK(heap_at(opt, ptr)->sav);
@@ -754,7 +737,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                              ? heap_at(opt, ptr)->retry
                              : heap_at(opt, ptr)->retry - 1);
             // refetch whole with no Range, and latch out a second free restart
-            heap_top(opt)->refetch_whole = r->refetch_wholefile;
+            heap_top(opt)->refetch_whole =
+                r->refetch_wholefile || heap_at(opt, ptr)->refetch_whole;
           } else { // oups erreur, plus de mémoire!!
             return 0;
           }

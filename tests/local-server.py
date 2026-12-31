@@ -2212,17 +2212,22 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_leftover_index(self):
         there = "http://localhost:%d/leftover/" % self.server.server_address[1]
-        names = ("whole.png", "short.png", "none.png", "done.png")
+        names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
+        names += ("flaky.png",)
         self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
 
     # The first reply announces one byte more than it sends: whole.png sends
     # the target's full length, short.png part of it, none.png fails instead.
-    # done.png arrives whole, and redirects only on --update.
+    # done.png and gone.png arrive whole, and redirect only on --update.
+    # gone.png then redirects to a closed port. flaky.png is whole.png with a
+    # target that fails once.
     def route_leftover_theirs(self):
         name = self.path.rsplit("/", 1)[-1]
         self.leftover_log()
         if self.refetch_pass() > 1:
             here = "http://127.0.0.1:%d/leftover/" % self.server.server_address[1]
+            if name == "gone.png":
+                here = "http://127.0.0.1:1/leftover/"
             self.send_redirect(here + "ours-" + name)
             return
         if name == "none.png":
@@ -2231,7 +2236,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         sent = 4096 if name == "short.png" else len(self.LEFTOVER_THEIRS)
-        extra = 0 if name == "done.png" else 1
+        extra = 0 if name in ("done.png", "gone.png") else 1
         self.send_response(200)
         self.send_header("Content-Type", "image/png")
         self.send_header("Content-Length", str(len(self.LEFTOVER_THEIRS) + extra))
@@ -2241,6 +2246,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_leftover_ours(self):
         self.leftover_log()
+        if self.path.endswith("/ours-flaky.png") and self.refetch_pass() == 1:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.headers.get("If-Modified-Since") and not self.headers.get("Range"):
             self.send_response(304)
             self.send_header("Content-Length", "0")
@@ -6947,10 +6957,13 @@ class Handler(SimpleHTTPRequestHandler):
         "/leftover/short.png": route_leftover_theirs,
         "/leftover/none.png": route_leftover_theirs,
         "/leftover/done.png": route_leftover_theirs,
+        "/leftover/gone.png": route_leftover_theirs,
+        "/leftover/flaky.png": route_leftover_theirs,
         "/leftover/ours-whole.png": route_leftover_ours,
         "/leftover/ours-short.png": route_leftover_ours,
         "/leftover/ours-none.png": route_leftover_ours,
         "/leftover/ours-done.png": route_leftover_ours,
+        "/leftover/ours-flaky.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,
