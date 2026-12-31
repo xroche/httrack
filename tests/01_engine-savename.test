@@ -52,6 +52,13 @@ name '/x.html' 'text/html' 'x.html'
 name '/x.js' 'application/x-javascript' 'x.js'
 name '/types/data.json' 'application/json' 'data.json'
 
+# An unlisted application/ subtype names the file only if it is a plain word
+# that is not a page's.
+name '/files/1' 'application/x-mp3' '1.mp3'
+name '/files/notes.txt' 'application/x-html' 'notes.txt'
+name '/files/1' 'application/x-xml' '1'
+name '/files/1' 'application/x-htm.' '1'
+
 # Agreeing type must not rewrite the extension's casing (no strip-and-reappend).
 name '/x.JPG' 'image/jpeg' 'x.JPG'
 
