@@ -441,14 +441,13 @@ HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
                                               const char *file);
 
 /* Queue the robots.txt of host adr once per host, as a link of ptr in pass
-   numero_passe. It carries the login of adr only when typed, meaning adr/fil
-   is a start URL as the user typed it, and the login covers the root.
-   HTS_FALSE when hts_record_link() failed. Crawl thread only. */
-HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
-                                                   const char *adr,
-                                                   const char *fil, int ptr,
-                                                   int numero_passe,
-                                                   hts_boolean typed);
+   numero_passe. typed_adr/typed_fil is the start URL as the user typed it,
+   or NULL for any other link. robots.txt carries its login only when it is
+   on the host of adr and its folder is the root. HTS_FALSE when
+   hts_record_link() failed. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(
+    httrackp *opt, const char *adr, const char *fil, int ptr, int numero_passe,
+    const char *typed_adr, const char *typed_fil);
 
 /* Make the most recently recorded link its own parent: a normal fetch (no
    test, no import) at the given depth and pass, with the full retry budget. */

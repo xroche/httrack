@@ -420,12 +420,20 @@ hts_boolean hts_record_probe(httrackp *opt, const char *address,
 
 hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
                                   const char *fil, int ptr, int numero_passe,
-                                  hts_boolean typed) {
+                                  const char *typed_adr,
+                                  const char *typed_fil) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   char BIGSTK probe[HTS_URLMAXSIZE * 2];
+  char BIGSTK typed_host[HTS_URLMAXSIZE * 2];
+  hts_boolean typed;
 
-  if (typed ? !adr_login_for_path(HTS_BUF(probe), adr, fil, "/robots.txt")
-            : !adr_drop_login(HTS_BUF(probe), adr))
+  if (!adr_drop_login(HTS_BUF(probe), adr))
+    return HTS_FALSE;
+  /* a start URL that moved to another host typed no login for it */
+  typed = typed_adr != NULL && adr_drop_login(HTS_BUF(typed_host), typed_adr) &&
+          hts_streq_ci(typed_host, probe);
+  if (typed &&
+      !adr_login_for_path(HTS_BUF(probe), typed_adr, typed_fil, "/robots.txt"))
     return HTS_FALSE;
   if (checkrobots(robots, adr, "") == -1) {
     if (!typed || !robots_upgrade_probe(robots, probe))
@@ -4146,7 +4154,7 @@ hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
   if (checkrobots(robots, adr, "") != -1) {
     /* no robots.txt is queued for a lone file */
     if (ishtml(opt, fil) == 0 ||
-        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe, HTS_FALSE))
+        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe, NULL, NULL))
       return HTS_FALSE;
   }
   if (!robots_awaitable(robots, adr))

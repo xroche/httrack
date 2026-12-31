@@ -5236,13 +5236,18 @@ capture_record(parse_state *const ps, httrackp *const opt,
           if (!hts_starts_with_ci(afs->af.adr, "ftp://") &&
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
-              /* page 0 lists the start URLs; a moved one is not as typed,
-                 and a link by path inherits its page's login */
-              const hts_boolean typed = ptr == 0 && former->adr[0] == '\0';
+              /* page 0 lists the start URLs, and former is one as typed
+                 when it moved; a link by path inherits its page's login */
+              const lien_adrfil *const typed = ptr != 0 ? NULL
+                                               : former->adr[0] != '\0'
+                                                   ? former
+                                                   : &afs->af;
 
               if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
                   !hts_record_robots_txt(opt, afs->af.adr, afs->af.fil, ptr,
-                                         numero_passe, typed))
+                                         numero_passe,
+                                         typed != NULL ? typed->adr : NULL,
+                                         typed != NULL ? typed->fil : NULL))
                 return HTS_FALSE;
             }
           }
