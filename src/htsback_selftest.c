@@ -987,6 +987,10 @@ static int st_backswap(httrackp *opt, int argc, char **argv) {
 
   strcpybuff(back.url_sav, BACK_ADD_TEST);
   err |= st_swappable(&back, HTS_FALSE, "the dummy test slot");
+  strcpybuff(back.url_sav, BACK_ADD_TEST2);
+  err |= st_swappable(&back, HTS_FALSE, "the dummy GET test slot");
+  strcpybuff(back.url_sav, "(dummy3)");
+  err |= st_swappable(&back, HTS_TRUE, "a save name only close to a test name");
 
   /* The swap round-trip must not lose the size of a slot whose body is already
      at url_sav, or the link writer blanks the file (#797). */
