@@ -144,6 +144,7 @@ POPUP_PAGE = """<!DOCTYPE html>
     var leak = %(leak)s;
     var token = %(token)s;
     var stay = %(stay)s;
+    var watch = %(watch)s;
     var fallback = "/popup/done?via=timeout";
     var wait = %(wait)d;
     var gone = false;
@@ -171,6 +172,14 @@ POPUP_PAGE = """<!DOCTYPE html>
         w.location.href = then;
     }
     if (stay === "1") {
+        if (watch === "1" && w) {
+            var poll = setInterval(function () {
+                if (w.closed) {
+                    clearInterval(poll);
+                    fetch("/popup/closed");
+                }
+            }, 100);
+        }
         return;
     }
     window.addEventListener("message", function (e) {
@@ -541,12 +550,15 @@ class Handler(BaseHTTPRequestHandler):
             kind = query.get("open", ["blank"])[0]
             stay = query.get("stay", ["0"])[0] == "1"
             closes = query.get("close", ["0"])[0] == "1"
+            lands = query.get("land", ["0"])[0] == "1"
             if kind not in ("blank", "https", "data", "blob", "javascript"):
                 self.send(400, "unknown popup kind", "text/plain; charset=utf-8")
                 return
             then = "/login?next=/popup/auth" if stay else "/popup/auth"
             if closes:
                 then = "/popup/close"
+            elif lands:
+                then = "/popup/bounce?host=" + urllib.parse.quote(self.host_name())
             leak = self.host_url(scheme, other, "/popup/leak?kind=" + kind)
             fields = {
                 "kind": json.dumps(kind),
@@ -554,6 +566,7 @@ class Handler(BaseHTTPRequestHandler):
                 "leak": json.dumps(leak),
                 "token": json.dumps(self.new_popup_token()),
                 "stay": json.dumps("1" if stay else "0"),
+                "watch": json.dumps("1" if stay and closes else "0"),
                 "wait": 10000 if kind in ("blank", "https") else 3000,
             }
             self.send(200, POPUP_PAGE % fields)
@@ -566,6 +579,17 @@ class Handler(BaseHTTPRequestHandler):
             )
         elif path == "/popup/seeded":
             self.send(200, '<p id="ok">POPUP-SEEDED</p>')
+        elif path == "/popup/bounce":
+            # msal's shape: the sign-in host sends the popup to the app's host.
+            host = query.get("host", [""])[0]
+            if not self.known_host(host):
+                self.send(400, "unknown host", "text/plain; charset=utf-8")
+                return
+            self.redirect(self.host_url(scheme, host, "/popup/landing"))
+        elif path == "/popup/landing":
+            self.send(200, '<p id="ok">POPUP-LANDING</p>')
+        elif path == "/popup/closed":
+            self.send(200, "closed", "text/plain; charset=utf-8")
         elif path == "/popup/close":
             self.send(200, '<p id="ok">POPUP-CLOSE</p><script>window.close();</script>')
         elif path == "/popup/auth" and not self.has_popup_seed():

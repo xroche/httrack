@@ -877,13 +877,27 @@ static void browser_headers(char *extra, size_t size) {
              cfg.accept_language);
 }
 
+/* Fetches PATH relative to page U, as a fetch() in its script does. Returns 0
+   when PATH does not resolve. */
+static int script_fetch(session *s, const bl_url *u, const char *path) {
+  char cookies[4096];
+  bl_url r;
+  bl_resp resp;
+
+  if (!bl_url_resolve(u, path, &r))
+    return 0;
+  cookie_header(s->prof, &r, cookies, sizeof(cookies) - 512);
+  browser_headers(cookies, sizeof(cookies));
+  if (bl_http("GET", &r, cookies, NULL, &resp))
+    bl_resp_free(&resp);
+  return 1;
+}
+
 /* The server's storage page: sets then reads localStorage, then reports.
    Returns 1 when it set a marker, so the page goes on to /storage/saved. */
 static int storage_page(session *s, const bl_url *u, const char *body) {
   const char *m = strstr(body, "var marker = ");
-  char marker[64] = "", report[512], cookies[4096];
-  bl_url r;
-  bl_resp resp;
+  char marker[64] = "", report[512];
 
   if (m == NULL)
     return 0;
@@ -897,13 +911,7 @@ static int storage_page(session *s, const bl_url *u, const char *body) {
            s->prof->marker != NULL ? "PRESENT" : "EMPTY",
            s->prof->marker != NULL ? s->prof->marker : "",
            s->prof->marker != NULL ? s->prof->marker : "");
-  if (!bl_url_resolve(u, report, &r))
-    return 0;
-  cookie_header(s->prof, &r, cookies, sizeof(cookies) - 512);
-  browser_headers(cookies, sizeof(cookies));
-  if (bl_http("GET", &r, cookies, NULL, &resp))
-    bl_resp_free(&resp);
-  return marker[0] != '\0';
+  return script_fetch(s, u, report) && marker[0] != '\0';
 }
 
 /* Copies the string of `var NAME = "...";` in BODY. Returns 1 when found. */
@@ -919,18 +927,21 @@ static int js_var(const char *body, const char *name, char *out, size_t size) {
    calls window.close(). */
 static int popup_load(session *s, const bl_url *opener, const char *kind,
                       const char *url, char *token, size_t size) {
-  char extra[8192], value[4096], text[2200], other[2200];
+  char extra[8192], value[4096], text[2200], other[2200], loc[2048];
   int https = strcmp(kind, "https") == 0;
-  bl_url u;
+  int js = strcmp(kind, "javascript") == 0;
+  bl_url u, next;
   bl_resp resp;
-  int i, closes, prefixed;
+  int i, closes, prefixed, home, hops = 0;
 
   token[0] = '\0';
   if (!bl_url_parse(url, &u))
     return 0;
   bl_url_format(&u, text, sizeof(text));
-  if (is_mutant("popup-nav-trace"))
+  if (is_mutant("popup-nav-trace") || (js && is_mutant("popup-js-nav-trace")))
     trace(s->id, HTS_BL_EV_NAV_START, text, 0, NULL);
+  if (is_mutant("popup-extra-open"))
+    trace(s->id, HTS_BL_EV_OPEN, text, 0, NULL);
   if (is_mutant("popup-trace-blank"))
     trace(s->id, HTS_BL_EV_NAV_START, "about:blank", 0, NULL);
   if (is_mutant("popup-trace-new-id"))
@@ -951,26 +962,41 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
   if (is_mutant("popup-final-url") ||
       (https && is_mutant("popup-final-url-https")))
     snprintf(s->final_url, sizeof(s->final_url), "%s", text);
-  extra[0] = '\0';
-  if (!is_mutant("popup-no-cookies"))
-    cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
-  browser_headers(extra, sizeof(extra));
-  if (!bl_http("GET", &u, extra, NULL, &resp))
-    return 0;
-  if (!is_mutant("popup-no-pages"))
-    add_site(s, &u);
-  for (i = 0; !is_mutant("popup-own-jar") &&
-              !(https && is_mutant("popup-own-jar-https")) &&
-              bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
-       i++) {
-    set_cookie(s, s->prof, is_mutant("popup-cookie-host") ? opener : &u, value);
-    if (is_mutant("popup-cookie-both"))
-      set_cookie(s, s->prof, opener, value);
+  for (;;) {
+    extra[0] = '\0';
+    if (!is_mutant("popup-no-cookies"))
+      cookie_header(s->prof, &u, extra, sizeof(extra) - 512);
+    browser_headers(extra, sizeof(extra));
+    if (!bl_http("GET", &u, extra, NULL, &resp))
+      return 0;
+    if (!is_mutant("popup-no-pages") && !(js && is_mutant("popup-js-no-pages")))
+      add_site(s, &u);
+    for (i = 0; !is_mutant("popup-own-jar") &&
+                !(https && is_mutant("popup-own-jar-https")) &&
+                bl_header(resp.headers, "Set-Cookie", i, value, sizeof(value));
+         i++) {
+      set_cookie(s, s->prof, is_mutant("popup-cookie-host") ? opener : &u,
+                 value);
+      if (is_mutant("popup-cookie-both"))
+        set_cookie(s, s->prof, opener, value);
+    }
+    if (resp.status < 300 || resp.status >= 400 || hops++ >= 5 ||
+        !bl_header(resp.headers, "Location", 0, loc, sizeof(loc)) ||
+        !bl_url_resolve(&u, loc, &next))
+      break;
+    bl_resp_free(&resp);
+    u = next;
   }
+  bl_url_format(&u, text, sizeof(text));
+  /* Is the popup on its opener's host, as msal's redirect page is? */
+  home = strcmp(u.host, opener->host) == 0 && u.port == opener->port;
+  if (home && is_mutant("popup-trace-same-host"))
+    trace(s->id, HTS_BL_EV_NAV_START, text, 0, NULL);
   prefixed = cfg.done_prefix != NULL &&
              strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0;
   if (prefixed && (is_mutant("popup-done-prefix") ||
-                   (https && is_mutant("popup-done-prefix-https")))) {
+                   (https && is_mutant("popup-done-prefix-https")) ||
+                   (home && is_mutant("popup-done-prefix-same-host")))) {
     bl_resp_free(&resp);
     end_session(s, HTS_BL_RESULT_DONE_BUTTON);
     return 0;
@@ -993,6 +1019,8 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
       !is_mutant("popup-ignores-message"))
     js_var(resp.body, "token", token, size);
   closes = strstr(resp.body, "window.close()") != NULL;
+  if (closes && is_mutant("popup-extra-close"))
+    trace(s->id, HTS_BL_EV_CLOSE, text, 0, NULL);
   if (closes && is_mutant("popup-close-final-url"))
     snprintf(s->final_url, sizeof(s->final_url), "%s", text);
   bl_resp_free(&resp);
@@ -1004,7 +1032,8 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
    page stays, it then redeems the token the popup posted, or gives up.
    Returns 1 when it handled the page. */
 static int popup_page(session *s, const bl_url *u, const char *body) {
-  char kind[16], then[1024], leak[1024], fallback[256], stay[4], got[64];
+  char kind[16], then[1024], leak[1024], fallback[256], stay[4], watch[4];
+  char got[64];
   char next[400], token[64] = "";
   const char *first = NULL;
 
@@ -1012,6 +1041,7 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
       !js_var(body, "then", then, sizeof(then)) ||
       !js_var(body, "leak", leak, sizeof(leak)) ||
       !js_var(body, "stay", stay, sizeof(stay)) ||
+      !js_var(body, "watch", watch, sizeof(watch)) ||
       !js_var(body, "fallback", fallback, sizeof(fallback)))
     return 0;
   if (is_mutant("popup-same-window")) {
@@ -1030,7 +1060,9 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
   } else if ((strcmp(kind, "data") == 0 && is_mutant("popup-loads-data")) ||
              (strcmp(kind, "blob") == 0 && is_mutant("popup-loads-blob")) ||
              (strcmp(kind, "javascript") == 0 &&
-              is_mutant("popup-runs-javascript"))) {
+              (is_mutant("popup-runs-javascript") ||
+               is_mutant("popup-js-nav-trace") ||
+               is_mutant("popup-js-no-pages")))) {
     /* The popup's script posts the page's token, then loads LEAK. */
     first = leak;
     js_var(body, "token", token, sizeof(token));
@@ -1045,10 +1077,14 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
       return 1;
     if (token[0] == '\0')
       snprintf(token, sizeof(token), "%s", got);
-    if (closes && is_mutant("popup-close-ends")) {
+    if (closes && (is_mutant("popup-close-ends") ||
+                   (stay[0] == '1' && is_mutant("popup-close-ends-stay")))) {
       end_session(s, HTS_BL_RESULT_DONE_WINDOW);
       return 1;
     }
+    /* The opener sees w.closed and tells the server. */
+    if (closes && watch[0] == '1' && !is_mutant("popup-close-ignored"))
+      script_fetch(s, u, "/popup/closed");
   }
   if (strcmp(stay, "1") == 0)
     return 1;

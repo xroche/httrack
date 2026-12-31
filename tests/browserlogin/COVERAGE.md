@@ -108,15 +108,18 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | A popup opens in a window of its own, and its blank first address may be set later | popup | `popup-never-opens`, `popup-same-window` |
 | An https first address opens and loads | popup | `popup-refuses-https` |
 | The page keeps `window.opener`, so the popup's postMessage reaches it | popup | `popup-ignores-message` |
-| `window.close()` in a popup closes only that popup | popup | `popup-close-ends`, `popup-same-window` |
+| `window.close()` in a popup closes only that popup, and the opener sees it closed | popup | `popup-close-ends`, `popup-close-ends-stay`, `popup-close-ignored`, `popup-same-window` |
 | A session whose popup matched done-prefix still ends as DONE_HOST when the host closes it | popup | `popup-done-prefix-late` |
 | A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-own-jar-https`, `popup-cookie-host`, `popup-cookie-both` |
-| A popup's sites go into on_page | popup | `popup-no-pages` |
-| A popup emits no NAV trace, under the session's id or any other, id 0 included | popup | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-same-window` |
+| A popup's sites go into on_page, those of a javascript: popup that loaded a page included | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages` |
+| A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
+| A popup is no session of its own: the session has one OPEN trace and at most one CLOSE | popup | `popup-extra-open`, `popup-extra-close` |
 | A popup never changes final-url, even when its load or its `window.close()` is the session's last | popup | `popup-final-url`, `popup-final-url-https`, `popup-close-final-url` |
-| done-prefix and automation do not apply to a popup | popup | `popup-done-prefix`, `popup-done-prefix-https`, `popup-automation`, `popup-automation-https` |
+| done-prefix and automation do not apply to a popup, even one on the opener's host | popup | `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `popup-automation`, `popup-automation-https` |
 | A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
 | A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
+
+A NAV trace that names about:blank under id 0 passes on purpose, because WebView2's hidden controller emits one.
 
 ## Profile modes
 
