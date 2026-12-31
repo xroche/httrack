@@ -240,6 +240,7 @@ assert_eq 'echo `true` ${1+"$1"}' "$CMD" '`...` closed'
 split="a b;touch $canary;.html"
 roundtrip 'printf "\033[K" >/dev/null; [ -e /nonexistent ] || printf %s "$0"' "$split"
 ROUNDTRIP_SHELLS=dash roundtrip ': "${HTS_X:-it'\''s}"; : '\''}'\''; printf %s "$0"' "$split"
+# shellcheck disable=SC1003 # the backslash belongs to the template
 roundtrip 'a="`echo \"'\''\"`"; b=`echo \'\''`; printf %s "$0"' "$split"
 roundtrip ': '\''{"t": ["'\''"${HTS_X%%[*}"'\''"]}'\''; printf %s "$0"' "$split"
 roundtrip 'x="$(case a in a) printf %s "$0";; esac)"; printf %s "$x"' "$split"
