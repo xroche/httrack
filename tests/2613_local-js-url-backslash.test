@@ -36,6 +36,8 @@ cat >"$root/index.html" <<'EOF'
 <a onclick="p('http://ext.invalid/b10?x=&#x5C;');alert(1)//')">a</a>
 <div data-x="http://ext.invalid/b11&bsol;">a</div>
 <a onclick="x.src=&#39;http://ext.invalid/b13&#92;&#39;;alert(1)//&#39;">a</a>
+<a onclick="p('http://ext.invalid/b14&#92');alert(1)//')">a</a>
+<div ontouchstart="p('http://ext.invalid/b15&#X0005c');alert(1)//')">a</div>
 <a href="http://ext.invalid/b12\">m</a>
 </body></html>
 EOF
@@ -60,6 +62,8 @@ cat >"$tmp/expect-default" <<'EOF'
 <a onclick="p('http://ext.invalid/b10?x=&#x5C;');alert(1)//')">a</a>
 <div data-x="http://ext.invalid/b11&bsol;">a</div>
 <a onclick="x.src=&#39;http://ext.invalid/b13&#92;&#39;;alert(1)//&#39;">a</a>
+<a onclick="p('http://ext.invalid/b14&#92');alert(1)//')">a</a>
+<div ontouchstart="p('http://ext.invalid/b15&#X0005c');alert(1)//')">a</div>
 <a href="http://ext.invalid/b12/">m</a>
 </body></html>
 EOF

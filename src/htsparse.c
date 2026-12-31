@@ -3516,18 +3516,38 @@ static void attr_link_flags(parse_link *const lk, const char *const name) {
 /* Does s end with a backslash once a browser decodes its entities? In an
    attribute value that backslash escapes the quote after s. */
 static hts_boolean value_ends_escaped(const hts_span s) {
-  char buf[HTS_URLMAXSIZE + 1];
-  size_t n;
+  size_t amp = s.len, i;
+  char tail[16];
 
   if (hts_span_last(s) == '\\')
     return HTS_TRUE;
-  if (hts_span_find(s, '&') == s.len)
+  while (amp > 0 && s.p[amp - 1] != '&')
+    amp--;
+  if (amp == 0)
     return HTS_FALSE;
-  if (!hts_span_copy(s, buf, sizeof(buf)) ||
-      hts_unescapeEntities(buf, HTS_BUF(buf)) != 0)
-    return HTS_TRUE; // undecidable: leave the string alone
-  n = strlen(buf);
-  return n != 0 && buf[n - 1] == '\\';
+  i = amp;
+  if (i < s.len && s.p[i] == '#') { // a browser needs no ';' after &#92
+    const hts_boolean hex = i + 1 < s.len && (s.p[i + 1] | 0x20) == 'x';
+    unsigned int code = 0, digits = 0;
+
+    for (i += hex ? 2 : 1;
+         i < s.len && (hex ? hts_isxdigit(s.p[i]) : hts_isdigit(s.p[i]));
+         i++, digits++) {
+      if (code <= 0x10FFFF) // more is no backslash, and cannot wrap
+        code =
+            code * (hex ? 16 : 10) +
+            (unsigned int) (hts_isdigit(s.p[i]) ? s.p[i] - '0'
+                                                : (s.p[i] | 0x20) - 'a' + 10);
+    }
+    return digits != 0 && code == '\\' &&
+           (i == s.len || (i + 1 == s.len && s.p[i] == ';'));
+  }
+  // a named reference such as &bsol;
+  if (!hts_span_copy(hts_span_at(s.p + amp - 1, s.len - amp + 1), tail,
+                     sizeof(tail)))
+    return HTS_FALSE; // too long to be one
+  return hts_unescapeEntities(tail, HTS_BUF(tail)) == 0 &&
+         strcmp(tail, "\\") == 0;
 }
 
 /* Is the cursor at the opening quote of a value -%P scans? */
