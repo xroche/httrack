@@ -1774,6 +1774,23 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
   sink_add_url_htmlescaped(sink, fil);
 }
 
+/* Append the path 'fil' with no host, as -K3 writes it. A path a browser
+   would read as "//host" (after dropping TAB, CR, LF, or with a backslash for
+   a slash) gets the URL standard's "/." in front. 'open_ended' is set when
+   page text follows the path directly. */
+static void sink_add_root_path(parse_sink *const sink, const char *const fil,
+                               const hts_boolean open_ended) {
+  if (fil[0] == '/') {
+    const char *a = fil + 1;
+
+    while (is_retorsep(*a))
+      a++;
+    if (*a == '/' || *a == '\\' || (open_ended && *a == '\0'))
+      sink_add(sink, "/.");
+  }
+  sink_add_url_htmlescaped(sink, fil);
+}
+
 const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const hts_boolean url,
                                       const char *const s, hts_buf out) {
@@ -4994,7 +5011,11 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
-    sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
+    // a backslash ends a CSS or script link, but \" or \' only closes a string
+    const hts_boolean cut_at_escape =
+        eadr[-1] == '\\' && eadr[0] != '"' && eadr[0] != '\'';
+
+    sink_add_root_path(&ps->sink, afs->af.fil, cut_at_escape);
     sri_drop_if_copied(ps);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
