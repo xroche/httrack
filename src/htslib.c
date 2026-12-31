@@ -708,6 +708,15 @@ hts_boolean hts_location_is_safe(const char *location) {
                                                                  : HTS_FALSE;
 }
 
+void hts_link_backslash_to_slash(char *link) {
+  char *a;
+
+  for (a = jump_identification(link); *a != '\0' && *a != '?'; a++) {
+    if (*a == '\\')
+      *a = '/';
+  }
+}
+
 static hts_boolean hts_request_is_secure(const htsblk *retour) {
 #if HTS_USEOPENSSL
   return retour->ssl ? HTS_TRUE : HTS_FALSE;
@@ -1948,6 +1957,8 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
           hts_log_print(NULL, LOG_WARNING,
                         "Location naming a post token, redirect ignored");
           retour->location[0] = '\0';
+        } else {
+          hts_link_backslash_to_slash(retour->location);
         }
       }
     }

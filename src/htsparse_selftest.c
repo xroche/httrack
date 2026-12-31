@@ -2343,6 +2343,11 @@ static int st_sitemap(httrackp *opt, int argc, char **argv) {
                   100, &idx, &c) == 1);
   assertf(idx);
 
+  /* Each '\' of the path becomes '/', and one in the query is kept. */
+  assertf(sm_scan("<urlset><loc>http://h.test/a/..\\b\\c?d=\\e</loc></urlset>",
+                  100, &idx, &c) == 1);
+  assertf(strcmp(c.url[0], "http://h.test/a/../b/c?d=\\e") == 0);
+
   /* <location> is not <loc>. */
   assertf(sm_scan("<urlset><location>http://h.test/a</location></urlset>", 100,
                   &idx, &c) == 0);
