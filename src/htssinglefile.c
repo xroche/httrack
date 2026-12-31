@@ -710,31 +710,17 @@ static void sf_warn_unresolved(sf_ctx *ctx, hts_span ref) {
 }
 
 /* Parse the mark at the start of s: "<intro>.<class>.<len>". Returns its
-   length, or 0 if it is not one. intro is SINGLEFILE_INTRO_LEN bytes. A NULL
-   intro matches any well-formed secret, so a later run can delete marks an
-   interrupted one left behind without its secret. */
+   length, or 0 if it is not one. intro is this run's, SINGLEFILE_INTRO_LEN
+   bytes: a site can spell the shape, never the secret. */
 static size_t sf_parse_mark(const char *intro, hts_span s, char *cls,
                             size_t *reflen) {
   size_t i = SINGLEFILE_INTRO_LEN;
   size_t n = 0;
   int digits = 0;
 
-  if (s.len < SINGLEFILE_INTRO_LEN)
+  if (s.len < SINGLEFILE_INTRO_LEN ||
+      memcmp(s.p, intro, SINGLEFILE_INTRO_LEN) != 0)
     return 0;
-  if (intro != NULL) {
-    if (memcmp(s.p, intro, SINGLEFILE_INTRO_LEN) != 0)
-      return 0;
-  } else {
-    size_t k;
-
-    if (memcmp(s.p, SINGLEFILE_MARK_INTRO, sizeof(SINGLEFILE_MARK_INTRO) - 1) !=
-        0)
-      return 0;
-    for (k = sizeof(SINGLEFILE_MARK_INTRO) - 1; k < SINGLEFILE_INTRO_LEN; k++) {
-      if (!hts_isxdigit((unsigned char) s.p[k]))
-        return 0;
-    }
-  }
   if (i + 3 >= s.len || s.p[i] != '.')
     return 0;
   *cls = s.p[++i];
@@ -909,17 +895,21 @@ hts_boolean singlefile_rewrite_file(httrackp *opt, const char *root,
   return ok;
 }
 
-/* Delete every mark from the file, keeping the reference and anything that
-   followed it. Returns HTS_TRUE if the file changed. */
+/* Delete this run's marks from the file, keeping the reference and anything
+   that followed it. A site's mark-shaped text stays, because cutting it out
+   joins its neighbours. Returns HTS_TRUE if the file changed. */
 static hts_boolean sf_strip_marks_file(httrackp *opt, const char *path) {
+  const char *const intro = singlefile_intro(opt);
   size_t len = 0, w;
   char *body;
   hts_boolean ok;
 
+  if (intro == NULL) /* this run marked nothing */
+    return HTS_FALSE;
   body = sf_readfile(path, &len);
   if (body == NULL)
     return HTS_FALSE;
-  w = sf_strip_marks(NULL, hts_buf_at(body, len));
+  w = sf_strip_marks(intro, hts_buf_at(body, len));
   if (w == len) {
     freet(body);
     return HTS_FALSE;

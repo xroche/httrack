@@ -28,6 +28,7 @@ cat >"${doc}/index.html" <<'EOF'
 <script src="app.js"></script>
 <a href="other.html">other</a>
 <p>id=pixel.svg#!0011223344556677.-.9 end</p>
+<script>var forged = "</scr#!0011223344556677.-.0ipt>";</script>
 <link rel="stylesheet" href="style_noext">
 <script src="app_noext"></script>
 <img src="pixel.svg#icon">
@@ -193,9 +194,13 @@ test ! -e "${bad}/127.0.0.1_${SRV_PORT}/index.html" || fail "a rejected cap stil
 echo OK
 
 printf '[a page cannot forge a mark] ..\t'
-# A mark with the right shape and the wrong secret must be deleted.
+# A mark with the right shape and the wrong secret is text of the page: it must
+# be neither expanded nor deleted.
 forged=$(sed -n 's/.*<p>\(id=[^<]*\)<\/p>.*/\1/p' "$page")
-test "$forged" = 'id=pixel.svg end' || fail "the page was altered: $forged"
+test "$forged" = 'id=pixel.svg#!0011223344556677.-.9 end' || fail "the page was altered: $forged"
+# Were it deleted, the two halves would meet and this string would close the
+# script.
+grep -qF 'var forged = "</scr#!0011223344556677.-.0ipt>";' "$page" || fail "the text around a forged mark was joined"
 grep -q 'data:image/svg+xml;base64,' "$page" || fail "nothing was inlined at all, so the probe proves nothing"
 echo OK
 
@@ -209,20 +214,21 @@ if grep -q 'charset=data:' "$markpage"; then
     echo "FAIL: a charset-borne mark was expanded"
     exit 1
 fi
-# The mark is deleted and its reference kept: without this the check above
-# passes on a page that never carried a charset.
-grep -q 'content="text/html;charset=pixel.svg" />' "$markpage" || fail "the charset never reached the page, so nothing was proven"
+# The charset stays exactly as the server sent it: without this the check
+# above passes on a page that never carried a charset.
+grep -q 'content="text/html;charset=pixel.svg#!0011223344556677.-.9" />' "$markpage" || fail "the charset never reached the page, so nothing was proven"
 echo OK
 
 printf '[no file keeps a mark] ..\t'
-# No file in the mirror may carry a mark, because stripping matches its shape.
-# A grep status above 1 means the sweep never read the tree.
+# No file in the mirror may carry a mark of this run. This test cannot know the
+# run's secret, so each mark it finds has to be one the site forged, and those
+# stay as text. Finding none at all means the sweep never read the tree.
 st=0
-marked=$(grep -rlE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' \
+marks=$(grep -rhoaE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' \
     "${out}/127.0.0.1_$SRV_PORT" 2>/dev/null) || st=$?
-test "$st" -le 1 || fail "the mark sweep could not read the mirror (grep exit $st)"
-marked=$(printf '%s' "$marked" | tr '\n' ' ')
-test -z "$marked" || fail "marks survived in $marked"
+test "$st" -eq 0 || fail "the mark sweep found no forged mark in the mirror (grep exit $st)"
+own=$(grep -vF '#!0011223344556677.' <<<"$marks") || true
+test -z "$own" || fail "marks survived: $(tr '\n' ' ' <<<"$own")"
 echo OK
 
 printf '[an unrecognised type still inlines from its context] ..\t'
