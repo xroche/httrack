@@ -77,6 +77,8 @@ kept plain '<iframe srcdoc="<p>&amp;&#x3C;&eacute;<img src=@F>"></iframe>'
 kept amp-lone '<iframe srcdoc="<p>a & b &c <img src=@F>"></iframe>'
 # a reference in a name is decoded, as a browser does
 kept name-ref '<iframe srcdoc="<img &#x73;rc=@F>"></iframe>'
+# "&#60x;a" decodes to "<x;a", a tag that is not a link
+kept num-tail '<iframe srcdoc="&#60x;a href=@N>t</a><img src=@F>"></iframe>'
 # a script and a handler of the decoded document, read as on a page
 kept script '<iframe srcdoc="<script>location.href=&#39;@F&#39;;</script><img src=@G>"></iframe>'
 kept onclick '<iframe srcdoc="<a onclick=&quot;window.location=\x27@F\x27&quot;>t</a>"></iframe>'

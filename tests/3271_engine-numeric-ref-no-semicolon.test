@@ -1,0 +1,37 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# HTML numeric character references decode without their ';', as in browsers.
+ent() { selftest_queue "$2" entities "$1" "${3:-UTF-8}"; }
+
+ent 'a&#38' 'a&'
+ent '?a=1&#38b=2' '?a=1&b=2'
+ent '&#x5cz' '\z'
+ent '&#x5C;' "\\"
+ent '&#X5c/' '\/'
+ent '&#65;' 'A'
+ent '&#65 b' 'A b'
+ent '&#38&#39' "&'"
+ent '&#00000000000000000000000065x' 'Ax'
+ent '&#65x' 'Ax' windows-1252
+# decoded in place, a reference that would grow stays as written
+ent '&#x3042z' '&#x3042z' ISO-2022-JP
+
+# no digit, U+0000 and out of range stay as written, ';' or not
+ent '&#' '&#'
+ent '&#x' '&#x'
+ent '&#xz' '&#xz'
+ent '&#0' '&#0'
+ent '&#99999999999999999999' '&#99999999999999999999'
+ent '&#x110000z' '&#x110000z'
+
+# named references still need their ';'
+ent '&ampx' '&ampx'
+ent '&amp' '&amp'
+
+selftest_run_queued

@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsbase.h"
 #include "htscharset.h"
+#include "htsctype.h"
 #include "htsencoding.h"
 #include "htssafe.h"
 
@@ -54,6 +55,59 @@ hash_add(const uint64_t hash, const unsigned char c) {
 
 #define HASH_ADD(HASH, C) ((HASH) = hash_add((HASH), (unsigned char) (C)))
 
+/* Write code point "uc" at "out" in "charset". Returns the bytes written, or 0
+   when it cannot be written and the reference stays as source text. */
+static size_t entity_write(const int uc, const hts_buf out, const char *charset,
+                           const int flags) {
+  size_t len = 0;
+
+  if (uc <= 0)
+    return 0;
+  if (charset != NULL && hts_isCharsetUTF8(charset)) {
+    len = hts_writeUTF8(uc, out);
+  } else {
+    size_t ulen;
+    char buffer[32];
+    if ((ulen = hts_writeUTF8(uc, HTS_BUF(buffer))) != 0) {
+      const hts_boolean urlQuery = (flags & UNESCAPE_ENTITIES_URL_QUERY) != 0;
+      char *s;
+      buffer[ulen] = '\0';
+      /* Strict for a query only: a substituted '?' must not pass for
+         the code point the document wrote. */
+      if (urlQuery) {
+        s = hts_convertStringFromUTF8Strict(hts_span_of(buffer), charset);
+      } else {
+        s = hts_convertStringFromUTF8(hts_span_of(buffer), charset);
+      }
+      if (s != NULL) {
+        const size_t sLen = strlen(s);
+        if (sLen < out.size) {
+          /* Do not copy \0. */
+          memcpy(out.p, s, sLen);
+          len = sLen;
+        }
+        freet(s);
+      } else if (urlQuery) {
+        /* URL Standard: an unrepresentable code point is written
+           %26%23<decimal>%3B rather than left as source text. */
+        char esc[32];
+        const int escLen = snprintf(esc, sizeof(esc), "%%26%%23%d%%3B", uc);
+
+        if (escLen > 0 && (size_t) escLen < out.size) {
+          memcpy(out.p, esc, (size_t) escLen);
+          len = (size_t) escLen;
+        }
+      }
+    }
+  }
+  return len;
+}
+
+/* Is "c" a digit of a numeric reference, decimal or "hex"? */
+static hts_boolean entity_digit(const char c, const int hex) {
+  return hex ? hts_isxdigit((unsigned char) c) : hts_isdigit((unsigned char) c);
+}
+
 int hts_unescapeEntitiesWithCharset(const char *src, hts_buf dest,
                                     const char *charset) {
   return hts_unescapeEntitiesWithCharsetSpecial(src, dest, charset, 0);
@@ -65,12 +119,27 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
   size_t i, j, ampStart, ampStartDest;
   int uc;
   int hex;
+  size_t digits;
   uint64_t hash;
 
   assertf(dest.size != 0);
   for (i = 0, j = 0, ampStart = (size_t) -1, ampStartDest = 0, uc = -1, hex = 0,
-      hash = HASH_INIT;
+      digits = 0, hash = HASH_INIT;
        src[i] != '\0'; i++) {
+    /* HTML: a numeric reference ends at its last digit, ';' or not */
+    if (ampStart != (size_t) -1 && uc != -1 && digits != 0 && src[i] != ';' &&
+        !entity_digit(src[i], hex)) {
+      hts_buf out = hts_buf_skip(dest, ampStartDest);
+      size_t len;
+
+      // in place, stop before src[i], which is not read yet
+      if (src == dest.p)
+        out.size = hts_min_size(out.size, i - ampStartDest);
+      len = entity_write(uc, out, charset, flags);
+      ampStart = (size_t) -1;
+      if (len > 0)
+        j = ampStartDest + len;
+    }
     /* start of entity */
     if (src[i] == '&') {
       ampStart = i;
@@ -84,10 +153,11 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
       if (ampStart + 1 == i && src[ampStart + 1] == '#') {
         uc = 0;
         hex = 0;
+        digits = 0;
       }
       /* &#x..; entity */
-      else if (ampStart + 2 == i && src[ampStart + 1] == '#'
-               && src[ampStart + 2] == 'x') {
+      else if (ampStart + 2 == i && src[ampStart + 1] == '#' &&
+               (src[ampStart + 2] == 'x' || src[ampStart + 2] == 'X')) {
         hex = 1;
       }
       /* end of entity */
@@ -107,58 +177,14 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
         
         /* end */
         ampStart = (size_t) -1;
-        
-        /* success ? */
-        if (uc > 0) {
-          const hts_buf out = hts_buf_skip(dest, ampStartDest);
-          /* write at position */
-          if (charset != NULL && hts_isCharsetUTF8(charset)) {
-            len = hts_writeUTF8(uc, out);
-          } else {
-            size_t ulen;
-            char buffer[32];
-            len = 0;
-            if ((ulen = hts_writeUTF8(uc, HTS_BUF(buffer))) != 0) {
-              const hts_boolean urlQuery =
-                  (flags & UNESCAPE_ENTITIES_URL_QUERY) != 0;
-              char *s;
-              buffer[ulen] = '\0';
-              /* Strict for a query only: a substituted '?' must not pass for
-                 the code point the document wrote. */
-              if (urlQuery) {
-                s = hts_convertStringFromUTF8Strict(hts_span_of(buffer),
-                                                    charset);
-              } else {
-                s = hts_convertStringFromUTF8(hts_span_of(buffer), charset);
-              }
-              if (s != NULL) {
-                const size_t sLen = strlen(s);
-                if (sLen < out.size) {
-                  /* Do not copy \0. */
-                  memcpy(out.p, s, sLen);
-                  len = sLen;
-                }
-                freet(s);
-              } else if (urlQuery) {
-                /* URL Standard: an unrepresentable code point is written
-                   %26%23<decimal>%3B rather than left as source text. */
-                char esc[32];
-                const int escLen =
-                    snprintf(esc, sizeof(esc), "%%26%%23%d%%3B", uc);
 
-                if (escLen > 0 && (size_t) escLen < out.size) {
-                  memcpy(out.p, esc, (size_t) escLen);
-                  len = (size_t) escLen;
-                }
-              }
-            }
-          }
-          if (len > 0) {
-            /* new dest position */
-            j = ampStartDest + len;
-            /* do not copy ; */
-            continue;
-          }
+        len =
+            entity_write(uc, hts_buf_skip(dest, ampStartDest), charset, flags);
+        if (len > 0) {
+          /* new dest position */
+          j = ampStartDest + len;
+          /* do not copy ; */
+          continue;
         }
       }
       /* numerical entity */
@@ -173,6 +199,7 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
               ampStart = (size_t) -1;
             } else {
               uc = uc * 10 + h;
+              digits++;
             }
           } else {
             /* abandon */
@@ -187,6 +214,7 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
               ampStart = (size_t) -1;
             } else {
               uc = uc * 16 + h;
+              digits++;
             }
           } else {
             /* abandon */
@@ -219,6 +247,12 @@ int hts_unescapeEntitiesWithCharsetSpecial(const char *src, hts_buf dest,
       dest.p[j] = src[i];
     }
     j++;
+  }
+  if (ampStart != (size_t) -1 && uc != -1 && digits != 0) {
+    const size_t len =
+        entity_write(uc, hts_buf_skip(dest, ampStartDest), charset, flags);
+    if (len > 0)
+      j = ampStartDest + len;
   }
   dest.p[j] = '\0';
 

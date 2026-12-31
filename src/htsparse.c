@@ -338,6 +338,17 @@ static size_t html_ref_decode1(const hts_span v, const hts_boolean bare,
   ref[n + 1] = '\0';
   if (n > 2 && ref[1] == '#' && ref[2] == 'X')
     ref[2] = 'x';
+  // the decoder ends a numeric reference at its last digit, ';' or not
+  if (n > 1 && ref[1] == '#') {
+    const int hex = n > 2 && ref[2] == 'x';
+    size_t k;
+
+    for (k = hex ? 3 : 2; k < n; k++) {
+      if (!(hex ? hts_isxdigit((unsigned char) ref[k])
+                : hts_isdigit((unsigned char) ref[k])))
+        return 0;
+    }
+  }
   if (hts_unescapeEntitiesWithCharset(
           ref, out, charset != NULL ? charset : "UTF-8") != 0 ||
       strcmp(ref, out.p) == 0)
