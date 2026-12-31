@@ -391,8 +391,9 @@ grep -q 'unknown engine or --skip-case' "$tmp/skip-unknown.out" ||
         "$tmp/skip-unknown.out"
 
 # The popup case takes most of a run, so a mutant row of the normal leg leaves
-# it out unless the mutant is a popup one or a popup case must fail. A failed
-# abi case may end the run before the popup case says it was left out.
+# it out unless the mutant is a popup one, a popup case must fail, or any case
+# may fail. A failed abi case may end the run before the popup case says it
+# was left out.
 names=() mutants=() legs=() cases=() wants=() skips=()
 n=0
 while IFS='|' read -r mutant leg want_cases want; do
