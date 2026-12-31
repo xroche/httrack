@@ -564,9 +564,10 @@ hts_boolean get_userhttptype(httrackp *opt, hts_buf s, const char *fil) {
 
 /* Would a browser open a file named *.EXT as a page or an XML document? */
 static hts_boolean ext_opens_as_page(hts_span ext) {
-  /* such names with no row in the tables */
-  static const char *const page_exts[] = {
-      HTS_SPAN_WORDS("xht", "xhtm", "xhtml", "xsl", "xslt", "svgz")};
+  /* such names with no row in the tables, XML dialects included */
+  static const char *const page_exts[] = {HTS_SPAN_WORDS(
+      "xht", "xhtm", "xhtml", "xsl", "xslt", "svgz", "rdf", "rss", "atom",
+      "xbl", "xul", "mml", "xsd", "rng", "kml", "gpx", "opml", "wsdl", "xlf")};
   const char *const mime = hts_mime_find(1, ext);
 
   if (ishtml_ext(ext) == 1 || hts_span_index_ci(ext, page_exts) >= 0)
