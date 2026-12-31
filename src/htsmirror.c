@@ -257,16 +257,6 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
-/* Does the cache know adr/fil? A known target is revalidated, never resumed. */
-static hts_boolean cache_knows(httrackp *opt, cache_back *cache,
-                               const char *adr, const char *fil) {
-  char BIGSTK sav[HTS_URLMAXSIZE * 2];
-
-  (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(sav),
-                                     hts_buf_none());
-  return sav[0] != '\0';
-}
-
 /*
 Check 301, 302, .. statuscodes (moved)
 */
@@ -432,8 +422,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
                                        same_savefile, HTS_FALSE);
                     // the source's bytes under this name are not the target's
-                    if (!same_savefile &&
-                        !cache_knows(opt, cache, moved->adr, moved->fil))
+                    if (!same_savefile)
                       heap_top(opt)->disk_copy_foreign = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
