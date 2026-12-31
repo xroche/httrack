@@ -1,0 +1,94 @@
+#!/bin/bash
+#
+# ProxyTrack replays a response cached without a Content-Type without one, from
+# the cache and from the .arc converted out of it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+# unknown/unknown is what the engine caches when the server declared no type.
+"$python" - "$(nativepath "$dir/new.zip")" <<'PY'
+import sys, zipfile
+
+body = b"From: bob\n\n<script>alert(1)</script>\n"
+
+def entry(z, url, mime):
+    meta = (
+        "X-In-Cache: 1\r\nX-StatusCode: 200\r\nX-StatusMessage: OK\r\n"
+        "X-Size: %d\r\nContent-Type: %s\r\n" % (len(body), mime)
+    ).encode()
+    zi = zipfile.ZipInfo(url)
+    zi.compress_type = zipfile.ZIP_STORED
+    zi.extra = meta
+    z.writestr(zi, body)
+
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    entry(z, "site.example/notype.patch", "unknown/unknown")
+    entry(z, "site.example/typed.patch", "text/plain")
+PY
+
+# type_of NAME: the Content-Type the proxy sends with NAME, "none" if it sends
+# no such header
+type_of() {
+    "$python" - "$proxyport" "$1" <<'PY' | tr -d '\r'
+import http.client, sys
+
+c = http.client.HTTPConnection("127.0.0.1", int(sys.argv[1]), timeout=10)
+c.request("GET", "http://site.example/" + sys.argv[2])
+r = c.getresponse()
+if r.status != 200 or b"<script>" not in r.read():
+    sys.exit("%s: not served whole, status %d" % (sys.argv[2], r.status))
+print(r.getheader("Content-Type", "none"))
+PY
+}
+
+# served FROM: check the types of the two entries the proxy serves out of FROM
+served() {
+    local got
+    got=$(type_of typed.patch) || fail_dump "$1: typed.patch not served" "$ptlog"
+    test "$got" = text/plain ||
+        fail "$1: a declared text/plain came back as $got"
+    got=$(type_of notype.patch) || fail_dump "$1: notype.patch not served" "$ptlog"
+    test "$got" = none ||
+        fail "$1: a response without a type came back as $got"
+}
+
+cache=new.zip
+launch_proxytrack() {
+    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" "$dir/$cache" \
+        >"$ptlog" 2>&1 &
+    ptpid=$!
+}
+start_proxytrack "$dir/pt-zip" launch_proxytrack
+served new.zip
+stop_server "$ptpid"
+ptpid=
+ok "an untyped cache entry is replayed without a Content-Type"
+
+proxytrack --convert "$dir/out.arc" "$dir/new.zip" >"$dir/convert.log" 2>&1 ||
+    fail_dump "proxytrack --convert failed" "$dir/convert.log"
+# ARC marks an untyped record no-type in its record line; the headers stored
+# with that record hold no type either
+grep -qa '^http://site\.example/notype\.patch [^ ]* [^ ]* no-type 200 ' "$dir/out.arc" ||
+    fail_dump "untyped record is not marked no-type" "$dir/out.arc"
+grep -qa '^http://site\.example/typed\.patch [^ ]* [^ ]* text/plain 200 ' "$dir/out.arc" ||
+    fail_dump "typed record lost its type" "$dir/out.arc"
+test "$(grep -cai '^Content-type:' "$dir/out.arc")" = 1 ||
+    fail_dump "want one Content-type line, the typed record's" "$dir/out.arc"
+
+cache=out.arc
+start_proxytrack "$dir/pt-arc" launch_proxytrack
+served out.arc
+ok "and stays untyped through the .arc it is converted to"
