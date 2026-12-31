@@ -56,6 +56,7 @@ tail_is '/~hts-tmp/a.bin' '_hts-tmp/a.bin' type=100
 tail_is '/~hts-tmp/a.bin' '_hts-tmp/a.bin' type=100 clean=1
 tail_is '/~ht%C5%BF-tmp/a.bin' "_ht${longs}-tmp/a.bin" type=100 clean=1
 tail_is '/~hts-tmp%E2%80%8C/a.bin' "_hts-tmp${zwnj}/a.bin" type=100 clean=1
+tail_is '/%E2%80%8C~hts-tmp/a.bin' "${zwnj}_hts-tmp/a.bin" type=100 clean=1
 
 # Controls: a whole component only, and a space that does not end one.
 tail_is '/hts-tmpfoo/a.bin' 'hts-tmpfoo/a.bin'

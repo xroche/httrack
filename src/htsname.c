@@ -344,7 +344,7 @@ static void escapeTmpDir(char *s) {
     const char *const end = len != 0 ? skipDropped(c + len) : c;
 
     if (len != 0 && (*end == '/' || *end == '\0'))
-      c[0] = '_';
+      c[skipDropped(c) - c] = '_'; /* on the '~', keeping UTF-8 whole */
     c = strchr(c, '/');
     if (c == NULL)
       break;
