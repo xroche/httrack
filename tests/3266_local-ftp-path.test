@@ -41,8 +41,8 @@ sent=$(crawl query "${base}/page.html?/../note.txt")
 test "$sent" = 'RETR /pub/page.html' || fail "the query went out: [${sent}]"
 ok "the query stays out of the path"
 
-sent=$(crawl nul "${base}/note.txt%00.html")
+sent=$(crawl escaped-zero "${base}/note.txt%00.html")
 test -z "$sent" || fail "a %00 path was fetched: [${sent}]"
-grep -aq 'Invalid control character in FTP URL' "${tmpdir}/nul/hts-log.txt" ||
+grep -aq 'Invalid control character in FTP URL' "${tmpdir}/escaped-zero/hts-log.txt" ||
     fail "no refusal in the log"
 ok "a %00 in the path is refused"
