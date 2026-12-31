@@ -90,6 +90,9 @@ HTS_CHECK_RESULT int lienrelatif(hts_buf s, const char *link, const char *curr);
 HTS_CHECK_RESULT int lienrelatif_ci(hts_buf s, const char *link,
                                     const char *curr);
 HTS_CHECK_RESULT int link_has_authority(const char *lien);
+/* Do the addresses a and b name the same host and port, whatever their scheme
+   and login? An empty host matches nothing. */
+HTS_CHECK_RESULT hts_boolean hts_adr_same_host(const char *a, const char *b);
 /* Does a base href with no authority name a host rather than the relative
    reference RFC 3986 5.2 makes it? True only when its first segment holds a
    dot or a colon, so a dotless "sub/" stays relative. */

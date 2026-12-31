@@ -5224,6 +5224,13 @@ capture_record(parse_state *const ps, httrackp *const opt,
           }
           heap_at(opt, i)->depth =
               hts_max_int(heap_at(opt, i)->depth, heap_at(opt, ptr)->depth - 1);
+          /* A script's links resolve against its parent page, so a page of
+             its own host takes over from another host's while it waits. */
+          if (!just_test_it && i > ptr && heap_at(opt, i)->precedent > 0 &&
+              ishtml(opt, heap_at(opt, i)->fil) == 0 &&
+              hts_adr_same_host(heap_at(opt, i)->adr, heap_adr(opt, ptr)) &&
+              !hts_adr_same_host(heap_at(opt, i)->adr, heap_parent_adr(opt, i)))
+            heap_at(opt, i)->precedent = ptr;
           dejafait = 1;
         }
       }
