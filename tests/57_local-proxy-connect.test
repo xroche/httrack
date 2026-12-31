@@ -136,6 +136,21 @@ grep -q "credentials too long" "$long/out/hts-log.txt" ||
     fail_dump "the over-long proxy credential was not reported" "$long/out/hts-log.txt"
 echo "OK: over-long proxy credential refused"
 
+# 6. an ftp:// link is refused, never sent as http with its login through a tunnel
+ftp="$tmpdir/ftp"
+start_server "$ftp" ok
+run_crawl "$ftp/out" "connect://127.0.0.1:${proxy_port}" "" \
+    "ftp://alice:ftppw@127.0.0.1:${origin_port}/private/report.pdf" || true
+if grep -q '^CONNECT ' "$ftp/proxy.log"; then
+    fail_dump "an ftp:// link was tunnelled through the CONNECT proxy" "$ftp/proxy.log"
+fi
+if test -s "$ftp/origin-headers.log"; then
+    fail_dump "an ftp:// link reached the origin as http" "$ftp/origin-headers.log"
+fi
+grep -q "ftp:// is not supported over a CONNECT proxy" "$ftp/out/hts-log.txt" ||
+    fail_dump "the refused ftp:// link was not reported" "$ftp/out/hts-log.txt"
+echo "OK: ftp:// link refused over a CONNECT proxy"
+
 # --- hostile proxy ----------------------------------------------------------
 # A CONNECT status of 2^32+200 must refuse the tunnel, not wrap to 200.
 wrap="$tmpdir/wrap"

@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# A Basic login stored for http is never sent for ftp, and the reverse.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+assert_selftest 'bauth-scheme: OK' bauth-scheme
+echo "PASS"
