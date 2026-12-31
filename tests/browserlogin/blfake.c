@@ -96,6 +96,13 @@ static struct {
 } ended[64];
 
 static size_t ended_next;
+
+/* The heartbeat a staying popup's page polls while its session lives. */
+static struct {
+  hts_browser_login_id owner; /* 0: no popup polls */
+  bl_url url;
+  struct timespec last;
+} beat;
 static int cb_depth, pumping, in_api, in_trace, in_available, in_on_open,
     in_end, in_forget;
 static int32_t trace_ev; /* the innermost on_trace's event */
@@ -954,6 +961,10 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
   }
   if (is_mutant("r4-open-id0"))
     trace(0, HTS_BL_EV_OPEN, text, 0, NULL);
+  if (is_mutant("r5-blank-url-id0")) {
+    bl_url_format(opener, other, sizeof(other));
+    trace(0, HTS_BL_EV_NAV_START, other, 0, NULL);
+  }
   if (is_mutant("popup-trace-opener")) {
     bl_url_format(opener, other, sizeof(other));
     trace(s->id, HTS_BL_EV_NAV_START, other, 0, NULL);
@@ -1002,10 +1013,13 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
              strncmp(text, cfg.done_prefix, strlen(cfg.done_prefix)) == 0;
   if (prefixed && home && hops == 0 && is_mutant("r4-done-prefix-direct"))
     snprintf(s->final_url, sizeof(s->final_url), "%s", text);
-  if (prefixed && (is_mutant("popup-done-prefix") ||
-                   (https && is_mutant("popup-done-prefix-https")) ||
-                   (home && is_mutant("popup-done-prefix-same-host")) ||
-                   (home && hops == 0 && is_mutant("r4-done-prefix-direct")))) {
+  if (prefixed &&
+      (is_mutant("popup-done-prefix") ||
+       (https && is_mutant("popup-done-prefix-https")) ||
+       (https && hops > 0 && is_mutant("r5-https-redirect")) ||
+       (https && home && hops == 0 && is_mutant("r5-https-direct")) ||
+       (home && is_mutant("popup-done-prefix-same-host")) ||
+       (home && hops == 0 && is_mutant("r4-done-prefix-direct")))) {
     bl_resp_free(&resp);
     end_session(s, HTS_BL_RESULT_DONE_BUTTON);
     return 0;
@@ -1016,7 +1030,9 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
         (https && is_mutant("popup-automation-https"))) &&
        automation_applies(&u, resp.body)) ||
       (home && is_mutant("r4-automation-home") && cfg.automation != NULL &&
-       strstr(resp.body, "<form id=\"login\"") != NULL)) {
+       strstr(resp.body, "<form id=\"login\"") != NULL) ||
+      (home && is_mutant("r5-automation-home-path") &&
+       automation_applies(&u, resp.body))) {
     char *post = automation_post(resp.body);
     bl_url login;
     bl_resp posted;
@@ -1029,7 +1045,13 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
   if (strstr(resp.body, "opener.postMessage") != NULL &&
       !is_mutant("popup-ignores-message"))
     js_var(resp.body, "token", token, size);
-  closes = strstr(resp.body, "window.close()") != NULL;
+  closes = strstr(resp.body, "window.close()") != NULL ||
+           (home && is_mutant("r5-close-on-home"));
+  if (!closes && strstr(resp.body, "/popup/alive") != NULL &&
+      bl_url_resolve(&u, "/popup/alive", &beat.url)) {
+    beat.owner = s->id;
+    clock_gettime(CLOCK_MONOTONIC, &beat.last);
+  }
   if (closes && is_mutant("popup-extra-close"))
     trace(s->id, HTS_BL_EV_CLOSE, text, 0, NULL);
   if (closes && is_mutant("popup-close-final-url"))
@@ -1055,6 +1077,11 @@ static int popup_page(session *s, const bl_url *u, const char *body) {
       !js_var(body, "watch", watch, sizeof(watch)) ||
       !js_var(body, "fallback", fallback, sizeof(fallback)))
     return 0;
+  if (strcmp(kind, "blank") != 0 && strcmp(kind, "https") != 0 &&
+      is_mutant("r5-refused-id0")) {
+    snprintf(got, sizeof(got), "%s:", kind);
+    trace(0, HTS_BL_EV_NAV_START, got, 0, NULL);
+  }
   if (is_mutant("popup-same-window")) {
     int opens = strcmp(kind, "blank") == 0 || strcmp(kind, "https") == 0;
 
@@ -1256,6 +1283,28 @@ static void refused_calls_back(const hts_browser_login_request *req) {
 }
 
 /* One turn of the "host loop". */
+/* Polls the popup's heartbeat every 200 ms while its session lives. */
+static void heartbeat(void) {
+  session *s = beat.owner != 0 ? find_session(beat.owner) : NULL;
+  struct timespec now;
+  bl_resp resp;
+
+  if (beat.owner == 0)
+    return;
+  if ((s == NULL || s->ending) && !is_mutant("r5-popup-outlives")) {
+    beat.owner = 0;
+    return;
+  }
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  if ((now.tv_sec - beat.last.tv_sec) * 1000 +
+          (now.tv_nsec - beat.last.tv_nsec) / 1000000 <
+      200)
+    return;
+  beat.last = now;
+  if (bl_http("GET", &beat.url, "", NULL, &resp))
+    bl_resp_free(&resp);
+}
+
 static void pump_once(void) {
   size_t i, n, pending;
   int busy = 0;
@@ -1349,6 +1398,7 @@ static void pump_once(void) {
     }
     busy = 1;
   }
+  heartbeat();
   n = live_count;
   for (i = 0; i < n && i < live_count; i++) {
     session *s = live[i];

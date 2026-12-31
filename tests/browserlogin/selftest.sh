@@ -177,15 +177,17 @@ check "/popup opens about:blank" "$tmp/pp.b" '"about:blank"'
 check "/popup sends the popup to localhost" "$tmp/pp.b" "var then = \"https://localhost:$sport/popup/auth\";"
 check "/popup?open=data opens a data: URL" <("${c[@]}" "$https/popup?open=data") '"data:text/html,"'
 check "/popup?open=https opens the sign-in page at once" <("${c[@]}" "$https/popup?open=https") 'var kind = "https";'
-check "/popup?stay=1 sends the popup to the login form" <("${c[@]}" "$blhttps/popup?stay=1") "var then = \"https://localhost:$sport/login[?]next=/popup/auth\";"
+check "/popup?stay=1 sends the popup to the login form" <("${c[@]}" "$blhttps/popup?stay=1") "var then = \"https://localhost:$sport/login[?]next=/popup/auth&popup=stay\";"
 check "/popup?close=1 sends the popup to a page that closes itself" <("${c[@]}" "$blhttps/popup?stay=1&close=1") "var then = \"https://localhost:$sport/popup/close\";"
 check "/popup?land=1 sends the popup through the other host" <("${c[@]}" "$blhttps/popup?stay=1&land=1") "var then = \"https://localhost:$sport/popup/bounce[?]host=app.bl.localhost\";"
-check "/popup/bounce lands on the opener's host" <("${c[@]}" -i "$https/popup/bounce?host=app.bl.localhost") "^Location: https://app.bl.localhost:$sport/popup/landing.?$"
-check "/popup?land=direct sends the popup to the landing page" <("${c[@]}" "$blhttps/popup?stay=1&land=direct") "var then = \"https://app.bl.localhost:$sport/popup/landing\";"
-check "/popup/landing serves the login form" <("${c[@]}" "$blhttps/popup/landing") '<form id="login"'
+check "/popup/bounce lands on the opener's host" <("${c[@]}" -i "$https/popup/bounce?host=app.bl.localhost") "^Location: https://app.bl.localhost:$sport/login[?]next=/popup/landed&popup=land.?$"
+check "/popup?land=direct sends the popup to the opener's login page" <("${c[@]}" "$blhttps/popup?stay=1&land=direct") "var then = \"https://app.bl.localhost:$sport/login[?]next=/popup/landed&popup=direct\";"
+check "a popup's login page polls /popup/alive" <("${c[@]}" "$blhttps/login?popup=land") '/popup/alive'
+lacks "the main window's login page does not poll" <("${c[@]}" "$blhttps/login") '/popup/alive'
 check "/popup?stay=1 watches its popup close" <("${c[@]}" "$blhttps/popup?stay=1") 'var watch = "1";'
 check "/popup?open=javascript posts no token" <("${c[@]}" "$https/popup?open=javascript") 'first = "javascript:" [+] load [+] "void 0";'
 check "/popup/closed answers" <("${c[@]}" "$https/popup/closed") '^closed$'
+check "/popup/alive answers" <("${c[@]}" "$https/popup/alive") '^alive$'
 check "/popup/close closes its window" <("${c[@]}" "$https/popup/close") 'window.close()'
 check "/popup/auth wants the seed cookie" <("${c[@]}" -i "$https/popup/auth") '^HTTP/1.1 403'
 "${c[@]}" -D "$tmp/ps.h" -o /dev/null "$https/popup/seed"

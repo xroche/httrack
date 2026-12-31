@@ -36,8 +36,11 @@ LOGIN_FORM = """<!DOCTYPE html>
 <label>User <input id="user" name="user" type="text"></label>
 <label>Password <input id="pass" name="pass" type="password"></label>
 <button id="go" type="submit">Log in</button>
-</form></body></html>
+</form>{heartbeat}</body></html>
 """
+
+# A popup's login page polls this while its window lives.
+HEARTBEAT = '<script>setInterval(function () { fetch("/popup/alive"); }, 200);</script>'
 
 STORAGE_PAGE = """<!DOCTYPE html>
 <html><head><title>Storage</title></head><body>
@@ -209,6 +212,10 @@ if (window.opener) {
 window.close();
 </script></body></html>
 """
+
+
+# Where a popup lands on its opener's host: the login form automation.js fills.
+LANDING = "/login?next=/popup/landed&popup="
 
 
 class State:
@@ -386,11 +393,14 @@ class Handler(BaseHTTPRequestHandler):
     def to_login(self, path):
         self.redirect("/login?next=" + urllib.parse.quote(path, safe="/"))
 
-    def form(self, next_path, scenario="", error=""):
+    def form(self, next_path, scenario="", error="", heartbeat=False):
         if error:
             error = f'<p id="error">LOGIN-FAILED: {html.escape(error)}</p>'
         page = LOGIN_FORM.format(
-            error=error, next=html.escape(next_path), scenario=html.escape(scenario)
+            error=error,
+            next=html.escape(next_path),
+            scenario=html.escape(scenario),
+            heartbeat=HEARTBEAT if heartbeat else "",
         )
         self.send(200, page)
 
@@ -447,7 +457,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if parsed["slow"]:
                 time.sleep(SLOW_SECONDS)
-            self.form(safe_next(query.get("next", ["/protected"])[0]), scenario)
+            self.form(
+                safe_next(query.get("next", ["/protected"])[0]),
+                scenario,
+                heartbeat="popup" in query,
+            )
         elif path == "/protected":
             if not self.has_session():
                 self.to_login("/protected")
@@ -556,7 +570,7 @@ class Handler(BaseHTTPRequestHandler):
             if kind not in ("blank", "https", "data", "blob", "javascript"):
                 self.send(400, "unknown popup kind", "text/plain; charset=utf-8")
                 return
-            then = "/login?next=/popup/auth" if stay else "/popup/auth"
+            then = "/login?next=/popup/auth&popup=stay" if stay else "/popup/auth"
             if closes:
                 then = "/popup/close"
             elif lands == "1":
@@ -565,7 +579,7 @@ class Handler(BaseHTTPRequestHandler):
             fields = {
                 "kind": json.dumps(kind),
                 "then": json.dumps(
-                    self.host_url(scheme, self.host_name(), "/popup/landing")
+                    self.host_url(scheme, self.host_name(), LANDING + "direct")
                     if lands == "direct"
                     else self.host_url(scheme, other, then)
                 ),
@@ -591,12 +605,9 @@ class Handler(BaseHTTPRequestHandler):
             if not self.known_host(host):
                 self.send(400, "unknown host", "text/plain; charset=utf-8")
                 return
-            self.redirect(self.host_url(scheme, host, "/popup/landing"))
-        elif path == "/popup/landing":
-            # The login form catches automation run in the popup.
-            self.form("/popup/landed")
-        elif path == "/popup/closed":
-            self.send(200, "closed", "text/plain; charset=utf-8")
+            self.redirect(self.host_url(scheme, host, LANDING + "land"))
+        elif path in ("/popup/closed", "/popup/alive"):
+            self.send(200, path[7:], "text/plain; charset=utf-8")
         elif path == "/popup/close":
             self.send(200, '<p id="ok">POPUP-CLOSE</p><script>window.close();</script>')
         elif path == "/popup/auth" and not self.has_popup_seed():

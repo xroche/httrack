@@ -112,14 +112,14 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | A session whose popup matched done-prefix still ends as DONE_HOST when the host closes it | popup | `popup-done-prefix-late` |
 | A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-own-jar-https`, `popup-cookie-host`, `popup-cookie-both` |
 | A popup's sites go into on_page, those of a javascript: popup that loaded a page included | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages` |
-| A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
+| A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `r5-blank-url-id0`, `r5-refused-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
 | A popup is no session of its own: the session has one OPEN trace and at most one CLOSE, and no other id, id 0 included, has either | popup | `popup-extra-open`, `popup-extra-close`, `r4-open-new-id`, `r4-open-id0` |
 | A popup never changes final-url, even when its load or its `window.close()` is the session's last | popup | `popup-final-url`, `popup-final-url-https`, `popup-close-final-url` |
-| done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly | popup | `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home` |
+| done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly, blank or https | popup | `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `r5-https-redirect`, `r5-https-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home`, `r5-automation-home-path` |
+| A popup that lands on its opener's host stays open | popup | `r5-close-on-home` |
+| The session's end closes its popups | popup | `r5-popup-outlives` |
 | A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
 | A javascript: first address gives a hidden popup | popup-refused, a NOTE only | `popup-runs-javascript`: the rule lets a hidden popup load a page, so the suite only notes it |
-
-WebView2's hidden controller emits NAV traces under id 0. So such a trace passes on purpose when it names neither the popup's host nor the landing page.
 
 ## Profile modes
 
@@ -150,7 +150,7 @@ WebView2's hidden controller emits NAV traces under id 0. So such a trace passes
 | Rule | Why |
 |---|---|
 | Clear, on_clear, on_help, Go, Enter and the address bar | untestable here: nothing can press a button of the fake |
-| A popup shows only once an http or https page starts loading in it, and Clear and the session end close it | untestable here: no hook sees a popup window |
+| A popup shows only once an http or https page starts loading in it, and Clear closes it | untestable here: no hook sees a popup window, and nothing can press Clear |
 | A popup whose first address is on the opener's host | not tested: every popup case starts on the other host |
 | An ignored `window.close()` in a popup, on an engine without site isolation | not tested: there `w.closed` can turn true before the popup closes |
 | A file: first address opens nothing | untestable here: a browser refuses a file: load from a web page itself, so a backend that allowed it would still pass |
