@@ -665,7 +665,8 @@ hts_boolean cookie_domain_same_site(const char *dom, const char *host) {
 
   if (dom[0] == '.')
     dom++;
-  if (!cookie_domain_match(dom, host))
+  // cookie_domain_match would strip a second dot
+  if (dom[0] == '.' || !cookie_domain_match(dom, host))
     return HTS_FALSE;
   dom_len = strlen(dom);
   if (dom_len == len || !hts_psl_loaded())

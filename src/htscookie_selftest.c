@@ -692,6 +692,8 @@ static int st_cookiedomain(httrackp *opt, int argc, char **argv) {
        "the jar withheld example.com's cookie from www.example.com"},
       {".example.com", "www.example.com", HTS_TRUE,
        "the jar withheld '.example.com' from www.example.com"},
+      {"..example.com", "www.example.com", HTS_FALSE,
+       "the jar sent '..example.com' to www.example.com"},
       {"1.1", "192.168.1.1", HTS_FALSE,
        "the jar sent 1.1's cookie to 192.168.1.1"},
       {"192.168.1.1", "192.168.1.1", HTS_TRUE,
