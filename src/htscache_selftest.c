@@ -1808,13 +1808,51 @@ static int reconcile_expect_entry(httrackp *opt, const char *url,
 
 /* An interrupted run that saved another URL under an old entry's file name:
    the promoted old.zip must not name that file for its own URL. */
+typedef enum reconcile_st_blocker {
+  RECONCILE_ST_NONE,
+  RECONCILE_ST_DIR,
+  RECONCILE_ST_SYMLINK
+} reconcile_st_blocker;
+
+/* Break the second central directory header of a two-entry zip. */
+static void reconcile_break_second_entry(httrackp *opt, const char *name) {
+  FILE *const fp = fopen(reconcile_st_path(opt, name), "r+b");
+  long pos = 0;
+  int seen = 0;
+  char sig[4];
+
+  assertf(fp != NULL);
+  while (fseek(fp, pos, SEEK_SET) == 0 && fread(sig, 1, 4, fp) == 4) {
+    if (memcmp(sig, "PK\001\002", 4) == 0 && ++seen == 2) {
+      assertf(fseek(fp, pos, SEEK_SET) == 0 && fputc('X', fp) == 'X');
+      break;
+    }
+    pos++;
+  }
+  assertf(seen == 2);
+  fclose(fp);
+}
+
+/* Did the log say the filter was skipped? */
+static hts_boolean reconcile_logged_fallback(FILE *log) {
+  char line[512];
+
+  rewind(log);
+  while (fgets(line, sizeof(line), log) != NULL)
+    if (strstr(line, "could not check the previous cache") != NULL)
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
   static const char *const RELEASE = "http://site/files/setup_1.zip";
   static const char *const UPLOAD = "http://site/files/setup~1.zip";
   static const char *const PAGE = "http://site/index.html";
   static const char *const MANUAL = "http://site/manual.pdf";
   char BIGSTK carried[HTS_URLMAXSIZE * 2];
+  char BIGSTK outside[HTS_URLMAXSIZE * 2];
   const hts_log_type was_debug = opt->debug;
+  FILE *const was_log = opt->log;
   int failures = 0;
 
   struct {
@@ -1823,7 +1861,8 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
     int release_in_zip;
     const char *release_save;
     hts_boolean release_kept;
-    hts_boolean copy_fails; /* reconcile.zip is a directory */
+    reconcile_st_blocker blocker; /* what sits at reconcile.zip */
+    hts_boolean damaged;          /* new.zip's directory breaks mid-walk */
   } cases[] = {
       {"taken",
        {UPLOAD, 0, "files/setup_1.zip", ""},
@@ -1871,6 +1910,22 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
        0,
        "files/setup_1.zip",
        HTS_TRUE,
+       RECONCILE_ST_DIR},
+#ifndef _WIN32
+      {"copy-fails-symlink",
+       {UPLOAD, 0, "files/setup_1.zip", ""},
+       0,
+       "files/setup_1.zip",
+       HTS_TRUE,
+       RECONCILE_ST_SYMLINK},
+#endif
+      /* an unreadable index promotes old.zip whole */
+      {"damaged-new",
+       {UPLOAD, 0, "files/setup_1.zip", ""},
+       0,
+       "files/setup_1.zip",
+       HTS_TRUE,
+       RECONCILE_ST_NONE,
        HTS_TRUE},
   };
 
@@ -1882,7 +1937,8 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
 #else
   mkdir(reconcile_st_path(opt, "hts-cache"), HTS_PROTECT_FOLDER);
 #endif
-  opt->debug = LOG_ERROR; /* the expected drop notices would reach stdout */
+  opt->debug = LOG_WARNING; /* below the expected drop notices */
+  strcpybuff(outside, reconcile_st_path(opt, "outside.txt"));
   strcpybuff(carried, StringBuff(opt->path_html_utf8));
   strcatbuff(carried, "files/setup_1.zip");
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -1898,22 +1954,77 @@ static int cache_reconcile_save_selftest(httrackp *opt, const char *dir) {
     reconcile_wipe(opt);
     reconcile_put(opt, "hts-in_progress.lock", 0);
     reconcile_put_entries(opt, "hts-cache/old.zip", old, 3);
-    reconcile_put_entries(opt, "hts-cache/new.zip", &cases[i].fresh, 1);
-    if (cases[i].copy_fails) {
+    if (cases[i].damaged) {
+      const reconcile_st_entry fresh[] = {
+          cases[i].fresh, {"http://site/other.html", 0, "other.html", ""}};
+
+      reconcile_put_entries(opt, "hts-cache/new.zip", fresh, 2);
+      reconcile_break_second_entry(opt, "hts-cache/new.zip");
+    } else {
+      reconcile_put_entries(opt, "hts-cache/new.zip", &cases[i].fresh, 1);
+    }
+    switch (cases[i].blocker) {
+    case RECONCILE_ST_NONE:
+      break;
+    case RECONCILE_ST_DIR:
 #ifdef _WIN32
       mkdir(reconcile_st_path(opt, "hts-cache/reconcile.zip"));
 #else
       mkdir(reconcile_st_path(opt, "hts-cache/reconcile.zip"),
             HTS_PROTECT_FOLDER);
 #endif
+      break;
+    case RECONCILE_ST_SYMLINK:
+#ifndef _WIN32
+      reconcile_put(opt, "outside.txt", 64);
+      assertf(symlink(outside,
+                      reconcile_st_path(opt, "hts-cache/reconcile.zip")) == 0);
+#endif
+      break;
     }
+    opt->log = tmpfile();
+    assertf(opt->log != NULL);
     hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
-    /* the directory is not ours to remove */
-    if (cases[i].copy_fails &&
-        RMDIR(reconcile_st_path(opt, "hts-cache/reconcile.zip")) != 0) {
-      fprintf(stderr, "cache-reconcile-save: %s: reconcile.zip removed\n",
+    if (reconcile_logged_fallback(opt->log) !=
+        (cases[i].blocker != RECONCILE_ST_NONE || cases[i].damaged)) {
+      fprintf(stderr, "cache-reconcile-save: %s: wrong fallback warning\n",
               cases[i].what);
       failures++;
+    }
+    fclose(opt->log);
+    opt->log = was_log;
+    /* what sits at reconcile.zip is not ours to remove */
+    switch (cases[i].blocker) {
+    case RECONCILE_ST_NONE:
+      break;
+    case RECONCILE_ST_DIR:
+      if (RMDIR(reconcile_st_path(opt, "hts-cache/reconcile.zip")) != 0) {
+        fprintf(stderr, "cache-reconcile-save: %s: reconcile.zip removed\n",
+                cases[i].what);
+        failures++;
+      }
+      break;
+    case RECONCILE_ST_SYMLINK:
+#ifndef _WIN32
+    {
+      char target[HTS_URLMAXSIZE * 2];
+      const ssize_t n =
+          readlink(reconcile_st_path(opt, "hts-cache/reconcile.zip"), target,
+                   sizeof(target) - 1);
+
+      if (n < 0 || (size_t) n != strlen(outside) ||
+          strncmp(target, outside, (size_t) n) != 0 || fsize(outside) != 64) {
+        fprintf(stderr,
+                "cache-reconcile-save: %s: reconcile.zip link or target "
+                "touched\n",
+                cases[i].what);
+        failures++;
+      }
+      UNLINK(reconcile_st_path(opt, "hts-cache/reconcile.zip"));
+      UNLINK(outside);
+    }
+#endif
+    break;
     }
     failures += reconcile_expect_comment(opt, cases[i].what);
     failures += reconcile_expect_zip(
