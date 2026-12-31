@@ -987,6 +987,10 @@ static int st_backswap(httrackp *opt, int argc, char **argv) {
 
   strcpybuff(back.url_sav, BACK_ADD_TEST);
   err |= st_swappable(&back, HTS_FALSE, "the dummy test slot");
+  strcpybuff(back.url_sav, BACK_ADD_TEST2);
+  err |= st_swappable(&back, HTS_FALSE, "the dummy GET test slot");
+  strcpybuff(back.url_sav, "(dummy3)");
+  err |= st_swappable(&back, HTS_TRUE, "a save name only close to a test name");
 
   /* The swap round-trip must not lose the size of a slot whose body is already
      at url_sav, or the link writer blanks the file (#797). */
@@ -2951,6 +2955,100 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
   (void) argv;
   return 77;
 #endif
+}
+
+/* An answer replayed from cached_tests is stored again only where it gets a
+   save name, so a page naming a redirect loop many times stores it once. */
+static int st_cachedreplay(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *fil;
+    int code;
+    const char *save; /* under <dir>, or NULL for a test probe */
+    hts_boolean stored;
+  } cases[] = {
+      {"/r", 302, "r.delayed", HTS_FALSE},
+      {"/r", 302, NULL, HTS_FALSE},
+      {"/r", 302, "r.html", HTS_TRUE},
+      /* hts_wait_delayed() names an error and stores it */
+      {"/e", 404, "e.delayed", HTS_TRUE},
+  };
+
+  static const char *const seeded[] = {"/r", "/e"};
+  const char *const adr = "example.com";
+  struct_back *sback;
+  cache_back cache;
+  char location[] = "http://example.com/r2";
+  unzFile zip;
+  unz_global_info64 gi;
+  int err = 0;
+  size_t i;
+
+  if (argc < 1)
+    return 1;
+  StringCopy(opt->path_log, argv[0]);
+  memset(&cache, 0, sizeof(cache));
+  cache.type = 1;
+  cache.log = cache.errlog = stderr;
+  cache.hashtable = coucal_new(0);
+  cache.cached_tests = coucal_new(0);
+  assertf(cache.hashtable != NULL && cache.cached_tests != NULL);
+  coucal_value_is_malloc(cache.cached_tests, 1);
+  cache_init(&cache, opt);
+  assertf(cache.zipOutput != NULL && cache.txt != NULL);
+
+  /* the first answer to each URL, stored as back_finalize() does */
+  for (i = 0; i < sizeof(seeded) / sizeof(seeded[0]); i++) {
+    htsblk r;
+
+    hts_init_htsblk(&r);
+    r.statuscode = i == 0 ? 302 : 404;
+    strcpybuff(r.msg, "seeded");
+    r.location = i == 0 ? location : NULL;
+    cache_mayadd(opt, &cache, &r, adr, seeded[i], NULL);
+  }
+
+  sback = back_new(opt, 2);
+  assertf(sback != NULL);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char save[HTS_URLMAXSIZE];
+    const int test = cases[i].save == NULL;
+    long before;
+    int b;
+
+    if (test)
+      strcpybuff(save, BACK_ADD_TEST);
+    else
+      assertf(hts_path_join(HTS_BUF(save), argv[0], cases[i].save));
+    assertf(back_add(sback, opt, &cache, adr, cases[i].fil, save, NULL, NULL,
+                     test, HTS_FALSE, NULL) == 0);
+    b = back_index(opt, sback, adr, cases[i].fil, save);
+    assertf(b >= 0);
+    ST_CHECK_MSG(err,
+                 sback->lnk[b].r.statuscode == cases[i].code &&
+                     back_status(&sback->lnk[b]) == STATUS_READY,
+                 cases[i].fil);
+    ST_CHECK_MSG(err, (sback->lnk[b].finalized == 0) == cases[i].stored, save);
+    fflush(cache.txt);
+    before = ftell(cache.txt);
+    back_delete(opt, &cache, sback, b);
+    fflush(cache.txt);
+    if (!test)
+      ST_CHECK_MSG(err, (ftell(cache.txt) > before) == cases[i].stored, save);
+  }
+  back_free(&sback);
+
+  /* seeded twice, plus the two replays that have a real name */
+  zipClose(cache.zipOutput, NULL);
+  cache.zipOutput = NULL;
+  zip = hts_unzOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"));
+  ST_CHECK(err, zip != NULL && unzGetGlobalInfo64(zip, &gi) == UNZ_OK &&
+                    gi.number_entry == 4);
+  if (zip != NULL)
+    unzClose(zip);
+  st_cache_close(opt, &cache);
+  coucal_delete(&cache.cached_tests);
+  StringCopy(opt->path_log, "");
+  return st_verdict("cachedreplay", err);
 }
 
 /* A robots.txt is queued once per host, in its link's pass, under that link. */
@@ -5019,6 +5117,9 @@ const struct selftest_entry selftests_back[] = {
     {"reloadidentity", "<old> <new> <bare>",
      "a slot added before a login reload sends the reloaded UA and headers",
      st_reloadidentity},
+    {"cachedreplay", "<dir>",
+     "a replayed redirect or test answer is not stored in the cache again",
+     st_cachedreplay},
     {"robotsrecord", "",
      "a queued robots.txt takes its link's pass and referer, once per host",
      st_robotsrecord},

@@ -778,6 +778,12 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
   return -1;
 }
 
+/* Is sav the name of a HEAD or GET type-test slot? url_savename() holds such
+   a slot's index until it deletes the slot itself. */
+static hts_boolean back_is_type_test_sav(const char *sav) {
+  return strcmp(sav, BACK_ADD_TEST) == 0 || strcmp(sav, BACK_ADD_TEST2) == 0;
+}
+
 hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
   /* status first, because an FTP worker still writes tmpfile in its slot */
   if (hts_load_acquire_int(&back->status) != STATUS_READY)
@@ -788,7 +794,7 @@ hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
     return HTS_FALSE;
   /* locked == 0: neither locked nor pinned */
   return (back->locked == 0 && back->url_sav[0] != '\0' &&
-          strcmp(back->url_sav, BACK_ADD_TEST) != 0);
+          !back_is_type_test_sav(back->url_sav));
   /* Note: not checking !IS_DELAYED_EXT(back->url_sav) or it will quickly cause the slots to be filled! */
 }
 
@@ -3595,6 +3601,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
               // so the bounded macro picks up its capacity.
               strcpybuff(back[p].location_buffer, lf + 1);
             }
+            /* stored when first received; a probe or a .delayed redirect is
+               dropped unnamed, so it must not be stored and logged again */
+            if (test || (HTTP_IS_REDIRECT(code) && IS_DELAYED_EXT(save)))
+              back[p].finalized = BACK_FINALIZED;
             return 0;
           }
         }

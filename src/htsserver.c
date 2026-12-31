@@ -417,6 +417,24 @@ static void add_reverse_self_name(SOCaddr *bound) {
   }
 }
 
+/** Is this a loopback address? */
+static hts_boolean addr_is_loopback(const SOCaddr *addr) {
+  switch (SOCaddr_sinfamily(*addr)) {
+  case AF_INET:
+    return (ntohl(addr->m_addr.in.sin_addr.s_addr) >> 24) == 127;
+#if HTS_INET6 != 0
+  case AF_INET6: {
+    const struct in6_addr *const in6 = &addr->m_addr.in6.sin6_addr;
+
+    return IN6_IS_ADDR_LOOPBACK(in6) ||
+           (IN6_IS_ADDR_V4MAPPED(in6) && in6->s6_addr[12] == 127);
+  }
+#endif
+  default:
+    return HTS_FALSE;
+  }
+}
+
 /** Gather the names this host answers to, for the address soc is bound to.
     Resets the set, so a second call replaces it rather than adding to it. */
 static void collect_self_names(T_SOC soc) {
@@ -426,6 +444,11 @@ static void collect_self_names(T_SOC soc) {
 
   server_self_names_count = 0;
   if (getsockname(soc, &SOCaddr_sockaddr(bound), &len) != 0) {
+    return;
+  }
+  /* DHCP and DNS pick these names, so a page under one could pass as
+     same-origin. */
+  if (addr_is_loopback(&bound)) {
     return;
   }
   if (gethostname(host, sizeof(host)) == 0) {
@@ -573,7 +596,8 @@ static hts_boolean host_is_address(const char *name) {
 
 /** May a request presenting this authority drive the panel? A page can point
     its own name at our address and call us same-origin. So we accept only an
-    address literal, localhost, the --bind name and this host's own names. */
+    address literal, localhost, the --bind name and, unless the bind is a
+    loopback one, this host's own names. */
 static hts_boolean host_is_self(const char *host, const char *bound) {
   char name[256];
   size_t i;
