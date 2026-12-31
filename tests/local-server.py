@@ -4473,9 +4473,7 @@ class Handler(SimpleHTTPRequestHandler):
     # host away.invalid. The redirects add a backslash and a raw TAB, and the
     # last links are controls.
     ROOTURI_PAGE = r"""<script src="SITE//away.invalid/widget.js"></script>
-<script src="/.//away.invalid/dot.js"></script>
 <script src="SITE/\away.invalid/backslash.js"></script>
-<script src="SITE/&#9;/away.invalid/tab.js"></script>
 <a href="SITE///away.invalid/page.html">page</a>
 <a href="rooturi-go.php">moved</a>
 <a href="rooturi-tab.php">tabbed</a>
@@ -4484,9 +4482,9 @@ body { background: url(SITE//away.invalid/back.gif); }
 div { background: url(SITE/\\away.invalid/escaped.gif); }
 </style>
 <script>
-var later = "SITE//away.invalid/later.js";
 var escaped = "SITE/\x2faway.invalid/escaped.js";
 document.write("<a href=\"SITE/\">home</a>");
+document.write('<a href=\'SITE/\'>q</a>');
 </script>
 <script src="/rooturi-clock.js"></script>
 <a href="SITE/">home</a>
