@@ -187,9 +187,8 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
   return HTS_TRUE;
 }
 
-/* Is a new.zip X-Save a pre-3.40 name that already holds root? Only a rooted
-   root can tell, because a relative one named after a host begins every name
-   stored for that host. */
+/* Is a new.zip X-Save a pre-3.40 name that already holds root? Only a root no
+   relative name can begin with can tell, unlike a folder named after a host. */
 static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_cache_save_holds_root(const char *save, const char *root) {
   const size_t len = strlen(root);
