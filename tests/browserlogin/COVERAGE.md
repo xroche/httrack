@@ -90,7 +90,7 @@ Each row is one rule of the browser login spec (httrack-works `httraqt/browser-l
 | on_info reports user-agent, final-url and window-size at the end. If no page loaded, final-url is the request url, or "" if the request had none | big-request, done, window, expired, http-to-https, reentrancy, configure | `info-ua`, `info-only-done`, `final-url-empty`, `final-url-first`, `final-url-only-done-button`, `final-url-first-unless-done`, `final-url-omitted-when-empty`, `final-url-about-blank`, `winsize-ignored` |
 | on_info reports tls-error only when one happens | big-request | `spurious-tls-error` |
 | A renderer crash keeps the window, reports renderer-crash, and Done still harvests | renderer-crash | `crash-ends`, `crash-no-info` |
-| on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
+| on_page reports each site that answered, once, in order, with the redirects | done, cross-origin, window, popup | `no-pages`, `page-twice`, `page-reversed`, `page-extra`, `page-first-only`, `pages-only-done-button` |
 | on_page or on_cookie answering 0 takes no more, at any page or cookie | takes-no-more | `page-budget-ignored`, `page-budget-first-only`, `cookie-budget-ignored`, `cookie-budget-first-only` |
 | Done ends as DONE_BUTTON, the close button as DONE_WINDOW, both harvest | done, window | `done-as-host`, `window-as-done`, `partial-harvest` |
 | done_url_prefix matches any page that starts with it | done | `done-prefix-exact` |
@@ -111,11 +111,11 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | `window.close()` in a popup closes only that popup, and the opener sees it closed | popup | `popup-close-ends`, `popup-close-ends-stay`, `popup-close-ignored`, `popup-same-window` |
 | A session whose popup matched done-prefix still ends as DONE_HOST when the host closes it | popup | `popup-done-prefix-late` |
 | A popup runs on the session's profile: it sends the cookies the profile holds, and its own cookies are in the harvest under its host | popup | `popup-no-cookies`, `popup-own-jar`, `popup-own-jar-https`, `popup-cookie-host`, `popup-cookie-both` |
-| A popup's sites go into on_page, those of a javascript: popup that loaded a page included | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages` |
+| A popup's sites go into on_page, the final page of a popup that stays and those of a javascript: popup that loaded a page included | popup, popup-refused | `popup-no-pages`, `popup-js-no-pages`, `r6-pages-on-close` |
 | A popup emits no NAV trace, under the session's id or any other, id 0 included, even when it lands on the opener's host | popup, popup-refused | `popup-nav-trace`, `popup-trace-blank`, `popup-trace-new-id`, `popup-trace-id0`, `r5-blank-url-id0`, `r5-refused-id0`, `popup-trace-opener`, `popup-trace-main-path`, `popup-trace-same-host`, `popup-js-nav-trace`, `popup-same-window` |
 | A popup is no session of its own: the session has one OPEN trace and at most one CLOSE, and no other id, id 0 included, has either | popup | `popup-extra-open`, `popup-extra-close`, `r4-open-new-id`, `r4-open-id0` |
 | A popup never changes final-url, even when its load or its `window.close()` is the session's last | popup | `popup-final-url`, `popup-final-url-https`, `popup-close-final-url` |
-| done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly, blank or https | popup | `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `r5-https-redirect`, `r5-https-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home`, `r5-automation-home-path` |
+| done-prefix and automation do not apply to a popup, even one on the opener's host, reached by a redirect or directly, blank or https, and even 700 ms after its load | popup | `r6-late-done`, `popup-done-prefix`, `popup-done-prefix-https`, `popup-done-prefix-same-host`, `r4-done-prefix-direct`, `r5-https-redirect`, `r5-https-direct`, `popup-automation`, `popup-automation-https`, `r4-automation-home`, `r5-automation-home-path` |
 | A popup that lands on its opener's host stays open | popup | `r5-close-on-home` |
 | The session's end closes its popups | popup | `r5-popup-outlives` |
 | A data: or blob: first address opens nothing, so its script neither loads a page nor posts to the opener | popup-refused | `popup-loads-data`, `popup-data-posts`, `popup-loads-blob` |
@@ -152,6 +152,7 @@ These rows come from the popup rule of httrack-works commit 1054099, which says:
 | Clear, on_clear, on_help, Go, Enter and the address bar | untestable here: nothing can press a button of the fake |
 | A popup shows only once an http or https page starts loading in it, and Clear closes it | untestable here: no hook sees a popup window, and nothing can press Clear |
 | A popup whose first address is on the opener's host | not tested: every popup case starts on the other host |
+| A session that ends by DONE_BUTTON closes its live popup | not tested: only the host's close ends a session while its popup lives |
 | An ignored `window.close()` in a popup, on an engine without site isolation | not tested: there `w.closed` can turn true before the popup closes |
 | A file: first address opens nothing | untestable here: a browser refuses a file: load from a web page itself, so a backend that allowed it would still pass |
 | An http first address without a host opens nothing | untestable here: a page cannot write one, because the URL parser reads the first path segment of http:///x as its host, and refuses a bare http: |

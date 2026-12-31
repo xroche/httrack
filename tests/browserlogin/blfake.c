@@ -57,6 +57,7 @@ typedef struct session {
   int nav_pending, redirects, crash_pending;
   int submits; /* login forms posted, capped so a login loop cannot flood */
   int popup_done; /* mutant popup-done-prefix-late */
+  struct timespec late_done; /* mutant r6-late-done: when it ends, or zero */
   bl_url nav;
   char *post;
   char **sites;
@@ -986,7 +987,9 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
     browser_headers(extra, sizeof(extra));
     if (!bl_http("GET", &u, extra, NULL, &resp))
       return 0;
-    if (!is_mutant("popup-no-pages") && !(js && is_mutant("popup-js-no-pages")))
+    if (!is_mutant("popup-no-pages") &&
+        !(js && is_mutant("popup-js-no-pages")) &&
+        !is_mutant("r6-pages-on-close"))
       add_site(s, &u);
     for (i = 0; !is_mutant("popup-own-jar") &&
                 !(https && is_mutant("popup-own-jar-https")) &&
@@ -1026,6 +1029,12 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
   }
   if (prefixed && is_mutant("popup-done-prefix-late"))
     s->popup_done = 1;
+  if (prefixed && is_mutant("r6-late-done")) {
+    clock_gettime(CLOCK_MONOTONIC, &s->late_done);
+    s->late_done.tv_nsec += 700000000L;
+    s->late_done.tv_sec += s->late_done.tv_nsec / 1000000000L;
+    s->late_done.tv_nsec %= 1000000000L;
+  }
   if (((is_mutant("popup-automation") ||
         (https && is_mutant("popup-automation-https"))) &&
        automation_applies(&u, resp.body)) ||
@@ -1052,6 +1061,8 @@ static int popup_load(session *s, const bl_url *opener, const char *kind,
     beat.owner = s->id;
     clock_gettime(CLOCK_MONOTONIC, &beat.last);
   }
+  if (closes && is_mutant("r6-pages-on-close"))
+    add_site(s, &u);
   if (closes && is_mutant("popup-extra-close"))
     trace(s->id, HTS_BL_EV_CLOSE, text, 0, NULL);
   if (closes && is_mutant("popup-close-final-url"))
@@ -1405,6 +1416,18 @@ static void pump_once(void) {
 
     if (s->finished || s->ending)
       continue;
+    if (s->late_done.tv_sec != 0) {
+      struct timespec now;
+
+      clock_gettime(CLOCK_MONOTONIC, &now);
+      if (now.tv_sec > s->late_done.tv_sec ||
+          (now.tv_sec == s->late_done.tv_sec &&
+           now.tv_nsec >= s->late_done.tv_nsec)) {
+        end_session(s, HTS_BL_RESULT_DONE_BUTTON);
+        busy = 1;
+        continue;
+      }
+    }
     if (!s->opened) {
       if (pumping == 0 && is_mutant("open-needs-run"))
         continue;

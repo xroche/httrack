@@ -663,7 +663,6 @@ typedef struct engine {
   uint32_t session_ms;  /* how long one automated session may take */
   int script_close;     /* window.close() from the page ends as DONE_WINDOW */
   int browser_is_child; /* the browser runs as child processes of the host */
-  int fast_popup;       /* a popup's load acts before server_hits() sees it */
 } engine;
 
 static const char *const none[] = {NULL};
@@ -686,8 +685,7 @@ static const engine engines[] = {
      .flush_ms = 3000,
      .session_ms = 15000,
      .script_close = 1,
-     .browser_is_child = 1,
-     .fast_popup = 1},
+     .browser_is_child = 1},
     {.name = "webview2",
      .unsupported = none,
      .reports_redirect_sites = 1,
@@ -2322,6 +2320,7 @@ static void check_login_cookies(hts_browser_login_id id, const char *host) {
 typedef struct page_want {
   const char *origin; /* a ready-file key */
   int redirect_only;
+  int optional; /* a popup's redirect site, which on_page may leave out */
 } page_want;
 
 /* Checks the session's on_page sites: the expected ones, in this order. */
@@ -2359,7 +2358,8 @@ static void check_pages(hts_browser_login_id id, const page_want *want,
   for (k = 0; k < n; k++) {
     const char *site = ready_str(want[k].origin);
 
-    if (want[k].redirect_only && !eng->reports_redirect_sites)
+    if (want[k].optional ||
+        (want[k].redirect_only && !eng->reports_redirect_sites))
       continue;
     check(count_kind(id, K_PAGE, site) > 0,
           want[k].redirect_only
@@ -2881,6 +2881,11 @@ static void popup_stays(const char *kind, stay_end end) {
       "/login?next=/popup/landed&popup=land",
       "/login?next=/popup/landed&popup=direct"};
   static const char *const args[] = {"", "&close=1", "&land=1", "&land=direct"};
+  /* The popup ends on the other host, unless it lands on the opener's. */
+  static const page_want pages[] = {{.origin = "https_bl"},
+                                    {.origin = "https_localhost"}};
+  static const page_want land_pages[] = {
+      {.origin = "https_bl"}, {.origin = "https_localhost", .optional = 1}};
   const char *page = end == STAY_CLOSE ? "/popup/close" : "/login";
   int home = end == STAY_LAND || end == STAY_DIRECT;
   char url[600], prefix[600], final_url[600], path[64];
@@ -2909,15 +2914,16 @@ static void popup_stays(const char *kind, stay_end end) {
   check(server_hits(page) == 1,
         "the %s staying popup loaded %s %d time(s), want once", kind, page,
         server_hits(page));
-  pump_for(eng->fast_popup ? 300 : 1500);
+  pump_for(1500);
   check(!sess_finished(&s),
         "the session ended as %s once its %s popup loaded %s%s: %s",
         result_name(s.result), kind, prefixes[end],
         end == STAY_DIRECT ? " directly" : "",
         end == STAY_CLOSE ? "window.close() in a popup closes only the popup"
                           : "done-prefix does not apply to a popup");
-  for (waited = 0; end == STAY_CLOSE && waited < eng->session_ms &&
-                   server_hits("/popup/closed") == 0 && !sess_finished(&s);
+  for (waited = 0;
+       waited < eng->session_ms && !sess_finished(&s) &&
+       server_hits(end == STAY_CLOSE ? "/popup/closed" : "/popup/alive") == 0;
        waited += 100)
     pump_for(100);
   check(server_hits("/popup/closed") == (end == STAY_CLOSE),
@@ -2937,13 +2943,13 @@ static void popup_stays(const char *kind, stay_end end) {
           kind, sess_finished(&s) ? result_name(s.result) : "nothing");
   }
   if (end != STAY_CLOSE) {
-    pump_for(200);
     beats = server_hits("/popup/alive");
-    pump_for(600);
+    pump_for(800);
   }
-  check(end == STAY_CLOSE || server_hits("/popup/alive") == beats,
+  /* One poll may already be in flight when the session ends. */
+  check(end == STAY_CLOSE || server_hits("/popup/alive") <= beats + 1,
         "the %s popup on %s polled /popup/alive %d time(s) after its session "
-        "ended: the session's end closes its popups",
+        "ended, want at most 1: the session's end closes its popups",
         kind, prefixes[end], server_hits("/popup/alive") - beats);
   check(server_hits("/popup/auth") == 0 && server_hits("/popup/landed") == 0 &&
             server_hits("/login") == (end != STAY_CLOSE),
@@ -2956,6 +2962,10 @@ static void popup_stays(const char *kind, stay_end end) {
         "window's %s: a popup never changes final-url",
         final_url, kind, url);
   check_popup_traces(s.id, from, main_paths);
+  if (end == STAY_LAND)
+    check_pages(s.id, land_pages, 2);
+  else
+    check_pages(s.id, pages, end == STAY_DIRECT ? 1 : 2);
 }
 
 /* An msal-browser loginPopup: the page opens about:blank and points it at the
@@ -3708,8 +3718,9 @@ static void case_queued_close(void) {
 }
 
 /* Searches the files under DIR, DEPTH levels down (-1: all), for any of
-   NEEDLES. Above 0, SINCE skips the files older than it (POSIX only). HIT
-   names the first find. */
+   NEEDLES. Above 0, SINCE skips the files older than it, and those over 8 MiB
+   that other jobs write to the shared folders (POSIX only). HIT names the
+   first find. */
 static int scan_tree(const char *dir, const char *const *needles, char *hit,
                      size_t hit_size, int depth, time_t since) {
   static char buf[1 << 20];
@@ -3767,7 +3778,7 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
       continue;
     }
 #ifndef _WIN32
-    if (since > 0 && st.st_mtime < since)
+    if (since > 0 && (st.st_mtime < since || st.st_size > (8 << 20)))
       continue;
 #endif
     if (!regular || (f = fopen(path, "rb")) == NULL)
