@@ -363,7 +363,13 @@ r6-pages-on-close|normal|popup|^FAIL popup: on_page did not report https://local
 r7-big-leak|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open: .* in /var/tmp/blfake-memory-[0-9]*/blfake-
 r7-slow-outlive|normal|popup|^FAIL popup: the https popup on /login[?]next=/popup/auth&popup=stay polled /popup/alive [0-9]* time.s. after its session ended, want at most 1
 r7-late-close|normal|popup|^FAIL popup: the opener saw its https popup closed 1 time.s., want never before the host.s close
-r7-popup-no-redirect-site|normal|popup|^FAIL popup: on_page did not report the redirect.s site https://localhost:'
+r7-popup-no-redirect-site|normal|popup|^FAIL popup: on_page did not report the redirect.s site https://localhost:
+r8-self-done-host|normal|popup|^FAIL popup: the blank staying popup.s session ended as DONE_HOST before the host.s close
+r8-late-done-slow|normal|popup|^FAIL popup: the blank staying popup.s session ended as DONE_BUTTON, want DONE_HOST from the host.s close
+r8-tail-leak|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open: .* in /var/tmp/blfake-memory-[0-9]*/blfake-
+r8-deep-leak|normal|memory|^FAIL memory: MEMORY: a login value is on disk while its session is open: .* in /var/tmp/blfake-memory-[0-9]*/Default/Network/blfake-
+r8-blank-slow-outlive|normal|popup|^FAIL popup: the blank popup on /login[?]next=/popup/auth&popup=stay polled /popup/alive [0-9]* time.s. after its session ended, want at most 1
+r8-blank-late-close|normal|popup|^FAIL popup: the opener saw its blank popup closed 1 time.s., want never before the host.s close'
 
 if [ -z "$comma_locale" ]; then
     echo "NOTE: no fr_FR or de_DE locale here, so the comma row does not run"
@@ -466,12 +472,12 @@ grep -q '^PASS summary: 0 failure' "$ref" ||
 assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
 
 # Floor the counts, so a table or a suite that loses a row cannot pass.
-test "$mutant_rows" -ge 284 || fail "only $mutant_rows mutant rows ran, want 284"
+test "$mutant_rows" -ge 290 || fail "only $mutant_rows mutant rows ran, want 290"
 # The session timeout is no check of its own, and its firing depends on timing.
 sites=$(cat "$tmp"/r*.out | sed -n -e '/did not end within/d' \
     -e 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' | LC_ALL=C sort -u |
     wc -l | tr -d " ")
-test "$sites" -ge 269 || fail "the mutants fired only $sites checks, want 269"
+test "$sites" -ge 270 || fail "the mutants fired only $sites checks, want 270"
 # Every mutant COVERAGE.md names must be in the table above.
 all=" ${mutants[*]} " listed=0
 # shellcheck disable=SC2016 # COVERAGE.md quotes each mutant in backquotes
@@ -482,5 +488,5 @@ for m in $(grep '^|' "$testdir/browserlogin/COVERAGE.md" | grep -o '`[a-z0-9-]*`
     *) fail "COVERAGE.md names $m, which the table does not run" ;;
     esac
 done
-test "$listed" -ge 275 || fail "COVERAGE.md names only $listed mutants, want 275"
+test "$listed" -ge 281 || fail "COVERAGE.md names only $listed mutants, want 281"
 ok "the reference passed, $mutant_rows mutant rows ran, $sites checks fired, $listed mutants in COVERAGE.md"

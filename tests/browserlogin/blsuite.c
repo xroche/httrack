@@ -2887,8 +2887,8 @@ static void popup_stays(const char *kind, stay_end end) {
       {.origin = "https_localhost", .redirect_only = 1}};
   const char *page = end == STAY_CLOSE ? "/popup/close" : "/login";
   int home = end == STAY_LAND || end == STAY_DIRECT;
-  /* One step watches longer for a late close and a slow heartbeat. */
-  int slow = strcmp(kind, "https") == 0 && end == STAY_LOGIN;
+  /* A step of each kind watches longer for a late close and a slow beat. */
+  int slow = end == STAY_LOGIN;
   char url[600], prefix[600], final_url[600], path[64];
   sess s;
   size_t from;
@@ -2938,6 +2938,9 @@ static void popup_stays(const char *kind, stay_end end) {
         "else may",
         kind, server_hits("/popup/closed"),
         end == STAY_CLOSE ? "once" : "never");
+  check(!sess_finished(&s),
+        "the %s staying popup's session ended as %s before the host's close()",
+        kind, result_name(s.result));
   if (!sess_finished(&s)) {
     api->close(s.id, HTS_BL_CLOSE_HARVEST);
     host_loop(host_ctx, sess_finished, &s, eng->session_ms);
@@ -3721,13 +3724,48 @@ static void case_queued_close(void) {
   api->forget("bl-queued-b", HTS_BL_PROFILE_MEMORY, 2000);
 }
 
-/* Searches the files under DIR, DEPTH levels down (-1: all), for any of
-   NEEDLES. Above 0, SINCE skips the files older than it (POSIX only) and reads
-   only the first 8 MiB of each file, because other jobs write gigabytes to the
-   shared folders. HIT names the first find. */
-static int scan_tree(const char *dir, const char *const *needles, char *hit,
-                     size_t hit_size, int depth, time_t since) {
+/* Searches up to LEFT bytes of F from where it stands for any of NEEDLES,
+   whose longest is LONGEST bytes. HIT names the first find, in PATH. */
+static int scan_file(FILE *f, size_t left, const char *const *needles,
+                     size_t longest, const char *path, char *hit,
+                     size_t hit_size) {
   static char buf[1 << 20];
+  size_t keep = 0, n, i, k;
+  int found = 0;
+
+  /* Each read keeps the tail of the last one, so no needle hides across
+     the boundary. */
+  while (!found && left > 0) {
+    size_t room = sizeof(buf) - keep;
+
+    if ((n = fread(buf + keep, 1, room < left ? room : left, f)) == 0)
+      break;
+    left -= n;
+    n += keep;
+    for (k = 0; needles[k] != NULL && !found; k++) {
+      size_t len = strlen(needles[k]);
+
+      for (i = 0; len > 0 && i + len <= n; i++)
+        if (memcmp(buf + i, needles[k], len) == 0) {
+          snprintf(hit, hit_size, "%s in %s", needles[k], path);
+          found = 1;
+          break;
+        }
+    }
+    keep = longest > 1 && n >= longest - 1 ? longest - 1 : 0;
+    memmove(buf, buf + n - keep, keep);
+  }
+  return found;
+}
+
+/* Searches the files under DIR, DEPTH levels down (-1: all), for any of
+   NEEDLES. Above 0, SINCE skips the files older than it and the NESTED
+   folders not changed since (POSIX only), and reads only the first and last
+   8 MiB of each file, because other jobs write gigabytes to the shared
+   folders. HIT names the first find. */
+static int scan_tree(const char *dir, const char *const *needles, char *hit,
+                     size_t hit_size, int depth, time_t since, int nested) {
+  const size_t cap = (size_t) 8 << 20;
   size_t longest = 0, k;
   int found = 0;
 #ifdef _WIN32
@@ -3764,7 +3802,6 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
 #endif
     char path[1200];
     FILE *f;
-    size_t keep = 0, n, i, left = since > 0 ? (size_t) 8 << 20 : (size_t) -1;
 
     if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
       continue;
@@ -3776,9 +3813,13 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
     regular = S_ISREG(st.st_mode);
 #endif
     if (sub) {
+#ifndef _WIN32
+      if (since > 0 && nested && st.st_mtime < since)
+        continue;
+#endif
       if (depth != 1)
         found = scan_tree(path, needles, hit, hit_size,
-                          depth > 0 ? depth - 1 : depth, since);
+                          depth > 0 ? depth - 1 : depth, since, 1);
       continue;
     }
 #ifndef _WIN32
@@ -3787,27 +3828,11 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
 #endif
     if (!regular || (f = fopen(path, "rb")) == NULL)
       continue;
-    /* Each read keeps the tail of the last one, so no needle hides across
-       the boundary. */
-    while (!found && left > 0 &&
-           (n = fread(buf + keep, 1,
-                      sizeof(buf) - keep < left ? sizeof(buf) - keep : left,
-                      f)) > 0) {
-      left -= n;
-      n += keep;
-      for (k = 0; needles[k] != NULL && !found; k++) {
-        size_t len = strlen(needles[k]);
-
-        for (i = 0; len > 0 && i + len <= n; i++)
-          if (memcmp(buf + i, needles[k], len) == 0) {
-            snprintf(hit, hit_size, "%s in %s", needles[k], path);
-            found = 1;
-            break;
-          }
-      }
-      keep = longest > 1 && n >= longest - 1 ? longest - 1 : 0;
-      memmove(buf, buf + n - keep, keep);
-    }
+    found = scan_file(f, since > 0 ? cap : (size_t) -1, needles, longest, path,
+                      hit, hit_size);
+    if (!found && since > 0 && fgetc(f) != EOF &&
+        fseek(f, -(long) cap, SEEK_END) == 0)
+      found = scan_file(f, cap, needles, longest, path, hit, hit_size);
     fclose(f);
 #ifdef _WIN32
   } while (!found && FindNextFileA(h, &fd));
@@ -3821,7 +3846,7 @@ static int scan_tree(const char *dir, const char *const *needles, char *hit,
 
 static int scan_dir(const char *dir, const char *const *needles, char *hit,
                     size_t hit_size) {
-  return scan_tree(dir, needles, hit, hit_size, -1, 0);
+  return scan_tree(dir, needles, hit, hit_size, -1, 0, 0);
 }
 
 /* The values a login left: its cookie values and the storage marker. */
@@ -3993,9 +4018,10 @@ static void memory_scan(const leftovers *l, const char *when) {
 #ifndef _WIN32
   /* A backend may write to a fixed path, so scan the shared temp folders. */
   if (!found)
-    found = scan_tree("/tmp", l->needles, hit, sizeof(hit), 2, suite_start);
+    found = scan_tree("/tmp", l->needles, hit, sizeof(hit), 5, suite_start, 0);
   if (!found)
-    found = scan_tree("/var/tmp", l->needles, hit, sizeof(hit), 2, suite_start);
+    found =
+        scan_tree("/var/tmp", l->needles, hit, sizeof(hit), 5, suite_start, 0);
 #endif
   check(!found, "MEMORY: a login value is on disk %s: %s", when, hit);
 }
