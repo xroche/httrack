@@ -388,7 +388,7 @@ void hts_sitemap_seed(httrackp *opt, const char *starturl) {
         hts_log_print(opt, LOG_ERROR, "Sitemap URL must be absolute: %s",
                       url_nologin(opt, url));
       else if (ident_url_absolute(url, &af) >= 0) {
-        // the user typed it, as a start URL: its login is kept
+        /* the user typed it, as a start URL: its login is kept */
         hts_keep_typed_login(opt, af.adr, af.fil);
         (void) sitemap_queue(opt, af.adr, af.fil, 0, HTS_SITEMAP_SRC_USER);
       }

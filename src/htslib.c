@@ -1447,7 +1447,7 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                 hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
             if (got > 0) {
-              /* keep only a login the user typed for this site */
+              /* file a login only when the user typed it for this site */
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
                   bauth_known(cookie, adr, autorisation) &&
                   !bauth_add(cookie, adr, fil, autorisation))
