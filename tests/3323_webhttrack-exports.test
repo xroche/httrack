@@ -18,10 +18,13 @@ functions() {
     nm -D --defined-only "$1" | awk '$2 ~ /^[TWi]$/ {print $3}' | sort -u
 }
 
+libfns=$(functions "${lib}")
+test -n "${libfns}" || fail "nm listed no function of ${lib}"
 checked=0
 for prog in htsserver httrack; do
     test -f "${libs}/${prog}" || continue
-    both=$(comm -12 <(functions "${lib}") <(functions "${libs}/${prog}"))
+    progfns=$(functions "${libs}/${prog}")
+    both=$(comm -12 <(printf '%s\n' "${libfns}") <(printf '%s\n' "${progfns}"))
     test -z "${both}" || fail "${prog} exports libhttrack symbols: ${both}"
     checked=$((checked + 1))
 done
