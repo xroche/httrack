@@ -1624,3 +1624,5 @@ Other
 (なし)
 Messages to show
 表示するメッセージ
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+このプロジェクトの一部のファイルを削除できませんでした。このフォルダを変更する権限があることを確認してから、もう一度試してください。\n%1

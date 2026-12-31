@@ -1624,3 +1624,5 @@ Egyéb
 (nincs)
 Messages to show
 Megjelenítendő üzenetek
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+A projekt néhány fájlját nem sikerült eltávolítani. Ellenőrizze, hogy van-e joga módosítani ezt a mappát, majd próbálja újra.\n%1

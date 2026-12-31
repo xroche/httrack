@@ -1624,3 +1624,5 @@ Jiný
 (žádný)
 Messages to show
 Hlášení k zobrazení
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Některé soubory tohoto projektu se nepodařilo odstranit. Zkontroluj, že máš oprávnění měnit tuto složku, a pak to zkus znovu.\n%1

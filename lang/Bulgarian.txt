@@ -1624,3 +1624,5 @@ Other
 (няма)
 Messages to show
 Съобщения за показване
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Някои файлове на този проект не можаха да бъдат премахнати. Проверете дали имате право да променяте тази директория, след това опитайте отново.\n%1

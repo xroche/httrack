@@ -1624,3 +1624,5 @@ Autre
 (aucun)
 Messages to show
 Messages à afficher
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Certains fichiers de ce projet n'ont pas pu être supprimés. Vérifiez que vous avez le droit de modifier ce dossier, puis réessayez.\n%1

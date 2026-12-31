@@ -1624,3 +1624,5 @@ Diğer
 (yok)
 Messages to show
 Gösterilecek mesajlar
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Bu projenin bazı dosyaları kaldırılamadı. Bu klasörü değiştirme izniniz olup olmadığını kontrol edin, sonra yeniden deneyin.\n%1

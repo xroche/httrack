@@ -1624,3 +1624,5 @@ Other
 (немає)
 Messages to show
 Повідомлення для показу
+Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
+Деякі файли цього проекту не вдалося видалити. Перевірте, чи маєте ви право змінювати цю папку, потім спробуйте ще раз.\n%1
