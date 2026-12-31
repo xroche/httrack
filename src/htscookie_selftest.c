@@ -3116,7 +3116,7 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *content, *start_url;
     int ret;
-    const char *want[4]; // every record the jar then holds, NULL-ended
+    const char *want[5]; // every record the jar then holds, NULL-ended
     const char *log;     // NULL: no check
   } cases[] = {
       // a registrable domain over https, with '=' in a value
