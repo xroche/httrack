@@ -243,6 +243,15 @@ ROUNDTRIP_SHELLS=dash roundtrip ': "${HTS_X:-it'\''s}"; : '\''}'\''; printf %s "
 # shellcheck disable=SC1003 # the backslash belongs to the template
 roundtrip 'a="`echo \"'\''\"`"; b=`echo \'\''`; printf %s "$0"' "$split"
 roundtrip ': '\''{"t": ["'\''"${HTS_X%%[*}"'\''"]}'\''; printf %s "$0"' "$split"
+# A quoted subscript counts every bracket, as bash does after quote removal.
+refused_for 'declare -A a; unset "a["'\''['\''"x]"$0"]"' 'plain word'
+refused_for 'unset "a[[x]$0]"' 'plain word'
+refused_for 'unset "a[x"\ $0"]"' 'plain word'
+refused_for "unset 'a[x\\]'\"\$0]\"" 'plain word'
+roundtrip 'printf "\033[K";printf %s "$0"' "$split" "$(printf '\033[K')$split"
+roundtrip 'printf %s "[x]"$0' "$split" "[x]$split"
+roundtrip 'printf '\''\033[K'\'' >/dev/null; printf %s "$0"' "$split"
+
 # A case pattern's ) does not end the $( ) it sits in.
 refused_for 'echo $(case x in x) printf %s $0;; esac)' 'plain word'
 refused_for '$(case x in x) printf %s $0;; esac)' 'plain word'

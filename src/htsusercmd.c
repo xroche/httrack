@@ -117,12 +117,11 @@ static const char *usercommand_param(shell_ctx_t ctx) {
   switch (ctx) {
   case SHELL_CTX_PLAIN:
   case SHELL_CTX_DOUBLE:
-    /* one word both outside and inside "...", so a misread quote cannot split
-       the name; braces so a digit after $0 is not read as $11 */
+    /* one word in or out of "...", so a misread quote cannot split the name */
     return "${1+\"$1\"}";
   case SHELL_CTX_SINGLE:
-    /* a parameter is literal inside '...', so close the quote and reopen it;
-       read inside "..." instead, this is still one word */
+    /* close '...' around the parameter, which stays one word inside "..." too
+     */
     return "'\"${1+\"$1\"}\"'";
   case SHELL_CTX_OPAQUE:
     /* bash evaluates an array subscript in arithmetic, so $1 holding
@@ -150,8 +149,7 @@ static hts_boolean usercommand_subscript(const char *cmd, size_t i,
   if (i != 0 && strchr(" \t\n;&|", cmd[i - 1]) == NULL)
     return HTS_TRUE;
   /* each [k]=v of a=( [k]=v ) is a word, while [ and [[ end in a blank */
-  return ctx == SHELL_CTX_PLAIN && next != '\0' &&
-         strchr(" \t\n[", next) == NULL;
+  return ctx == SHELL_CTX_PLAIN && strchr(" \t\n[", next) == NULL;
 }
 #endif
 
@@ -346,13 +344,11 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         /* the quoted word ended, so did any subscript in it */
         depth--;
       } else if (in_word && (c == '[' || c == ']')) {
-        /* only a bracket of the string the subscript opened in counts */
-        if (ctx == stack[depth - 1].ctx) {
-          if (c == '[')
-            stack[depth - 1].open++;
-          else if (!escaped && --stack[depth - 1].open == 0)
-            depth--;
-        }
+        /* bash counts brackets after quote removal, whatever their quoting */
+        if (c == '[')
+          stack[depth - 1].open++;
+        else if (cmd[i - 1] != '\\' && --stack[depth - 1].open == 0)
+          depth--;
       } else if (!escaped && ctx != SHELL_CTX_SINGLE && c == '`') {
         /* A backquote closes the substitution it opened, or opens one. */
         if (depth != 0 && stack[depth - 1].closer == '`' &&
@@ -396,8 +392,7 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
            parameter rejoins the word, so it is caught there too. */
         if (!usercommand_push(stack, &depth, ctx, ']', 1))
           return usercommand_refuse(why, too_deep);
-        /* "\033[K" holds no subscript once its word ends, while a=[1 + 2]
-           spans blanks; so track quotes in a string, and nowhere else */
+        /* "\033[K" ends with its word, but a[1 + 2]=x spans blanks */
         if (ctx == SHELL_CTX_DOUBLE || ctx == SHELL_CTX_SINGLE)
           stack[depth - 1].word = HTS_TRUE;
         else
