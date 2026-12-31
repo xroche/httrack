@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# A Content-Encoding list, on one line or several, decodes one coding or fails.
+assert_selftest "celist: OK" celist
