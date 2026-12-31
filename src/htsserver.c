@@ -2253,6 +2253,9 @@ static hts_boolean choose_page(smallserver_request *req,
   if (url == NULL || *++url != '/' || (pos = strchr(url, ' ')) == NULL)
     return HTS_FALSE;
   *pos = '\0';
+  /* Form actions and Location echo the path, where "//" names a host. */
+  while (url[1] == '/')
+    url++;
 
   page->fsfile[0] = '\0';
   page->query = "";

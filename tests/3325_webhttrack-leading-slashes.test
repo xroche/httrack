@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# A "//server/..." path must come back with one slash in form actions and
+# Location, or the browser posts the session id to the host "server".
+
+set -euo pipefail
+
+# shellcheck source=tests/webhttracklib.sh
+. "${0%"${0##*/}"}./webhttracklib.sh"
+
+htsserver_require
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_slashes.XXXXXX") || fail "no tmpdir"
+cleanup_push htsserver_cleanup_dir "${work}"
+
+htsserver_start --home "${work}"
+sid=$(htsserver_sid)
+test "${#sid}" -eq 32 || fail "no session id: [${sid}]"
+
+# Where the form of the page served for a GET of $1 posts to.
+action() {
+    firstline "$(htsserver_get "$1" |
+        sed -n 's/.*<form [^>]*action="\([^"]*\)".*/\1/p')"
+}
+
+# One slash is the control: it proves the form carries the page's own path.
+for path in /server/option10.html //server/option10.html ///server/option10.html; do
+    got=$(action "${path}")
+    test "${got}" = /server/option10.html ||
+        fail "GET ${path}: the form posts to '${got}'"
+done
+
+# With no "redirect" field, a POST is answered by a redirect to its own path.
+for path in /server/step2.html //server/step2.html ///server/step2.html; do
+    reply=$(htsserver_post "sid=${sid}" "${path}")
+    grep -q '^HTTP/1\.[01] 302 ' <<<"${reply}" ||
+        fail "POST ${path}: not a redirect: ${reply:0:200}"
+    loc=$(sed -n 's/^Location: //p' <<<"${reply}" | tr -d '\r')
+    test "${loc}" = /server/step2.html ||
+        fail "POST ${path}: redirected to '${loc}'"
+done
+
+# Extra slashes neither hide an existing page nor conjure a missing one.
+reply=$(htsserver_get //server/about.html)
+grep -q '^HTTP/1\.[01] 200 ' <<<"${reply}" ||
+    fail "//server/about.html is no longer served: ${reply:0:200}"
+reply=$(htsserver_get //server/nosuchpage.html)
+grep -q '^HTTP/1\.[01] 404 ' <<<"${reply}" ||
+    fail "//server/nosuchpage.html is not a 404: ${reply:0:200}"
+
+htsserver_cleanup
+htsserver_assert_reaped
+
+echo "PASS"
