@@ -2304,6 +2304,9 @@ static int st_robots(httrackp *opt, int argc, char **argv) {
     memset(&rb, 0, sizeof(rb));
     assertf(!robots_upgrade_probe(&rb, "u@h.test"));
     robots_claim(opt, &rb, "h.test");
+    /* answered with no rules, as a 401 is */
+    robots_mark_loaded(opt, &rb, "h.test");
+    robots_answered(&rb, "h.test");
     assertf(!robots_upgrade_probe(&rb, "h.test"));
     assertf(robots_upgrade_probe(&rb, "u:p@h.test"));
     assertf(strcmp(robots_probe(&rb, "h.test"), "u:p@h.test") == 0);

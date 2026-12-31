@@ -44,6 +44,7 @@ crawl \
 
 # a root login seen after the folder's still reaches robots.txt
 crawl \
+    --server-log-count 'ROBOTS-GET .* login=no$' 1 \
     --server-log-count 'LOGIN-SENT-TO /robots\.txt$' 1 \
     httrack "http://user:secret@BASEHOST/basicauth/" \
     "http://user:secret@BASEHOST/" -r1 -s2
