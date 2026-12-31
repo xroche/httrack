@@ -1140,6 +1140,19 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(
       hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
 
+  /* a www label directly under a public suffix names a distinct site */
+  assertf(hash_url_equals(opt, "www-4.foo.com", "/a", "WWW.foo.com", "/a"));
+  assertf(hash_url_equals(opt, "www2.foo.co.uk:8080", "/a", "foo.co.uk:8080",
+                          "/a"));
+  assertf(hash_url_equals(opt, "www.foo.com.", "/a", "foo.com.", "/a"));
+  assertf(!hash_url_equals(opt, "www12.com", "/a", "www34.com", "/a"));
+  assertf(!hash_url_equals(opt, "www.co.uk.", "/a", "www2.co.uk.", "/a"));
+  assertf(!hash_url_equals(opt, "www-1.s3.amazonaws.com", "/a",
+                           "s3.amazonaws.com", "/a"));
+  assertf(!hash_url_equals(opt, "www.github.io:8080", "/a", "github.io:8080",
+                           "/a"));
+  assertf(!hash_url_equals(opt, "WWW.GitHub.IO", "/a", "github.io", "/a"));
+
   /* keep-www-prefix: host off; // and query still collapse */
   opt->no_www_dedup = HTS_TRUE;
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
@@ -1236,6 +1249,14 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "a.com") == 0);
+  /* under a public suffix the www name is a host apart, in rule and in link */
+  assertf(strcmp(hts_host_alias("www.github.io=a.com", "www.github.io",
+                                HTS_TRUE, HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(hts_host_alias("www.github.io=a.com", "github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  assertf(hts_host_alias("github.io=a.com", "www-2.github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
   /* with the collapse off the two names are distinct, and so are the rules */
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "www.b.com", HTS_FALSE,
                                 HTS_BUF(dest)),

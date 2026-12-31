@@ -4149,22 +4149,35 @@ HTSEXT_API const char *jump_identification_const(const char *source) {
 /* clang-format off */
 HTSEXT_API DECLARE_NON_CONST_VERSION(jump_identification)
 
+/* Does the host at SOURCE, up to its port or path, hold a registrable domain?
+   A www name right under a suffix, as in www2.com, is another owner's site. */
+static hts_boolean host_has_registrable_domain(const char *source) {
+  char host[COOKIE_MAX_DOMAIN];
+  size_t len = strcspn(source, ":/");
+
+  if (len != 0 && source[len - 1] == '.')
+    len--;
+  // too long for a DNS name: refuse it, a clipped one would be another host
+  if (!hts_buf_put_span(HTS_BUF(host), hts_span_at(source, len)))
+    return HTS_FALSE;
+  // list not loaded: only a single label can be told to be a suffix
+  if (!hts_psl_loaded())
+    return strchr(host, '.') != NULL;
+  hts_lowcase(host);
+  return hts_psl_registrable_domain(host) != NULL;
+}
+
 const char *jump_normalized_const(const char *source) {
   if (strcmp(source, "file://") == 0)
     return source;
   source = jump_identification_const(source);
   if (hts_starts_with_ci(source, "www") && source[3] != '\0') {
-    if (source[3] == '.') {     // www.foo.com -> foo.com
-      source += 4;
-    } else {                    // www-4.foo.com -> foo.com
-      const char *a = source + 3;
+    const char *a = source + 3; // www.foo.com or www-4.foo.com -> foo.com
 
-      while (*a && (hts_isdigit((unsigned char) *a) || *a == '-'))
-        a++;
-      if (*a == '.') {
-        source = a + 1;
-      }
-    }
+    while (*a && (hts_isdigit((unsigned char) *a) || *a == '-'))
+      a++;
+    if (*a == '.' && host_has_registrable_domain(a + 1))
+      source = a + 1;
   }
   return source;
 }

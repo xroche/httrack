@@ -159,7 +159,8 @@ HTS_CHECK_RESULT hts_boolean dir_exists(const char *path);
 const char *infostatuscode_const(int statuscode);
 
 /** Like jump_identification() and also strip a leading "www." or "www-4."-style
-    host prefix, returning a pointer into the input to the normalized host. */
+    host prefix, returning a pointer into the input to the normalized host. The
+    prefix is kept when only a public suffix comes after it, as in www2.com. */
 const char *jump_normalized_const(const char *);
 
 /** Return a pointer (into the input) to the ":port" part of a URL's authority,
