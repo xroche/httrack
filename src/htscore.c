@@ -507,9 +507,13 @@ void hts_finish_makeindex(httrackp *opt, int *makeindex_done,
   *makeindex_done = 1;
 }
 
-/* Write body to fp, then close it. On failure errno says why. */
-static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
-  hts_boolean written = hts_fwrite_span(body, fp);
+/* Write body to fp with mark inserted at byte offset at, then close it. On
+   failure errno says why. */
+static hts_boolean hts_write_marked_and_close(FILE *fp, hts_span body,
+                                              size_t at, hts_span mark) {
+  hts_boolean written = hts_fwrite_span(hts_span_at(body.p, at), fp) &&
+                        hts_fwrite_span(mark, fp) &&
+                        hts_fwrite_span(hts_span_skip(body, at), fp);
   int last_errno = written ? 0 : errno;
 
   /* a body small enough to sit in stdio's buffer only fails at fclose */
@@ -522,6 +526,41 @@ static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
   return written;
 }
 
+/* Write body to fp, then close it. On failure errno says why. */
+static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
+  return hts_write_marked_and_close(fp, body, 0, hts_span_of(""));
+}
+
+/* Write body, r's reply, to fp, then close it. A copy that its HTTP charset
+   would no longer reach gets the mark that says it, unless the parser wrote
+   one. save is the file's name. */
+static hts_boolean hts_write_reply_and_close(httrackp *opt, const htsblk *r,
+                                             FILE *fp, hts_span body,
+                                             const char *save,
+                                             hts_boolean parsed) {
+  char mark[sizeof(HTS_CHARSET_META_OPEN) + sizeof(r->charset) +
+            sizeof(HTS_CHARSET_META_CLOSE)];
+  hts_mark_kind kind;
+  size_t at;
+
+  /* the parser's own rule for its charset meta */
+  if (!StringNotEmpty(opt->footer) && opt->urlmode == HTS_URLMODE_KEEP_ORIGINAL)
+    return hts_write_and_close(fp, body);
+  if (is_javascript_mime_type(r->contenttype))
+    kind = HTS_MARK_SCRIPT;
+  else if (hts_streq_ci(r->contenttype, "text/css"))
+    kind = HTS_MARK_STYLE;
+  /* only a file opened as HTML reads a meta */
+  else if (!parsed && hts_streq_ci(r->contenttype, "text/html") &&
+           ishtml(opt, save) == 1)
+    kind = HTS_MARK_HTML;
+  else
+    return hts_write_and_close(fp, body);
+  if (!hts_charset_mark(kind, r->charset, body, &at, HTS_BUF(mark)))
+    return hts_write_and_close(fp, body);
+  return hts_write_marked_and_close(fp, body, at, hts_span_of(mark));
+}
+
 /* Flush the parsed HTML output buffer to disk. */
 void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
                           FILE **fp, hts_span html, const char *adr,
@@ -530,7 +569,8 @@ void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
   hts_changes_html(opt, cache, r, adr, fil, save);
   *fp = filecreate(&opt->state.strc, save);
   if (*fp) {
-    const hts_boolean written = hts_write_and_close(*fp, html);
+    const hts_boolean written =
+        hts_write_reply_and_close(opt, r, *fp, html, save, HTS_TRUE);
 
     *fp = NULL;
     if (!written) {
@@ -1592,6 +1632,14 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
                 r->contenttype, heap_sav(opt, ptr));
 }
 
+/* Save r's body as s, as filesave() does. */
+static hts_boolean reply_save(httrackp *opt, const htsblk *r, const char *s) {
+  FILE *const fp = filecreate(&opt->state.strc, s);
+
+  return fp != NULL &&
+         hts_write_reply_and_close(opt, r, fp, hts_blk_body(r), s, HTS_FALSE);
+}
+
 /* Save a body that is not on disk yet. */
 static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
                              hts_errpage store_errpage) {
@@ -1622,8 +1670,7 @@ static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
   if (statuscode_is_http(r->statuscode) && (r->adr != NULL || r->size == 0)) {
     file_notify(opt, heap_adr(opt, ptr), heap_fil(opt, ptr), heap_sav(opt, ptr),
                 1, 1, r->notmodified);
-    if (r->size < 0 || filesave(opt, hts_blk_body(r), heap_sav(opt, ptr),
-                                heap_adr(opt, ptr), heap_fil(opt, ptr)) != 0) {
+    if (r->size < 0 || !reply_save(opt, r, heap_sav(opt, ptr))) {
       int fcheck;
 
       hts_owned_withdraw(opt, heap_sav(opt, ptr));

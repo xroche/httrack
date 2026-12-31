@@ -883,6 +883,129 @@ char *hts_getCharsetFromMetaPrescan(hts_span page) {
   return charset_from_meta(page, HTS_TRUE);
 }
 
+/* Could a browser that guesses the charset of s get it wrong? Not when it is
+   7-bit with no ESC, which ISO-2022 shifts begin with. */
+static hts_boolean charset_guess_matters(hts_span s) {
+  size_t i;
+
+  for (i = 0; i < s.len; i++) {
+    const unsigned char c = (const unsigned char) s.p[i];
+
+    if (c >= 0x80 || c == 0x1b)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Is the label made only of the characters encoding names use? */
+static hts_boolean charset_label_plain(const char *label) {
+  const char *p;
+
+  for (p = label; *p != '\0'; p++) {
+    if (!hts_isalnum((unsigned char) *p) && strchr("-_.:+", *p) == NULL)
+      return HTS_FALSE;
+  }
+  return p != label;
+}
+
+/* Return where the comment or declaration at i ends, as a tokenizer reads it,
+   or 0 when i starts something else or one that never ends. */
+static size_t html_skip_inert(hts_span s, size_t i) {
+  const char *const p = s.p;
+  size_t j;
+
+  if (s.len - i >= 4 && memcmp(&p[i], "<!--", 4) == 0) {
+    j = i + 4;
+    /* "<!-->" and "<!--->" end at once */
+    if (j < s.len && p[j] == '>')
+      return j + 1;
+    if (s.len - j >= 2 && p[j] == '-' && p[j + 1] == '>')
+      return j + 2;
+    for (; s.len - j >= 3; j++) {
+      if (p[j] == '-' && p[j + 1] == '-') {
+        if (p[j + 2] == '>')
+          return j + 3;
+        if (s.len - j >= 4 && p[j + 2] == '!' && p[j + 3] == '>')
+          return j + 4;
+      }
+    }
+    return 0;
+  }
+  /* a doctype, or a bogus comment such as <?xml ...?>: the first '>' ends it */
+  if (s.len - i >= 2 && p[i] == '<' && (p[i + 1] == '!' || p[i + 1] == '?')) {
+    for (j = i + 2; j < s.len; j++) {
+      if (p[j] == '>')
+        return j + 1;
+    }
+  }
+  return 0;
+}
+
+/* Store in *at where the content of an HTML page starts, past white space,
+   comments and declarations, so that a meta there keeps the doctype first.
+   FALSE when the page has no content. */
+static hts_boolean html_content_start(hts_span s, size_t *at) {
+  size_t i = 0;
+
+  for (;;) {
+    size_t next;
+
+    while (i < s.len && hts_is_html_space(s.p[i]))
+      i++;
+    if (i == s.len)
+      return HTS_FALSE;
+    next = html_skip_inert(s, i);
+    if (next == 0)
+      break;
+    i = next;
+  }
+  *at = i;
+  return HTS_TRUE;
+}
+
+hts_boolean hts_charset_mark(hts_mark_kind kind, const char *charset,
+                             hts_span body, size_t *at, hts_buf mark) {
+  static const char utf8_bom[] = "\xef\xbb\xbf";
+  hts_boolean ok = HTS_FALSE;
+
+  hts_buf_cpy(mark, "");
+  *at = 0;
+  /* a byte order mark wins over any mark, and a NUL means UTF-16 or 32 */
+  if (!charset_label_plain(charset) || !charset_guess_matters(body) ||
+      hts_span_starts_with(body, hts_span_of(utf8_bom)) ||
+      hts_span_starts_with(body, hts_span_of("\xfe\xff")) ||
+      hts_span_starts_with(body, hts_span_of("\xff\xfe")) ||
+      memchr(body.p, '\0', body.len) != NULL)
+    return HTS_FALSE;
+  switch (kind) {
+  case HTS_MARK_HTML: {
+    char *declared = hts_getCharsetFromMetaPrescan(body);
+    const hts_boolean own = declared != NULL;
+
+    freet(declared);
+    ok = !own && html_content_start(body, at) &&
+         hts_buf_try_cpy(mark, HTS_CHARSET_META_OPEN) &&
+         hts_buf_try_cat(mark, charset) &&
+         hts_buf_try_cat(mark, HTS_CHARSET_META_CLOSE);
+    break;
+  }
+  case HTS_MARK_SCRIPT:
+    /* a script can only say UTF-8, with a byte order mark */
+    ok = hts_isCharsetUTF8(charset) && hts_buf_try_cpy(mark, utf8_bom);
+    break;
+  case HTS_MARK_STYLE:
+    ok = !hts_span_starts_with(body, hts_span_of("@charset ")) &&
+         hts_buf_try_cpy(mark, "@charset \"") &&
+         hts_buf_try_cat(mark, charset) && hts_buf_try_cat(mark, "\";");
+    break;
+  }
+  if (!ok) {
+    mark.p[0] = '\0';
+    *at = 0;
+  }
+  return ok;
+}
+
 /* UTF-8 helpers */
 
 /* Return the strict RFC 3629 length lead starts, or 0. */

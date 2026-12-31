@@ -96,6 +96,28 @@ HTS_OWNED extern char *hts_getCharsetFromMeta(hts_span page);
 /* hts_getCharsetFromMeta, skipping <!-- --> comments as a browser does. */
 HTS_OWNED extern char *hts_getCharsetFromMetaPrescan(hts_span page);
 
+/* The meta a saved page gets for its HTTP charset, around the label. */
+#define HTS_CHARSET_META_OPEN                                                  \
+  "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "                \
+  "content=\"text/html;charset="
+#define HTS_CHARSET_META_CLOSE "\" /><!-- /Added by HTTrack -->"
+
+/* The kinds of file that can say their own charset. */
+typedef enum hts_mark_kind {
+  HTS_MARK_HTML,
+  HTS_MARK_SCRIPT,
+  HTS_MARK_STYLE
+} hts_mark_kind;
+
+/* What a copy of body, served with charset and saved with no header, needs so
+   that a browser reading it from disk decodes it the same way: the text to
+   insert in mark, at byte offset *at. FALSE, with mark empty, when the copy
+   needs nothing or no mark is safe. */
+extern HTS_CHECK_RESULT hts_boolean hts_charset_mark(hts_mark_kind kind,
+                                                     const char *charset,
+                                                     hts_span body, size_t *at,
+                                                     hts_buf mark);
+
 /**
  * Is the given string an ASCII string ?
  **/

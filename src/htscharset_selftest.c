@@ -1023,7 +1023,96 @@ static int st_append_utf8_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("append-utf8-sized", fail);
 }
 
+/* A Shift_JIS kanji whose second byte is '\', and the meta for Shift_JIS. */
+#define SJ "\x95\x5c"
+#define SJMETA HTS_CHARSET_META_OPEN "Shift_JIS" HTS_CHARSET_META_CLOSE
+#define BOM8 "\xef\xbb\xbf"
+
+static int st_charset_mark(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    hts_mark_kind kind;
+    const char *charset;
+    const char *body;
+    size_t len;       /* 0 for strlen(body) */
+    const char *want; /* the saved copy, NULL for the body unchanged */
+  } cases[] = {
+      {HTS_MARK_HTML, "Shift_JIS", "<p>" SJ "</p>", 0, SJMETA "<p>" SJ "</p>"},
+      /* the doctype stays first, else the page renders in quirks mode */
+      {HTS_MARK_HTML, "Shift_JIS", "<!DOCTYPE html>\n<html>" SJ, 0,
+       "<!DOCTYPE html>\n" SJMETA "<html>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS",
+       " <?xml v?>\t<!-- a > b --!><!doctype x><p>" SJ, 0,
+       " <?xml v?>\t<!-- a > b --!><!doctype x>" SJMETA "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- a -- b --->x" SJ, 0,
+       "<!-- a -- b --->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-->x" SJ, 0, "<!-->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!--->x" SJ, 0, "<!--->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- open " SJ, 0, SJMETA "<!-- open " SJ},
+      /* a 7-bit ISO-2022-JP shift can be guessed too */
+      {HTS_MARK_HTML, "Shift_JIS", "<p>\x1b(J</p>", 0, SJMETA "<p>\x1b(J</p>"},
+      /* the page says its own charset, or nothing can be misread */
+      {HTS_MARK_HTML, "Shift_JIS", "<meta charset=utf-8><p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- x --><p>plain</p>", 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", " <!-- " SJ " --> ", 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", BOM8 "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "UTF-16LE", "<\0p\0" SJ, 6, NULL},
+      {HTS_MARK_HTML, "x\"><b>", "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "", "<p>" SJ, 0, NULL},
+      /* a script can only say UTF-8 */
+      {HTS_MARK_SCRIPT, "utf-8", "var s = \"\xe4\xb8\xad\\\"\";", 0,
+       BOM8 "var s = \"\xe4\xb8\xad\\\"\";"},
+      {HTS_MARK_SCRIPT, "Shift_JIS", "var s = \"" SJ "\";", 0, NULL},
+      {HTS_MARK_SCRIPT, "utf-8", "var s = \"a\";", 0, NULL},
+      {HTS_MARK_SCRIPT, "utf-8", BOM8 "var s = \"\xe4\xb8\xad\";", 0, NULL},
+      {HTS_MARK_STYLE, "Shift_JIS", "a { content: \"" SJ "\" }", 0,
+       "@charset \"Shift_JIS\";a { content: \"" SJ "\" }"},
+      {HTS_MARK_STYLE, "Shift_JIS", "@charset \"utf-8\";a{content:\"" SJ "\"}",
+       0, NULL},
+  };
+
+  size_t i;
+  int fail = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const size_t len = cases[i].len != 0 ? cases[i].len : strlen(cases[i].body);
+    const hts_span body = hts_span_at(cases[i].body, len);
+    const char *const want = cases[i].want;
+    const size_t want_len = want != NULL ? strlen(want) : len;
+    char mark[256];
+    char out[512];
+    size_t at = 7;
+    hts_boolean got;
+
+    memset(mark, 'X', sizeof(mark));
+    got = hts_charset_mark(cases[i].kind, cases[i].charset, body, &at,
+                           HTS_BUF(mark));
+    if (got != (want != NULL) || at > len || len + strlen(mark) > sizeof(out) ||
+        (!got && (at != 0 || mark[0] != '\0'))) {
+      fprintf(stderr, "case %d: got %d, at %d, mark '%s'\n", (int) i, got,
+              (int) at, mark);
+      fail++;
+      continue;
+    }
+    memcpy(out, body.p, at);
+    memcpy(out + at, mark, strlen(mark));
+    memcpy(out + at + strlen(mark), body.p + at, len - at);
+    if (len + strlen(mark) != want_len ||
+        memcmp(out, want != NULL ? want : body.p, want_len) != 0) {
+      fprintf(stderr, "case %d: wrong copy, mark '%s' at %d\n", (int) i, mark,
+              (int) at);
+      fail++;
+    }
+  }
+  return st_verdict("charset-mark", fail);
+}
+
 const struct selftest_entry selftests_charset[] = {
+    {"charset-mark", "",
+     "hts_charset_mark() keeps a saved copy's HTTP charset, or leaves it alone",
+     st_charset_mark},
     {"append-utf8-sized", "",
      "hts_appendStringUTF8() clips to the room its buffer has left",
      st_append_utf8_sized},

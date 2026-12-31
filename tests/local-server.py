@@ -1424,6 +1424,64 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
+    # --- a charset only the header names (3253) -----------------------------
+    # name: (status, Content-Type, served body, the saved copy, None if same)
+    CHARSETMARK_META = (
+        b'<!-- Added by HTTrack --><meta http-equiv="content-type" '
+        b'content="text/html;charset=Shift_JIS" /><!-- /Added by HTTrack -->'
+    )
+    CHARSETMARK_FILES = {
+        "missing.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<!DOCTYPE html>\n<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+            b"<!DOCTYPE html>\n"
+            + CHARSETMARK_META
+            + b'<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+        ),
+        "own.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="Shift_JIS"><p>\x95\x5c</p>\n',
+            None,
+        ),
+        "s.js": (
+            200,
+            "text/javascript; charset=utf-8",
+            b'var s = "\xe4\xb8\xad\\"";\n',
+            b'\xef\xbb\xbfvar s = "\xe4\xb8\xad\\"";\n',
+        ),
+        "s.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";a::after { content: "\x83\x5c"; }\n',
+        ),
+        "plain.js": (200, "text/javascript; charset=utf-8", b'var s = "a";\n', None),
+    }
+
+    def route_charsetmark(self):
+        rest = urlsplit(self.path).path[len("/charsetmark/") :]
+        if rest in ("", "index.html"):
+            body = '<a href="missing.html">x</a> <a href="own.html">x</a>\n'
+            body += '<a href="deep.html">x</a>\n'
+            for name in self.CHARSETMARK_FILES:
+                body += '<a href="%s.bin">x</a>\n' % name
+            self.send_html(body)
+        elif rest == "deep.html":
+            self.send_html(
+                '<script src="s.js"></script> <script src="plain.js"></script>\n'
+                '<link rel="stylesheet" href="s.css" />\n'
+            )
+        elif rest in self.CHARSETMARK_FILES:
+            status, ctype, served, _ = self.CHARSETMARK_FILES[rest]
+            self.send_raw(served, ctype, status=status)
+        elif rest.endswith(".bin") and rest[:-4] in self.CHARSETMARK_FILES:
+            _, _, served, saved = self.CHARSETMARK_FILES[rest[:-4]]
+            self.send_raw(saved or served, "application/octet-stream")
+        else:
+            self.send_error(404)
+
     def route_jsmime(self):
         path = urlsplit(self.path).path
         rest = path[len("/jsmime/") :]
@@ -7529,6 +7587,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/ctpurge/"):
             self.route_ctpurge()
+            return True
+        if path.startswith("/charsetmark/"):
+            self.route_charsetmark()
             return True
         if path.startswith("/jsmime/"):
             self.route_jsmime()

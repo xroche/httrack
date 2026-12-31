@@ -1,0 +1,28 @@
+#!/bin/bash
+# A saved copy keeps a charset that only its HTTP header named: an unparsed
+# error page gets a meta, a UTF-8 script a byte order mark, a style sheet an
+# @charset rule. Each *.bin is the copy we expect.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+httrack -#test=charset-mark
+
+same=(
+    --files-identical 'charsetmark/missing.html' 'charsetmark/missing.html.bin'
+    --files-identical 'charsetmark/own.html' 'charsetmark/own.html.bin'
+    --files-identical 'charsetmark/s.css' 'charsetmark/s.css.bin'
+)
+
+# scanned files, and an update pass that must not mark twice
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 --rerun "${same[@]}" \
+    --files-identical 'charsetmark/s.js' 'charsetmark/s.js.bin' \
+    --files-identical 'charsetmark/plain.js' 'charsetmark/plain.js.bin' \
+    --not-found 'charsetmark/s.css.readme' \
+    httrack 'BASEURL/charsetmark/index.html'
+
+# past the depth limit the style sheet is saved unscanned
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 "${same[@]}" \
+    --found 'charsetmark/s.css.readme' \
+    httrack 'BASEURL/charsetmark/index.html' '-r2' '-n'
