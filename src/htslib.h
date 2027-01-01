@@ -159,7 +159,8 @@ HTS_CHECK_RESULT hts_boolean dir_exists(const char *path);
 const char *infostatuscode_const(int statuscode);
 
 /** Like jump_identification() and also strip a leading "www." or "www-4."-style
-    host prefix, returning a pointer into the input to the normalized host. */
+    host prefix, returning a pointer into the input to the normalized host. The
+    prefix is kept when only a public suffix comes after it, as in www2.com. */
 const char *jump_normalized_const(const char *);
 
 /** Return a pointer (into the input) to the ":port" part of a URL's authority,
@@ -561,6 +562,10 @@ HTS_CHECK_RESULT int hts_basic_auth_value(httrackp *opt, const char *url,
 /* Reads the login of a stored address, where "https:x@h" is user "https". */
 HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
                                               hts_buf out);
+
+/* Store the login adr names, if any, for the folder of fil and below. Call it
+   only on a URL the user typed, never on a page link or a redirect. */
+void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil);
 
 /* Copy the bare host name of a URL address into out for the TLS SNI
    extension: no scheme, userinfo or port. FALSE with out emptied when there is
@@ -1287,9 +1292,15 @@ static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_retorsep(int c) {
 /* Cached when the server sent no Content-Type. Type tests treat it as html,
    but wire_patches_ext() keeps the URL extension. */
 #define HTS_UNKNOWN_MIME "unknown/unknown"
-/* Map the no-declared-type sentinel back to a real type for any header or
-   record we EMIT or PERSIST, so "unknown/unknown" never reaches a consumer
-   (a served Content-Type, a ProxyTrack .arc record, ...). */
+
+/* Did the server name a type? Emit none when it did not, so the client sniffs
+   the body as it would the origin's. */
+static inline HTS_UNUSED hts_boolean hts_mime_declared(const char *m) {
+  return m[0] != '\0' && !hts_streq_ci(m, HTS_UNKNOWN_MIME);
+}
+
+/* Read the sentinel as html. Use it for naming only, and hts_mime_declared()
+   to decide whether a Content-Type goes out. */
 static inline HTS_UNUSED const char *hts_effective_mime(const char *m) {
   return hts_streq_ci(m, HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : m;
 }
@@ -1415,6 +1426,14 @@ compare_mime(httrackp *opt, const char *mime, const char *file,
     return hts_streq_ci(guessed, reference);
   }
   return 0;
+}
+
+// check if (mime, file) is a list whose links a space or a NUL ends
+static inline HTS_UNUSED hts_boolean is_link_list_mime(httrackp *opt,
+                                                       const char *mime,
+                                                       const char *file) {
+  return may_be_hypertext_mime(opt, mime, file) ||
+         compare_mime(opt, mime, file, "application/x-authorware-map");
 }
 
 #endif

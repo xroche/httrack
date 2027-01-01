@@ -721,14 +721,16 @@ static int st_cookiedomain(httrackp *opt, int argc, char **argv) {
   return st_verdict(LABEL, err);
 }
 
-/* Records of host in the jar. */
+/* Records of host in the jar, where a domain open to subdomains has a dot. */
 static int cookie_count_host(char *data, const char *host) {
   char buf[8192];
   int n = 0;
   char *a;
 
   for (a = data; *a != '\0'; a = cookie_nextfield(a)) {
-    if (strcmp(cookie_get(buf, sizeof(buf), a, 0), host) == 0)
+    const char *const dom = cookie_get(buf, sizeof(buf), a, 0);
+
+    if (strcmp(dom[0] == '.' ? dom + 1 : dom, host) == 0)
       n++;
   }
   return n;
@@ -993,6 +995,24 @@ static int cookie_hostcap_rows(void) {
       cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
       cookie_find_exact(jar.data, "p0", H, "/a/b") == NULL)
     err = hc_fail("the shortest-path record was not evicted first");
+
+  /* A Secure record goes last, even as the host's oldest (RFC 6265bis 5.7). */
+  {
+    static const cookie_attr sec = {.host_only = HTS_FALSE,
+                                    .secure = HTS_TRUE,
+                                    .http_only = HTS_FALSE,
+                                    .expires = 0};
+
+    jar.data[0] = '\0';
+    if (cookie_set(&jar, "sid", "v", H, "/", &sec) != 0 ||
+        cookie_load_host(&jar, H, 59, "v"))
+      err = hc_fail("setup");
+    cookie_fill_jar(&jar);
+    if (cookie_set_capped(&jar, "new", "v", H, "/", NULL) != 0 ||
+        cookie_find_exact(jar.data, "sid", H, "/") == NULL ||
+        cookie_find_exact(jar.data, "c000", H, "/") != NULL)
+      err = hc_fail("a Secure record was evicted before a plain one");
+  }
 
   /* A leading dot names the same host, so 50 such records put H at its share.
    */
@@ -2701,6 +2721,66 @@ static int st_cookiejar(httrackp *opt, int argc, char **argv) {
     jar.max_len = sizeof(jar.data);
   }
 
+  /* A jar filled to its last usable byte loads back whole, host-only or not.
+     A short load would drop the Path=/ Secure cookie at the file's end. */
+  {
+    static const cookie_attr sid = {.host_only = HTS_TRUE,
+                                    .secure = HTS_TRUE,
+                                    .http_only = HTS_FALSE,
+                                    .expires = 0};
+    static t_cookie back;
+    char BIGSTK pad[1024];
+    int k;
+
+    for (k = 0; k < 2; k++) {
+      const cookie_attr last = {.host_only = k == 0,
+                                .secure = HTS_FALSE,
+                                .http_only = HTS_TRUE,
+                                .expires = 1999999999};
+      size_t room;
+
+      jar.data[0] = '\0';
+      jar.max_len = back.max_len = 1000;
+      assertf(cookie_set(&jar, "sid", "user", "full.test", "/", &sid) == 0);
+      // one byte past the longest value the jar takes is refused first
+      room = jar.max_len - strlen(jar.data) - COOKIE_HEADROOM - strlen("pad") -
+             strlen("full.test") - strlen("/a");
+      assertf(room < sizeof(pad) - 1);
+      memset(pad, 'v', room + 1);
+      pad[room + 1] = '\0';
+      assertf(cookie_set_capped(&jar, "pad", pad, "full.test", "/a", &last) !=
+              0);
+      pad[room] = '\0';
+      assertf(cookie_set_capped(&jar, "pad", pad, "full.test", "/a", &last) ==
+              0);
+      assertf(cookie_save(NULL, &jar, file) == 0);
+      back.data[0] = '\0';
+      if (cookie_load(NULL, &back, fpath, "cookies.txt") != 0 ||
+          strcmp(back.data, jar.data) != 0) {
+        printf("%s: a full jar (row %d) of %d bytes was read back as %d\n",
+               LABEL, k, (int) strlen(jar.data), (int) strlen(back.data));
+        err = 1;
+      }
+      // the jar stays below max_len: one byte more loads it all, none does not
+      back.data[0] = '\0';
+      back.max_len = strlen(jar.data) + 1;
+      if (cookie_load(NULL, &back, fpath, "cookies.txt") != 0 ||
+          strcmp(back.data, jar.data) != 0) {
+        printf("%s: a jar one byte under max_len (row %d) was cut\n", LABEL, k);
+        err = 1;
+      }
+      back.data[0] = '\0';
+      back.max_len = strlen(jar.data);
+      (void) cookie_load(NULL, &back, fpath, "cookies.txt");
+      if (strlen(back.data) >= back.max_len) {
+        printf("%s: a jar reached max_len on load (row %d)\n", LABEL, k);
+        err = 1;
+      }
+      (void) UNLINK(file);
+    }
+    jar.max_len = sizeof(jar.data);
+  }
+
   /* An empty jar empties an existing file and keeps the old one in .bak. It
      creates no missing file, but a jar with cookies does. */
   {
@@ -3129,7 +3209,7 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *content, *start_url;
     int ret;
-    const char *want[4]; // every record the jar then holds, NULL-ended
+    const char *want[5]; // every record the jar then holds, NULL-ended
     const char *log;     // NULL: no check
   } cases[] = {
       // a registrable domain over https, with '=' in a value
@@ -3178,6 +3258,22 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
        "http://co.uk/",
        COOKIE_LOAD_KEEP,
        {FLAT_HOST("co.uk", PLAIN, "a", "1"), NULL},
+       NULL},
+      // a "__Host-" name in any case had no Domain, so it stays on its host
+      {"__Host-sid=1; a=2; __host-SID=3; __Host-sid=4",
+       "https://www.example.com/",
+       COOKIE_LOAD_KEEP,
+       {FLAT_HOST("www.example.com", SECURE, "__Host-sid", "1"),
+        FLAT_DOMAIN("example.com", SECURE, "a", "2"),
+        FLAT_HOST("www.example.com", SECURE, "__host-SID", "3"), NULL},
+       "ignoring a repeated '__Host-sid'"},
+      {"__Host-sid=1; x__Host-in=2; __Host=3; __HostX=4",
+       "https://example.com/",
+       COOKIE_LOAD_KEEP,
+       {FLAT_HOST("example.com", SECURE, "__Host-sid", "1"),
+        FLAT_DOMAIN("example.com", SECURE, "x__Host-in", "2"),
+        FLAT_DOMAIN("example.com", SECURE, "__Host", "3"),
+        FLAT_DOMAIN("example.com", SECURE, "__HostX", "4"), NULL},
        NULL},
       // the first of a repeated name wins, and a pair with no name is refused
       {"a=1; junk; =x; a=2; c=3\n",
@@ -3498,6 +3594,28 @@ static int st_cookie_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("cookie-sized", fail);
 }
 
+/* An http login is never offered to ftp, and an ftp login never to http. */
+static int st_bauth_scheme(httrackp *opt, int argc, char **argv) {
+  t_cookie *cookie = calloct(1, sizeof(t_cookie));
+  char key[256];
+  int fail = 0;
+
+  assertf(cookie != NULL);
+  fail |=
+      bauth_prefix(key, sizeof(key), "ftp://u:p@host.test", "/d/f") == NULL ||
+      strcmp(key, "ftp://host.test/d/") != 0;
+  fail |= !bauth_add(cookie, "http://host.test", "/d/a.html", "aHR0cA==");
+  fail |= bauth_check(cookie, "ftp://host.test", "/d/f.pdf") != NULL;
+  fail |= bauth_check(cookie, "FTP://host.test", "/d/f.pdf") != NULL;
+  fail |= bauth_check(cookie, "http://host.test", "/d/b.html") == NULL;
+  fail |= !bauth_add(cookie, "ftp://host.test", "/e/f.pdf", "ZnRw");
+  fail |= bauth_check(cookie, "http://host.test", "/e/b.html") != NULL;
+  fail |= bauth_check(cookie, "https://host.test", "/e/b.html") != NULL;
+  bauth_free(cookie);
+  freet(cookie);
+  return st_verdict("bauth-scheme", fail);
+}
+
 /* Write n blank lines, then last, to path. */
 static void cookie_write_long(const char *path, int n, const char *last) {
   FILE *fp = FOPEN(path, "wb");
@@ -3603,6 +3721,8 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_cookie[] = {
+    {"bauth-scheme", "", "a login is never offered to another scheme",
+     st_bauth_scheme},
     {"cookie-sized", "",
      "cookie_get() and bauth_prefix() stay inside the buffer they are given",
      st_cookie_sized},

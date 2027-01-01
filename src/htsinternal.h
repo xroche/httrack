@@ -135,7 +135,8 @@ extern "C" {
 #define COOKIE_MAX_LINE 8000
 /** The max_len httpmirror gives the jar, below sizeof(t_cookie.data). */
 #define COOKIE_MAX_JAR 30000
-/** cookie_set keeps this many bytes of the jar free beyond a record's parts. */
+/** cookie_set keeps this many bytes of the jar free beyond a record's parts.
+    The load of a jar file does not, so that a saved jar comes back whole. */
 #define COOKIE_HEADROOM 256
 /** cookie_load_from() returns this when a save would replace the file. */
 #define COOKIE_LOAD_KEEP (-2)

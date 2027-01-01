@@ -1,0 +1,32 @@
+#!/bin/bash
+#
+# Decoding a path never builds an escape it did not hold: "%2%65" is no "%2e".
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# The escape is left as written when its digit would land right after a bare
+# '%', or right after the single digit that follows a bare '%'.
+selftest_queue "[/w/%2%65%2%65/u/x.js]" unharm "/w/%2%65%2%65/u/x.js"
+selftest_queue "[%2%45]" unharm "%2%45"
+selftest_queue "[%%32e]" unharm "%%32%65"
+selftest_queue "[%%32e]" unharm "%%32e"
+selftest_queue "[%2%65%2%65%2%66u]" unharm "%2%65%2%65%2%66u"
+
+# Where nothing can join, the escape is decoded as it always was: behind a
+# character that is no hex digit, behind an escape that stayed encoded, and
+# when the decoded byte is itself no hex digit.
+selftest_queue "[/w/clock/run.js]" unharm "/w/%63lock/run.js"
+selftest_queue "[../a b]" unharm "%2e%2e/a%20b"
+selftest_queue "[%ge %2ge]" unharm "%g%65%20%2g%65"
+selftest_queue "[%2fe %252e]" unharm "%2f%65%20%25%32%65"
+selftest_queue "[%g %2g]" unharm "%%67%20%2%67"
+
+# A full decode of the output always equals a full decode of the input. The
+# case count is pinned, so a sweep that covers less fails here.
+selftest_queue_lines "unharmsweep: 708620 cases, 0 failures
+unharmsweep: OK" unharmsweep
+
+selftest_run_queued

@@ -10,8 +10,11 @@ set -euo pipefail
 # shellcheck source=tests/arclib.sh
 . "${0%"${0##*/}"}./arclib.sh"
 
-dir=$(mktemp -d)
-cleanup_push rm -rf "$dir"
+# Only a cache in a mirror's hts-cache has a root that a save name can leave.
+mirror=$(mktemp -d)
+cleanup_push rm -rf "$mirror"
+dir=$mirror/hts-cache
+mkdir "$dir"
 
 refused='leaving the store' # the reader's verdict on a name it refuses
 
