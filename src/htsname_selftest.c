@@ -1317,6 +1317,79 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Are ADRA/FILA and ADRB/FILB one link, by compare and by hash alike? */
+static hts_boolean tls_split_same(httrackp *opt, const char *adra,
+                                  const char *fila, const char *adrb,
+                                  const char *filb) {
+  char ka[HTS_URLMAXSIZE * 2], kb[HTS_URLMAXSIZE * 2];
+  hash_struct hash;
+  hts_boolean eq;
+  coucal_hashkeys ha, hb;
+
+  hash_init(opt, &hash, opt->urlhack);
+  eq = hash_url_equals_in(&hash, adra, fila, adrb, filb);
+  ha = hash_url_hashes(&hash, adra, fila, HTS_BUF(ka));
+  hb = hash_url_hashes(&hash, adrb, filb, HTS_BUF(kb));
+  hash_free(&hash);
+  /* unequal links may share a hash, but only by chance */
+  assertf(eq == (ha.hash1 == hb.hash1 && ha.hash2 == hb.hash2));
+  return eq;
+}
+
+/* --check-cert keeps an https link apart from its http and ftp twins. */
+static int st_tlssplit(httrackp *opt, int argc, char **argv) {
+  int pass;
+
+  opt->urlhack = HTS_TRUE;
+  /* by default the scheme is not part of the link */
+  opt->check_cert = HTS_DEFAULT;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                         "/a.js"));
+  opt->check_cert = HTS_FALSE;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  /* the second pass runs the alias and strip-key path of the compare */
+  for (pass = 0; pass < 2; pass++) {
+    opt->check_cert = HTS_TRUE;
+    if (pass == 1) {
+      StringCopy(opt->host_alias, "b.com=foo.com");
+      StringCopy(opt->strip_query, "utm");
+    }
+    assertf(
+        !tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+    assertf(!tls_split_same(opt, "foo.com:8443", "/a.js",
+                            "https://foo.com:8443", "/a.js"));
+    assertf(!tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                            "/a.js"));
+    assertf(!tls_split_same(opt, "https://www.foo.com", "/a.js", "foo.com",
+                            "/a.js"));
+    /* https spellings still merge, and so do http and ftp */
+    assertf(tls_split_same(opt, "HTTPS://foo.com", "/a.js", "https://FOO.com",
+                           "/a.js"));
+    assertf(tls_split_same(opt, "https://www.foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "foo.com", "/a.js", "ftp://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "http://foo.com", "/a.js", "foo.com", "/a.js"));
+    /* the login is still not part of the link */
+    assertf(tls_split_same(opt, "https://u:p@foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+  }
+  /* aliases fold across hosts, never across schemes */
+  opt->check_cert = HTS_TRUE;
+  StringCopy(opt->host_alias, "b.com=foo.com");
+  StringCopy(opt->strip_query, "utm");
+  assertf(tls_split_same(opt, "https://b.com", "/a.js?utm=1", "https://foo.com",
+                         "/a.js"));
+  assertf(!tls_split_same(opt, "https://b.com", "/a.js", "foo.com", "/a.js"));
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  /* the link's own scheme picks the transport, not the one an alias names */
+  StringCopy(opt->host_alias, "b.com=https://foo.com");
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "b.com", "/a.js", "foo.com", "/a.js"));
+  printf("tlssplit self-test OK\n");
+  return 0;
+}
+
 /* --host-alias (#16) resolves rules and feeds the dedup key. */
 static int st_hostalias(httrackp *opt, int argc, char **argv) {
   char dest[HTS_URLMAXSIZE * 2];
@@ -2589,6 +2662,8 @@ const struct selftest_entry selftests_name[] = {
     {"urlhack", "", "-%u url-hack sub-flag (www/slash/query) self-test",
      st_urlhack},
     {"hostalias", "", "--host-alias hostname folding self-test", st_hostalias},
+    {"tlssplit", "", "--check-cert keeps https links apart from http",
+     st_tlssplit},
     {"hashkey-bounds", "", "dedup key holds a maximal host+path (#1160)",
      st_hashkey_bounds},
     {"hashdiff", "", "dedup key and compare match their frozen copies",

@@ -67,6 +67,29 @@ static int st_mirrorcompleted(httrackp *opt, int argc, char **argv) {
   return st_verdict("mirror-completed", err);
 }
 
+/* copy_htsopt() sets --check-cert before a mirror, never during one. */
+static int st_copycheckcert(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  hash_struct live;
+  int err = 0;
+
+  from->check_cert = HTS_TRUE;
+  to->check_cert = HTS_DEFAULT;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, to->check_cert != HTS_TRUE);
+  /* a running mirror has a table, and copy_htsopt() only tests the pointer */
+  to->check_cert = HTS_DEFAULT;
+  to->hash = &live;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, to->check_cert != HTS_DEFAULT);
+  to->hash = NULL;
+
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return st_verdict("copy-check-cert", err);
+}
+
 /* Failed transfers count apart from stat_errors, which also counts a 404.
    copy_htsopt() must not copy the count. */
 static int st_transportfailures(httrackp *opt, int argc, char **argv) {
@@ -5767,6 +5790,9 @@ const struct selftest_entry selftests_back[] = {
     {"slotranges", "",
      "the named slot and status-code ranges split where the engine expects",
      st_slotranges},
+    {"copycheckcert", "",
+     "copy_htsopt leaves --check-cert alone while a mirror runs",
+     st_copycheckcert},
     {"transportfailures", "",
      "a failed transfer is counted apart from an answered error",
      st_transportfailures},

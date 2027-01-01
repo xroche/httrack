@@ -298,6 +298,8 @@ struct hash_struct {
   hts_boolean norm_host;
   hts_boolean norm_slash;
   hts_boolean norm_query;
+  /* --check-cert: keep https links apart from their http twins */
+  hts_boolean split_tls;
   /* query-strip keys (owned); copied from opt->strip_query at hash_init */
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */

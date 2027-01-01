@@ -3372,6 +3372,38 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
          b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
 }
 
+/* Cached redirect hops followed to find a previous copy. */
+#define BACK_PREVIOUS_COPY_HOPS 5
+
+/* Does b's cached redirect chain end at a 200 saved under b's name? */
+static hts_boolean back_redirect_target_copy(httrackp *opt, cache_back *cache,
+                                             const lien_back *b) {
+  char BIGSTK location[HTS_LOCATION_SIZE];
+  char BIGSTK save[HTS_URLMAXSIZE * 2];
+  lien_adrfil BIGSTK hop[2];
+  const char *adr = b->url_adr, *fil = b->url_fil;
+  int i;
+
+  // b->is_update stays 0 here, because a cached redirect sends no validator
+  if (!opt->is_update || b->testmode || b->range_req_size != 0 ||
+      b->url_sav[0] == '\0' || !fexist_utf8(b->url_sav))
+    return HTS_FALSE;
+  // a loop runs out of hops
+  for (i = 0; i <= BACK_PREVIOUS_COPY_HOPS; i++) {
+    const htsblk r = cache_read_including_broken(
+        opt, cache, adr, fil, HTS_BUF(save), HTS_BUF(location));
+
+    if (r.statuscode == HTTP_OK)
+      return i > 0 && strcmp(save, b->url_sav) == 0;
+    if (i == BACK_PREVIOUS_COPY_HOPS || !HTTP_IS_REDIRECT(r.statuscode) ||
+        !back_location_resolve(adr, fil, location, &hop[i % 2]))
+      return HTS_FALSE;
+    adr = hop[i % 2].adr;
+    fil = hop[i % 2].fil;
+  }
+  return HTS_FALSE;
+}
+
 /* Is there a previous copy? A -%D0 placeholder asks the cache. */
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
@@ -3385,6 +3417,8 @@ static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
     if (r.statuscode == -1 || !fexist_utf8(where.p))
       hts_buf_cpy(where, "");
   } else if (back_has_previous_copy(b)) {
+    hts_buf_cpy(where, b->url_sav);
+  } else if (back_redirect_target_copy(opt, cache, b)) {
     hts_buf_cpy(where, b->url_sav);
   }
   return where.p[0] != '\0';
