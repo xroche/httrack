@@ -985,6 +985,84 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
   return n;
 }
 
+/* Does the directory PATH hold any entry? An unreadable one counts as full. */
+static hts_boolean dir_has_entries(const char *path) {
+  DIR *const d = opendir(path);
+  const struct dirent *entry;
+  hts_boolean found = HTS_FALSE;
+
+  if (d == NULL)
+    return HTS_TRUE;
+  while (!found && (entry = readdir(d)) != NULL)
+    found = strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0
+                ? HTS_TRUE
+                : HTS_FALSE;
+  closedir(d);
+  return found;
+}
+
+/* Is SAVE a folder of a saved link, or a non-empty one on disk? A file there
+   would fail, but filecreate() removes an empty directory. */
+static hts_boolean savename_is_dir(const hash_struct *hash, const char *save) {
+  STRUCT_STAT st;
+
+  return hash_savename_is_folder(hash, save) ||
+                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode) &&
+                  dir_has_entries(save))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is SAVE another link's name, or a folder a file cannot replace? */
+static hts_boolean savename_blocked(const hash_struct *hash, const char *save) {
+  return hash_savename_taken(hash, save) || savename_is_dir(hash, save);
+}
+
+/* Is the folder of SAVE ending at AT, whose name folds to H, a link's file? */
+static hts_boolean savename_dir_is_file(const hash_struct *hash, hts_buf save,
+                                        size_t at, uint64_t h) {
+  hts_boolean taken;
+
+  if (!hash_savename_may_exist(hash, h))
+    return HTS_FALSE;
+  save.p[at] = '\0';
+  taken = hash_savename_taken(hash, save.p);
+  save.p[at] = '/';
+  return taken;
+}
+
+/* Add '_' to each folder of SAVE, from FROM on, that is another link's file,
+   so structcheck() never moves that file aside to make room. */
+static void savename_escape_file_dirs(hts_buf save, const hash_struct *hash,
+                                      size_t from) {
+  uint64_t h =
+      hash_savename_fold(HASH_SAVENAME_SEED, hts_span_at(save.p, from));
+  uint64_t hstart = h;
+  size_t start = from, i;
+
+  for (i = from; save.p[i] != '\0'; i++) {
+    if (save.p[i] == '/' && i > start) {
+      int tries;
+
+      for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
+        /* a name no '_' frees joins the next part */
+        if (tries == 8) {
+          save.p[i] = '_';
+          break;
+        }
+        escapeNameAt(save, save.p + start, i - start);
+        i = (size_t) (strchr(save.p + start, '/') - save.p);
+        h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
+      }
+    }
+    h = hash_savename_fold(h, hts_span_at(save.p + i, 1));
+    if (save.p[i] == '/') {
+      start = i + 1;
+      hstart = h;
+    }
+  }
+}
+
 /* Walk the collision names from SAVE, skipping names an earlier walk found
    taken, until one is free, which then lands in SAVE. An irregular step, one
    onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
@@ -1000,7 +1078,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
     int n;
 
     hash->savename_probes++;
-    if (!hash_savename_taken(hash, save.p))
+    if (!savename_blocked(hash, save.p))
       break;
     n = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
@@ -2527,8 +2605,12 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
+  if (!url_only && opt->liens != NULL)
+    savename_escape_file_dirs(HTS_BUF(afs->save), hash,
+                              strlen(StringBuff(opt->path_html_utf8)));
   if (!url_only && opt->liens != NULL &&
       (hash_savename_held_by_miss(hash, afs->save) ||
+       savename_is_dir(hash, afs->save) ||
        !savename_free_for_chain(
            opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
            former))) {
