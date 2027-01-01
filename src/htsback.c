@@ -773,6 +773,7 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
         return q;
       }
       coucal_remove(sback->ready, sav); /* it could not be read back */
+      opt->links_unqueued = HTS_TRUE;   /* so its page goes unparsed */
     }
   }
   return -1;
@@ -3351,7 +3352,7 @@ int back_add_if_not_exists(struct_back *sback, httrackp *opt, cache_back *cache,
   back_clean(opt, cache, sback);        /* first cleanup the backlog to ensure that we have some entry left */
   if (!back_exist(sback, opt, adr, fil, save)) {
     return back_add(sback, opt, cache, adr, fil, save, referer_adr, referer_fil,
-                    test, HTS_FALSE, fetch);
+                    test, HTS_FALSE, HTS_FALSE, fetch);
   }
   return 0;
 }
@@ -3501,7 +3502,8 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
-             hts_boolean refetch_whole, const hts_fetch_meta *fetch) {
+             hts_boolean refetch_whole, hts_boolean disk_copy_foreign,
+             const hts_fetch_meta *fetch) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   int p = 0;
@@ -3551,12 +3553,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     strcpybuff(back[p].referer_fil, "");
     if ((referer_adr) && (referer_fil)) {       // existe
       if ((strnotempty(referer_adr)) && (strnotempty(referer_fil))) {   // non vide
-        if (referer_adr[0] != '!') {    // non détruit
-          if (strcmp(referer_adr, "file://")) { // PAS file://
-            if (strcmp(referer_adr, "primary")) {       // pas referer 1er lien
-              strcpybuff(back[p].referer_adr, referer_adr);
-              strcpybuff(back[p].referer_fil, referer_fil);
-            }
+        if (strcmp(referer_adr, "file://")) {   // not file://
+          if (strcmp(referer_adr, "primary")) { // not the start URLs' page
+            strcpybuff(back[p].referer_adr, referer_adr);
+            strcpybuff(back[p].referer_fil, referer_fil);
           }
         }
       }
@@ -3797,7 +3797,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
+      else if (!refetch_whole && !disk_copy_foreign && !IS_DELAYED_EXT(save) &&
+               fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré
@@ -4029,6 +4030,17 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
       ;
 }
 
+/* Is this the finished slot of a link refused with its type unknown? No link
+   records a .delayed name, so nothing would ever claim or free it (a redirect
+   hop is still read by hts_wait_delayed() while unlocked). */
+static hts_boolean slot_is_refused_placeholder(httrackp *opt,
+                                               const lien_back *back) {
+  return back_status(back) == STATUS_READY && !back->locked &&
+         !back->testmode && back->early_add && IS_DELAYED_EXT(back->url_sav) &&
+         !HTTP_IS_REDIRECT(back->r.statuscode) &&
+         !hts_savename_claimed(opt, back->url_sav);
+}
+
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
   /* on disk, not parseable, and not added early or now on the heap */
   return back->r.is_write &&
@@ -4170,7 +4182,14 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (slot_can_be_cleaned(&back[i])) {
+    if (slot_is_refused_placeholder(opt, &back[i])) {
+      hts_log_print(opt, LOG_DEBUG, "engine: dropped refused link %s%s (%s)",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil,
+                    back[i].url_sav);
+      if (back[i].r.is_write)
+        back_delayed_discard(opt, &back[i]);
+      back_delete(opt, NULL, sback, i); /* unfinalized: nothing to save */
+    } else if (slot_can_be_cleaned(&back[i])) {
       if (slot_can_be_finalized(opt, &back[i])) {
         (void) back_flush_output(opt, cache, sback, i); // flush output buffers
         usercommand(opt, 0, NULL, back[i].url_sav, back[i].url_adr,

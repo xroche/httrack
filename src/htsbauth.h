@@ -98,7 +98,8 @@ typedef struct cookie_attr {
 } cookie_attr;
 
 /** Store cook_name=cook_value for domain/path, with domain normalised by
-    cookie_host, replacing the record of the same name, domain and path.
+    cookie_host, replacing the record of the same name, domain and path. In
+    the record a domain that subdomains get has a leading dot, as in the file.
     attr NULL means a session cookie that subdomains also get, except for a
     public suffix, which stays host-only. !=0 if the jar refused it, an empty
     domain included. */
@@ -107,8 +108,8 @@ int cookie_set(t_cookie *cookie, const char *cook_name, const char *cook_value,
 
 /** This is cookie_set for a server cookie. A full jar evicts the oldest
     records of the largest host over 50 records or 8 KB (the setter's host
-    counts the new record). Refuses if no host is over. A cookies file
-    loads uncapped through cookie_set. */
+    counts the new record), its Secure ones last. Refuses if no host is over. A
+   cookies file loads uncapped, as through cookie_set. */
 int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr);
@@ -164,8 +165,9 @@ int cookie_load(httrackp *opt, t_cookie *cookie, const char *path,
     in the first name, not a comment, with an optional UTF-8 BOM, outer quotes
     and "Cookie:") is read as session cookies for path "/" of the registrable
     domain of start_url. An address or a public suffix gets them for that host
-    alone. They are Secure iff start_url is https. Such a file, or a start_url
-    with no host, returns COOKIE_LOAD_KEEP, because a save would replace it. */
+    alone, and a "__Host-" name gets its cookie for the host of start_url alone.
+    They are Secure iff start_url is https. Such a file, or a start_url with no
+    host, returns COOKIE_LOAD_KEEP, because a save would replace it. */
 int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *path,
                      const char *name, const char *start_url);
 
@@ -205,9 +207,16 @@ const char *cookie_get(char *buffer, size_t buffer_size,
 HTS_CHECK_RESULT hts_boolean cookie_domain_match(const char *jar_dom,
                                                  const char *host);
 
+/** Does DOM cover HOST, as cookie_domain_match says, without crossing the
+    public suffix nearest HOST? evil.up.railway.app is not under railway.app,
+    because up.railway.app is a suffix. Pass HOST through cookie_host first.
+    When no suffix list is loaded, this is cookie_domain_match. */
+HTS_CHECK_RESULT hts_boolean cookie_domain_same_site(const char *dom,
+                                                     const char *host);
+
 /** May a Set-Cookie from HOST, normalised by cookie_host, carry the Domain
     attribute DOMAIN? RFC 6265 5.3 says yes when DOMAIN is HOST itself, or a
-    parent of it that is not a public suffix. A leading '.' on DOMAIN is
+    parent of it below HOST's nearest public suffix. A leading '.' on DOMAIN is
     accepted. When no suffix list is loaded, every parent domain is allowed. */
 HTS_CHECK_RESULT hts_boolean cookie_domain_allowed(const char *domain,
                                                    const char *host);
@@ -248,8 +257,9 @@ HTS_CHECK_RESULT hts_boolean bauth_add(t_cookie *cookie, const char *adr,
 
 /** Return the base-64 credentials of the first stored prefix that starts
     adr+fil, or NULL when none does or cookie is NULL. An https request also
-    matches entries learned over http, never the reverse. The result points into
-    the jar, so never free it, and bauth_free() invalidates it. */
+    matches entries learned over http, never the reverse. An ftp request matches
+    entries learned over ftp and no others. The result points into the jar, so
+    never free it, and bauth_free() invalidates it. */
 HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
                                    const char *fil);
 
@@ -257,7 +267,7 @@ HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
     a NULL jar and on a jar already freed; the jar itself is not released. */
 void bauth_free(t_cookie *cookie);
 
-/** Build the auth lookup key (scheme if https, host + path, query string
+/** Build the auth lookup key (scheme if https or ftp, host + path, query string
    stripped, truncated at the last '/') from adr and fil into prefix; returns
    prefix, or NULL when adr+fil does not fit, since a clipped key would match
    URLs nobody authenticated. */

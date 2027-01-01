@@ -1253,9 +1253,7 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc,
    Returns the first link left to fetch, or lien_tot. */
 static int mirror_skip_ready(httrackp *opt, int ptr) {
   while (ptr < opt->lien_tot && (heap_at(opt, ptr)) &&
-         ((((heap_adr(opt, ptr) != NULL) ? (heap_adr(opt, ptr)) : (" "))[0] ==
-           '!') ||
-          (((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
+         ((((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
            '\0') ||
           ((heap_at(opt, ptr)->pass2 == -1)))) { // cancelled, or empty path
     if (heap_at(opt, ptr) != NULL && heap_at(opt, ptr)->pass2 == -1) {
@@ -1726,8 +1724,8 @@ static hts_boolean saves_all_types(const httrackp *opt) {
 }
 
 hts_boolean hts_purge_deletes(const httrackp *opt) {
-  /* A page that gave up before parsing keeps its own links out of new.lst,
-     so their absence says nothing about the site. */
+  /* A page that gave up before parsing, or a banned host, keeps links out of
+     new.lst, so their absence says nothing about the site. */
   return opt->delete_old && !opt->links_unqueued && saves_all_types(opt);
 }
 
@@ -1869,9 +1867,9 @@ static void mirror_purge_old(httrackp *opt) {
     mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
     if (opt->delete_old && opt->links_unqueued) {
       hts_log_print(opt, LOG_WARNING,
-                    "A page could not be fetched and the links it carries "
-                    "were never scanned: keeping all previously mirrored "
-                    "files");
+                    "A page could not be fetched, or -H gave up on a host, "
+                    "so some links were never scanned: keeping all "
+                    "previously mirrored files");
     } else if (opt->delete_old && !saves_all_types(opt)) {
       hts_log_print(opt, LOG_WARNING,
                     "-p%d does not save every file type: keeping all "
@@ -3016,15 +3014,12 @@ hts_boolean engine_stats_tick(unsigned int *calls) {
 #define _ROBOTS      ((robots_wizard*)opt->robotsptr)
 
 // bannir host (trop lent etc)
-void host_ban(httrackp * opt, int ptr,
-              struct_back * sback, const char *host) {
+void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
+              const char *host) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
 
   int i;
-
-  if (host[0] == '!')
-    return;                     // erreur.. déja cancellé.. bizarre.. devrait pas arriver
 
   filters_make_room(opt, 1);
   // ban the host
@@ -3040,6 +3035,9 @@ void host_ban(httrackp * opt, int ptr,
         opt->hash != NULL)
       coucal_write(opt->hash->ban_rules, rule, 1);
   }
+  /* new.lst will lack this host's links, which says nothing about the site */
+  if (!opt->links_unqueued && cache_may_hold_host(cache, host))
+    opt->links_unqueued = HTS_TRUE;
   // oups
   if (strlen(host) <= 1) {      // euhh?? longueur <= 1
     if (strcmp(host, "file://")) {
@@ -4343,6 +4341,7 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
                        heap_at(opt, heap_at(opt, p)->precedent)->fil,
                        heap_at(opt, p)->testmode,
                        heap_at(opt, p)->refetch_whole,
+                       heap_at(opt, p)->disk_copy_foreign,
                        &heap_at(opt, p)->fetch) == -1) {
             hts_log_print(opt, LOG_DEBUG,
                           "error: unable to add more links through back_add "
