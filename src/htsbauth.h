@@ -214,7 +214,8 @@ HTS_CHECK_RESULT hts_boolean cookie_domain_allowed(const char *domain,
 
 /** Does a Set-Cookie named COOK_NAME, with ATTR and final PATH, received over
     https when HTTPS, meet its name prefix rules (RFC 6265bis 4.1.3, any case)?
-    "__Secure-" needs Secure and https, "__Host-" also host-only and path "/",
+    "__Secure-" needs Secure and https, "__Host-" also host-only and path "/"
+    ("" when no Path attribute came),
     and "__Http-" / "__Host-Http-" add HttpOnly. Other names always pass. */
 HTS_CHECK_RESULT hts_boolean cookie_prefix_allowed(const char *cook_name,
                                                    const cookie_attr *attr,

@@ -1605,6 +1605,11 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        "https://bank.test", "__Host-pl=1", HTS_FALSE},
       {"http://bank.test", "Set-Cookie: __Secure-pl=1", "https://bank.test",
        "__Secure-pl=1", HTS_FALSE},
+      // __Host- needs an explicit Path attribute, even when the default is "/"
+      {"https://np.test", "Set-Cookie: __Host-np=1; Secure", "https://np.test",
+       "__Host-np=1", HTS_FALSE},
+      {"https://np.test", "Set-Cookie: __Host-pp=1; Secure; Path=x",
+       "https://np.test", "__Host-pp=1", HTS_TRUE},
       // __Secure- needs Secure, and with it may name a parent domain
       {"https://bank.test", "Set-Cookie: __Secure-ns=1", "https://bank.test",
        "__Secure-ns=1", HTS_FALSE},
