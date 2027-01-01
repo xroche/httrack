@@ -371,6 +371,36 @@ static void escapeTmpDir(char *s) {
   }
 }
 
+/* Rename a component named like structcheck()'s "<file>~N.txt", whose '~' the
+   --clean-urls cleanup kept, so no link resumes a file moved aside. */
+static void escapeAsideName(char *s) {
+  char *seg = s;
+
+  for (;;) {
+    const hts_span name = hts_span_at(seg, strcspn(seg, "/"));
+    const hts_span ext = hts_span_of(".txt");
+
+    if (hts_span_ends_with_ci(name, ext)) {
+      const hts_span stem = hts_span_trim(
+          hts_span_at(name.p, name.len - ext.len), "", "0123456789");
+
+      if (hts_span_ends_with(stem, hts_span_of("~")))
+        seg[stem.len - 1] = '_';
+    }
+    if (seg[name.len] == '\0')
+      break;
+    seg += name.len + 1;
+  }
+}
+
+/* Escape the engine names that only --clean-urls lets through. */
+static void escape_kept_chars(const httrackp *opt, char *s) {
+  if (clean_urls_keeps_chars(opt)) {
+    escapeTmpDir(s);
+    escapeAsideName(s);
+  }
+}
+
 /* Returns the host folder name under --clean-urls. It keeps today's name,
    because it is the folder people deploy rather than a part of the URL path. */
 static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
@@ -845,6 +875,10 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* no other path saves a name with an ending clean_ending() strips */
+  if (candidate[cut - 1] == ' ' ||
+      (candidate[cut - 1] == '.' && !clean_urls_keeps_chars(opt)))
+    return HTS_FALSE;
   /* the placeholder passed the reserved-name check, the bare name may not */
   {
     const char *const html = StringBuff(opt->path_html_utf8);
@@ -854,6 +888,7 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
     if (strncmp(candidate, html, hlen) == 0) {
       strcpybuff(rel, candidate + hlen);
       url_savename_escape_reserved(HTS_BUF(rel));
+      escape_kept_chars(opt, rel);
       if (strcmp(rel, candidate + hlen) != 0)
         return HTS_FALSE;
     }
@@ -2443,8 +2478,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
   /* after every cut, which can end a component on "~hts-tmp" */
-  if (clean_urls_keeps_chars(opt))
-    escapeTmpDir(afs->save);
+  escape_kept_chars(opt, afs->save);
   {
     /* bounded so an added '_' keeps parent+name under the cap */
     const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));

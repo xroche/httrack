@@ -661,6 +661,12 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
 
+/* Would normalize_body_chars() skip a hypertext body typed contenttype as
+   binary? map counts its bytes. */
+HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
+                                                     const unsigned int *map,
+                                                     const char *contenttype);
+
 /* Replace each NUL of r's body in place: with DEL, which like a browser's
    U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u
    or .aam list, where a DEL would become part of a link. */

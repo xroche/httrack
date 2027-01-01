@@ -289,6 +289,14 @@ for f in "$work/page.html" "$work/hello world.html"; do
     assert_eq "$(cat "$f")" "$OUTPUT" "cat template on [$f]"
 done
 
+# A name starting with -, + or @ would be an option of the command.
+for n in '-x y.html' '+x.html' '@x.html'; do
+    run_usercmd 'printf %s $0' "$n"
+    assert_eq "./$n" "$OUTPUT" "leading sign in [$n]"
+done
+run_usercmd 'printf %s $0' 'a-x.html'
+assert_eq 'a-x.html' "$OUTPUT" 'a dash inside the name'
+
 # rm removes exactly the spaced name, so "$0" kept one-word semantics.
 run_usercmd 'rm $0' "$work/hello world.html"
 assert_eq 0 "$EXIT" 'rm template status'
