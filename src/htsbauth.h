@@ -212,6 +212,15 @@ HTS_CHECK_RESULT hts_boolean cookie_domain_match(const char *jar_dom,
 HTS_CHECK_RESULT hts_boolean cookie_domain_allowed(const char *domain,
                                                    const char *host);
 
+/** Does a Set-Cookie named COOK_NAME, with ATTR and final PATH, received over
+    https when HTTPS, meet its name prefix rules (RFC 6265bis 4.1.3, any case)?
+    "__Secure-" needs Secure and https, "__Host-" also host-only and path "/",
+    and "__Http-" / "__Host-Http-" add HttpOnly. Other names always pass. */
+HTS_CHECK_RESULT hts_boolean cookie_prefix_allowed(const char *cook_name,
+                                                   const cookie_attr *attr,
+                                                   const char *path,
+                                                   hts_boolean https);
+
 /** Read a Set-Cookie Max-Age VALUE received at NOW into *when, the absolute
     expiry, capped 400 days ahead and never below 1 (RFC 6265 5.2.2).
     HTS_FALSE when VALUE is not a whole number, so the attribute is ignored. */
