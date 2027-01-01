@@ -2,6 +2,7 @@
 #
 # An interrupted update that saved another URL under an old entry's file name:
 # the restored previous cache must not keep that entry (-#test=reconcile-save).
+# Then the same through a run whose cache is beyond repair.
 
 set -eu
 # shellcheck source=tests/testlib.sh
@@ -13,3 +14,74 @@ cleanup_push rm -rf "$dir"
 out=$(httrack -#test=reconcile-save "$dir")
 
 test "$out" = "cache-reconcile-save: OK" || fail "expected 'cache-reconcile-save: OK', got: $out"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+root=$dir/root
+# a space and capitals: damaged.txt holds these names escaped, the cache lowercased
+mirror="$dir/My Mirror"
+mkdir -p "$root/files" "$mirror"
+
+LOCAL_SERVER_VERBOSE=1 "$python" "$top_srcdir/tests/local-server.py" --root "$root" \
+    >"$dir/server.out" 2>"$dir/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$dir/server.out" "$spid") || exit 1
+url="http://127.0.0.1:$port/"
+saved="$mirror/127.0.0.1_$port/files/Big File_1.zip"
+
+# page LINK STAMP: the front page links LINK and Kept One.bin, dated STAMP so
+# each run refetches it
+page() {
+    printf '<a href="files/%s">get</a><a href="files/Kept One.bin">k</a>\n' "$1" >"$root/index.html"
+    touch -t "$2" "$root/index.html"
+}
+mirror() {
+    "$httrack_bin" "$url" -O "$mirror" -q "$@" >/dev/null 2>&1 || true
+}
+
+printf '%01000d' 1 | tr 0 R >"$root/files/Big File_1.zip"
+printf '%01000d' 1 >"$root/files/Kept One.bin"
+touch -t 201901010000 "$root/files/Big File_1.zip" "$root/files/Kept One.bin"
+page 'Big File_1.zip' 202001010000
+mirror
+# Big File~1.zip takes the same save name, and the cache of that run is then lost
+printf '%01000d' 1 | tr 0 U >"$root/files/Big File~1.zip"
+page 'Big File~1.zip' 202101010000
+mirror --update
+grep -q '^U' "$saved" || fail "the second URL was not saved under Big File_1.zip"
+: >"$mirror/hts-cache/new.zip"
+# a crash cut the last line inside the save name of Kept One.bin.zip, which
+# then reads as Kept One.bin
+awk -F '\t' -v OFS='\t' '$8 ~ /Big%20File~1\.zip$/ {
+    sub(/Big%20File~1\.zip$/, "Kept%20One.bin.zip", $8)
+    sub(/Big%20File_1\.zip$/, "Kept%20One.bin", $9)
+    printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s", $1, $2, $3, $4, $5, $6, $7, $8, $9
+}' "$mirror/hts-cache/new.txt" >"$dir/cut.txt"
+test -s "$dir/cut.txt" || fail "no log line for Big File~1.zip"
+cat "$dir/cut.txt" >>"$mirror/hts-cache/new.txt"
+rm "$root/files/Big File~1.zip"
+page 'Big File_1.zip' 202201010000
+: >"$dir/server.err"
+mirror --update
+grep -q 'beyond repair' "$mirror/hts-log.txt" || fail "the previous cache was not used"
+grep -q '^R' "$saved" || fail "Big File_1.zip kept the other URL's bytes"
+# an entry whose file still holds its own URL stays
+grep -q '"GET /files/Kept%20One.bin HTTP/1.[01]" 304' "$dir/server.err" || fail "Kept One.bin was fetched again"
+# an older run's damaged.txt, with no log from the last run, must not be read
+awk -F '\t' -v OFS='\t' '$9 ~ /Kept%20One\.bin$/ { sub(/Kept%20One\.bin$/, "Other.bin", $8) } { print }' \
+    "$mirror/hts-cache/damaged.txt" >"$dir/stale.txt"
+grep -q 'Other\.bin	[^	]*Kept%20One\.bin	' "$dir/stale.txt" || fail "no stale claim on Kept One.bin"
+mv "$dir/stale.txt" "$mirror/hts-cache/damaged.txt"
+rm "$mirror/hts-cache/new.txt"
+: >"$mirror/hts-cache/new.zip"
+: >"$dir/server.err"
+mirror --update
+grep -q '"GET /files/Kept%20One.bin HTTP/1.[01]" 304' "$dir/server.err" || fail "a stale damaged.txt dropped Kept One.bin"
+# a damaged.txt that cannot be read must not wedge the cache load
+rm "$mirror/hts-cache/damaged.txt"
+mkdir "$mirror/hts-cache/damaged.txt"
+: >"$mirror/hts-cache/new.zip"
+rc=0
+run_with_timeout 120 "$httrack_bin" "$url" -O "$mirror" -q --update >/dev/null 2>&1 || rc=$?
+test "$rc" != 124 || fail "an unreadable damaged.txt hung the cache load"

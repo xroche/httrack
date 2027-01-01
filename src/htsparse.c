@@ -2277,6 +2277,31 @@ static hts_boolean link_dot_slash_is_redundant(const char *link,
   return name != 0 && link[2 + name] != ':';
 }
 
+/* Give link, just joined to a base, the page's login when it stays on the
+   page's address and in the page's login folder, as a link without a base. */
+static void base_link_login(httrackp *opt, int ptr, hts_buf link) {
+  const char *const page = heap_adr(opt, ptr);
+  const char *const host = jump_identification_const(page);
+  const char *const login = adr_jump_protocol(page);
+  const char *const authority = strstr(link.p, "//");
+  lien_adrfil af;
+  char BIGSTK bare[HTS_URLMAXSIZE * 2];
+  char BIGSTK scoped[HTS_URLMAXSIZE * 2];
+  char BIGSTK joined[HTS_URLMAXSIZE * 2];
+
+  if (!link_has_authorization(page) || authority == NULL ||
+      ident_url_absolute(link.p, &af) < 0 ||
+      !adr_drop_login(HTS_BUF(bare), page) || !hts_streq_ci(bare, af.adr) ||
+      !adr_login_for_path(HTS_BUF(scoped), page, heap_fil(opt, ptr), af.fil) ||
+      !link_has_authorization(scoped))
+    return;
+  if (hts_buf_printf(HTS_BUF(joined), "%.*s%.*s%s",
+                     (int) (authority + 2 - link.p), link.p,
+                     (int) (host - login), login, authority + 2) &&
+      strlen(joined) < link.size)
+    hts_buf_cpy(link, joined);
+}
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
    which a link other than a base only does for its length. */
@@ -2296,6 +2321,19 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                 url_nologin(opt, lien));
 
   if (link_role_is_base(p_type)) {
+    if (p_type == HTS_LINK_BASE &&
+        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
+      *stre->error_ = 1;
+      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
+                    url_nologin(opt, lien));
+      return HTS_FALSE;
+    }
+
+    // only the path names the directory: a '/' in the query closes none
+    lien[strcspn(lien, "?#")] = '\0';
+    if (!strnotempty(lien))
+      hts_buf_cpy(link, "./"); // the page's own directory
+
     // a codebase names a directory
     if (p_type == HTS_LINK_CODEBASE) {
       if (strnotempty(lien)) {
@@ -2303,14 +2341,6 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
           hts_buf_cat(link, "/");
         }
       }
-    }
-
-    if (p_type == HTS_LINK_BASE &&
-        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
-      *stre->error_ = 1;
-      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
-                    url_nologin(opt, lien));
-      return HTS_FALSE;
     }
 
     /* A base with no authority is relative per RFC 3986 5.2,
@@ -2351,9 +2381,13 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
         hts_log_print(opt, LOG_WARNING, "Link is too long once resolved: %s",
                       url_nologin(opt, lien));
       } else {
+        char BIGSTK bare[HTS_URLMAXSIZE * 2];
+
+        // later links join the base as text, and would all inherit its login
+        // fits: the guard above, and dropping the login only shortens af2.adr
+        (void) !adr_drop_login(HTS_BUF(bare), af2.adr);
         // an https page's address already names its scheme
-        // fits: the guard above
-        (void) !hts_url_absolute(link, af2.adr, af2.fil);
+        (void) !hts_url_absolute(link, bare, af2.fil);
         {
           char *a;
 
@@ -2425,6 +2459,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
               strcpybuff(tempo, _base);
               strcatbuff(tempo, lien + ((*lien == '/') ? 1 : 0));
               hts_buf_cpy(link, tempo);
+              base_link_login(opt, ptr, link);
 
               hts_log_print(opt, LOG_DEBUG,
                             "link modified with code/codebase %s",
@@ -2449,6 +2484,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
               strcatbuff(tempo, baseaf.adr);
               strcatbuff(tempo, lien);
               hts_buf_cpy(link, tempo);
+              base_link_login(opt, ptr, link);
 
               hts_log_print(opt, LOG_DEBUG,
                             "link modified with code/codebase %s",
@@ -3071,11 +3107,9 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
     }
     // the charset meta goes with the first emission only
     if (ps->page.emited_footer == 1 && strnotempty(r->charset)) {
-      sink_add(&ps->sink,
-               "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "
-               "content=\"text/html;charset=");
+      sink_add(&ps->sink, HTS_CHARSET_META_OPEN);
       sink_add(&ps->sink, r->charset);
-      sink_add(&ps->sink, "\" /><!-- /Added by HTTrack -->");
+      sink_add(&ps->sink, HTS_CHARSET_META_CLOSE);
       sink_add(&ps->sink, eol);
     }
   }
@@ -5985,17 +6019,7 @@ static capture_link_status capture_link(parse_state *const ps,
                                raw_text))
         report_too_long(opt, ps, lk, ptr, written);
 
-      // convertir les éventuels \ en des / pour éviter des problèmes de
-      // reconnaissance!
-      {
-        char *a;
-
-        for (a = jump_identification(lien); *a != '\0' && *a != '?'; a++) {
-          if (*a == '\\') {
-            *a = '/';
-          }
-        }
-      }
+      hts_link_backslash_to_slash(lien);
 
       // drop each redundant "./"
       while (link_dot_slash_is_redundant(lien, lk->p_type)) {

@@ -94,6 +94,49 @@ extern HTS_CHECK_RESULT hts_boolean hts_isStringIDNA(hts_span s);
  **/
 HTS_OWNED extern char *hts_getCharsetFromMeta(hts_span page);
 
+/* The meta a saved page gets for its HTTP charset, around the label. */
+#define HTS_CHARSET_META_OPEN                                                  \
+  "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "                \
+  "content=\"text/html;charset="
+#define HTS_CHARSET_META_CLOSE "\" /><!-- /Added by HTTrack -->"
+
+/* The kinds of file that can say their own charset. */
+typedef enum hts_mark_kind {
+  HTS_MARK_HTML,
+  HTS_MARK_SCRIPT,
+  HTS_MARK_STYLE
+} hts_mark_kind;
+
+/* What a copy of body, served with charset and saved with no header, needs so
+   that a browser reading it from disk decodes it the same way: the text to
+   insert in mark, at byte offset *at. FALSE, with mark empty, when the copy
+   needs nothing or no mark is safe. A mark goes before the file's own
+   declaration when that names another charset, because HTTP wins. */
+extern HTS_CHECK_RESULT hts_boolean hts_charset_mark(hts_mark_kind kind,
+                                                     const char *charset,
+                                                     hts_span body, size_t *at,
+                                                     hts_buf mark);
+
+/* The byte width a charset label names, for the UTF-16 and UTF-32 ones. */
+typedef enum hts_wide_label {
+  HTS_WIDE_NONE,
+  HTS_WIDE_UTF16_BE,
+  HTS_WIDE_UTF16_LE,
+  HTS_WIDE_UTF32
+} hts_wide_label;
+
+/* Which UTF-16 or UTF-32 label is charset, by its Encoding Standard reading
+   (plain "utf-16" is little-endian)? charset may be NULL. */
+extern hts_wide_label hts_charset_wide_label(const char *charset);
+
+/* A copy of body, a script served in a charset other than UTF-8, converted to
+   UTF-8 behind a byte order mark as a browser would decode it, or NULL when it
+   needs no change. *failed says a NULL came from an unknown charset or from
+   bytes that do not decode in it. */
+HTS_OWNED extern char *hts_charset_script_to_utf8(const char *charset,
+                                                  hts_span body,
+                                                  hts_boolean *failed);
+
 /**
  * Is the given string an ASCII string ?
  **/

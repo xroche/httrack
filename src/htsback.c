@@ -6017,8 +6017,11 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
     back[i].r.statuscode = HTTP_OK;
   }
   // On update, keep the good copy on error (mask as 304); skip
-  // resume paths so a stale-partial 416 still re-fetches.
+  // resume paths so a stale-partial 416 still re-fetches, and a 401 the typed
+  // login will answer once filed.
   if (HTTP_IS_ERROR(back[i].r.statuscode) &&
+      !hts_file_login_for_401(opt, &back[i].r, back[i].url_adr,
+                              back[i].url_fil) &&
       back_previous_copy(opt, cache, &back[i], HTS_BUF(kept))) {
     hts_log_print(opt, LOG_NOTICE,
                   "Kept existing file %s after error %d (%s) "

@@ -48,4 +48,9 @@ HTS_CHECK_RESULT hts_boolean hts_sniff_mime_known(const char *mime);
 HTS_CHECK_RESULT hts_boolean hts_sniff_mime_consistent(hts_span body,
                                                        const char *mime);
 
+/* The type a browser gives an untyped body, by the WHATWG MIME Sniffing
+   rules for an unknown type: text/html only on an HTML pattern, else a
+   signature's type, text/plain, or application/octet-stream. */
+HTS_CHECK_RESULT const char *hts_sniff_unknown_mime(hts_span body);
+
 #endif

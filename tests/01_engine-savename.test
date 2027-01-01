@@ -59,6 +59,69 @@ name '/files/notes.txt' 'application/x-html' 'notes.txt'
 name '/files/1' 'application/x-xml' '1'
 name '/files/1' 'application/x-htm.' '1'
 
+# A file is named after what a browser would open it as. A type with no table
+# row takes a short plain subtype or its +xml/+json syntax, else .bin in place
+# of a page's name.
+name '/v2/pages/notes.html' 'application/vnd.api+json' 'notes.json' 'body={"data"'
+name '/v2/pages/notes.html' 'application/vnd.foo' 'notes.bin' 'body={"data"'
+name '/a/page.xhtml' 'application/xhtml+xml' 'page.xhtml'
+name '/a/feed.atom' 'application/vnd.foo+xml' 'feed.atom' 'body=<feed>'
+name '/a/x.svg' 'application/vnd.foo+xml' 'x.svg' 'body=<feed>'
+name '/a/feed.html' 'application/vnd.foo+xml' 'feed.xml' 'body=<feed>'
+name '/a/feed.php' 'application/vnd.foo+json' 'feed.php'
+name '/a/notes.html' 'text/csv' 'notes.csv' 'body=x,y'
+name '/a/x.svg' 'application/vnd.foo' 'x.bin' 'body={'
+# An invented subtype replaces only a page's name or none, never a real one.
+name '/a/p.php' 'text/csv' 'p.php'
+name '/a/x.mp4' 'video/foo' 'x.mp4'
+name '/a/x.php' 'text/hta' 'x.php'
+name '/a/x.html' 'text/X-CSV' 'x.csv'
+name '/a/x.html' 'text/x-abcd' 'x.abcd'
+name '/a/x.html' 'text/x-abcde' 'x.bin'
+name '/a/x.html' 'text/php' 'x.bin'
+name '/a/x.html' 'text/x-php5' 'x.bin'
+name '/a/x.html' 'application/aspx' 'x.bin'
+name '/a/x.html' 'application/javascript' 'x.js'
+name '/a/x.html' 'application/ecmascript' 'x.js'
+name '/a/data.dat' 'application/vnd.foo' 'data.dat'
+name '/a/README' 'application/vnd.foo' 'README'
+# -%N1 and a %t template give a bare name its type's extension, not .html.
+name '/a/README' 'text/plain' 'README.txt' 'delayed=1'
+name '/a/README' 'text/plain' 'README.txt' 'delayed=1' 'status=-1'
+name '/a/x.php' 'application/vnd.foo' 'x.php' 'delayed=1' 'status=-1'
+name '/a/README' 'text/csv' 'README.csv' 'delayed=1'
+name '/a/README' 'text/csv' 'README.csv' 'delayed=2'
+name '/a/README' 'application/octet-stream' 'README.bin' 'delayed=1'
+name '/a/README' 'text/html' 'README.html' 'delayed=1'
+name '/a/README' 'application/xhtml+xml' 'README.xhtml' 'delayed=1'
+name '/a/README' 'text/plain' 'README.txt' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'application/vnd.foo' 'README.bin' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'text/html' 'README.html' 'userdef=%h%p/%n%q.%t'
+name '/a/README' 'text/csv' 'README.csv' 'userdef=%h%p/%n%q.%st'
+name '/a/README' 'application/vnd.foo+json' 'README.jso' 'userdef=%h%p/%n%q.%st'
+# XML or a playlist at a page name is renamed unless a browser would sniff its
+# body as HTML. With no body, the page name stays.
+name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'
+name '/a/x.html' 'application/xml' 'x.html' 'body=<!DOCTYPE html>'
+name '/a/x.htm' 'text/xml' 'x.htm' 'body=<html>'
+for b in '<body>' '<title>x' '<div>' '<p>' '<!--c--><html>'; do
+    name '/a/x.html' 'text/xml' 'x.html' "body=$b"
+done
+name '/a/x.html' 'text/xml' 'x.html' 'body=<?xml version="1.0"?>' 'delayed=0'
+name '/a/x.html' 'text/xml' 'x.html'
+name '/a/x.html' 'text/xml' 'x.html' 'delayed=2' 'status=-1'
+name '/a/x.html' 'audio/x-mpegurl' 'x.m3u' 'body=#EXTM3U'
+name '/a/x.html' 'audio/mpegurl' 'x.m3u' 'body=#EXTM3U'
+name '/a/x.html' 'application/x-mpegurl' 'x.m3u' 'body=#EXTM3U'
+name '/a/x.html' 'application/vnd.apple.mpegurl' 'x.m3u8' 'body=#EXTM3U'
+name '/a/x.html' 'text/plain' 'x.html' 'body=hi'
+name '/a/x.html' 'application/xhtml+xml' 'x.xhtml' 'body=<?xml version="1.0"?>'
+name '/a/x.html' 'application/xhtml+xml' 'x.html' 'body=<html>'
+name '/a/x.html' 'application/xhtml+xml' 'x.html'
+# XHTML has no table row, so it keeps a URL's own extension.
+name '/a/x.html5' 'application/xhtml+xml' 'x.html5'
+name '/a/x.svg' 'text/xml' 'x.svg' 'body=<data/>'
+
 # An FTP folder is the raw text listing unless a proxy fetched it, as -%f0 skips it.
 name '/d/' 'text/html' 'index.txt' adr=ftp://127.0.0.1
 name '/d/' 'text/html' 'index.html' adr=ftp://127.0.0.1 proxy=127.0.0.1:9

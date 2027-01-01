@@ -691,8 +691,33 @@ class Handler(SimpleHTTPRequestHandler):
         ".cp1255": "text/html; charset=windows-1255",
         # FreeBSD and Fedora's build root have no system MIME table
         ".xhtml": "application/xhtml+xml",
+        ".atom": "application/atom+xml",  # unknown to Windows Python
         ".svgxml": "image/svg-xml",  # the older spelling of the svg type
     }
+
+    # A docroot file NAME.ctype gives the type of NAME, changeable between crawls.
+    def guess_type(self, path):
+        try:
+            with open(path + ".ctype", encoding="ascii") as f:
+                return f.read().strip()
+        except OSError:
+            return super().guess_type(path)
+
+    # A docroot file NAME.cdispo gives the Content-Disposition of NAME.
+    def send_head(self):
+        try:
+            cdispo_path = self.translate_path(self.path) + ".cdispo"
+            with open(cdispo_path, encoding="ascii") as f:
+                self.cdispo = f.read().strip()
+        except OSError:
+            self.cdispo = None
+        return super().send_head()
+
+    def end_headers(self):
+        if getattr(self, "cdispo", None):
+            self.send_header("Content-Disposition", self.cdispo)
+            self.cdispo = None
+        super().end_headers()
 
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
@@ -787,6 +812,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one whose Sitemap: line spells its folders with backslashes.
+    BACKSLASH_SITEMAP_UA = "bssitemap"
     # ... and one that names held/index.xml, which the test serves from --root.
     HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
@@ -925,6 +952,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.BACKSLASH_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/sitemapdir/x\\..\\index.xml\n"
         elif self.HELD_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
@@ -1565,6 +1594,109 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<script>f("api/moved.php");</script>')
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- a charset only the header names (3253) -----------------------------
+    # name: (status, Content-Type, served body, the saved copy, None if same)
+    CHARSETMARK_META = (
+        b'<!-- Added by HTTrack --><meta http-equiv="content-type" '
+        b'content="text/html;charset=Shift_JIS" /><!-- /Added by HTTrack -->'
+    )
+    CHARSETMARK_FILES = {
+        "missing.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<!DOCTYPE html>\n<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+            b"<!DOCTYPE html>\n"
+            + CHARSETMARK_META
+            + b'<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+        ),
+        "own.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="Shift_JIS"><p>\x95\x5c</p>\n',
+            None,
+        ),
+        "s.js": (
+            200,
+            "text/javascript; charset=utf-8",
+            b'var s = "\xe4\xb8\xad\\"";\n',
+            b'\xef\xbb\xbfvar s = "\xe4\xb8\xad\\"";\n',
+        ),
+        "s.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";a::after { content: "\x83\x5c"; }\n',
+        ),
+        "plain.js": (200, "text/javascript; charset=utf-8", b'var s = "a";\n', None),
+        # HTTP wins over the file's own declaration
+        "other.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+            CHARSETMARK_META + b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+        ),
+        "other.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";'
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+        ),
+        # a script not in UTF-8 is converted, and 0x5C stays a backslash
+        "sj.js": (
+            200,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c\x5c\x22;x";\n',
+            b'\xef\xbb\xbfvar q = "\xe8\xa1\xa8\x5c\x22;x";\n',
+        ),
+        "l1.js": (
+            200,
+            "application/javascript; charset=ISO-8859-1",
+            b'var e = "\x80\xe9";\n',
+            b'\xef\xbb\xbfvar e = "\xe2\x82\xac\xc3\xa9";\n',
+        ),
+        # an error script with a NUL is saved as served, not cut at the NUL
+        "zero.js": (
+            404,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c";\0var r = "\x95\x5c";\n',
+            None,
+        ),
+        # a page saved under a name a browser does not open as HTML
+        "err.txt": (404, "text/html; charset=Shift_JIS", b"<p>\x95\x5c</p>\n", None),
+    }
+
+    def route_charsetmark(self):
+        rest = urlsplit(self.path).path[len("/charsetmark/") :]
+        if rest in ("", "index.html"):
+            body = '<a href="missing.html">x</a> <a href="own.html">x</a>\n'
+            body += '<a href="deep.html">x</a> <a href="other.html">x</a>\n'
+            body += '<a href="err.txt">x</a> <script src="zero.js"></script>\n'
+            for name in self.CHARSETMARK_FILES:
+                body += '<a href="%s.bin">x</a> <a href="%s.served">x</a>\n' % (
+                    name,
+                    name,
+                )
+            self.send_html(body)
+        elif rest == "deep.html":
+            self.send_html(
+                '<script src="s.js"></script> <script src="plain.js"></script>\n'
+                '<script src="sj.js"></script> <script src="l1.js"></script>\n'
+                '<link rel="stylesheet" href="s.css" />\n'
+                '<link rel="stylesheet" href="other.css" />\n'
+            )
+        elif rest in self.CHARSETMARK_FILES:
+            status, ctype, served, _ = self.CHARSETMARK_FILES[rest]
+            self.send_raw(served, ctype, status=status)
+        elif rest.endswith(".bin") and rest[:-4] in self.CHARSETMARK_FILES:
+            _, _, served, saved = self.CHARSETMARK_FILES[rest[:-4]]
+            self.send_raw(saved or served, "application/octet-stream")
+        elif rest.endswith(".served") and rest[:-7] in self.CHARSETMARK_FILES:
+            _, _, served, _ = self.CHARSETMARK_FILES[rest[:-7]]
+            self.send_raw(served, "application/octet-stream")
+        else:
+            self.send_error(404)
 
     def route_jsmime(self):
         path = urlsplit(self.path).path
@@ -6989,6 +7121,143 @@ document.write('<a href=\'SITE/\'>q</a>');
             ).encode()
         self.send_raw(body, "text/html")
 
+    # /loginscope/: pub/ c/ and x/ need no login, d/ and y/ refuse every one, the
+    # other folders want user:secret, so LOGIN-SENT-TO shows where it went.
+    # A page shows the number in the root's loginscope.rev, which v/keep.html
+    # must be 1 to accept the login.
+    LOGINSCOPE_PAGES = {
+        "a/index.html": '<a href="/loginscope/pub/hello.html">h</a>'
+        '<a href="../b/page.html">b</a><a href="sub/in.html">s</a>'
+        '<a href="../d/never.html">d</a><a href="based.html">x</a>'
+        '<a href="http://user:secret@%(host)s/loginscope/c/x.html">c</a>'
+        '<a href="http://localhost:%(port)s/loginscope/b/other.html">o</a>'
+        '<img src="../m/moved.png"><a href="sub/based.html">sb</a>'
+        '<a href="sub/other.html">so</a>'
+        '<img src="../g/img.png"><a href="../pub/missing.html">m</a>'
+        '<a href="http://wrong:w@%(host)s/loginscope/e/x.html">e</a>'
+        '<a href="../h/page.html">h</a><a href="../k/flaky.html">k</a>'
+        '<a href="../n/data">n</a><a href="../t/probe.html">t</a>'
+        '<a href="../y/data">y</a>'
+        '<a href="http://%(long)s:x@%(host)s/loginscope/l/long.html">l</a>',
+        "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
+        "a/sub/in.html": "IN",
+        "a/sub/based.html": '<base href="/loginscope/a/sub/">'
+        '<a href="q.html">q</a><img src="i.png">'
+        '<a href="/loginscope/a/sub/r.html">r</a>'
+        '<a href="/loginscope/pub/rooted.html">p</a>',
+        "a/sub/r.html": "R",
+        "pub/rooted.html": "ROOTED",
+        "a/sub/other.html": '<base href="http://localhost:%(port)s/loginscope/a/sub/">'
+        '<a href="w.html">w</a>',
+        "a/sub/w.html": "W",
+        "a/sub/q.html": "Q",
+        "a/sub/i.png": "",
+        "b/page.html": "B",
+        "b/other.html": "O",
+        "l/long.html": "L",
+        "d/never.html": "D",
+        "y/data": "",
+        "f/moved.png": "",
+        "e/x.html": "E",
+        "g/img.png": "",
+        "h/page.html": "H",
+        "k/flaky.html": "K",
+        "n/data": "",
+        "t/probe.html": "T",
+        "c/x.html": '<a href="http://%(host)s/loginscope/c/y.html">y</a>',
+        "c/y.html": "Y",
+        "pub/hello.html": '<a href="own.html">o</a>',
+        "pub/own.html": "OWN",
+        "pub/based.html": "BASED",
+        "x/p1.html": "P1",
+        "x/p2.html": '<a href="../z/s.html">s</a>',
+        "z/s.html": "S",
+        "p/index.html": "".join(
+            '<a href="../s/%d.html">%d</a>' % (i, i) for i in range(1, 7)
+        )
+        + '<a href="../v/keep.html">k</a><a href="../w/same.html">s</a>',
+        "v/keep.html": "",
+        "w/same.html": "",
+        "a/hops.html": '<a href="../x/r0">r</a>',
+        "q/data": "",
+        "a/long.html": '<a href="../U%(long)s/p.html">u</a>',
+    }
+    # x/r0 to x/r5 redirect, six hops, to q/data, which wants the login
+    LOGINSCOPE_PAGES.update(("x/r%d" % i, "") for i in range(6))
+    LOGINSCOPE_PAGES.update(("s/%d.html" % i, "S%d" % i) for i in range(1, 7))
+    # k/flaky.html fails once with the login, so its login retry is not charged
+    loginscope_flaky = [True]
+
+    def loginscope_rev(self):
+        try:
+            with open(os.path.join(self.directory, "loginscope.rev")) as f:
+                return f.read().strip()
+        except OSError:
+            return "1"
+
+    def route_loginscope(self):
+        name = urlsplit(self.path).path[len("/loginscope/") :]
+        sys.stderr.write("LOGINSCOPE-%s %s\n" % (self.command, name))
+        if self.command == "HEAD" and self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO /loginscope/%s HEAD\n" % name)
+        sys.stderr.flush()
+        # U<long>/p.html: too long a folder to file a login for, public at rev 1
+        if re.match(r"Uu{995}/p\.html$", name):
+            if self.loginscope_rev() == "1":
+                return self.send_raw(b"LS-long rev=1", "text/html")
+            name = "d/never.html"
+        if name not in self.LOGINSCOPE_PAGES and name != "m/moved.png":
+            return self.send_error(404)
+        want = "Basic " + base64.b64encode(b"user:secret").decode()
+        folder = name.split("/", 1)[0]
+        rev = self.loginscope_rev()
+        if (
+            folder in ("d", "y")
+            or (name == "v/keep.html" and rev != "1")
+            or (
+                folder not in ("pub", "c", "x")
+                and self.headers.get("Authorization") != want
+            )
+        ):
+            # s/ refuses slowly, so all its pages are in flight bare together
+            if folder == "s":
+                time.sleep(0.3)
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if name == "m/moved.png":
+            return self.send_redirect("/loginscope/f/moved.png")
+        if re.match(r"x/r\d$", name):
+            hop = int(name[3:]) + 1
+            return self.send_redirect(
+                "/loginscope/" + ("x/r%d" % hop if hop < 6 else "q/data")
+            )
+        if name == "k/flaky.html" and self.loginscope_flaky[0]:
+            self.loginscope_flaky[0] = False
+            return self.send_error(500)
+        if name == "w/same.html":
+            lastmod = (("Last-Modified", BIG_LASTMOD),)
+            if self.headers.get("If-Modified-Since"):
+                sys.stderr.write("LOGINSCOPE-304 %s\n" % name)
+                sys.stderr.flush()
+                return self.send_raw(b"", "text/html", lastmod, status=304)
+            return self.send_raw(b"LS-w/same.html", "text/html", lastmod)
+        host = self.headers.get("Host")
+        body = self.LOGINSCOPE_PAGES[name] % {
+            "host": host,
+            "port": host.rsplit(":", 1)[1],
+            "long": "u" * (800 if name == "a/index.html" else 995),
+        }
+        if name.endswith(".png") or name in ("n/data", "q/data"):
+            return self.send_raw(("LS-%s" % name).encode(), "image/png")
+        self.send_raw(
+            ("<html><body>LS-%s rev=%s %s</body></html>" % (name, rev, body)).encode(),
+            "text/html",
+        )
+
     # A second protected folder, on guest:guest, linking its child by path.
     def route_guestauth(self):
         if self.basic_refused(b"guest:guest", "g"):
@@ -8336,6 +8605,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/ctpurge/"):
             self.route_ctpurge()
             return True
+        if path.startswith("/charsetmark/"):
+            self.route_charsetmark()
+            return True
         if path.startswith("/jsmime/"):
             self.route_jsmime()
             return True
@@ -8393,6 +8665,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()
             return True
+        if path.startswith("/loginscope/"):
+            self.route_loginscope()
+            return True
         if path.startswith("/charref/"):
             self.route_charref()
             return True
@@ -8433,6 +8708,16 @@ document.write('<a href=\'SITE/\'>q</a>');
         m = re.match(r"https?://[^/]*(/.*)?$", self.path)
         if m:
             self.path = m.group(1) or "/"
+            return
+        # an ftp:// URL through this server as a proxy: served from the root
+        m = re.match(r"ftp://([^/@]*@)?[^/]*(/.*)?$", self.path)
+        if m:
+            self.path = m.group(2) or "/"
+            sys.stderr.write(
+                "PROXY-FTP %s login=%s\n"
+                % (urlsplit(self.path).path, "yes" if m.group(1) else "no")
+            )
+            sys.stderr.flush()
 
     def do_GET(self):
         self.origin_form()
