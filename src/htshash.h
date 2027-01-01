@@ -99,7 +99,8 @@ HTS_CHECK_RESULT hts_boolean hash_savename_taken(const hash_struct *hash,
                                                  const char *save);
 /* hash_savename_fold() starts from this value. */
 #define HASH_SAVENAME_SEED ((uint64_t) 14695981039346656037u)
-/* Fold S, lowercased, into H, so one pass over a name hashes each prefix. */
+/* Fold S into H as a case-folding file system reads it, so one pass over a
+   name hashes each prefix. S ends between code points, as before a '/'. */
 uint64_t hash_savename_fold(uint64_t h, hts_span s);
 /* May a name recorded by hash_write() or hash_guess_miss_add() fold to H? A
    false answer is certain, a true one needs hash_savename_taken(). */

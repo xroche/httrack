@@ -210,7 +210,8 @@ extern size_t hts_readUTF8(hts_span src, hts_UCS4 *puc);
 extern size_t hts_getUTF8SequenceLength(const char lead);
 
 /* Consume one code point or non-UTF-8 byte from the non-empty *rest. Return
-   how a case-folding file system reads it: ASCII, "" if dropped, else as is. */
+   how a case-folding file system reads it: ASCII, a Latin-1 letter lowercased
+   and decomposed, "" if dropped, else as is. */
 hts_span hts_fsfold_next(hts_span *rest);
 
 /* Return how many bytes at the start of s read as the ASCII name through

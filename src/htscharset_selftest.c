@@ -1241,6 +1241,21 @@ static int st_charset_mark(httrackp *opt, int argc, char **argv) {
   return st_verdict("charset-mark", fail);
 }
 
+/* Does uc read through hts_fsfold_next() as want, or as itself if NULL? */
+static hts_boolean fsfold_reads(hts_UCS4 uc, const char *want) {
+  char in[8];
+  const size_t n = hts_writeUTF8(uc, HTS_BUF(in));
+  hts_span rest = hts_span_at(in, n);
+  const hts_span got = hts_fsfold_next(&rest);
+
+  if (n != 0 && hts_span_empty(rest) &&
+      hts_span_eq(got, want != NULL ? hts_span_of(want) : hts_span_at(in, n)))
+    return HTS_TRUE;
+  printf("fsfold: U+%04X read as '%.*s'\n", (unsigned) uc, (int) got.len,
+         got.p);
+  return HTS_FALSE;
+}
+
 /* hts_fsfold_next() reads every mapped code point, and leaves its neighbours.
  */
 static int st_fsfold(httrackp *opt, int argc, char **argv) {
@@ -1265,7 +1280,18 @@ static int st_fsfold(httrackp *opt, int argc, char **argv) {
       {0x1BCA3, ""},   {0x1BC9F, NULL}, {0x1BCA4, NULL}, {0x1D173, ""},
       {0x1D17A, ""},   {0x1D172, NULL}, {0x1D17B, NULL}, {0xE0000, ""},
       {0xE0001, ""},   {0xE0FFF, ""},   {0xDFFFF, NULL}, {0xE1000, NULL},
-      {0xE9, NULL},    {0x3A3, NULL},
+      {0x3A3, NULL},
+  };
+
+  /* a Latin-1 letter reads lowercased and decomposed */
+  static const struct {
+    hts_UCS4 uc;
+    const char *want;
+  } latin1[] = {
+      {0xC0, "a\xcc\x80"}, {0xC9, "e\xcc\x81"}, {0xE9, "e\xcc\x81"},
+      {0xC7, "c\xcc\xa7"}, {0xFF, "y\xcc\x88"}, {0xC6, "\xc3\xa6"},
+      {0xDE, "\xc3\xbe"},  {0xE6, NULL},        {0xD7, NULL},
+      {0xF7, NULL},        {0xBF, NULL},        {0x100, NULL},
   };
 
   /* hts_fsfold_prefix(s, name), and how many bytes of s it reads */
@@ -1290,20 +1316,12 @@ static int st_fsfold(httrackp *opt, int argc, char **argv) {
   (void) opt;
   (void) argc;
   (void) argv;
-  for (i = 0; i < sizeof(folds) / sizeof(folds[0]); i++) {
-    char in[8];
-    const size_t n = hts_writeUTF8(folds[i].uc, HTS_BUF(in));
-    hts_span rest = hts_span_at(in, n);
-    const hts_span got = hts_fsfold_next(&rest);
-    const hts_span want =
-        folds[i].want != NULL ? hts_span_of(folds[i].want) : hts_span_at(in, n);
-
-    if (n == 0 || !hts_span_empty(rest) || !hts_span_eq(got, want)) {
-      printf("fsfold: U+%04X read as '%.*s'\n", (unsigned) folds[i].uc,
-             (int) got.len, got.p);
+  for (i = 0; i < sizeof(folds) / sizeof(folds[0]); i++)
+    if (!fsfold_reads(folds[i].uc, folds[i].want))
       fail = 1;
-    }
-  }
+  for (i = 0; i < sizeof(latin1) / sizeof(latin1[0]); i++)
+    if (!fsfold_reads(latin1[i].uc, latin1[i].want))
+      fail = 1;
   /* a byte that is not UTF-8 reads as itself, one at a time */
   {
     hts_span rest = hts_span_of("\xe2\x80x");

@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsglobal.h"
 #include "htscore.h"
 #include "htsctype.h"
+#include "htscharset.h"
 #include "coucal.h"
 /* END specific definitions */
 
@@ -62,20 +63,64 @@ static coucal_key key_duphandler(void *arg, coucal_key_const name) {
   return u.name;
 }
 
-/* Key sav hashes are using case-insensitive version */
+/* The bytes of a save name as a case-folding file system reads it. */
+typedef struct savename_fold_iter {
+  hts_span rest, cur;
+} savename_fold_iter;
+
+/* Return the next folded byte, lowercased, or -1 at the end. */
+static int savename_fold_byte(savename_fold_iter *it) {
+  int c;
+
+  while (hts_span_empty(it->cur)) {
+    if (hts_span_empty(it->rest))
+      return -1;
+    it->cur = hts_fsfold_next(&it->rest);
+  }
+  c = hts_tolower((unsigned char) it->cur.p[0]);
+  it->cur = hts_span_skip(it->cur, 1);
+  return c;
+}
+
+static savename_fold_iter savename_fold_of(hts_span s) {
+  savename_fold_iter it;
+
+  it.rest = s;
+  it.cur = hts_span_at(s.p, 0);
+  return it;
+}
+
+/* Write SAVE folded into KEY, clipped: the key of every save-name table. */
+static void savename_key(hts_buf key, const char *save) {
+  savename_fold_iter it = savename_fold_of(hts_span_of(save));
+  size_t len = 0;
+  int c;
+
+  while ((c = savename_fold_byte(&it)) >= 0 && len + 1 < key.size)
+    key.p[len++] = (char) c;
+  key.p[len] = '\0';
+}
+
 static coucal_hashkeys key_sav_hashes(void *arg, coucal_key_const key) {
   hash_struct *const hash = (hash_struct*) arg;
-  convtolower(HTS_BUF(hash->catbuff), (const char *) key);
+  savename_key(HTS_BUF(hash->catbuff), (const char *) key);
   return coucal_hash_string(hash->catbuff);
 }
 
-/* Key sav comparison is case-insensitive */
 static int key_sav_equals(void *arg,
                           coucal_key_const a_,
                           coucal_key_const b_) {
-  const char *const a = (const char*) a_;
-  const char *const b = (const char*) b_;
-  return hts_strcasecmp(a, b) == 0;
+  savename_fold_iter a = savename_fold_of(hts_span_of((const char *) a_));
+  savename_fold_iter b = savename_fold_of(hts_span_of((const char *) b_));
+  int c;
+
+  (void) arg;
+  do {
+    c = savename_fold_byte(&a);
+    if (c != savename_fold_byte(&b))
+      return 0;
+  } while (c >= 0);
+  return 1;
 }
 
 static const char* key_sav_debug_print(void *arg,
@@ -475,11 +520,12 @@ hts_boolean hash_savename_taken(const hash_struct *hash, const char *save) {
 
 /* see htshash.h */
 HTS_WRAPS uint64_t hash_savename_fold(uint64_t h, hts_span s) {
-  size_t i;
+  savename_fold_iter it = savename_fold_of(s);
+  int c;
 
   /* FNV-1a */
-  for (i = 0; i < s.len; i++) {
-    h ^= (uint64_t) hts_tolower((unsigned char) s.p[i]);
+  while ((c = savename_fold_byte(&it)) >= 0) {
+    h ^= (uint64_t) c;
     h *= (uint64_t) 1099511628211u;
   }
   return h;
@@ -507,13 +553,18 @@ static void sav_folded_dirs(hash_struct *hash, const uint64_t *dirs, size_t n) {
 
 /* Record SAVE, and each of its folders with its trailing '/'. */
 static void sav_folded_add(hash_struct *hash, const char *save) {
-  uint64_t dirs[32];
+  uint64_t dirs[32] = {0};
   size_t i, n = 0;
   uint64_t h = HASH_SAVENAME_SEED;
+  size_t start = 0;
 
+  /* fold whole code points: a '/' is never inside one */
   for (i = 0; save[i] != '\0'; i++) {
-    h = hash_savename_fold(h, hts_span_at(save + i, 1));
-    if (save[i] == '/' && i != 0) {
+    if (save[i] != '/')
+      continue;
+    h = hash_savename_fold(h, hts_span_at(save + start, i + 1 - start));
+    start = i + 1;
+    if (i != 0) {
       if (n == sizeof(dirs) / sizeof(dirs[0])) {
         sav_folded_dirs(hash, dirs, n);
         n = 0;
@@ -522,7 +573,7 @@ static void sav_folded_add(hash_struct *hash, const char *save) {
     }
   }
   sav_folded_dirs(hash, dirs, n);
-  sav_folded_write(hash, h);
+  sav_folded_write(hash, hash_savename_fold(h, hts_span_of(save + start)));
 }
 
 /* see htshash.h */
@@ -543,9 +594,9 @@ hts_boolean hash_savename_is_folder(const hash_struct *hash, const char *save) {
 /* see htshash.h */
 hts_boolean hash_savename_held_by_miss(const hash_struct *hash,
                                        const char *save) {
-  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  char BIGSTK key[HTS_URLMAXSIZE * 3];
 
-  convtolower(HTS_BUF(key), save);
+  savename_key(HTS_BUF(key), save);
   return coucal_exists(hash->guess_miss_saves, key) != 0;
 }
 
@@ -598,18 +649,16 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
   }
 }
 
-/* KEY is KIND followed by NAME lowercased, as the save-name table compares
+/* KEY is KIND followed by NAME folded, as the save-name table compares
    names. */
 static void savename_next_key(hts_buf key, char kind, const char *name) {
   key.p[0] = kind;
-  key.p[1] = '\0';
-  hts_buf_cat(key, name);
-  hts_lowcase(key.p);
+  savename_key(hts_buf_skip(key, 1), name);
 }
 
 /* see htshash.h */
 int hash_savename_next(hash_struct *hash, char kind, const char *name) {
-  char BIGSTK key[HTS_URLMAXSIZE * 2 + 2];
+  char BIGSTK key[HTS_URLMAXSIZE * 3 + 1];
   intptr_t value;
 
   savename_next_key(HTS_BUF(key), kind, name);
@@ -619,7 +668,7 @@ int hash_savename_next(hash_struct *hash, char kind, const char *name) {
 /* see htshash.h */
 void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
                             int n) {
-  char BIGSTK key[HTS_URLMAXSIZE * 2 + 2];
+  char BIGSTK key[HTS_URLMAXSIZE * 3 + 1];
 
   savename_next_key(HTS_BUF(key), kind, name);
   coucal_write(hash->savename_next, key, (intptr_t) n);
@@ -651,11 +700,11 @@ static void guess_miss_write(hash_struct *hash, const lien_adrfil *url,
 
 /* see htshash.h */
 void hash_guess_miss_add(hash_struct *hash, const hts_guess_miss *miss) {
-  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  char BIGSTK key[HTS_URLMAXSIZE * 3];
 
-  convtolower(HTS_BUF(key), miss->afs.save);
+  savename_key(HTS_BUF(key), miss->afs.save);
   coucal_write(hash->guess_miss_saves, key, 1);
-  sav_folded_add(hash, key);
+  sav_folded_add(hash, miss->afs.save);
   guess_miss_write(hash, &miss->guess, miss);
   // a redirect target is a second key
   if (strcmp(miss->guess.adr, miss->afs.af.adr) != 0 ||

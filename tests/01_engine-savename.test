@@ -197,6 +197,18 @@ name '/x.php' 'text/html' 'x-3.html' \
 name '/INDEX.HTML' 'text/html' 'INDEX-2.HTML' \
     'prior=www.example.com|/index.html|/dev/null/www.example.com/index.html'
 
+# Names a case-folding file system merges collide too: case, NFD, dropped
+# code points and ligatures, in the name and in a folder.
+p='www.example.com|/o.html|/dev/null/www.example.com'
+name '/%C3%89cole.html' 'text/html' $'\xc3\x89cole-2.html' "prior=$p/"$'\xc3\xa9cole.html'
+name '/Cafe%CC%81.html' 'text/html' $'Cafe\xcc\x81-2.html' "prior=$p/"$'Caf\xc3\xa9.html'
+name '/Log%E2%80%8Cin.html' 'text/html' $'Log\xe2\x80\x8cin-2.html' "prior=$p/Login.html"
+name '/%EF%AC%81le.html' 'text/html' $'\xef\xac\x81le-2.html' "prior=$p/file.html"
+full '/Cafe%CC%81/x.bin' 'application/octet-stream' \
+    $'/dev/null/www.example.com/Cafe\xcc\x81_/x.bin' "prior=$p/"$'Caf\xc3\xa9'
+# Control: an accent is not a case, so these stay apart.
+name '/%C3%A9t%C3%A9.html' 'text/html' $'\xc3\xa9t\xc3\xa9.html' "prior=$p/ete.html"
+
 # A suffix too large to increment stays in the name, rather than overflow.
 name '/a-.php' 'text/html' 'a-3.html' \
     'prior=www.example.com|/o.html|/dev/null/www.example.com/a-.html'
