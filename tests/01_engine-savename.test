@@ -92,6 +92,7 @@ name '/a/README' 'text/plain' 'README.txt' 'delayed=1' \
 name '/a/README' 'text/plain' 'README.txt' 'delayed=1' 'status=-1'
 name '/a/x.php' 'application/vnd.foo' 'x.php' 'delayed=1' 'status=-1'
 name '/a/README' 'text/csv' 'README.csv' 'delayed=1'
+name '/a/README' 'text/csv' 'README.csv' 'delayed=2'
 name '/a/README' 'application/octet-stream' 'README.bin' 'delayed=1'
 name '/a/README' 'text/html' 'README.html' 'delayed=1'
 name '/a/README' 'application/xhtml+xml' 'README.xhtml' 'delayed=1'
