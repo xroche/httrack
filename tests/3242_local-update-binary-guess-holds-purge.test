@@ -143,7 +143,7 @@ ctlpage() {
         printf '</p></body></html>\n'
     } >"${docroot}/${1}"
 }
-for i in 1 2 3 4 5; do
+for i in 1 2 3 4 5 6; do
     printf '<html><body>CHILD-%d</body></html>\n' "$i" >"${docroot}/c${i}.html"
 done
 ctlpage doc.html '<!DOCTYPE html>\n<html>' c1.html
@@ -151,7 +151,8 @@ ctlpage up.html '\xef\xbb\xbf \n <HTML lang="en">' c2.html
 ctlpage footer/unt.untyped '<html>' ../c3.html
 ctlpage plain.html '' c4.html
 ctlpage pic.svg '<html>' c5.html
-printf '<html><body><a href="doc.html">1</a> <a href="up.html">2</a> <a href="footer/unt.untyped">3</a> <a href="plain.html">4</a> <a href="pic.svg">5</a></body></html>\n' \
+ctlpage htmlx.html '<htmlx>' c6.html
+printf '<html><body><a href="doc.html">1</a> <a href="up.html">2</a> <a href="footer/unt.untyped">3</a> <a href="plain.html">4</a> <a href="pic.svg">5</a> <a href="htmlx.html">6</a></body></html>\n' \
     >"${docroot}/starts.html"
 out="${tmpdir}/starts"
 site="${out}/127.0.0.1_${SRV_PORT}"
@@ -166,7 +167,38 @@ assert_logged "$out" 'looks like binary: .*/plain\.html' \
     "plain.html was parsed, so the control row tested nothing"
 assert_logged "$out" 'looks like binary: .*/pic\.svg' \
     "pic.svg was parsed, so the media row tested nothing"
-for i in 4 5; do
+assert_logged "$out" 'looks like binary: .*/htmlx\.html' \
+    "htmlx.html was parsed: <htmlx> is not an <html tag"
+for i in 4 5 6; do
     test ! -e "${site}/c${i}.html" || fail "c${i}.html was followed from a binary"
 done
 ok "no HTML start, or an image type, still reads as binary"
+
+# --- the cached body of a page opening as HTML held links -------------------
+# Both updates find the page binary, so only the previous body can hold k1.
+kpage() {
+    {
+        printf '%s<a href="k1.html">k</a><p>' "$1"
+        ctl 400
+        printf '</p>\n'
+    } >"${docroot}/kept.html"
+}
+printf '<html><body>KEPT-1</body></html>\n' >"${docroot}/k1.html"
+kpage '<html>'
+touch -t 202601010000 "${docroot}/kept.html" "${docroot}/k1.html"
+out="${tmpdir}/kept"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/kept1" "${common[@]}" -O "$out" \
+    "${BASEURL}/kept.html"
+assert_alive "${site}/k1.html" KEPT-1
+kpage '<body>'
+for n in 2 3; do
+    touch -t "20260${n}010000" "${docroot}/kept.html"
+    local_crawl --log "${tmpdir}/kept${n}" "${common[@]}" -O "$out" --update \
+        "${BASEURL}/kept.html"
+    assert_logged "$out" 'looks like binary: .*/kept\.html' \
+        "update ${n}: kept.html was parsed, so nothing was tested"
+    assert_alive "${site}/k1.html" KEPT-1
+done
+ok "a page that opened as HTML holds its links once it reads as binary"
