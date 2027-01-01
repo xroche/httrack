@@ -1253,9 +1253,7 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc,
    Returns the first link left to fetch, or lien_tot. */
 static int mirror_skip_ready(httrackp *opt, int ptr) {
   while (ptr < opt->lien_tot && (heap_at(opt, ptr)) &&
-         ((((heap_adr(opt, ptr) != NULL) ? (heap_adr(opt, ptr)) : (" "))[0] ==
-           '!') ||
-          (((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
+         ((((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
            '\0') ||
           ((heap_at(opt, ptr)->pass2 == -1)))) { // cancelled, or empty path
     if (heap_at(opt, ptr) != NULL && heap_at(opt, ptr)->pass2 == -1) {
@@ -3022,9 +3020,6 @@ void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
   const int back_max = sback->count;
 
   int i;
-
-  if (host[0] == '!')
-    return;                     // erreur.. déja cancellé.. bizarre.. devrait pas arriver
 
   filters_make_room(opt, 1);
   // ban the host
