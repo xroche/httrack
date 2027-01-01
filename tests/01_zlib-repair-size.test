@@ -1,6 +1,7 @@
 #!/bin/bash
 #
 # unzRepair copies an entry's untrusted compressed size, never allocates it.
+# A name or an extra field of any length a header can state is repaired too.
 
 set -eu
 # shellcheck source=tests/testlib.sh

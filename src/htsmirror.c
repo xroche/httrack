@@ -189,6 +189,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
+  heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -420,6 +421,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
                                        same_savefile, HTS_FALSE);
+                    // the source's bytes under this name are not the target's
+                    if (!same_savefile)
+                      heap_top(opt)->disk_copy_foreign = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -534,7 +538,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
@@ -550,7 +554,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
@@ -1093,6 +1097,38 @@ static void mark_waited_stopped(httrackp *opt, cache_back *cache,
   back_mark_stopped(opt, r, stre->end_);
 }
 
+int hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
+                              cache_back *cache, int ptr, const char *adr,
+                              const char *fil, const char *sav,
+                              hts_boolean probe) {
+  /* another turn only while a live transfer may still end and free a slot */
+  for (;;) {
+    const hts_boolean live = back_nsoc(sback) > 0;
+    int b;
+
+    if (back_index_peek(opt, sback, adr, fil, sav) < 0)
+      return -1; /* done in background */
+    back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
+    if ((b = back_index(opt, sback, adr, fil, sav)) >= 0)
+      return b;
+    /* a stop from the loop callback or hts-abort.lock must land here too */
+    if (!hts_loop_tick(sback, opt, -1, ptr)) {
+      hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
+      hts_note_stop(&opt->state.exit_xh);
+    }
+    (void) !hts_poll_abort_request(opt); /* it records the stop itself */
+    if (!live || !back_checkmirror(opt) || hts_run_is_ending(opt))
+      break;
+  }
+  if (!probe && back_index_peek(opt, sback, adr, fil, sav) >= 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "No free slot to read back %s%s, which is skipped",
+                  adr_nologin(opt, adr), fil);
+    opt->links_unqueued = HTS_TRUE;
+  }
+  return -1;
+}
+
 /*
 Wait for next file and
 check 301, 302, .. statuscodes (moved)
@@ -1144,11 +1180,15 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
                  heap_at(opt, ptr)->testmode, heap_at(opt, ptr)->refetch_whole,
+                 heap_at(opt, ptr)->disk_copy_foreign,
                  &heap_at(opt, ptr)->fetch) == -1) {
       printf("PANIC! : Crash adding error, unexpected error found.. [%d]\n",
              __LINE__);
       hts_log_print(opt, LOG_ERROR, "Unexpected backing error for %s%s",
                     adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      /* never fetched, so its links are missing from new.lst */
+      if (!heap_at(opt, ptr)->testmode)
+        opt->links_unqueued = HTS_TRUE;
     }
   }
 
@@ -1336,6 +1376,10 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
 
     // If link not found on the stack, it's because it has already been
     // downloaded in background Then, skip it and go to the next one
+    if (b < 0)
+      b = hts_mirror_link_off_stack(opt, sback, cache, ptr, heap_adr(opt, ptr),
+                                    heap_fil(opt, ptr), heap_sav(opt, ptr),
+                                    heap_at(opt, ptr)->testmode);
     if (b < 0) {
       hts_log_print(opt, LOG_DEBUG,
                     "link #%d is ready, no more on the stack, skipping: %s%s..",

@@ -773,9 +773,16 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
         return q;
       }
       coucal_remove(sback->ready, sav); /* it could not be read back */
+      opt->links_unqueued = HTS_TRUE;   /* so its page goes unparsed */
     }
   }
   return -1;
+}
+
+/* Is sav the name of a HEAD or GET type-test slot? url_savename() holds such
+   a slot's index until it deletes the slot itself. */
+static hts_boolean back_is_type_test_sav(const char *sav) {
+  return strcmp(sav, BACK_ADD_TEST) == 0 || strcmp(sav, BACK_ADD_TEST2) == 0;
 }
 
 hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
@@ -788,7 +795,7 @@ hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
     return HTS_FALSE;
   /* locked == 0: neither locked nor pinned */
   return (back->locked == 0 && back->url_sav[0] != '\0' &&
-          strcmp(back->url_sav, BACK_ADD_TEST) != 0);
+          !back_is_type_test_sav(back->url_sav));
   /* Note: not checking !IS_DELAYED_EXT(back->url_sav) or it will quickly cause the slots to be filled! */
 }
 
@@ -1401,13 +1408,21 @@ static int back_unpack_layers(httrackp *opt, lien_back *const back,
                               hts_codec codec, const char *unpacked,
                               const char **layer, LLint cap) {
   const LLint coded = fsize_utf8(back->tmpfile);
+  /* the content decoder's work follows its input: tie that to coded too */
+  const LLint inner =
+      codec != HTS_CODEC_IDENTITY ? hts_codec_layer_budget(coded, cap) : cap;
   int size;
 
   *layer = back->r.contentencoding;
   if (back->r.transfer_coding == HTS_TE_NONE)
     return hts_codec_unpack_max(codec, back->tmpfile, unpacked, cap);
   *layer = "Transfer-Encoding";
-  size = hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, cap);
+  size =
+      hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, inner);
+  if (size == HTS_CODEC_TOOBIG && inner != cap) {
+    errno = 0; /* the layer budget stopped it, not -m: a bomb */
+    return -1;
+  }
   if (size < 0 || codec == HTS_CODEC_IDENTITY)
     return size;
   if (!hts_rename_over(opt, unpacked, back->tmpfile)) {
@@ -3337,7 +3352,7 @@ int back_add_if_not_exists(struct_back *sback, httrackp *opt, cache_back *cache,
   back_clean(opt, cache, sback);        /* first cleanup the backlog to ensure that we have some entry left */
   if (!back_exist(sback, opt, adr, fil, save)) {
     return back_add(sback, opt, cache, adr, fil, save, referer_adr, referer_fil,
-                    test, HTS_FALSE, fetch);
+                    test, HTS_FALSE, HTS_FALSE, fetch);
   }
   return 0;
 }
@@ -3487,7 +3502,8 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
-             hts_boolean refetch_whole, const hts_fetch_meta *fetch) {
+             hts_boolean refetch_whole, hts_boolean disk_copy_foreign,
+             const hts_fetch_meta *fetch) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   int p = 0;
@@ -3595,6 +3611,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
               // so the bounded macro picks up its capacity.
               strcpybuff(back[p].location_buffer, lf + 1);
             }
+            /* stored when first received; a probe or a .delayed redirect is
+               dropped unnamed, so it must not be stored and logged again */
+            if (test || (HTTP_IS_REDIRECT(code) && IS_DELAYED_EXT(save)))
+              back[p].finalized = BACK_FINALIZED;
             return 0;
           }
         }
@@ -3779,7 +3799,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
+      else if (!refetch_whole && !disk_copy_foreign && !IS_DELAYED_EXT(save) &&
+               fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré
@@ -4011,6 +4032,17 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
       ;
 }
 
+/* Is this the finished slot of a link refused with its type unknown? No link
+   records a .delayed name, so nothing would ever claim or free it (a redirect
+   hop is still read by hts_wait_delayed() while unlocked). */
+static hts_boolean slot_is_refused_placeholder(httrackp *opt,
+                                               const lien_back *back) {
+  return back_status(back) == STATUS_READY && !back->locked &&
+         !back->testmode && back->early_add && IS_DELAYED_EXT(back->url_sav) &&
+         !HTTP_IS_REDIRECT(back->r.statuscode) &&
+         !hts_savename_claimed(opt, back->url_sav);
+}
+
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
   /* on disk, not parseable, and not added early or now on the heap */
   return back->r.is_write &&
@@ -4152,7 +4184,14 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (slot_can_be_cleaned(&back[i])) {
+    if (slot_is_refused_placeholder(opt, &back[i])) {
+      hts_log_print(opt, LOG_DEBUG, "engine: dropped refused link %s%s (%s)",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil,
+                    back[i].url_sav);
+      if (back[i].r.is_write)
+        back_delayed_discard(opt, &back[i]);
+      back_delete(opt, NULL, sback, i); /* unfinalized: nothing to save */
+    } else if (slot_can_be_cleaned(&back[i])) {
       if (slot_can_be_finalized(opt, &back[i])) {
         (void) back_flush_output(opt, cache, sback, i); // flush output buffers
         usercommand(opt, 0, NULL, back[i].url_sav, back[i].url_adr,

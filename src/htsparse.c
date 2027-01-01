@@ -338,6 +338,17 @@ static size_t html_ref_decode1(const hts_span v, const hts_boolean bare,
   ref[n + 1] = '\0';
   if (n > 2 && ref[1] == '#' && ref[2] == 'X')
     ref[2] = 'x';
+  // the decoder ends a numeric reference at its last digit, ';' or not
+  if (n > 1 && ref[1] == '#') {
+    const int hex = n > 2 && ref[2] == 'x';
+    size_t k;
+
+    for (k = hex ? 3 : 2; k < n; k++) {
+      if (!(hex ? hts_isxdigit((unsigned char) ref[k])
+                : hts_isdigit((unsigned char) ref[k])))
+        return 0;
+    }
+  }
   if (hts_unescapeEntitiesWithCharset(
           ref, out, charset != NULL ? charset : "UTF-8") != 0 ||
       strcmp(ref, out.p) == 0)
@@ -3513,6 +3524,43 @@ static void attr_link_flags(parse_link *const lk, const char *const name) {
     lk->srcset_p = 1;
 }
 
+/* Does s end with a backslash once a browser decodes its entities? In an
+   attribute value that backslash escapes the quote after s. */
+static hts_boolean value_ends_escaped(const hts_span s) {
+  size_t amp = s.len, i;
+  char tail[16];
+
+  if (hts_span_last(s) == '\\')
+    return HTS_TRUE;
+  while (amp > 0 && s.p[amp - 1] != '&')
+    amp--;
+  if (amp == 0)
+    return HTS_FALSE;
+  i = amp;
+  if (i < s.len && s.p[i] == '#') { // a browser needs no ';' after &#92
+    const hts_boolean hex = i + 1 < s.len && (s.p[i + 1] | 0x20) == 'x';
+    unsigned int code = 0, digits = 0;
+
+    for (i += hex ? 2 : 1;
+         i < s.len && (hex ? hts_isxdigit(s.p[i]) : hts_isdigit(s.p[i]));
+         i++, digits++) {
+      if (code <= 0x10FFFF) // more is no backslash, and cannot wrap
+        code =
+            code * (hex ? 16 : 10) +
+            (unsigned int) (hts_isdigit(s.p[i]) ? s.p[i] - '0'
+                                                : (s.p[i] | 0x20) - 'a' + 10);
+    }
+    return digits != 0 && code == '\\' &&
+           (i == s.len || (i + 1 == s.len && s.p[i] == ';'));
+  }
+  // a named reference such as &bsol;
+  if (!hts_span_copy(hts_span_at(s.p + amp - 1, s.len - amp + 1), tail,
+                     sizeof(tail)))
+    return HTS_FALSE; // too long to be one
+  return hts_unescapeEntities(tail, HTS_BUF(tail)) == 0 &&
+         strcmp(tail, "\\") == 0;
+}
+
 /* Is the cursor at the opening quote of a value -%P scans? */
 static hts_boolean opens_dirty_value(const parse_state *const ps) {
   return ps->tag.dirty_end != NULL && ps->html + 1 == ps->tag.attr.value.p;
@@ -4304,15 +4352,11 @@ static hts_boolean is_applet(const parse_state *const ps) {
   return tag_name_is(ps, "applet") && !in_srcdoc(ps);
 }
 
-/* Is REF, which decodes to C ('\0' unless ASCII), decoded in a srcdoc? Not a
-   named no-break space, nor text after a byte >= 0x80 (AFTER_HIGH), which
-   that byte could take as its trail; those stay as written. */
-static hts_boolean ref_may_decode(const hts_span ref, const char c,
-                                  const hts_boolean after_high) {
+/* Is a reference that decodes to C ('\0' unless ASCII) decoded in a srcdoc? Not
+   text after a byte >= 0x80 (AFTER_HIGH), which that byte could take as its
+   trail; it stays as written. */
+static hts_boolean ref_may_decode(const char c, const hts_boolean after_high) {
   if (c == '\0')
-    return HTS_FALSE;
-  // the decoder reads a named no-break space as a space
-  if (c == ' ' && hts_span_first(hts_span_skip(ref, 1)) != '#')
     return HTS_FALSE;
   // markup decodes, as the tags and comment ends around it need it
   return !after_high || html_space(c) || strchr("\"&'-/<=>", c) != NULL;
@@ -4343,7 +4387,7 @@ static hts_boolean srcdoc_decode(srcdoc_frame *const f) {
         hts_span_at(v.p + i, hts_min_size(v.len - i, HTML_REF_MAX));
     const char c = html_ref_char(ref_at, v.len - i <= HTML_REF_MAX, &n);
 
-    if (ref_may_decode(ref_at, c, after_high)) {
+    if (ref_may_decode(c, after_high)) {
       const srcdoc_ref ref = {
           .dec = TypedArraySize(f->doc), .dec_len = 1, .enc = i, .enc_len = n};
 
@@ -5607,6 +5651,12 @@ static capture_link_status capture_link(parse_state *const ps,
     const hts_span value =
         hts_span_at(ps->html, (size_t) (eadr - ps->html - 1));
 
+    // in a value, the rewrite would lose the backslash escaping the quote
+    if (ok == 0 && lk->scan_end != NULL &&
+        (eadr[-1] == '"' || eadr[-1] == '\'' ||
+         eadr[-1] == '&') && // a quote ends it, raw or as an entity
+        value_ends_escaped(value))
+      ok = -1;
     if (ok == 0 && lk->dataattr_p && data_attr_is_not_url(value)) {
       char *shown = malloct(value.len + 8);
 

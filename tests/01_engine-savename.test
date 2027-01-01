@@ -102,6 +102,11 @@ name '/api/5/' 'application/vnd.foo' 'index.bin'
 name '/api/6/?x=1' 'application/json' 'indexa255.json' 'body={'
 name '/api/6?x=/' 'text/plain' '61603' 'body=hi'
 
+# An FTP folder is the raw text listing unless a proxy fetched it, as -%f0 skips it.
+name '/d/' 'text/html' 'index.txt' adr=ftp://127.0.0.1
+name '/d/' 'text/html' 'index.html' adr=ftp://127.0.0.1 proxy=127.0.0.1:9
+name '/d/' 'text/html' 'index.txt' adr=ftp://127.0.0.1 proxy=127.0.0.1:9 ftpproxy=0
+
 # Agreeing type must not rewrite the extension's casing (no strip-and-reappend).
 name '/x.JPG' 'image/jpeg' 'x.JPG'
 

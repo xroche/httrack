@@ -672,10 +672,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
           if (previous_save_[0] != '\0') {
             const char *const path_html = StringBuff(opt->path_html_utf8);
             const size_t pathLen = strlen(path_html);
-            /* an X-Save that already carries the path is taken as-is */
             const hts_boolean carries_path =
-                pathLen != 0 &&
-                strncmp(previous_save_, path_html, pathLen) == 0;
+                hts_cache_save_holds_root(previous_save_, path_html);
             const char *const prefix = carries_path ? "" : path_html;
             size_t used = 0;
 
@@ -1085,6 +1083,213 @@ static void reconcile_promote_generation(httrackp *opt) {
                   "Cache: the previous generation was restored only in part");
 }
 
+/* One cache entry, opened raw so it can be copied as stored. */
+typedef struct reconcile_entry {
+  unz_file_info64 info;
+  int method;
+  int level;
+  int extra_len;
+  hts_boolean on_disk;
+  char name[CACHE_ENTRYNAME_SIZE];
+  char save[HTS_URLMAXSIZE * 2]; /* lowercased, relative to the mirror */
+  char extra[65536];             /* the local extra field holds the headers */
+} reconcile_entry;
+
+/* Open the current entry of zip raw and read its name and headers. An entry
+   with no readable X-Save comes back with an empty save. */
+static hts_boolean reconcile_open_entry(httrackp *opt, unzFile zip,
+                                        reconcile_entry *e) {
+  const char *const root = StringBuff(opt->path_html_utf8);
+  int dataincache = 0;
+  const hts_cache_field fields[] = {
+      {"X-In-Cache", HTS_CACHE_FIELD_INT, &dataincache, 0},
+      {"X-Save", HTS_CACHE_FIELD_STRING, e->save, sizeof(e->save)},
+  };
+
+  e->save[0] = '\0';
+  if (unzGetCurrentFileInfo64(zip, &e->info, e->name, sizeof(e->name), NULL, 0,
+                              NULL, 0) != UNZ_OK ||
+      e->info.size_filename >= sizeof(e->name) ||
+      unzOpenCurrentFile2(zip, &e->method, &e->level, 1) != UNZ_OK)
+    return HTS_FALSE;
+  e->name[e->info.size_filename] = '\0';
+  e->extra_len = unzGetLocalExtrafield(zip, e->extra, sizeof(e->extra));
+  if (e->extra_len < 0) {
+    unzCloseCurrentFile(zip);
+    return HTS_FALSE;
+  }
+  if (!hts_cache_read_fields(hts_span_at(e->extra, (size_t) e->extra_len),
+                             fields, sizeof(fields) / sizeof(fields[0]), NULL,
+                             NULL))
+    e->save[0] = '\0';
+  e->on_disk = dataincache != 1;
+  /* the reader takes an X-Save that carries the mirror path as-is */
+  if (root[0] != '\0' && strncmp(e->save, root, strlen(root)) == 0)
+    memmove(e->save, e->save + strlen(root),
+            strlen(e->save + strlen(root)) + 1);
+  /* the link table names files case-insensitively */
+  hts_lowcase(e->save);
+  return HTS_TRUE;
+}
+
+/* The key of the (save, URL) pair, for the table of pairs. */
+static hts_boolean reconcile_pair_key(hts_buf key, const reconcile_entry *e) {
+  size_t used = 0;
+
+  return slcatprintfbuff(key.p, key.size, &used, "%s\n%s", e->save, e->name);
+}
+
+/* Does an on-disk entry of old.zip name a file the stopped run saved for
+   another URL? */
+static hts_boolean reconcile_save_taken(coucal saves, coucal pairs,
+                                        const reconcile_entry *e) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2 + CACHE_ENTRYNAME_SIZE + 2];
+  intptr_t claims = 0;
+  intptr_t own = 0;
+
+  if (!e->on_disk || e->save[0] == '\0' ||
+      !coucal_read(saves, e->save, &claims))
+    return HTS_FALSE;
+  /* a key too long to build is not in the table, so it counts as foreign */
+  if (reconcile_pair_key(HTS_BUF(key), e))
+    (void) !coucal_read(pairs, key, &own);
+  return claims > own;
+}
+
+/* Copy the open raw entry e of from into to. */
+static hts_boolean reconcile_copy_entry(unzFile from, zipFile to,
+                                        const reconcile_entry *e) {
+  char buf[16384];
+  zip_fileinfo fi;
+  int n;
+
+  memset(&fi, 0, sizeof(fi));
+  fi.dosDate = e->info.dosDate;
+  fi.internal_fa = e->info.internal_fa;
+  fi.external_fa = e->info.external_fa;
+  if (zipOpenNewFileInZip2(to, e->name, &fi, e->extra, (uInt) e->extra_len,
+                           NULL, 0, NULL, e->method, e->level, 1) != ZIP_OK)
+    return HTS_FALSE;
+  while ((n = unzReadCurrentFile(from, buf, sizeof(buf))) > 0) {
+    if (zipWriteInFileInZip(to, buf, (unsigned) n) != ZIP_OK)
+      return HTS_FALSE;
+  }
+  return zipCloseFileInZipRaw64(to, e->info.uncompressed_size, e->info.crc) ==
+             ZIP_OK &&
+         n == 0;
+}
+
+/* Move to the first entry of zip; an empty zip is at its end already. */
+static int reconcile_first_entry(unzFile zip) {
+  unz_global_info64 gi;
+
+  if (unzGetGlobalInfo64(zip, &gi) == UNZ_OK && gi.number_entry == 0)
+    return UNZ_END_OF_LIST_OF_FILE;
+  return unzGoToFirstFile(zip);
+}
+
+/* Index the save names of new.zip: how many URLs claim each, and which
+   (save, URL) pairs exist. */
+static hts_boolean reconcile_index_saves(httrackp *opt, reconcile_entry *e,
+                                         coucal saves, coucal pairs) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2 + CACHE_ENTRYNAME_SIZE + 2];
+  unzFile zip = hts_unzOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"));
+  int err;
+
+  if (zip == NULL)
+    return HTS_FALSE;
+  for (err = reconcile_first_entry(zip); err == UNZ_OK;
+       err = unzGoToNextFile(zip)) {
+    if (!reconcile_open_entry(opt, zip, e))
+      continue;
+    unzCloseCurrentFile(zip);
+    if (e->save[0] != '\0') {
+      (void) coucal_inc(saves, e->save);
+      if (reconcile_pair_key(HTS_BUF(key), e))
+        (void) coucal_inc(pairs, key);
+    }
+  }
+  unzClose(zip);
+  return err == UNZ_END_OF_LIST_OF_FILE;
+}
+
+/* Copy old.zip without its entries whose file the stopped run saved for
+   another URL. Returns the count dropped, or -1 on error. */
+static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
+                                coucal pairs, hts_boolean write) {
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
+  unzFile zip = hts_unzOpen_utf8(hts_logpath(opt, "hts-cache/old.zip"));
+  zipFile out = NULL;
+  hts_boolean ok = zip != NULL;
+  hts_boolean created = HTS_FALSE;
+  char comment[1024] = "";
+  int dropped = 0;
+  int err;
+
+  strcpybuff(tmp, hts_logpath(opt, "hts-cache/reconcile.zip"));
+  if (ok && write) {
+    /* the archive comment the crawl writes at close */
+    const int len = unzGetGlobalComment(zip, comment, sizeof(comment) - 1);
+
+    comment[len > 0 ? len : 0] = '\0';
+    created = hts_create_private(tmp);
+    ok = created && (out = hts_zipOpen_utf8(tmp, 0)) != NULL;
+  }
+  for (err = ok ? reconcile_first_entry(zip) : UNZ_END_OF_LIST_OF_FILE;
+       ok && err == UNZ_OK; err = unzGoToNextFile(zip)) {
+    /* a damaged entry is skipped, as the index load does */
+    if (!reconcile_open_entry(opt, zip, e))
+      continue;
+    if (reconcile_save_taken(saves, pairs, e)) {
+      dropped++;
+      if (write)
+        hts_log_print(opt, LOG_NOTICE,
+                      "Cache: %s now holds another URL, dropping the previous "
+                      "entry for %s",
+                      e->save, e->name);
+    } else if (write) {
+      ok = reconcile_copy_entry(zip, out, e);
+    }
+    unzCloseCurrentFile(zip);
+  }
+  if (err != UNZ_END_OF_LIST_OF_FILE)
+    ok = HTS_FALSE;
+  if (out != NULL &&
+      zipClose(out, comment[0] != '\0' ? comment : NULL) != ZIP_OK)
+    ok = HTS_FALSE;
+  if (zip != NULL)
+    unzClose(zip);
+  if (write && ok)
+    ok = hts_rename_over(opt, tmp, hts_logpath(opt, "hts-cache/old.zip"));
+  if (created && !ok)
+    UNLINK(tmp);
+  return ok ? dropped : -1;
+}
+
+/* May old.zip be promoted over the stopped run's new.zip? Its on-disk entries
+   whose file the stopped run saved for another URL are dropped first, so no
+   entry names a file holding another URL's bytes. */
+static hts_boolean reconcile_old_may_promote(httrackp *opt) {
+  reconcile_entry *e = malloct(sizeof(*e));
+  coucal saves = coucal_new(0);
+  coucal pairs = coucal_new(0);
+  hts_boolean ok = e != NULL && saves != NULL && pairs != NULL &&
+                   reconcile_index_saves(opt, e, saves, pairs);
+
+  if (ok) {
+    const int taken = reconcile_filter_old(opt, e, saves, pairs, HTS_FALSE);
+
+    ok = taken == 0 || (taken > 0 && reconcile_filter_old(opt, e, saves, pairs,
+                                                          HTS_TRUE) == taken);
+  }
+  if (pairs != NULL)
+    coucal_delete(&pairs);
+  if (saves != NULL)
+    coucal_delete(&saves);
+  freet(e);
+  return ok;
+}
+
 void hts_cache_reconcile(httrackp *opt, hts_cache_reconcile_mode mode) {
   switch (mode) {
   case CACHE_RECONCILE_PROMOTE:
@@ -1106,8 +1311,16 @@ void hts_cache_reconcile(httrackp *opt, hts_cache_reconcile_mode mode) {
       /* A new.zip that is absent belongs to PROMOTE, and one that will not open
          still holds the local headers cache_init() rotates for cache_repair().
          Both read -1 here, and neither is ours to overwrite. */
-      if (kept >= 0 && reconcile_entries(opt, "hts-cache/old.zip") > kept)
+      if (kept >= 0 && reconcile_entries(opt, "hts-cache/old.zip") > kept) {
+        /* on failure promote anyway: a refetch of every URL the stopped run
+           missed costs more than a rare stale pairing */
+        if (!reconcile_old_may_promote(opt))
+          hts_log_print(opt, LOG_WARNING,
+                        "Cache: could not check the previous cache against "
+                        "this run's files, some old entries may name files "
+                        "this run replaced");
         reconcile_promote_generation(opt);
+      }
     }
     break;
   case CACHE_RECONCILE_ROLLBACK:
@@ -1200,6 +1413,23 @@ static void cache_set_aside_damaged(httrackp *opt) {
   hts_log_print(opt, LOG_WARNING,
                 "Cache: the last cache is beyond repair, so the previous "
                 "cache is used instead");
+}
+
+hts_boolean cache_may_hold_host(cache_back *cache, const char *host) {
+  struct_coucal_enum e;
+  coucal_item *item;
+
+  if (cache->hashtable == NULL || coucal_nitems(cache->hashtable) == 0)
+    return HTS_TRUE;
+  e = coucal_enum_new(cache->hashtable);
+  while ((item = coucal_enum_next(&e)) != NULL) {
+    /* a key is adr then fil, and fil starts with '/' */
+    const char *const id = jump_identification_const((const char *) item->name);
+
+    if (hts_span_eq_ci(hts_span_at(id, strcspn(id, "/")), hts_span_of(host)))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
 }
 
 typedef struct cache_index_walk {
