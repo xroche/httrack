@@ -1654,6 +1654,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_keepalive(self, path):
         conn = "Upgrade, Keep-Alive" if path.startswith("/kalist/") else "keep-alive"
         ka = (("Connection", conn),)
+        self.close_connection = False  # keep the socket open, as offered
         if path.endswith(".png"):
             self.send_raw(self.FAKE_PNG, "image/png", ka)
             return
