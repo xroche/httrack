@@ -2478,6 +2478,91 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     StringFree(marked);
     StringFree(got);
   }
+  /* A name the site chose reaches the page only percent-encoded: in the type
+     of a data: URI, and in a link an inlined script keeps. */
+  {
+    static const char epage[] =
+        "<img src='\001img/q.font%27%20onerror%3D%27x\002'>\n"
+        "<script src=\"\001t.js\002\"></script>\n";
+    static const char ejs[] =
+        "e.innerHTML = `<a href=\"\001dl/%24%7Ba%601%60%7D.zip\002\">`;\n";
+    char BIGSTK eroot[HTS_URLMAXSIZE];
+    char BIGSTK epath[HTS_URLMAXSIZE * 2];
+    char *got, *js;
+
+    assertf(hts_fpath_join(HTS_BUF(eroot), argv[0], "mirror-esc/"));
+    opt->single_file_max_size = 1024;
+    sf_put_marked(opt, eroot, "sub/page.html",
+                  hts_span_at(epage, sizeof(epage) - 1));
+    sf_put_marked(opt, eroot, "sub/t.js", hts_span_at(ejs, sizeof(ejs) - 1));
+    sf_put(eroot, "sub/img/q.font' onerror='x",
+           hts_span_at(sf_png, SF_PNG_LEN));
+    sf_put(eroot, "sub/dl/${a`1`}.zip", hts_span_of("PK"));
+    assertf(hts_fpath_join(HTS_BUF(epath), eroot, "sub/page.html"));
+    sf_check(singlefile_rewrite_file(opt, eroot, epath),
+             "escaping fixture not rewritten");
+    got = readfile_utf8(epath);
+    assertf(got != NULL);
+    sf_check(strstr(got, "src='data:application/font%27%20onerror") != NULL,
+             "a quote in an unlisted extension reached the data: type");
+    js = sf_decode(got, "application/x-javascript", NULL);
+    sf_check(js != NULL && strstr(js, "dl/%24%7Ba%601%60%7D.zip") != NULL,
+             "a link kept in an inlined script came back unescaped");
+    freet(js);
+    freet(got);
+  }
+  /* Every byte outside the escaper's allow-list comes out percent-encoded. */
+  {
+#ifdef _WIN32
+#define SF_HOSTILE "font;base64,(x)=#&!,"
+#define SF_HOSTILE_ENC "font%3Bbase64%2C%28x%29%3D%23%26%21%2C"
+#else
+#define SF_HOSTILE "font;base64,(x)=#&!,:\"<>"
+#define SF_HOSTILE_ENC "font%3Bbase64%2C%28x%29%3D%23%26%21%2C%3A%22%3C%3E"
+#endif
+    static const char hpage[] = "<img src='\001q." SF_HOSTILE_ENC "\002'>\n"
+                                "<img src='\001s.svg\002'>\n"
+                                "<link rel=stylesheet href='\001h.css\002'>\n";
+    static const char hcss[] =
+        "b{background:url(\001big/z." SF_HOSTILE_ENC ".png\002)}\n";
+    char BIGSTK hroot[HTS_URLMAXSIZE];
+    char BIGSTK hpath[HTS_URLMAXSIZE * 2];
+    char *got, *css, *p;
+
+    assertf(hts_fpath_join(HTS_BUF(hroot), argv[0], "mirror-esc2/"));
+    opt->single_file_max_size = 1024;
+    sf_put_marked(opt, hroot, "page.html",
+                  hts_span_at(hpage, sizeof(hpage) - 1));
+    sf_put_marked(opt, hroot, "h.css", hts_span_at(hcss, sizeof(hcss) - 1));
+    sf_put(hroot, "q." SF_HOSTILE, hts_span_at(sf_png, SF_PNG_LEN));
+    sf_put(hroot, "s.svg", hts_span_of("<svg/>"));
+    {
+      static char big[2048];
+
+      memset(big, 'x', sizeof(big));
+      sf_put(hroot, "big/z." SF_HOSTILE ".png", hts_span_at(big, sizeof(big)));
+    }
+    assertf(hts_fpath_join(HTS_BUF(hpath), hroot, "page.html"));
+    sf_check(singlefile_rewrite_file(opt, hroot, hpath),
+             "hostile-name fixture not rewritten");
+    got = readfile_utf8(hpath);
+    assertf(got != NULL);
+    p = strstr(got, "src='data:");
+    sf_check(p != NULL &&
+                 strncmp(p + 10, "application/" SF_HOSTILE_ENC ";base64,",
+                         strlen("application/" SF_HOSTILE_ENC ";base64,")) == 0,
+             "a data: type kept a byte outside the allow-list");
+    sf_check(strstr(got, "src='data:image/svg+xml;base64,") != NULL,
+             "a '+' in a listed type was encoded");
+    css = sf_decode(got, "text/css", NULL);
+    sf_check(css != NULL &&
+                 strstr(css, "url(big/z." SF_HOSTILE_ENC ".png)") != NULL,
+             "a rebased link kept a byte outside the allow-list");
+    freet(css);
+    freet(got);
+#undef SF_HOSTILE
+#undef SF_HOSTILE_ENC
+  }
   (void) outlen;
 
   /* The pass must read back any mark singlefile_mark writes. emit_max derives
