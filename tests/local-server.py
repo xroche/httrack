@@ -6615,13 +6615,21 @@ document.write('<a href=\'SITE/\'>q</a>');
     # Basic auth, so a test can tell a credential that arrived from one the
     # engine dropped. child.html carries no userinfo: reaching it needs the
     # credentials the engine stored for the directory.
+    def basic_refused(self, login, realm):
+        """Reply 401 and return True unless the request carries LOGIN."""
+        if (
+            self.headers.get("Authorization")
+            == "Basic " + base64.b64encode(login).decode()
+        ):
+            return False
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="%s"' % realm)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
+
     def route_basicauth(self):
-        want = "Basic " + base64.b64encode(b"user:secret").decode()
-        if self.headers.get("Authorization") != want:
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="t"')
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if self.basic_refused(b"user:secret", "t"):
             return
         if self.path.endswith("/child.html"):
             body = b"<html><body>AUTHED-CHILD</body></html>"
@@ -6636,12 +6644,7 @@ document.write('<a href=\'SITE/\'>q</a>');
 
     # A second protected folder, on guest:guest, linking its child by path.
     def route_guestauth(self):
-        want = "Basic " + base64.b64encode(b"guest:guest").decode()
-        if self.headers.get("Authorization") != want:
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="g"')
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if self.basic_refused(b"guest:guest", "g"):
             return
         if self.path.endswith("/child.html"):
             body = b"<html><body>GUEST-CHILD</body></html>"
@@ -7977,7 +7980,8 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/charset/"):
             self.route_charset()
             return True
-        if path.startswith("/basicauth/"):
+        # "//basicauth/" is the same folder, as on most servers
+        if path.lstrip("/").startswith("basicauth/"):
             self.route_basicauth()
             return True
         if path.startswith("/guestauth/"):

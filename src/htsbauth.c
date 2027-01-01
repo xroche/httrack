@@ -1981,6 +1981,17 @@ char *bauth_prefix(char *prefix, size_t size, const char *adr,
   a = strchr(prefix, '?');
   if (a)
     *a = '\0';
+  /* the link table merges "//" in a path, so the key must too */
+  {
+    char prev = '\0';
+
+    a = prefix + used;
+    for (const char *r = a; *r != '\0'; prev = *r++) {
+      if (*r != '/' || prev != '/')
+        *a++ = *r;
+    }
+    *a = '\0';
+  }
   if (strchr(prefix, '/')) {
     a = hts_lastcharptr(prefix);
     while(*a != '/')

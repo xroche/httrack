@@ -56,6 +56,10 @@ crawl long "http://${long}:y@${host}/basicauth/child.html" "$typed"
 expect long basicauth/child.html AUTHED-CHILD \
     "an 800-byte page login does not replace the typed one"
 
+crawl slash "http://x:y@${host}//basicauth/child.html" "$typed"
+expect slash basicauth/child.html AUTHED-CHILD \
+    "a doubled slash does not hide the typed folder"
+
 crawl own "http://user:secret@${host}/basicauth/child.html"
 expect own basicauth/child.html AUTHED-CHILD \
     "a page login is kept when none was typed"
@@ -64,7 +68,7 @@ crawl other "http://guest:guest@${host}/guestauth/index.html" "$typed"
 expect other guestauth/child.html GUEST-CHILD \
     "a page login to another folder is kept"
 
-# The typed https login fails to connect, but is kept for https:// only.
+# The typed login is for https://, so the http page login still applies.
 crawl scheme "http://guest:guest@${host}/guestauth/index.html" \
     "https://user:secret@${host}/guestauth/other.html"
 expect scheme guestauth/child.html GUEST-CHILD \
