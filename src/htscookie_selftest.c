@@ -3642,7 +3642,7 @@ static double cookie_cpu_seconds(void) {
 #endif
 }
 
-/* CPU time of one load of path into a copy of base. */
+/* CPU time of one load of dir/cookies.txt into a copy of base. */
 static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
                               const char *dir, int *ret) {
   double dt;
@@ -3678,9 +3678,9 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
 
   cookie_write_long(file, 2000000,
                     "example.org\tFALSE\t/\tFALSE\t0\tlast\tz\n");
-  // alternate the loads until the empty ones add up to far more than a tick
+  // one load can take less than a clock tick, so sum many
   t_empty = t_full = 0;
-  for (i = 0; i < 64 && t_empty < 0.25; i++) {
+  for (i = 0; i < 64 && t_empty < 0.25 && !err; i++) {
     t_empty += cookie_load_cpu(&jar, &empty, dir, &ret);
     ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
                                     jar.data + strlen(jar.data) - 8);
@@ -3689,7 +3689,7 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
     ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
                         strlen(jar.data) != strlen(full.data) + one);
   }
-  // a quadratic load is about 14 times slower; the slack covers a capped loop
+  // quadratic is ~14x slower, and the slack absorbs a capped loop's few ticks
   if (t_full > 3 * t_empty + 0.1) {
     fprintf(stderr,
             "cookielong: %.3fs with a full jar, %.3fs with an empty one, "
