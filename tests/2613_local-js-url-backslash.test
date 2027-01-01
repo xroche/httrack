@@ -44,8 +44,9 @@ cat >"$root/index.html" <<'EOF'
 EOF
 
 # A backslash in a script string is encoded, but not in an attribute (b6 and
-# the last l link). Plain script text has no entity, so b1, a and b keep theirs. Each l link is saved under a hashed name, folded back to
-# l.html before the compare.
+# the last l link). Plain script text has no entity, so b1, a and b keep
+# theirs. Each l link is saved under a hashed name, folded back to l.html
+# before the compare.
 cat >"$tmp/expect-default" <<'EOF'
 <html><body>
 <script>var s="http://ext.invalid/b1.php?x=&#92;";</script>

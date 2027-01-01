@@ -228,6 +228,13 @@ static void script_brackets_reset(script_brackets *const b,
   b->entities = entities;
 }
 
+/* How a browser reads the character references of a script or style body. */
+typedef enum {
+  BODY_TEXT_RAW = 0, /* not at all, bar in markup a script string holds */
+  BODY_TEXT_MARKUP,  /* as markup: an XML document, or svg or math content */
+  BODY_TEXT_TEMPLATE /* a script not JavaScript: in its tags */
+} body_text_kind;
+
 /* Holds the script, style and comment state of a parse. */
 typedef struct {
   int incomment;                /* inside <!-- */
@@ -252,6 +259,10 @@ typedef struct {
   int inscriptgen;           /* inside generated HTML, as in obj.write("...") */
   const char *scriptgen_end; /* the closing quote of that string */
   hts_boolean css_file;      /* the whole document is a stylesheet */
+  body_text_kind body_text;  /* how the body reads references */
+  const char *cdata_seen;    /* a markup body is scanned for CDATA up to here */
+  hts_boolean in_cdata;      /* and is inside a CDATA section there */
+  hts_boolean link_decodes;  /* the link being cut decodes references */
 } parse_script;
 
 /* The automaton helpers read the script state and move the parse cursor. */
@@ -1631,6 +1642,7 @@ typedef struct parse_sink {
   const int *inscript;
   const int *inscript_tag;
   const int *inscriptgen;
+  const hts_boolean *link_decodes;
 } parse_sink;
 
 typedef size_t (*sink_escaper)(const char *const s, char *const dest,
@@ -1724,7 +1736,8 @@ static void sink_add_escaped(parse_sink *const sink, const char *const s,
 
 /* Is the parser inside script or style text, where no entity is decoded? */
 static hts_boolean sink_raw_text(const parse_sink *const sink) {
-  return *sink->inscript && !*sink->inscript_tag && !*sink->inscriptgen;
+  return *sink->inscript && !*sink->inscript_tag && !*sink->inscriptgen &&
+         !*sink->link_decodes;
 }
 
 /* Append 's', with & html-escaped outside raw script text. */
@@ -1875,13 +1888,15 @@ const char *hts_script_states_selftest(const char *const s,
 char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
                               const int inscript_tag, const int inscriptgen,
                               const char *const s) {
+  const hts_boolean link_decodes = HTS_FALSE;
   parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
                      .oom = HTS_FALSE,
                      .limit = hts_parse_sink_limit(0),
                      .enabled = enabled,
                      .inscript = &inscript,
                      .inscript_tag = &inscript_tag,
-                     .inscriptgen = &inscriptgen};
+                     .inscriptgen = &inscriptgen,
+                     .link_decodes = &link_decodes};
   char *copy;
 
   sink_add(&sink, s);
@@ -1907,12 +1922,14 @@ size_t hts_parse_sink_limit_selftest(const size_t limit,
                                      const char *const tail,
                                      hts_boolean *const capped) {
   const int inscript = 0;
+  const hts_boolean link_decodes = HTS_FALSE;
   parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
                      .limit = limit,
                      .enabled = HTS_TRUE,
                      .inscript = &inscript,
                      .inscript_tag = &inscript,
-                     .inscriptgen = &inscript};
+                     .inscriptgen = &inscript,
+                     .link_decodes = &link_decodes};
   size_t size;
   int i;
 
@@ -2709,6 +2726,7 @@ typedef struct parse_doc {
   hts_boolean base_seen;          /* a <base href> was read, and it wins */
   unsigned int foreign_depth;     /* open svg and math */
   unsigned int template_depth;    /* open template, outside svg and math */
+  hts_boolean xml;                /* an XML document: script text is markup */
   const char *text_end;           /* end of the last text element, or NULL */
 } parse_doc;
 
@@ -2976,6 +2994,7 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   script_brackets_reset(&ps->script.brackets, HTS_FALSE);
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
+  ps->script.body_text = BODY_TEXT_RAW;
 }
 
 /* Emit the --footer, plus the charset meta when emited_footer is 1, so the
@@ -3437,6 +3456,12 @@ static hts_boolean tag_leave(parse_state *const ps, const httrackp *const opt,
     ps->script.inscript = 1;
     script_state_reset(ps, gt + 1);
     ps->script.js_literals = script_tag_is_js(&ps->tag.cur);
+    if (ps->doc.xml || ps->doc.foreign_depth > 0)
+      ps->script.body_text = BODY_TEXT_MARKUP;
+    else if (!css && !ps->script.js_literals)
+      ps->script.body_text = BODY_TEXT_TEMPLATE;
+    ps->script.cdata_seen = gt + 1;
+    ps->script.in_cdata = HTS_FALSE;
     if (!css && script_tag_is_module(&ps->tag.cur))
       hts_engine_of(opt)->needs_server.module_scripts++;
     // the body is code, so the tag start is spent
@@ -5595,6 +5620,88 @@ const char *hts_srcset_skip(const hts_span rest, const char quote,
   return desc_end;
 }
 
+/* Is the page an XML document, whose script and style text is markup? */
+static hts_boolean doc_is_xml(httrackp *const opt, const htsblk *const r,
+                              const char *const file) {
+  return compare_mime(opt, r->contenttype, file, "application/xhtml+xml") ||
+         compare_mime(opt, r->contenttype, file, "image/svg+xml") ||
+         compare_mime(opt, r->contenttype, file, "image/svg-xml");
+}
+
+/* Is "at" inside a CDATA section of the markup body? Each call scans on from
+   the last one, so the links of a body cost one pass. */
+static hts_boolean body_in_cdata(parse_script *const s, const char *const at) {
+  const char *p = s->cdata_seen;
+
+  for (; p < at; p++) {
+    if (!s->in_cdata && *p == '<' && strncmp(p, "<![CDATA[", 9) == 0) {
+      s->in_cdata = HTS_TRUE;
+      p += 8;
+    } else if (s->in_cdata && *p == ']' && strncmp(p, "]]>", 3) == 0) {
+      s->in_cdata = HTS_FALSE;
+      p += 2;
+    }
+  }
+  s->cdata_seen = p;
+  return s->in_cdata;
+}
+
+/* Is the value whose quote is at "open" an attribute of a tag, as in
+   <img alt=x src="a.gif">? The walk back to the tag's '<' reads no byte
+   before "start", and fails at a '>' or at "stop", the quote of the string
+   holding the markup. */
+static hts_boolean markup_attr_value(const char *const open,
+                                     const char *const start, const char stop) {
+  const char *const floor = open - start > 2048 ? open - 2048 : start;
+  const char *p = open;
+  const char *name_end;
+
+  while (p > floor && is_realspace(p[-1]))
+    p--;
+  if (p == floor || *--p != '=')
+    return HTS_FALSE;
+  while (p > floor && is_realspace(p[-1]))
+    p--;
+  name_end = p;
+  while (p > floor && (hts_isalnum((unsigned char) p[-1]) ||
+                       (p[-1] != '\0' && strchr("-_:.", p[-1]) != NULL)))
+    p--;
+  if (p == name_end || p == floor || !is_realspace(p[-1]))
+    return HTS_FALSE;
+  while (p > floor) {
+    const char c = *--p;
+
+    if (c == '<')
+      return hts_isalpha((unsigned char) p[1]);
+    if (c == '>' || (stop != '\0' && c == stop))
+      return HTS_FALSE;
+  }
+  return HTS_FALSE;
+}
+
+/* Does a browser decode the references of the script or style link at
+   ps->html? OPEN is the quote that opened it, or NULL. It does in an XML
+   document and in svg or math, out of CDATA, and in the value of a tag that a
+   script string or a script of another type holds. JSON has no such tag. */
+static hts_boolean link_in_markup(parse_state *const ps,
+                                  const char *const open) {
+  parse_script *const s = &ps->script;
+
+  switch (s->body_text) {
+  case BODY_TEXT_MARKUP:
+    return !body_in_cdata(s, ps->html);
+  case BODY_TEXT_TEMPLATE:
+    return open != NULL && markup_attr_value(open, s->body, '\0');
+  case BODY_TEXT_RAW: {
+    const char stop = js_quote_of(s->inscript_state_pos);
+
+    return open != NULL && stop != '\0' && stop != *open &&
+           markup_attr_value(open, s->body, stop);
+  }
+  }
+  return HTS_FALSE;
+}
+
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
@@ -5620,7 +5727,7 @@ static capture_link_status capture_link(parse_state *const ps,
   hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
   hts_boolean too_long = HTS_FALSE;
   const char *origin = NULL; /* the address a link resolves against */
-  /* script or style text, where a browser decodes no entity */
+  /* script or style text, where a browser decodes no reference */
   const hts_boolean raw_text = sink_raw_text(&ps->sink);
 
   /* srcset: skip leading commas, and whitespace in a quoted value, before
@@ -6302,7 +6409,9 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                      .body = r->adr,
                      .body_end = r->adr,
                      .js_literals = HTS_TRUE},
-          .doc = {.link_frame = -1, .sf_may_mark = sf_may_mark},
+          .doc = {.link_frame = -1,
+                  .sf_may_mark = sf_may_mark,
+                  .xml = ptr > 0 && doc_is_xml(opt, r, str->url_file)},
           .page = {.back_add_stats = opt->state.back_add_stats}};
       parse_state *const ps = &ps_store;
 
@@ -6311,6 +6420,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscript = &ps->script.inscript;
       ps->sink.inscript_tag = &ps->script.inscript_tag;
       ps->sink.inscriptgen = &ps->script.inscriptgen;
+      ps->sink.link_decodes = &ps->script.link_decodes;
       ps->lastsaved = ps->html;
 
       const script_automate saut = {&ps->script, &ps->html,
@@ -6535,6 +6645,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ps->tag.intag_start_valid ? ps->tag.intag_name : NULL;
           const int sf_tagless_body = ps->script.inscript_locked;
           hts_fetch_meta link_fetch = {0};
+          const char *open_quote = NULL; // the quote a script value opens
 
           /* Past the cap nothing fetches links, so write them external. */
           if (hts_maxlinks_no_room(opt)) {
@@ -6567,6 +6678,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               if (!quote)
                 if ((*ps->html == '\"') || (*ps->html == '\'')) {
                   quote = *ps->html; // the closing quote to wait for
+                  open_quote = ps->html;
                   if (ps->script.inscriptgen && *(ps->html - 1) == '\\') {
                     quoteinscript = 1; /* will wait for \" */
                   }
@@ -6638,6 +6750,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             }
           }
 
+          ps->script.link_decodes = link_in_markup(ps, open_quote);
         srcset_next:
           switch (capture_link(
               ps, &lk, &page,
@@ -6663,6 +6776,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           case CAPTURE_LINK_DONE:
             break;
           }
+          ps->script.link_decodes = HTS_FALSE;
 
         } // if (p)
 
