@@ -502,6 +502,12 @@ static hts_boolean sf_append_base64(String *out, hts_span data) {
   return HTS_TRUE;
 }
 
+/* Does sf_append_escaped copy c as is? */
+static hts_boolean sf_escape_keeps(unsigned char c) {
+  return hts_isalnum(c) || c == '/' || c == '-' || c == '.' || c == '_' ||
+         c == '~' || c == '+';
+}
+
 /* Append s percent-encoded but for an allow-list, so it is inert in every
    context the pass writes into: an HTML attribute of any quoting, an unquoted
    CSS url(), and a JavaScript string or template literal. */
@@ -512,8 +518,7 @@ static void sf_append_escaped(String *out, hts_span s) {
   for (i = 0; i < s.len; i++) {
     const unsigned char c = (unsigned char) s.p[i];
 
-    if (hts_isalnum(c) || c == '/' || c == '-' || c == '.' || c == '_' ||
-        c == '~' || c == '+') {
+    if (sf_escape_keeps(c)) {
       StringAddchar(*out, (char) c);
     } else {
       StringAddchar(*out, '%');
@@ -521,6 +526,15 @@ static void sf_append_escaped(String *out, hts_span s) {
       StringAddchar(*out, hex[c & 15]);
     }
   }
+}
+
+/* The length sf_append_escaped writes for s. */
+static size_t sf_escaped_len(hts_span s) {
+  size_t i, n = 0;
+
+  for (i = 0; i < s.len; i++)
+    n += sf_escape_keeps((unsigned char) s.p[i]) ? 1 : 3;
+  return n;
 }
 
 /* A marked reference resolved to a file of another type, which is a bug. */
@@ -611,7 +625,8 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
   }
   /* What the page gains: the data: URI, re-encoded by every enclosing
      stylesheet. The file size alone lets nested @import fan out unbounded. */
-  cost = sf_page_cost((LLint) (sizeof("data:;base64,") - 1 + strlen(mime)) +
+  cost = sf_page_cost((LLint) (sizeof("data:;base64,") - 1 +
+                               sf_escaped_len(hts_span_of(mime))) +
                           (size + 2) / 3 * 4,
                       depth);
   if (cost > ctx->budget) { /* the page has inlined all it may */
