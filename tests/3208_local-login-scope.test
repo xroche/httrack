@@ -1,0 +1,92 @@
+#!/bin/bash
+#
+# A typed login goes unasked only to its folder and below, elsewhere on its
+# scheme and host only after a 401, and a login written in a page link is
+# never kept.
+
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+ident() { selftest_queue "$4" resolve "$1" "$2" "$3"; }
+
+ident '/mallory/x.html' 'u:p@h' '/alice/index.html' 'adr=h fil=/mallory/x.html'
+ident '../up.html' 'u:p@h' '/alice/sub/p.html' 'adr=h fil=/alice/up.html'
+ident '/alicex/y' 'u:p@h' '/alice/p.html' 'adr=h fil=/alicex/y'
+ident 'sub/x.html' 'u:p@h' '/alice/index.html' 'adr=u:p@h fil=/alice/sub/x.html'
+ident '?q=/x/' 'u:p@h' '/a/p.html?r' 'adr=u:p@h fil=/a/p.html?q=/x/'
+ident 'http://u:p@h/z/' 'h' '/a/b' 'adr=u:p@h fil=/z/'
+# a scheme-only link keeps the login only on the page's own scheme
+ident 'http:/x' 'ftp://u:p@h' '/a/b' 'adr=h fil=/x'
+ident 'ftp:/a/x' 'u:p@h' '/a/b' 'adr=ftp://h fil=/a/x'
+ident 'http:/a/x' 'u:p@h' '/a/b' 'adr=u:p@h fil=/a/x'
+# an FTP login covers the whole server
+ident '/x' 'ftp://u:p@h' '/a/b' 'adr=ftp://u:p@h fil=/x'
+if test "${HTTPS_SUPPORT:-yes}" != "no"; then
+    ident 'https:/a/x' 'u:p@h' '/a/b' 'adr=https://h fil=/a/x'
+    ident 'https:x' 'https://u:p@h' '/a/b' 'adr=https://u:p@h fil=/a/x'
+fi
+selftest_run_queued
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_loginscope.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+mkdir "${tmpdir}/doc"
+local_server_start --root "${tmpdir}/doc"
+require_httrack
+start="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/index.html"
+
+# crawl NAME ARGS...: mirror into $tmpdir/NAME, its server lines in $tmpdir/NAME.srv
+crawl() {
+    local name=$1 from
+    shift
+    from=$(wc -l <"$SRV_LOG")
+    local_crawl --log "${tmpdir}/${name}.log" -O "${tmpdir}/${name}" --quiet \
+        --robots=0 --timeout=30 --retries=0 "$@" ||
+        fail_dump "$name crawl failed" "${tmpdir}/${name}.log"
+    tail -n "+$((from + 1))" "$SRV_LOG" >"${tmpdir}/${name}.srv"
+}
+# gets NAME PATH: how many requests reached PATH
+gets() { count_matching_lines "^LOGINSCOPE-GET $2\$" "${tmpdir}/$1.srv"; }
+# logins NAME PATH: how many of them carried a login
+logins() { count_matching_lines "^LOGIN-SENT-TO /loginscope/$2\$" "${tmpdir}/$1.srv"; }
+# check NAME PATH REQUESTS LOGINS WHAT
+check() {
+    local got
+    printf '[%s: %s] ..\t' "$1" "$5"
+    got="$(gets "$1" "$2") requests and $(logins "$1" "$2") logins"
+    test "$got" = "$3 requests and $4 logins" ||
+        fail_dump "$1: $2 got $got, want $3 and $4" \
+            "${tmpdir}/$1.srv" "${tmpdir}/$1/hts-log.txt"
+    echo OK
+}
+authed() { # authed NAME PATH
+    grep -qs "LS-$2" "${tmpdir}/$1/127.0.0.1_${SRV_PORT}/loginscope/$2"
+}
+
+crawl host "$start" "+127.0.0.1:${SRV_PORT}/*" '+localhost:*'
+check host a/sub/in.html 1 1 'the folder gets the login unasked'
+check host pub/hello.html 1 0 'a link by path out of the folder goes bare'
+check host pub/own.html 1 0 'the other folder does not inherit it'
+check host pub/based.html 1 0 'a relative base drops it'
+check host b/page.html 2 1 'a 401 on the same host brings it once'
+check host d/never.html 2 1 'a second 401 stops there'
+check host b/other.html 1 0 'a 401 on another host does not'
+check host c/x.html 1 1 'a login written in a link goes with it'
+check host c/y.html 1 0 'that login is not kept for its folder'
+printf '[host: the 401 retry saved the page] ..\t'
+authed host b/page.html || fail "b/page.html was not fetched with the login"
+echo OK
+
+# Without a jar, only the address carries the login, and no 401 brings it.
+crawl nojar -b0 "$start" "+127.0.0.1:${SRV_PORT}/*"
+check nojar a/sub/in.html 1 1 'the folder gets the login'
+check nojar pub/hello.html 1 0 'a link by path out of the folder goes bare'
+check nojar b/page.html 1 0 'a 401 brings no login'
+
+# The travel rules see a link that lost the login as the same address.
+crawl down -d "$start"
+check down a/sub/in.html 1 1 'the start folder is mirrored'
+check down pub/hello.html 0 0 'down only still holds'

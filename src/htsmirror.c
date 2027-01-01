@@ -190,6 +190,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
   heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
+  heap_top(opt)->login_retried = heap_at(opt, ptr)->login_retried;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -317,6 +318,21 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   default:
     return HTS_FALSE;
   }
+}
+
+/* On a 401 to a request without a login, file the site's typed login for the
+   link's folder, once per link, so that the retry sends it. */
+static hts_boolean file_typed_login_after_401(httrackp *opt, int ptr,
+                                              const htsblk *r) {
+  const lien_url *const link = heap_at(opt, ptr);
+  const char *auth;
+
+  if (r->statuscode != 401 || link->testmode || link->login_retried ||
+      link_has_authorization(link->adr) ||
+      strcmp(link->fil, "/robots.txt") == 0)
+    return HTS_FALSE;
+  auth = bauth_site_login(opt->cookie, link->adr);
+  return auth != NULL && bauth_add(opt->cookie, link->adr, link->fil, auth);
 }
 
 /*
@@ -669,11 +685,16 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
       /* The challenge hook paused the crawl, so the fetch on resume is free. */
       const hts_boolean hook_paused = r->statuscode == STATUSCODE_CHALLENGE;
+      /* sending the typed login the server asked for is free too */
+      const hts_boolean login_retry =
+          !restart_whole && !hook_paused &&
+          strcmp(heap_at(opt, ptr)->fil, "/primary") != 0 &&
+          file_typed_login_after_401(opt, ptr, r);
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
         // give up: not free, and no budget (or nothing to retry)
-        if (!restart_whole && !hook_paused &&
+        if (!restart_whole && !hook_paused && !login_retry &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
@@ -779,6 +800,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 adr_nologin(opt,
                             heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
+          } else if (login_retry) {
+            hts_log_print(opt, LOG_NOTICE,
+                          "Retrying with the login typed for this site after "
+                          "error %d (%s) at link %s%s",
+                          r->statuscode, r->msg,
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
           } else if (!hook_paused) { // the hook pause logged already
             hts_log_print(
                 opt, LOG_NOTICE,
@@ -793,11 +821,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
                            codebase)) {
             inherit_link(opt, ptr, numero_passe, heap_at(opt, ptr)->depth,
-                         restart_whole || hook_paused
+                         restart_whole || hook_paused || login_retry
                              ? heap_at(opt, ptr)->retry
                              : heap_at(opt, ptr)->retry - 1);
             // refetch whole with no Range, and latch out a second free restart
             heap_top(opt)->refetch_whole = r->refetch_wholefile;
+            if (login_retry)
+              heap_top(opt)->login_retried = HTS_TRUE;
           } else { // oups erreur, plus de mémoire!!
             return 0;
           }

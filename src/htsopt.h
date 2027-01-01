@@ -945,6 +945,9 @@ struct lien_url {
   hts_boolean disk_copy_foreign; /**< the file at sav holds another URL's bytes:
                                       never resume from it. Copy it wherever
                                       retry is copied. Tail: ABI */
+  hts_boolean login_retried; /**< a 401 already brought the site's typed login
+                                  here. Copy it wherever retry is copied.
+                                  Tail: ABI */
 };
 
 /** A file being fetched in the background. */

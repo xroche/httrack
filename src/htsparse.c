@@ -2319,9 +2319,13 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
         hts_log_print(opt, LOG_WARNING, "Link is too long once resolved: %s",
                       url_nologin(opt, lien));
       } else {
+        char BIGSTK bare[HTS_URLMAXSIZE * 2];
+
+        // later links join the base as text, and would all inherit its login
+        // fits: the guard above, and dropping the login only shortens af2.adr
+        (void) !adr_drop_login(HTS_BUF(bare), af2.adr);
         // an https page's address already names its scheme
-        // fits: the guard above
-        (void) !hts_url_absolute(link, af2.adr, af2.fil);
+        (void) !hts_url_absolute(link, bare, af2.fil);
         {
           char *a;
 

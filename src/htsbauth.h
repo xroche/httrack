@@ -255,10 +255,11 @@ char *cookie_nextfield(char *a);
 HTS_CHECK_RESULT hts_boolean bauth_add(t_cookie *cookie, const char *adr,
                                        const char *fil, const char *auth);
 
-/** Is auth (base-64 user:pass) stored for some folder of adr's scheme and
-    host? HTS_FALSE when cookie is NULL or bauth_prefix builds no key. */
-HTS_CHECK_RESULT hts_boolean bauth_known(t_cookie *cookie, const char *adr,
-                                         const char *auth);
+/** Return the base-64 credentials stored for the folders of adr's scheme and
+    host, or NULL when there are none, when two folders hold different ones, or
+    when cookie is NULL. The result points into the jar, like bauth_check(). */
+HTS_CHECK_RESULT const char *bauth_site_login(t_cookie *cookie,
+                                              const char *adr);
 
 /** Return the base-64 credentials of the first stored prefix that starts
     adr+fil, or NULL when none does or cookie is NULL. An https request also

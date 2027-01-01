@@ -1446,16 +1446,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             const int got =
                 hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
-            if (got > 0) {
-              /* file a login only when the user typed it for this site */
-              if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
-                  bauth_known(cookie, adr, autorisation) &&
-                  !bauth_add(cookie, adr, fil, autorisation))
-                /* debug: it repeats on every request under this login */
-                hts_log_print(opt, LOG_DEBUG,
-                              "authorization not kept for later requests to %s",
-                              a);
-            } else if (got < 0) {
+            /* a login in the URL goes with this request only, never filed */
+            if (got < 0) {
               /* 'a' is past the '@': the log gets the host, not the secret. */
               hts_log_print(
                   opt, LOG_WARNING,

@@ -80,6 +80,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
                              const hts_boolean start_url) {
   int ok = 0;
   int scheme = 0;
+  hts_boolean scheme_kept = HTS_TRUE;
 
   assertf(adrfil != NULL);
 
@@ -172,12 +173,16 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
       /* patch scheme if necessary */
       if (hts_skip_prefix_ci(&lien, "http:")) {
         strcpybuff(adrfil->adr, cleartext_host); // same host, over http
+        scheme_kept = !adr_scheme_is(origin_adr, "https") &&
+                      !adr_scheme_is(origin_adr, "ftp");
       } else if (hts_skip_prefix_ci(&lien, "https:")) {
         strcpybuff(adrfil->adr, "https://"); // same host, forced to https
         strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
+        scheme_kept = adr_scheme_is(origin_adr, "https");
       } else if (hts_skip_prefix_ci(&lien, "ftp:")) {
         strcpybuff(adrfil->adr, "ftp://"); // same host, forced to ftp
         strcatbuff(adrfil->adr, cleartext_host);
+        scheme_kept = adr_scheme_is(origin_adr, "ftp");
       } else {
         strcpybuff(adrfil->adr, origin_adr);    // même adresse ; et même éventuel protocole
       }
@@ -229,6 +234,20 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
         strcatbuff(adrfil->fil, lien);
         fil_simplifie(adrfil->fil);
       }                         // *lien!='/'
+
+      /* the page's login stays on its scheme, and for http(s) in its folder
+         and below; an FTP login covers the whole server */
+      if (link_has_authorization(adrfil->adr) &&
+          !(scheme_kept && adr_scheme_is(adrfil->adr, "ftp"))) {
+        char BIGSTK scoped[HTS_URLMAXSIZE * 2];
+
+        if (scheme_kept ? adr_login_for_path(HTS_BUF(scoped), adrfil->adr,
+                                             origin_fil, adrfil->fil)
+                        : adr_drop_login(HTS_BUF(scoped), adrfil->adr))
+          strcpybuff(adrfil->adr, scoped);
+        else
+          ok = HTS_URL_TOO_LONG;
+      }
     } else
       ok = HTS_URL_TOO_LONG;
 

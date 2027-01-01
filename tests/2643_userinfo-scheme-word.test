@@ -36,15 +36,15 @@ sn() { selftest_queue "savename: /dev/null/$2" savename /a text/html "adr=$1" 'u
 sn 'https:x@h' 'http/h/a.html'
 sn 'file:x@h' 'http/h/a.html'
 sn 'ftp:8080' 'http/ftp_8080/a.html'
-# a scheme-only link keeps the origin's whole login
+# a scheme-only link keeps the origin's login only on the origin's scheme
 res() { selftest_queue "$3" resolve "$1" "$2" /a.html; }
 res 'http:b.html' 'https:x@h' 'adr=https:x@h fil=/b.html'
 if test "${HTTPS_SUPPORT:-yes}" = "no"; then
     res 'https:b.html' 'https:x@h' 'error=-2'
 else
-    res 'https:b.html' 'https:x@h' 'adr=https://https:x@h fil=/b.html'
+    res 'https:b.html' 'https:x@h' 'adr=https://h fil=/b.html'
 fi
-res 'ftp:b.html' 'https:x@h' 'adr=ftp://https:x@h fil=/b.html'
+res 'ftp:b.html' 'https:x@h' 'adr=ftp://h fil=/b.html'
 # no port, a port with a letter, and an '@' past the authority
 ui 'ftp:/x' 'host=/x end=/x login=0'
 ui 'ftp:80x' 'host=80x end=80x login=0'

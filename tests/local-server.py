@@ -6568,6 +6568,52 @@ document.write('<a href=\'SITE/\'>q</a>');
             ).encode()
         self.send_raw(body, "text/html")
 
+    # /loginscope/: a/ b/ and d/ need a login (d/ refuses every one), pub/
+    # and c/ do not, so LOGIN-SENT-TO shows where the typed login of a/ went.
+    LOGINSCOPE_PAGES = {
+        "a/index.html": '<a href="/loginscope/pub/hello.html">h</a>'
+        '<a href="../b/page.html">b</a><a href="sub/in.html">s</a>'
+        '<a href="../d/never.html">d</a><a href="based.html">x</a>'
+        '<a href="http://user:secret@%(host)s/loginscope/c/x.html">c</a>'
+        '<a href="http://localhost:%(port)s/loginscope/b/other.html">o</a>',
+        "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
+        "a/sub/in.html": "IN",
+        "b/page.html": "B",
+        "b/other.html": "O",
+        "d/never.html": "D",
+        "c/x.html": '<a href="http://%(host)s/loginscope/c/y.html">y</a>',
+        "c/y.html": "Y",
+        "pub/hello.html": '<a href="own.html">o</a>',
+        "pub/own.html": "OWN",
+        "pub/based.html": "BASED",
+    }
+
+    def route_loginscope(self):
+        name = urlsplit(self.path).path[len("/loginscope/") :]
+        sys.stderr.write("LOGINSCOPE-GET %s\n" % name)
+        sys.stderr.flush()
+        if name not in self.LOGINSCOPE_PAGES:
+            return self.send_error(404)
+        want = "Basic " + base64.b64encode(b"user:secret").decode()
+        folder = name.split("/", 1)[0]
+        if folder == "d" or (
+            folder in ("a", "b") and self.headers.get("Authorization") != want
+        ):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        host = self.headers.get("Host")
+        body = self.LOGINSCOPE_PAGES[name] % {
+            "host": host,
+            "port": host.rsplit(":", 1)[1],
+        }
+        self.send_raw(
+            ("<html><body>LS-%s %s</body></html>" % (name, body)).encode(),
+            "text/html",
+        )
+
     # A redirect into /basicauth/ that names the login in its Location.
     def route_loginmoved(self):
         self.send_redirect(
@@ -7888,6 +7934,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()
+            return True
+        if path.startswith("/loginscope/"):
+            self.route_loginscope()
             return True
         if path.startswith("/charref/"):
             self.route_charref()

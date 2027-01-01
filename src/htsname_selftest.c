@@ -177,6 +177,11 @@ static int st_identabs(httrackp *opt, int argc, char **argv) {
 }
 
 /* Only a scheme's own default port is stripped (#638, #614, #627). */
+/* Is s non-NULL and equal to want? */
+static hts_boolean st_is(const char *s, const char *want) {
+  return s != NULL && strcmp(s, want) == 0;
+}
+
 static int st_stripport(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *in, *out;
@@ -2174,15 +2179,22 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   assertf(bauth_check(cookie, "https://other.example.com", "/s/q.html") ==
           NULL);
 
-  /* bauth_known(): the same login, in any folder of the same scheme and host */
-  assertf(bauth_known(cookie, adr, "dXNlcjpwYXNz"));
-  assertf(bauth_known(cookie, "user:pass@www.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, adr, "aHR0cHM="));
-  assertf(!bauth_known(cookie, "https://www.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "www.example.co", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "www.example.com:81", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "other.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(NULL, adr, "dXNlcjpwYXNz"));
+  /* bauth_site_login(): the one login stored for a scheme and host */
+  assertf(st_is(bauth_site_login(cookie, adr), "dXNlcjpwYXNz"));
+  assertf(st_is(bauth_site_login(cookie, "user:pass@www.example.com"),
+                "dXNlcjpwYXNz"));
+  assertf(
+      st_is(bauth_site_login(cookie, "https://www.example.com"), "aHR0cHM="));
+  assertf(bauth_site_login(cookie, "www.example.co") == NULL);
+  assertf(bauth_site_login(cookie, "www.example.com:81") == NULL);
+  assertf(bauth_site_login(cookie, "other.example.com") == NULL);
+  assertf(bauth_site_login(NULL, adr) == NULL);
+  assertf(bauth_add(cookie, "one.example.com", "/a/", "QQ==") == 1);
+  assertf(bauth_add(cookie, "one.example.com", "/c/", "QQ==") == 1);
+  assertf(st_is(bauth_site_login(cookie, "one.example.com"), "QQ=="));
+  /* two different logins on one site: neither is offered */
+  assertf(bauth_add(cookie, "one.example.com", "/b/", "Qg==") == 1);
+  assertf(bauth_site_login(cookie, "one.example.com") == NULL);
 
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */
