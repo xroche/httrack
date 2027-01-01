@@ -27,11 +27,13 @@ echo target >"$root/l.html"
     echo '</body></html>'
 } >"$root/index.html"
 
-cat >"$tmp/expect" <<'EOF'
+# Without iconv the Shift_JIS bytes stay as they are, still encoded.
+if have_feature iconv; then b3=%e3%81%81; else b3=%82%9f; fi
+cat >"$tmp/expect" <<EOF
 <html><head><meta charset="Shift_JIS"></head><body>
 <script>document.write("<a href=\"http://ext.invalid/b1/%e3%81%81\">n</a>");</script>
 <a href="http://ext.invalid/b2/%e3%80%80">m</a>
-<a href="http://ext.invalid/b3/%e3%81%81">m</a>
+<a href="http://ext.invalid/b3/$b3">m</a>
 <a href=http://ext.invalid/b4%20onclick=f()>m</a>
 <a href="http://ext.invalid/b5/100%25">m</a>
 <a href="l.html?x=%e3%81%81">m</a>
