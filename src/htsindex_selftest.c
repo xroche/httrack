@@ -160,11 +160,85 @@ static int st_indexshortkeys(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=indexpages <name> <body> [<name> <body>]...: index every BODY
+   (st_decode_body) as an HTML page saved under NAME, in the order given, then
+   print index.txt from the cwd. */
+static int st_indexpages(httrackp *opt, int argc, char **argv) {
+  char body[4096];
+  size_t len = 0;
+  char *out;
+  int i;
+
+  if (argc < 2 || argc % 2 != 0) {
+    fprintf(stderr, "usage: indexpages <name> <body> [<name> <body>]...\n");
+    return 1;
+  }
+  UNLINK("index.txt");
+  index_init("");
+  for (i = 0; i < argc; i += 2) {
+    const size_t n = st_decode_body(argv[i + 1], HTS_BUF(body));
+
+    if (!index_keyword(hts_span_at(body, n), "text/html", argv[i], "")) {
+      fprintf(stderr, "indexpages: %s was not indexed\n", argv[i]);
+      index_finish("", HTS_KINDEX_TEXT);
+      return 1;
+    }
+  }
+  index_finish("", HTS_KINDEX_TEXT);
+  out = st_slurp("index.txt", &len);
+  if (out != NULL) {
+    fwrite(out, 1, len, stdout);
+    freet(out);
+  }
+  return 0;
+}
+
+/* -#test=indexrecord: a page's word records must not grow with the length of
+   its saved name. */
+static int st_indexrecord(httrackp *opt, int argc, char **argv) {
+  enum { NWORDS = 300, NAMELEN = 900 };
+
+  char body[NWORDS * 6 + 1];
+  char name[NAMELEN + 1];
+  LLint pending;
+  int i;
+
+  for (i = 0; i < NWORDS; i++) { /* "w0000 ".."w0299 " */
+    char *const w = body + i * 6;
+
+    w[0] = 'w';
+    w[1] = (char) ('0' + i / 1000);
+    w[2] = (char) ('0' + i / 100 % 10);
+    w[3] = (char) ('0' + i / 10 % 10);
+    w[4] = (char) ('0' + i % 10);
+    w[5] = ' ';
+  }
+  body[NWORDS * 6] = '\0';
+  memset(name, 'n', NAMELEN);
+  name[NAMELEN] = '\0';
+  index_init("");
+  assertf(index_keyword(hts_span_at(body, NWORDS * 6), "text/html", name, ""));
+  pending = index_pending_bytes();
+  index_finish("", HTS_KINDEX_TEXT);
+  /* "w0000 <count> <page>\n" is under 32 bytes, the name alone is 900 */
+  if (pending < 0 || pending > (LLint) NWORDS * 32) {
+    fprintf(stderr, "indexrecord: %d words took %lld bytes of records\n",
+            NWORDS, (long long) pending);
+    return 1;
+  }
+  printf("indexrecord OK\n");
+  return 0;
+}
+
 const struct selftest_entry selftests_index[] = {
     {"indexfd", "", "keyword index temp file is closed", st_indexfd},
     {"indexkw", "<mime> <body>", "index one page and print index.txt",
      st_indexkw},
     {"indexshortkeys", "", "short keywords keep the table size bounded",
      st_indexshortkeys},
+    {"indexpages", "<name> <body> [<name> <body>]...",
+     "index several pages and print index.txt", st_indexpages},
+    {"indexrecord", "", "word records do not repeat the saved name",
+     st_indexrecord},
     {NULL, NULL, NULL, NULL},
 };

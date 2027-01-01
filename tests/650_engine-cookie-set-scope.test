@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# Set-Cookie may name only the request host or a parent that is no public
-# suffix, and an expired Max-Age or Expires erases the stored cookie.
+# Set-Cookie may name only the request host or a parent below its nearest
+# public suffix, and an expired Max-Age or Expires erases the stored cookie.
 # A "__Host-" or "__Secure-" name whose prefix rules are not met is dropped.
 # Driven by the 'httrack -#test=cookiesetscope' selftest.
 

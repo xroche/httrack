@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# A link naming U+00A0 as &nbsp; fetches the same file as &#160; (ANT-2026-O8CKVIAV).
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --found parsing/nbsp.html \
+    --found $'parsing/foo\302\240bar.html' \
+    --not-found "parsing/foo bar.html" \
+    httrack BASEURL/parsing/nbsp.html

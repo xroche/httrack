@@ -17,7 +17,7 @@ cleanup_push htsserver_reap_vars csrv
 
 export HOME="${work}" # no ~/.httrack.ini of the developer's in the store
 
-# short.bin and short2.bin trickle for eight seconds and hold both sockets
+# short.bin and short2.bin trickle until ${release} exists and hold both sockets
 # (-c2). The pages are fetched first and wait unsaved, and z.bin waits unfetched
 # behind them.
 mkdir -p "${work}/docroot/junk" "${work}/docroot/keep"
@@ -35,7 +35,8 @@ printf '<html><body>keep</body></html>\n' >"${work}/docroot/keep/k1.html"
 printf 'z' >"${work}/docroot/junk/z.bin"
 
 clog="${work}/content.log"
-LOCAL_SERVER_VERBOSE=1 "${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
+release="${work}/release"
+SHORT_TRICKLE_RELEASE="${release}" LOCAL_SERVER_VERBOSE=1 "${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
     >"${clog}" 2>&1 &
 csrv=$!
 cport=$(discover_server_port "${clog}" "${csrv}") || fail "no content server"
@@ -92,6 +93,7 @@ add_rule "+*/keep/*" 0
 add_rule "-*/trickle/*" 0
 # The 5 pages fetched ahead and z.bin drop, and keep/k1.html stays.
 add_rule "-*/junk/*" 6
+: >"${release}" # the slow files end only now
 # The refusal is logged for the refused rule alone.
 test "$(grep -cF "Scan rule refused" "${log}" || true)" -eq 1 ||
     fail_dump "an accepted rule was logged as refused" "${log}"

@@ -1,0 +1,70 @@
+#!/bin/bash
+#
+# A request whose headers stop mid-line, as at the request deadline, is dropped
+# rather than served.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+"$python" - "$(nativepath "$dir")" <<'PY'
+import os, sys, zipfile
+
+meta = (b"X-In-Cache: 1\r\nX-StatusCode: 200\r\nX-StatusMessage: ok\r\n"
+        b"X-Size: 4\r\nContent-Type: text/html\r\n")
+with zipfile.ZipFile(os.path.join(sys.argv[1], "c.zip"), "w") as z:
+    zi = zipfile.ZipInfo("example.com/a")
+    zi.compress_type = zipfile.ZIP_STORED
+    zi.extra = meta
+    z.writestr(zi, b"PAGE")
+PY
+
+start_proxytrack_files "$dir/pt" "$dir/c.zip"
+
+"$python" - "$proxyport" <<'PY' || fail_dump "proxytrack replied wrongly" "$ptlog"
+import socket, sys
+
+port = int(sys.argv[1])
+
+
+def ask(raw):
+    """Send raw, stop writing (the deadline's effect), return the status line."""
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
+        s.sendall(raw)
+        s.shutdown(socket.SHUT_WR)
+        reply = b""
+        while True:
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            reply += chunk
+    return reply.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+get = b"GET http://example.com/a HTTP/1.1\r\nHost: example.com\r\n"
+checks = [
+    (get + b"Connection: close\r\n\r\n", "HTTP/1.1 200 "),  # control
+    (get + b"X-Pad: 1", ""),
+    (get, ""),
+    (get + b"Connection: close\r\n\r\n", "HTTP/1.1 200 "),  # still serving
+]
+bad = 0
+for raw, want in checks:
+    got = ask(raw)
+    if not got.startswith(want) or (want == "" and got != ""):
+        print("FAIL: %r answered %r, expected %r" % (raw, got, want or "nothing"))
+        bad += 1
+sys.exit(bad != 0)
+PY
+ok "a request cut short is dropped, not served"

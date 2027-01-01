@@ -209,6 +209,12 @@ static int st_stripport(httrackp *opt, int argc, char **argv) {
       {"http://127.0.0.1:80/x:80", "http://127.0.0.1/x:80"},
       {"http://127.0.0.1:80?x]", "http://127.0.0.1?x]"},
       {"http://[::1]:80/x", "http://[::1]/x"},
+      // a port that is not all digits is no default port to strip
+      {"http://h.test:80.evil.test/x", "http://h.test:80.evil.test/x"},
+      {"http://h.test:80evil.test/x", "http://h.test:80evil.test/x"},
+      {"http://h.test:80.evil.test", "http://h.test:80.evil.test"},
+      {"http://h.test:80.evil.test?q", "http://h.test:80.evil.test?q"},
+      {"https://h.test:443.evil.test/x", "https://h.test:443.evil.test/x"},
   };
 
   static const struct {
@@ -222,6 +228,7 @@ static int st_stripport(httrackp *opt, int argc, char **argv) {
       {"//b.example:443/p", "a.example", "//b.example:443/p"},
       {"//b.example:21/p", "ftp://a.example", "//b.example:21/p"},
       {"//b.example:80/p", "ftp://a.example", "//b.example/p"},
+      {"//b.example:80.evil.test/p", NULL, "//b.example:80.evil.test/p"},
   };
 
   size_t k;
@@ -398,6 +405,12 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
   const char *cdispo = NULL;
   const char *body = NULL;
   const char *cached = NULL;
+  /* the key and status of the cached= entry, and the cache mode reading it */
+  const char *cachedadr = NULL, *cachedfil = NULL;
+  int cachedcode = HTTP_OK, cachemode = HTS_CACHE_PRIORITY;
+  /* slot=<fil>|<body>: a transfer of this host's <fil> in flight */
+  const char *slot = NULL;
+  int slot_at = -1;
   const char *tmpbody = NULL;
   const char *coding = NULL;
   const char *bodyfile = "st-savename-body.tmp";
@@ -451,6 +464,16 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       coding = a + 7;
     else if (strncmp(a, "cached=", 7) == 0)
       cached = a + 7;
+    else if (strncmp(a, "cachedadr=", 10) == 0)
+      cachedadr = a + 10;
+    else if (strncmp(a, "cachedfil=", 10) == 0)
+      cachedfil = a + 10;
+    else if (strncmp(a, "cachedcode=", 11) == 0)
+      cachedcode = atoi(a + 11);
+    else if (strncmp(a, "cachemode=", 10) == 0)
+      cachemode = atoi(a + 10);
+    else if (strncmp(a, "slot=", 5) == 0)
+      slot = a + 5;
     else if (strncmp(a, "filpad=", 7) == 0)
       filpad = atoi(a + 7);
     else if (strncmp(a, "adrpad=", 7) == 0) /* as filpad, for adr= */
@@ -544,17 +567,18 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
     cache.hashtable = coucal_new(0);
     cache_init(&cache, opt);
     hts_init_htsblk(&cr);
-    cr.statuscode = HTTP_OK;
+    cr.statuscode = cachedcode;
     strcpybuff(cr.msg, "OK");
     strcpybuff(cr.contenttype, dup);
     cr.location = locbuf;
     cr.adr = strdupt("\x89PNG\r\n\x1a\n");
     cr.size = 8;
-    cache_add(opt, &cache, &cr, adr, argv[0], sep + 1, 1, NULL);
+    cache_add(opt, &cache, &cr, cachedadr != NULL ? cachedadr : adr,
+              cachedfil != NULL ? cachedfil : argv[0], sep + 1, 1, NULL);
     freet(cr.adr);
     st_cache_close(opt, &cache); /* the memset below orphans what it holds */
     memset(&cache, 0, sizeof(cache));
-    cache.type = 1;
+    cache.type = (hts_cachemode) cachemode;
     cache.log = cache.errlog = stderr;
     cache.hashtable = coucal_new(0);
     cache.ro = 1;
@@ -565,6 +589,25 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
   }
 
   st_mirror_wiring(opt, &sback, &hash, nosback ? HTS_FALSE : HTS_TRUE);
+  if (slot != NULL && sback != NULL) {
+    const char *const bar = strchr(slot, '|');
+    lien_back *b;
+
+    slot_at = back_search_quick(sback);
+    if (bar == NULL || slot_at < 0) {
+      fprintf(stderr, "savename: slot needs fil|body, and a free slot\n");
+      rc = 1;
+      goto cleanup;
+    }
+    b = &sback->lnk[slot_at];
+    strcpybuff(b->url_adr, afs->af.adr);
+    strclipbuff(b->url_fil,
+                hts_min_size((size_t) (bar - slot) + 1, sizeof(b->url_fil)),
+                slot);
+    b->r.adr = strdupt(bar + 1);
+    b->r.size = (LLint) strlen(bar + 1);
+    b->status = STATUS_TRANSFER;
+  }
 
   for (i = 2; i < argc; i++) {
     if (strncmp(argv[i], "prior=", 6) == 0) {
@@ -649,6 +692,11 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
     printf("savename: %s\n", afs->save);
 
 cleanup:
+  if (slot_at >= 0) {
+    freet(sback->lnk[slot_at].r.adr);
+    sback->lnk[slot_at].r.size = 0;
+    sback->lnk[slot_at].status = STATUS_FREE;
+  }
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   return rc;
 }
@@ -919,12 +967,12 @@ static int st_savename_addstr(httrackp *opt, int argc, char **argv) {
     const char *add;
     const char *want;
   } cases[] = {
-      {8, "", "a\\b", "a/b"},
+      {8, "", "a\\b", "a\\b"},
       {8, "ab/", "cd", "ab/cd"},
       {8, "", "abcdefg", "abcdefg"}, /* exact fit, NUL on the last byte */
       {8, "", "abcdefgh", "abcdefg"},
       {8, "", "abcdefghijklmnop", "abcdefg"},
-      {8, "ab", "\\\\\\\\\\\\\\\\", "ab/////"}, /* clip inside a '\' run */
+      {8, "ab", "\\\\\\\\\\\\\\\\", "ab\\\\\\\\\\"}, /* clip inside a '\' run */
       {8, "abcdefg", "xy", "abcdefg"},
       {1, "", "abc", ""},
       {2, "", "a\\c", "a"},
@@ -1202,6 +1250,35 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(
       hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
 
+  /* a www label directly under a public suffix names a distinct site */
+  assertf(hash_url_equals(opt, "www-4.foo.com", "/a", "WWW.foo.com", "/a"));
+  assertf(hash_url_equals(opt, "www2.foo.co.uk:8080", "/a", "foo.co.uk:8080",
+                          "/a"));
+  assertf(hash_url_equals(opt, "www.foo.com.", "/a", "foo.com.", "/a"));
+  assertf(!hash_url_equals(opt, "www12.com", "/a", "www34.com", "/a"));
+  assertf(strcmp(jump_normalized_const("www.foo.com/x"), "foo.com/x") == 0);
+  assertf(strcmp(jump_normalized_const("www.github.io/x"), "www.github.io/x") ==
+          0);
+  assertf(strcmp(jump_normalized_const("www.github.io?x"), "www.github.io?x") ==
+          0);
+  {
+    char lng[4 + 2 * 149 + 4];
+    int i;
+
+    // a host longer than DNS allows keeps its www
+    strcpybuff(lng, "www.");
+    for (i = 0; i < 149; i++)
+      strcatbuff(lng, "a.");
+    strcatbuff(lng, "com");
+    assertf(!hash_url_equals(opt, lng, "/a", lng + 4, "/a"));
+  }
+  assertf(!hash_url_equals(opt, "www.co.uk.", "/a", "www2.co.uk.", "/a"));
+  assertf(!hash_url_equals(opt, "www-1.s3.amazonaws.com", "/a",
+                           "s3.amazonaws.com", "/a"));
+  assertf(!hash_url_equals(opt, "www.github.io:8080", "/a", "github.io:8080",
+                           "/a"));
+  assertf(!hash_url_equals(opt, "WWW.GitHub.IO", "/a", "github.io", "/a"));
+
   /* keep-www-prefix: host off; // and query still collapse */
   opt->no_www_dedup = HTS_TRUE;
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
@@ -1237,6 +1314,79 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
   assertf(!hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
   printf("urlhack self-test OK\n");
+  return 0;
+}
+
+/* Are ADRA/FILA and ADRB/FILB one link, by compare and by hash alike? */
+static hts_boolean tls_split_same(httrackp *opt, const char *adra,
+                                  const char *fila, const char *adrb,
+                                  const char *filb) {
+  char ka[HTS_URLMAXSIZE * 2], kb[HTS_URLMAXSIZE * 2];
+  hash_struct hash;
+  hts_boolean eq;
+  coucal_hashkeys ha, hb;
+
+  hash_init(opt, &hash, opt->urlhack);
+  eq = hash_url_equals_in(&hash, adra, fila, adrb, filb);
+  ha = hash_url_hashes(&hash, adra, fila, HTS_BUF(ka));
+  hb = hash_url_hashes(&hash, adrb, filb, HTS_BUF(kb));
+  hash_free(&hash);
+  /* unequal links may share a hash, but only by chance */
+  assertf(eq == (ha.hash1 == hb.hash1 && ha.hash2 == hb.hash2));
+  return eq;
+}
+
+/* --check-cert keeps an https link apart from its http and ftp twins. */
+static int st_tlssplit(httrackp *opt, int argc, char **argv) {
+  int pass;
+
+  opt->urlhack = HTS_TRUE;
+  /* by default the scheme is not part of the link */
+  opt->check_cert = HTS_DEFAULT;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                         "/a.js"));
+  opt->check_cert = HTS_FALSE;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  /* the second pass runs the alias and strip-key path of the compare */
+  for (pass = 0; pass < 2; pass++) {
+    opt->check_cert = HTS_TRUE;
+    if (pass == 1) {
+      StringCopy(opt->host_alias, "b.com=foo.com");
+      StringCopy(opt->strip_query, "utm");
+    }
+    assertf(
+        !tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+    assertf(!tls_split_same(opt, "foo.com:8443", "/a.js",
+                            "https://foo.com:8443", "/a.js"));
+    assertf(!tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                            "/a.js"));
+    assertf(!tls_split_same(opt, "https://www.foo.com", "/a.js", "foo.com",
+                            "/a.js"));
+    /* https spellings still merge, and so do http and ftp */
+    assertf(tls_split_same(opt, "HTTPS://foo.com", "/a.js", "https://FOO.com",
+                           "/a.js"));
+    assertf(tls_split_same(opt, "https://www.foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "foo.com", "/a.js", "ftp://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "http://foo.com", "/a.js", "foo.com", "/a.js"));
+    /* the login is still not part of the link */
+    assertf(tls_split_same(opt, "https://u:p@foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+  }
+  /* aliases fold across hosts, never across schemes */
+  opt->check_cert = HTS_TRUE;
+  StringCopy(opt->host_alias, "b.com=foo.com");
+  StringCopy(opt->strip_query, "utm");
+  assertf(tls_split_same(opt, "https://b.com", "/a.js?utm=1", "https://foo.com",
+                         "/a.js"));
+  assertf(!tls_split_same(opt, "https://b.com", "/a.js", "foo.com", "/a.js"));
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  /* the link's own scheme picks the transport, not the one an alias names */
+  StringCopy(opt->host_alias, "b.com=https://foo.com");
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "b.com", "/a.js", "foo.com", "/a.js"));
+  printf("tlssplit self-test OK\n");
   return 0;
 }
 
@@ -1298,6 +1448,21 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "a.com") == 0);
+  /* under a public suffix the www name is a host apart, in rule and in link */
+  assertf(strcmp(hts_host_alias("www.github.io=a.com", "www.github.io",
+                                HTS_TRUE, HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(hts_host_alias("www.github.io=a.com", "github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  assertf(hts_host_alias("github.io=a.com", "www-2.github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  /* a glob rule still drops its www */
+  assertf(strcmp(hts_host_alias("www.*=a.com", "www.b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(strcmp(hts_host_alias("www.github.*=a.com", "www.github.io", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
   /* with the collapse off the two names are distinct, and so are the rules */
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "www.b.com", HTS_FALSE,
                                 HTS_BUF(dest)),
@@ -1323,6 +1488,12 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
      replaces the link's, for a host that speaks one scheme only. */
   assertf(strcmp(hts_host_alias("b.com=https://a.com", "http://b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
+                 "https://a.com") == 0);
+  assertf(strcmp(hts_host_alias("b.com=HTTPS://a.com", "b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "https://a.com") == 0);
+  assertf(strcmp(hts_host_alias("c.com=b.com\nb.com=HTTPS://a.com", "c.com",
+                                HTS_TRUE, HTS_BUF(dest)),
                  "https://a.com") == 0);
   assertf(strcmp(hts_host_alias("https://www.foo.com=ftp://ftp.foo.com",
                                 "https://www.foo.com", HTS_TRUE, HTS_BUF(dest)),
@@ -2101,6 +2272,18 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   /* a host that reads as "https:" must not reach the https entry */
   assertf(bauth_check(cookie, "http://https:", "//www.example.com/s/q.html") ==
           NULL);
+  /* a proxied ftp:// URL never gets the web login, nor the reverse */
+  assertf(bauth_prefix(prefix, sizeof(prefix), "ftp://www.example.com",
+                       "/secure/x.bin") == prefix);
+  assertf(strcmp(prefix, "ftp://www.example.com/secure/") == 0);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/secure/x.bin") ==
+          NULL);
+  assertf(bauth_check(cookie, "FTP://www.example.com", "/secure/") == NULL);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/s/q.html") == NULL);
+  assertf(bauth_add(cookie, "ftp://ftp.example.com", "/f/p.bin", "ZnRw") == 1);
+  assertf(bauth_check(cookie, "ftp://ftp.example.com", "/f/q.bin") != NULL);
+  assertf(bauth_check(cookie, "ftp.example.com", "/f/q.bin") == NULL);
+  assertf(bauth_check(cookie, "https://ftp.example.com", "/f/q.bin") == NULL);
   /* an http login follows a redirect to https, and a later https login is
      still stored beside it */
   assertf(bauth_add(cookie, "old.example.com", "/d/p.html", "aHR0cA==") == 1);
@@ -2113,6 +2296,16 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
                  "aHR0cA==") == 0);
   assertf(bauth_check(cookie, "https://other.example.com", "/s/q.html") ==
           NULL);
+
+  /* bauth_known(): the same login, in any folder of the same scheme and host */
+  assertf(bauth_known(cookie, adr, "dXNlcjpwYXNz"));
+  assertf(bauth_known(cookie, "user:pass@www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, adr, "aHR0cHM="));
+  assertf(!bauth_known(cookie, "https://www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.co", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.com:81", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "other.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(NULL, adr, "dXNlcjpwYXNz"));
 
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */
@@ -2258,6 +2451,40 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "site.htsx", "site.htsx"},
       {0, "graphts", "graphts"},
       {0, "hts-bundles/site.hts", "hts-bundles_/site.hts"},
+      /* As a case-folding file system reads them: long s, Kelvin sign and
+         dotless i fold to ASCII, ZWNJ, soft hyphen and BOM are dropped. */
+      {0, "ht\xc5\xbf-cache/d", "ht\xc5\xbf-cache_/d"},
+      {0, "d/HT\xc5\xbf-TMP", "d/HT\xc5\xbf-TMP_"},
+      {0, "d/hts-c\342\200\214ache/d", "d/hts-c\342\200\214ache_/d"},
+      {0, "d/hts-bundle\xc5\xbf", "d/hts-bundle\xc5\xbf_"},
+      {0, "d/hts-tmp\xe2\x80\x8c.x", "d/hts-tmp_\xe2\x80\x8c.x"},
+      {0, "\xc2\xadhts-tmp\xef\xbb\xbf. /d",
+       "\xc2\xadhts-tmp_\xef\xbb\xbf. /d"},
+      {0, "\xc2\xadhts-tmp\xef\xbb\xbf. ", "\xc2\xadhts_-tmp\xef\xbb\xbf. "},
+      {0, "d/cloc\xe2\x84\xaa$", "d/cloc\xe2\x84\xaa$_"},
+      {0, "d/con\xc4\xb1n$", "d/con\xc4\xb1n$_"},
+      {0, "ht\xc5\xbf-log.txt", "ht\xc5\xbf_-log.txt"},
+      {0, "site.ht\xc5\xbf", "site.ht\xc5\xbf_"},
+      {0, "site.hts\xe2\x80\x8c. ", "site.hts_\xe2\x80\x8c. "},
+      {0, "cookie\xc5\xbf.txt", "cookie\xc5\xbf.txt_"},
+      {0, "libhttrac\xe2\x84\xaa-plugin.so",
+       "libhttrac\xe2\x84\xaa-plugin.so_"},
+      {0, "d/ht\xc5\xbf-cachex", "d/ht\xc5\xbf-cachex"},
+      {0, "d/hts-tmp\xe2\x80\x8cx", "d/hts-tmp\xe2\x80\x8cx"},
+      {0, "d/ht\xc5\xbf\xc5\xbf-cache", "d/ht\xc5\xbf\xc5\xbf-cache"},
+      {0, "d/hts-cach\xc3\xa9", "d/hts-cach\xc3\xa9"},
+      {0, "d/hts-tmp\xff", "d/hts-tmp\xff"},
+      {0, "d/hts-tmp\xe2\x80", "d/hts-tmp\xe2\x80"},
+      {0, "d/\xe2\x80\x8c", "d/\xe2\x80\x8c"},
+      {0, "d/ht\xc5\xbf-log.txt", "d/ht\xc5\xbf-log.txt"},
+      {0, "site.ht\xc5\xbf\xc5\xbf", "site.ht\xc5\xbf\xc5\xbf"},
+      {0, "d/con\xc4\xb0n$", "d/con\xc4\xb0n$_"},
+      {0,
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache/d",
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache_/d"},
+      {0, "cookies.txt\xe2\x80\x8c", "cookies.txt_\xe2\x80\x8c"},
       {0, "d\\con", "d\\con"},
       {0, "nul/con.x/aux", "nul_/con_.x/aux_"},
       /* A full buffer overwrites the name's last byte instead. */
@@ -2271,6 +2498,7 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {10, "d/con.txt", "d/co_.txt"},
       {10, "hts-cache", "ht_-cache"},
       {9, "site.hts", "site.ht_"},
+      {12, "d/hts-tmp\xc2\xad", "d/hts-tm_\xc2\xad"},
       {7, "d/lpt1", "d/lpt_"},
       {10, "d/con   x", "d/con   x"},
       {9, "d/con . ", "d/co_ . "},
@@ -2434,6 +2662,8 @@ const struct selftest_entry selftests_name[] = {
     {"urlhack", "", "-%u url-hack sub-flag (www/slash/query) self-test",
      st_urlhack},
     {"hostalias", "", "--host-alias hostname folding self-test", st_hostalias},
+    {"tlssplit", "", "--check-cert keeps https links apart from http",
+     st_tlssplit},
     {"hashkey-bounds", "", "dedup key holds a maximal host+path (#1160)",
      st_hashkey_bounds},
     {"hashdiff", "", "dedup key and compare match their frozen copies",
