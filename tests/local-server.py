@@ -5387,9 +5387,27 @@ document.write('<a href=\'SITE/\'>q</a>');
         except OSError:
             pass
 
-    # #128: holds the only socket while the test adds a scan rule.
+    # #128: holds the socket until SHORT_TRICKLE_RELEASE exists, else for 8s.
     def route_short_trickle(self):
-        self.route_trickle_page(8)
+        release = os.environ.get("SHORT_TRICKLE_RELEASE")
+        if not release:
+            self.route_trickle_page(8)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", "16")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            self.wfile.write(b"xy")
+            self.wfile.flush()
+            deadline = time.monotonic() + 60
+            while not os.path.exists(release) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.wfile.write(b"xy" * 7)
+        except OSError:
+            pass
 
     # Holds the headers until the test creates STOPTYPE_RELEASE, so a ^C
     # lands before the engine knows the type.
