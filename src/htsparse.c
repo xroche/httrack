@@ -5739,20 +5739,17 @@ static capture_link_status capture_link(parse_state *const ps,
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
         // skip a kept "./", because only the class name has dots
         char *const name = lien + (lien[0] == '.' && lien[1] == '/' ? 2 : 0);
-        // a class name never starts with a dot, which would become "//host"
-        char *a = name[0] != '.' ? strrchr(name, '.') : NULL;
+        char *const last = strrchr(name, '.');
+        char *b;
 
         *ln->add_class_dots_to_patch = 0;
-        if (a) {
-          char *b;
-
-          do {
-            b = strchr(name, '.');
-            if ((b != a) && (b)) {
-              (*ln->add_class_dots_to_patch)++;
-              *b = '/';
-            }
-          } while ((b != a) && (b));
+        // only a dot between two names is a package dot: others could make
+        // "//host"
+        for (b = name; last != NULL && b < last; b++) {
+          if (*b == '.' && b != name && strchr("/:.", b[-1]) == NULL) {
+            (*ln->add_class_dots_to_patch)++;
+            *b = '/';
+          }
         }
       }
       origin = heap_relative_adr(opt, ptr, ln->from_parent);

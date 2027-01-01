@@ -27,6 +27,8 @@ cat >"$root/site/index.html" <<'HTML'
 <a href="./?v=2">query</a>
 <applet code="./http://other.example/App.class"></applet>
 <applet code="..other.example.Dots"></applet>
+<applet code="/.other.example.Slash"></applet>
+<applet code="http:..other.example.Sc"></applet>
 </body></html>
 HTML
 printf 'reached\n' >"$root/site/plain.html"
@@ -61,7 +63,9 @@ crawl --found site/plain.html --found site/twice.html --found site/slash.html \
     --log-found ' -> 127\.0\.0\.1:[0-9]+/site/http://other/example/App\.class' \
     --log-not-found ' -> other\.example/' \
     --log-not-found ' -> other/example/' \
-    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other\.example\.Dots\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other/example\.Dots\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/\.other/example\.Slash\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other/example\.Sc\.class' \
     --log-not-found ' -> 127\.0\.0\.1:[0-9]+/site/index\.html\?v=2' \
     --file-not-matches site/index.html 'src="[^"]*//other\.example' \
     httrack BASEURL/site/index.html -q -%v0 -r3
