@@ -5108,7 +5108,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                 const char *const tag_attr_start) {
   int add_class_dots_to_patch = *add_class_dots_to_patch_io;
 
-  if (link_role_is_base(lk->p_type)) { // skip it
+  // -K4 keeps every link as written, so it keeps the base they resolve against
+  if (link_role_is_base(lk->p_type) &&
+      opt->urlmode != HTS_URLMODE_KEEP_ORIGINAL) { // skip it
     /* An emptied base href leaves <base >, which means "no
        base" and stops a framework that requires one (Angular
        throws). An empty href keeps the document itself as the
