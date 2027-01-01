@@ -260,7 +260,9 @@ ok "staleref: an old resume reference did not resume another link's file"
 # claimed under another case.
 out="${tmpdir}/case"
 crawl case-1 "$out" "${BASEURL}/diskcopy/short/asset.bin" -N 'Data.bin'
-mv "${out}/Data.bin" "${out}/data.bin"
+# Through another name, because a case-insensitive file system refuses a case-only mv.
+mv "${out}/Data.bin" "${out}/data.tmp"
+mv "${out}/data.tmp" "${out}/data.bin"
 : >"$reqlog"
 crawl case-2 "$out" "${BASEURL}/ranged/asset.bin" -N 'data.bin'
 cmp -s "${out}/data.bin" "$want" ||
