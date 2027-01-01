@@ -665,6 +665,44 @@ hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
              : HTS_FALSE;
 }
 
+/* Index of charset among the Encoding Standard's UTF-16 labels, the two
+   big-endian ones first, or -1. */
+static int utf16_label(const char *charset) {
+  static const char *const labels[] = {
+      "utf-16be",    "unicodefffe", "utf-16le",  "utf-16",          "unicode",
+      "unicodefeff", "ucs-2",       "csunicode", "iso-10646-ucs-2", NULL};
+
+  return charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
+}
+
+/* Is charset a UTF-32 label? The Encoding Standard has none, so browsers
+   ignore it. */
+static hts_boolean utf32_label(const char *charset) {
+  static const char *const labels[] = {"utf-32", "utf-32be", "utf-32le",
+                                       "ucs-4", NULL};
+
+  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
+                                                              : HTS_FALSE;
+}
+
+/* Does charset, a Content-Type label, make src UTF-16 although it opens with
+   no byte order mark? Browsers then decode it so, whatever its bytes. *swap
+   is set on a yes only, true for little-endian. charset may be NULL. */
+static hts_boolean utf16_declared(hts_span src, const char *charset,
+                                  hts_boolean *swap) {
+  const unsigned char *const u = (const unsigned char *) src.p;
+  const hts_boolean bom16 = src.len >= 2 && ((u[0] == 0xff && u[1] == 0xfe) ||
+                                             (u[0] == 0xfe && u[1] == 0xff));
+  const hts_boolean bom8 =
+      src.len >= 3 && u[0] == 0xef && u[1] == 0xbb && u[2] == 0xbf;
+  const int label = utf16_label(charset);
+
+  if (bom16 || bom8 || label < 0)
+    return HTS_FALSE;
+  *swap = label >= 2 ? HTS_TRUE : HTS_FALSE;
+  return HTS_TRUE;
+}
+
 char *hts_ucs2_to_utf8(hts_span src, hts_boolean swap, size_t *outsize) {
   /* Signed and wide, because three bytes per unit overflows a 32-bit size_t. */
   LLint total = 0;
@@ -1359,6 +1397,48 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
   }
 }
 
+/* Re-encode the UTF-16 body of r as UTF-8 and label it so, with a UTF-8 byte
+   order mark in front when add_bom. On no memory, fail the page as
+   http_xfread1() does. */
+static void body_utf16_to_utf8(httrackp *opt, int ptr, htsblk *r,
+                               hts_boolean swap, hts_boolean add_bom,
+                               int *error) {
+  size_t new_size = 0;
+  char *new_adr = hts_ucs2_to_utf8(hts_blk_body(r), swap, &new_size);
+
+  if (new_adr != NULL && add_bom) {
+    char *const marked = hts_inmem_size_fits((LLint) new_size + 4)
+                             ? (char *) malloct(new_size + 4)
+                             : NULL;
+
+    if (marked != NULL) {
+      memcpy(marked, "\xEF\xBB\xBF", 3);
+      memcpy(marked + 3, new_adr, new_size + 1);
+      new_size += 3;
+    }
+    freet(new_adr);
+    new_adr = marked;
+  }
+  if (new_adr == NULL) {
+    hts_log_print(opt, LOG_ERROR,
+                  "Not enough memory to convert %s%s from UTF-16 to UTF-8",
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+    r->statuscode = STATUSCODE_INVALID;
+    strcpybuff(r->msg, "Not enough memory");
+    *error = 1;
+    return;
+  }
+  hts_log_print(opt, LOG_WARNING,
+                "File %s%s converted from UTF-16 to UTF-8 (old "
+                "size: %d bytes, new size: %d bytes)",
+                adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
+                (int) r->size, (int) new_size);
+  freet(r->adr);
+  r->adr = new_adr;
+  r->size = (LLint) new_size;
+  strcpybuff(r->charset, "utf-8");
+}
+
 /* Does body open with <!doctype html or <html, past a UTF-8 BOM and blanks? */
 static hts_boolean body_opens_as_html(hts_span body) {
   static const char *const starts[] = {"<!doctype html", "<html"};
@@ -1415,66 +1495,47 @@ void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list) {
 static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
                                         int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
+  const hts_boolean hypertext =
+      is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) ? HTS_TRUE
+                                                                 : HTS_FALSE;
+  hts_boolean ucs2_swap;
+
+  if (r->adr == NULL || r->size <= 0)
+    return is_binary;
   if (HTTP_IS_OK(r->statuscode) &&
-      (is_hypertext_mime(opt, r->contenttype,
-                         heap_fil(opt, ptr)) /* Is HTML or Js, .. */
-       || may_be_hypertext_mime(opt, r->contenttype,
-                                heap_fil(opt, ptr))) /* Is real media, .. */
-  ) {
+      (hypertext ||
+       may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)))) {
+    unsigned int map[256];
 
-    /* Convert charset to UTF-8 - NOT! (what about links ? remote server
-     * side will have troubles with converted names) */
-
-    /* Check bogus chars */
-    if ((r->adr) && (r->size)) {
-      unsigned int map[256];
-
-      map_characters(hts_blk_body(r), &map[0]);
-      hts_boolean ucs2_swap;
-
-      if (hts_utf16_bom_converts(hts_blk_body(r), map, &ucs2_swap)) {
-        size_t new_size = 0;
-        char *const new_adr =
-            hts_ucs2_to_utf8(hts_blk_body(r), ucs2_swap, &new_size);
-
-        if (new_adr == NULL) {
-          /* Fail only the page, as http_xfread1() does on this NULL. */
-          hts_log_print(
-              opt, LOG_ERROR,
-              "Not enough memory to convert %s%s from UTF-16 to UTF-8",
-              adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
-          r->statuscode = STATUSCODE_INVALID;
-          strcpybuff(r->msg, "Not enough memory");
-          *error = 1;
-        } else {
-          hts_log_print(opt, LOG_WARNING,
-                        "File %s%s converted from UTF-16 to UTF-8 (old "
-                        "size: %d bytes, new size: %d bytes)",
-                        adr_nologin(opt, heap_adr(opt, ptr)),
-                        heap_fil(opt, ptr), (int) r->size, (int) new_size);
-          freet(r->adr);
-          r->adr = new_adr;
-          r->size = (LLint) new_size;
-        }
-      } else if (hts_body_guessed_binary(hts_blk_body(r), map,
-                                         r->contenttype)) {
-        is_binary = HTS_TRUE;
-        strcpybuff(r->contenttype, "application/octet-stream");
-        hts_log_print(opt, LOG_WARNING,
-                      "File not parsed, looks like binary: %s%s",
-                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
-        /* A guess, so a former page's links are unread, not gone (#1390). */
-        if (hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
-                                     heap_fil(opt, ptr), heap_sav(opt, ptr)))
-          opt->links_unqueued = HTS_TRUE;
-      }
-
-      /* the parser reads C strings */
-      if (!is_binary && !*error) {
-        hts_blk_replace_nuls(
-            r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
-      }
+    map_characters(hts_blk_body(r), &map[0]);
+    if (hts_utf16_bom_converts(hts_blk_body(r), map, &ucs2_swap)) {
+      body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_FALSE, error);
+      /* Browsers read the label alone, and the copy keeps no header; a media
+         list has no browser, so only its bytes count. */
+    } else if (hypertext &&
+               utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+      body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
+    } else if (hts_body_guessed_binary(hts_blk_body(r), map, r->contenttype)) {
+      is_binary = HTS_TRUE;
+      strcpybuff(r->contenttype, "application/octet-stream");
+      hts_log_print(opt, LOG_WARNING,
+                    "File not parsed, looks like binary: %s%s",
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      /* A guess, so a former page's links are unread, not gone (#1390). */
+      if (hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
+                                   heap_fil(opt, ptr), heap_sav(opt, ptr)))
+        opt->links_unqueued = HTS_TRUE;
     }
+
+    /* the parser reads C strings */
+    if (!is_binary && !*error) {
+      hts_blk_replace_nuls(
+          r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
+    }
+  } else if (hypertext &&
+             utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+    /* an error page, which -o saves as it is */
+    body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
   }
   return is_binary;
 }
@@ -1550,23 +1611,28 @@ static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
 }
 
 /* With -%T, store the page charset in page_charset: the HTTP one, else the
-   meta one, else empty. */
+   meta one, else empty. A UTF-32 label counts as none. */
 static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
     /* HTTP charset is prioritary over meta; one too long stays unset */
-    if (r->charset[0] != '\0') {
+    if (r->charset[0] != '\0' && !utf32_label(r->charset)) {
       (void) !hts_buf_try_cpy(page_charset, r->charset);
     }
     /* Attempt to find a meta charset */
     else if (is_html_mime_type(r->contenttype)) {
       char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
 
-      if (charset != NULL) {
+      if (charset != NULL && !utf32_label(charset)) {
         (void) !hts_buf_try_cpy(page_charset, charset);
       }
       freet(charset);
+    }
+    /* The HTML standard reads a meta UTF-16 label as UTF-8, and a body under
+       a header one was converted. */
+    if (utf16_label(page_charset.p) >= 0) {
+      hts_buf_cpy(page_charset, "utf-8");
     }
     /* Left empty when the document declared none: guessing UTF-8 here
        would break links, and the parser picks its own fallback */
@@ -5003,7 +5069,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
   if (from->browser_headers > -1)
     to->browser_headers = from->browser_headers;
 
-  if (from->check_cert > -1)
+  /* The link table keys on it, so it cannot change under a running mirror. */
+  if (from->check_cert > -1 && to->hash == NULL)
     to->check_cert = from->check_cert;
   if (from->sandbox != HTS_SANDBOX_MODE_UNSET)
     to->sandbox = from->sandbox;

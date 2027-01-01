@@ -2487,6 +2487,40 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(self.LEFTOVER_THEIRS[:sent])
         self.close_connection = True
 
+    # A redirect on the retry saves its target under the source's name, so
+    # later errors meet that copy, after two hops for upd2.png. updmov.png
+    # redirects only on the update, to a target that fails, so its old bytes
+    # are not the target's.
+    def route_leftover_updindex(self):
+        there = "http://localhost:%d/leftover/" % self.server.server_address[1]
+        names = ("upd.png", "upd404.png", "updmov.png", "updctl.png", "upd2.png")
+        self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
+
+    def route_leftover_upd(self):
+        name = self.path.rsplit("/", 1)[-1]
+        self.leftover_log()
+        seen = self.refetch_pass()
+        here = "http://127.0.0.1:%d/leftover/" % self.server.server_address[1]
+        if name == "updctl.png" and seen == 1:
+            self.send_ranged(self.LEFTOVER_OURS, "image/png")
+            return
+        if name == "updmov.png" and seen == 1:
+            self.send_ranged(self.LEFTOVER_THEIRS, "image/png")
+            return
+        if name == "upd2.png" and seen == 2:
+            self.send_redirect(here + "updmid.png")
+            return
+        if name == "updmid.png":
+            self.send_redirect(here + "ours-upd2.png")
+            return
+        if name in ("upd.png", "upd404.png", "updmov.png") and seen == 2:
+            self.send_redirect(here + "ours-" + name)
+            return
+        # a 404 is not retried, so the first error is a 500
+        self.send_response(404 if name == "upd404.png" and seen > 2 else 500)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def route_leftover_ours(self):
         self.leftover_log()
         name = self.path.rsplit("/", 1)[-1]
@@ -6796,16 +6830,27 @@ document.write('<a href=\'SITE/\'>q</a>');
             )
         self.send_error(404)
 
+    def basic_refused(self, login, realm):
+        """Reply 401 and return True unless the request carries LOGIN."""
+        if (
+            self.headers.get("Authorization")
+            == "Basic " + base64.b64encode(login).decode()
+        ):
+            return False
+        # the body names the login that came, so a mirror shows which
+        body = ("REFUSED %s" % self.headers.get("Authorization")).encode()
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="%s"' % realm)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
     # Basic auth, so a test can tell a credential that arrived from one the
     # engine dropped. child.html carries no userinfo: reaching it needs the
     # credentials the engine stored for the directory.
     def route_basicauth(self):
-        want = "Basic " + base64.b64encode(b"user:secret").decode()
-        if self.headers.get("Authorization") != want:
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="t"')
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if self.basic_refused(b"user:secret", "t"):
             return
         if self.path.endswith("/child.html"):
             body = b"<html><body>AUTHED-CHILD</body></html>"
@@ -6816,6 +6861,16 @@ document.write('<a href=\'SITE/\'>q</a>');
             body = (
                 '<html><body>AUTHED<a href="%s">c</a></body></html>' % child
             ).encode()
+        self.send_raw(body, "text/html")
+
+    # A second protected folder, on guest:guest, linking its child by path.
+    def route_guestauth(self):
+        if self.basic_refused(b"guest:guest", "g"):
+            return
+        if self.path.endswith("/child.html"):
+            body = b"<html><body>GUEST-CHILD</body></html>"
+        else:
+            body = b'<html><body>GUEST<a href="child.html">c</a></body></html>'
         self.send_raw(body, "text/html")
 
     # A redirect into /basicauth/ that names the login in its Location.
@@ -7458,6 +7513,17 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-cutt.png": route_leftover_ours,
         "/leftover/ours-nocut.png": route_leftover_ours,
         "/leftover/ours-plain.png": route_leftover_ours,
+        "/leftover/upd.html": route_leftover_updindex,
+        "/leftover/updctl.png": route_leftover_upd,
+        "/leftover/upd.png": route_leftover_upd,
+        "/leftover/upd404.png": route_leftover_upd,
+        "/leftover/updmov.png": route_leftover_upd,
+        "/leftover/ours-upd.png": route_leftover_ours,
+        "/leftover/ours-upd404.png": route_leftover_ours,
+        "/leftover/ours-updmov.png": route_leftover_upd,
+        "/leftover/upd2.png": route_leftover_upd,
+        "/leftover/updmid.png": route_leftover_upd,
+        "/leftover/ours-upd2.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,
@@ -8053,6 +8119,9 @@ document.write('<a href=\'SITE/\'>q</a>');
 
     def dispatch(self):
         self._set_cookies = []
+        # a leading "//" is a path, as parse_request reads it since gh-87389
+        if self.path.startswith("//"):
+            self.path = "/" + self.path.lstrip("/")
         path = urlsplit(self.path).path
         if path.startswith("/big/"):
             self.route_big()
@@ -8170,6 +8239,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/basicauth/"):
             self.route_basicauth()
+            return True
+        if path.startswith("/guestauth/"):
+            self.route_guestauth()
             return True
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()

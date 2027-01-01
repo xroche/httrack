@@ -1445,32 +1445,45 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
       {
         char autorisation[1100];
         const char *a;
+        const hts_boolean is_robots = strcmp(fil, "/robots.txt") == 0;
 
         autorisation[0] = '\0';
-        if (link_has_authorization(adr)) {      // ohh une authentification!
+        if (link_has_authorization(adr)) {
           const char *a = jump_identification_const(adr);
 
-          if (!direct_url) {    // pas ftp:// par exemple
-            const int got =
-                hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
+          if (!direct_url) { // not for ftp:// through an http proxy
+            /* the login typed for this folder wins over a page link's */
+            const char *const typed =
+                is_robots ? NULL : bauth_check(cookie, adr, fil);
+            /* urlhack merged this URL with a typed one: send no page login */
+            const hts_boolean merged = typed == NULL && !is_robots &&
+                                       opt->urlhack && !opt->no_www_dedup &&
+                                       bauth_covers_merged(cookie, adr, fil);
 
-            if (got > 0) {
-              /* file a login only when the user typed it for this site */
-              if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
-                  bauth_known(cookie, adr, autorisation) &&
-                  !bauth_add(cookie, adr, fil, autorisation))
-                /* debug: it repeats on every request under this login */
-                hts_log_print(opt, LOG_DEBUG,
-                              "authorization not kept for later requests to %s",
-                              a);
-            } else if (got < 0) {
-              /* 'a' is past the '@': the log gets the host, not the secret. */
-              hts_log_print(
-                  opt, LOG_WARNING,
-                  "authorization dropped, credentials too long for %s", a);
+            if (typed != NULL) {
+              strcpybuff(autorisation, typed);
+            } else if (!merged) {
+              const int got =
+                  hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
+
+              if (got > 0) {
+                /* file a login only when the user typed it for this site */
+                if (cookie != NULL && !is_robots &&
+                    bauth_known(cookie, adr, autorisation) &&
+                    !bauth_add(cookie, adr, fil, autorisation))
+                  /* debug: it repeats on every request under this login */
+                  hts_log_print(
+                      opt, LOG_DEBUG,
+                      "authorization not kept for later requests to %s", a);
+              } else if (got < 0) {
+                /* past the '@': logs the host, not the secret */
+                hts_log_print(
+                    opt, LOG_WARNING,
+                    "authorization dropped, credentials too long for %s", a);
+              }
             }
           }
-        } else if (strcmp(fil, "/robots.txt") != 0 && // its probe decides
+        } else if (!is_robots && // its probe decides
                    (a = bauth_check(cookie, adr, fil)))
           strcpybuff(autorisation, a);
         if (strnotempty(autorisation) &&

@@ -57,16 +57,16 @@ typedef enum hash_struct_type {
 // tables de hachage
 void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized);
 void hash_free(hash_struct *hash);
-/* Test helper: HTS_TRUE if the two URLs dedupe together under opt's urlhack
-   flags. */
+/* Test helper: HTS_TRUE if the two URLs dedupe together under opt's flags. */
 hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
                             const char *adrb, const char *filb);
 /* Test helper: as hash_url_equals, under HASH's flags and rules. */
 hts_boolean hash_url_equals_in(hash_struct *hash, const char *adra,
                                const char *fila, const char *adrb,
                                const char *filb);
-/* Build the dedup key of ADR/FIL, the canonical host then the path, into DST
-   and return it. Each half is clipped to fit, so DST is always NUL-terminated.
+/* Build the dedup key of ADR/FIL, the canonical host then the path, into DST,
+   with an https host marked under --check-cert. Return it. Each half is
+   clipped to fit, so DST is always NUL-terminated.
    It only feeds the hash, which also folds the host's case. */
 const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
                          hts_buf dst);

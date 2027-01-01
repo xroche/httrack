@@ -144,19 +144,18 @@ int cookie_remove(t_cookie *cookie, const char *cook_name, const char *domain,
 HTS_CHECK_RESULT hts_boolean cookie_sendable(const char *rec, hts_boolean https,
                                              int64_t now);
 
-/** Load the Netscape jar <path>/<name> into cookie (plus the copied IE jars in
-    <path> on Windows). Each line a rewrite would lose is skipped, counted and
-    reported through opt, which may be NULL: a malformed or unreadable line, a
-    field that does not fit, a cookie the jar refuses, a repeated cookie, and
-    a comment no known tool writes. Returns the count, or -1 if the file does
-    not exist and has no <name>.bak. Returns COOKIE_LOAD_KEEP after a warning
-    when the crawl must not rewrite the file: it cannot be opened, it is a
-    dangling symbolic link or another user's link in a shared folder such as
-    /tmp, it is missing while its .bak exists, it is empty while its .bak is
-    not, or memory ran out. Any other symbolic link is followed, so the .bak
-    is the one beside its target. Blank lines, known header comments
-    and expired cookies are not counted. An empty expiry field is a session
-    cookie, and only the Netscape format is read. */
+/** Load the Netscape jar <path>/<name> into cookie. Each line a rewrite would
+   lose is skipped, counted and reported through opt, which may be NULL: a
+   malformed or unreadable line, a field that does not fit, a cookie the jar
+   refuses, a repeated cookie, and a comment no known tool writes. Returns the
+   count, or -1 if the file does not exist and has no <name>.bak. Returns
+   COOKIE_LOAD_KEEP after a warning when the crawl must not rewrite the file: it
+   cannot be opened, it is a dangling symbolic link or another user's link in a
+   shared folder such as /tmp, it is missing while its .bak exists, it is empty
+   while its .bak is not, or memory ran out. Any other symbolic link is
+   followed, so the .bak is the one beside its target. Blank lines, known header
+   comments and expired cookies are not counted. An empty expiry field is a
+   session cookie, and only the Netscape format is read. */
 int cookie_load(httrackp *opt, t_cookie *cookie, const char *path,
                 const char *name);
 
@@ -271,6 +270,12 @@ HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
 /** Drop every stored credential, leaving the jar's embedded head empty. Safe on
     a NULL jar and on a jar already freed; the jar itself is not released. */
 void bauth_free(t_cookie *cookie);
+
+/** Does a stored login cover adr/fil once urlhack cuts "www." from both
+    hosts, as the link table does? HTS_FALSE when cookie is NULL. */
+HTS_CHECK_RESULT hts_boolean bauth_covers_merged(t_cookie *cookie,
+                                                 const char *adr,
+                                                 const char *fil);
 
 /** Build the auth lookup key (scheme if https or ftp, host + path, query string
    stripped, truncated at the last '/') from adr and fil into prefix; returns
