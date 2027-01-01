@@ -533,7 +533,7 @@ static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
 
 /* Write body, r's reply, to fp, then close it. A copy that its HTTP charset
    would no longer reach gets the mark that says it, unless the parser wrote
-   one. save is the file's name. */
+   one. A script not in UTF-8 is converted to it. save is the file's name. */
 static hts_boolean hts_write_reply_and_close(httrackp *opt, const htsblk *r,
                                              FILE *fp, hts_span body,
                                              const char *save,
@@ -556,6 +556,25 @@ static hts_boolean hts_write_reply_and_close(httrackp *opt, const htsblk *r,
     kind = HTS_MARK_HTML;
   else
     return hts_write_and_close(fp, body);
+  if (kind == HTS_MARK_SCRIPT && !hts_isCharsetUTF8(r->charset)) {
+    hts_boolean failed;
+    char *utf8 = hts_charset_script_to_utf8(r->charset, body, &failed);
+    hts_boolean written;
+    int last_errno;
+
+    if (utf8 == NULL) {
+      if (failed)
+        hts_log_print(opt, LOG_DEBUG,
+                      "%s: not converted from %s to UTF-8, saved as served",
+                      save, r->charset);
+      return hts_write_and_close(fp, body);
+    }
+    written = hts_write_and_close(fp, hts_span_of(utf8));
+    last_errno = errno;
+    freet(utf8);
+    errno = last_errno;
+    return written;
+  }
   if (!hts_charset_mark(kind, r->charset, body, &at, HTS_BUF(mark)))
     return hts_write_and_close(fp, body);
   return hts_write_marked_and_close(fp, body, at, hts_span_of(mark));

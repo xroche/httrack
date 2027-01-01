@@ -1458,20 +1458,55 @@ class Handler(SimpleHTTPRequestHandler):
             b'@charset "Shift_JIS";a::after { content: "\x83\x5c"; }\n',
         ),
         "plain.js": (200, "text/javascript; charset=utf-8", b'var s = "a";\n', None),
+        # HTTP wins over the file's own declaration
+        "other.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+            CHARSETMARK_META + b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+        ),
+        "other.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";'
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+        ),
+        # a script not in UTF-8 is converted, and 0x5C stays a backslash
+        "sj.js": (
+            200,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c\x5c\x22;x";\n',
+            b'\xef\xbb\xbfvar q = "\xe8\xa1\xa8\x5c\x22;x";\n',
+        ),
+        "l1.js": (
+            200,
+            "application/javascript; charset=ISO-8859-1",
+            b'var e = "\x80\xe9";\n',
+            b'\xef\xbb\xbfvar e = "\xe2\x82\xac\xc3\xa9";\n',
+        ),
+        # a page saved under a name a browser does not open as HTML
+        "err.txt": (404, "text/html; charset=Shift_JIS", b"<p>\x95\x5c</p>\n", None),
     }
 
     def route_charsetmark(self):
         rest = urlsplit(self.path).path[len("/charsetmark/") :]
         if rest in ("", "index.html"):
             body = '<a href="missing.html">x</a> <a href="own.html">x</a>\n'
-            body += '<a href="deep.html">x</a>\n'
+            body += '<a href="deep.html">x</a> <a href="other.html">x</a>\n'
+            body += '<a href="err.txt">x</a>\n'
             for name in self.CHARSETMARK_FILES:
-                body += '<a href="%s.bin">x</a>\n' % name
+                body += '<a href="%s.bin">x</a> <a href="%s.served">x</a>\n' % (
+                    name,
+                    name,
+                )
             self.send_html(body)
         elif rest == "deep.html":
             self.send_html(
                 '<script src="s.js"></script> <script src="plain.js"></script>\n'
+                '<script src="sj.js"></script> <script src="l1.js"></script>\n'
                 '<link rel="stylesheet" href="s.css" />\n'
+                '<link rel="stylesheet" href="other.css" />\n'
             )
         elif rest in self.CHARSETMARK_FILES:
             status, ctype, served, _ = self.CHARSETMARK_FILES[rest]
@@ -1479,6 +1514,9 @@ class Handler(SimpleHTTPRequestHandler):
         elif rest.endswith(".bin") and rest[:-4] in self.CHARSETMARK_FILES:
             _, _, served, saved = self.CHARSETMARK_FILES[rest[:-4]]
             self.send_raw(saved or served, "application/octet-stream")
+        elif rest.endswith(".served") and rest[:-7] in self.CHARSETMARK_FILES:
+            _, _, served, _ = self.CHARSETMARK_FILES[rest[:-7]]
+            self.send_raw(served, "application/octet-stream")
         else:
             self.send_error(404)
 
