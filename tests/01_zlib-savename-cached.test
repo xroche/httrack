@@ -31,6 +31,11 @@ name '/style.css' 'image/png' 'style.css' 'cached=image/png|www.example.com/styl
 name '/photo.jpeg' 'image/jpeg' 'photo.jpeg' 'cached=image/jpeg|www.example.com/photo.jpeg'
 # XML at a page name: the previous run's name decides, as no body is read.
 name '/a/x.html' 'text/xml' 'x.xml' 'cached=text/xml|www.example.com/a/x.xml'
+# With no body, the previous run's name keeps the type it sniffed.
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' \
+    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS.txt'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS' \
+    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS'
 name '/a/x.html' 'text/xml' 'x.html' 'cached=text/xml|www.example.com/a/x.html'
 
 # The lookup uses the link's own key, so another URL's entry is never read.

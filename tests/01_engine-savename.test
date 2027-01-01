@@ -114,11 +114,6 @@ name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203'
 name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203' \
     'userdef=%h%p/%n%q.%t'
 name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html'
-# With no body, the previous run's name keeps the type it sniffed.
-name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' \
-    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS.txt'
-name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS' \
-    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS'
 # XML or a playlist at a page name is renamed unless a browser would sniff its
 # body as HTML. With no body, the page name stays.
 name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'
