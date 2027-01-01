@@ -6418,9 +6418,7 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    # An untyped blob already wearing a page's name, failing two updates in a
-    # row: the third crawl finds no cache entry left and falls to the copy #746
-    # kept, the one arm that types the file by the name it was saved under.
+    # An untyped blob that sniffs as a page, failing two updates in a row.
     def route_ctpurge_twice(self, name):
         if name == "index.html":
             links = '\t<a href="blob.html">blob</a>\n'

@@ -84,10 +84,9 @@ blob_case octet
 ok "an explicitly typed blob behaves as it did before"
 
 # --- a blob that fails two updates in a row --------------------------------
-# The third crawl has no cache entry left and falls to the copy #746 kept, the
-# one arm that types the file by the name it was saved under. Serving the blob
-# at blob.html is what reaches it, and its body sniffs as a page so the name
-# stays blob.html: only its NULs can tell the guard it is no page.
+# Each failed update judges the blob by pass 1's cache entry and the copy #746
+# kept. Its body sniffs as a page, so it stays blob.html and only its NULs tell
+# the guard it is no page.
 out="${tmpdir}/twice"
 mkdir -p "$out"
 site="${out}/127.0.0.1_${SRV_PORT}/ctpurge/twice"
