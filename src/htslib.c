@@ -1451,10 +1451,18 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
           const char *a = jump_identification_const(adr);
 
           if (!direct_url) {    // pas ftp:// par exemple
+            /* a page may name a login, but not over the one typed here */
+            const char *const typed = strcmp(fil, "/robots.txt") != 0
+                                          ? bauth_check(cookie, adr, fil)
+                                          : NULL;
             const int got =
-                hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
+                typed != NULL
+                    ? 0
+                    : hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
-            if (got > 0) {
+            if (typed != NULL) {
+              strcpybuff(autorisation, typed);
+            } else if (got > 0) {
               /* file a login only when the user typed it for this site */
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
                   bauth_known(cookie, adr, autorisation) &&

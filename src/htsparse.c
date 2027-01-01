@@ -5573,43 +5573,6 @@ const char *hts_srcset_skip(const hts_span rest, const char quote,
   return desc_end;
 }
 
-/* Does the page link ADR name a login other than the one the user typed for
-   its host, as the link table compares hosts? The link table ignores logins,
-   so such a link would stand for the user's own link to the same page. */
-static hts_boolean link_login_overrides_typed(httrackp *const opt,
-                                              const char *const adr) {
-  char autorisation[1100];
-  char BIGSTK link_key[HTS_URLMAXSIZE * 2];
-  char BIGSTK typed_adr[HTS_URLMAXSIZE * 2];
-  char BIGSTK typed_key[HTS_URLMAXSIZE * 2];
-  hts_boolean typed = HTS_FALSE;
-  const bauth_chain *chain;
-
-  if (opt->cookie == NULL || opt->hash == NULL ||
-      !link_has_authorization(adr) || adr_scheme_is(adr, "ftp") ||
-      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) <= 0)
-    return HTS_FALSE;
-  (void) hash_url_key(opt->hash, adr, "/", HTS_BUF(link_key));
-  for (chain = &opt->cookie->auth; chain != NULL; chain = chain->next) {
-    /* a prefix is scheme://host/folder/: keep scheme://host */
-    const char *const host = strstr(chain->prefix, "://");
-    size_t len;
-
-    if (host == NULL)
-      continue;
-    len = (size_t) (host + 3 - chain->prefix) + strcspn(host + 3, "/");
-    if (!hts_buf_put_span(HTS_BUF(typed_adr), hts_span_at(chain->prefix, len)))
-      continue;
-    (void) hash_url_key(opt->hash, typed_adr, "/", HTS_BUF(typed_key));
-    if (hts_streq_ci(typed_key, link_key)) {
-      if (strcmp(chain->auth, autorisation) == 0)
-        return HTS_FALSE;
-      typed = HTS_TRUE;
-    }
-  }
-  return typed;
-}
-
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
@@ -5953,17 +5916,6 @@ static capture_link_status capture_link(parse_state *const ps,
           // a start URL: the user typed its login, so keep it for its folder
           if (ptr == 0)
             hts_keep_typed_login(opt, afs.af.adr, afs.af.fil);
-          /* a page must not pick the login the user's own link is fetched
-             with */
-          else if (link_login_overrides_typed(opt, afs.af.adr)) {
-            char BIGSTK bare[HTS_URLMAXSIZE * 2];
-
-            if (adr_drop_login(HTS_BUF(bare), afs.af.adr)) {
-              hts_log_print(opt, LOG_DEBUG,
-                            "login named by a page dropped for %s", bare);
-              strcpybuff(afs.af.adr, bare);
-            }
-          }
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,

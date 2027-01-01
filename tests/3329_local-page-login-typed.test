@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# A login a page names must not replace the one the user typed for that host.
+# A login a page names must not replace the one the user typed for that folder.
 
 set -e
 
@@ -17,47 +17,55 @@ doc="${tmpdir}/doc"
 mkdir -p "$doc"
 local_server_start --root "$doc"
 require_httrack
-child() { printf '%s/127.0.0.1_%s/basicauth/child.html' "$1" "$SRV_PORT"; }
+host="127.0.0.1:${SRV_PORT}"
+typed="http://user:secret@${host}/basicauth/index.html"
 
-# crawl NAME LINK-HOST [options and start URLs]: mal.html is parsed first.
+# crawl NAME LINK [options and start URLs]: mal.html, linking LINK, is parsed first.
 crawl() {
-    local name=$1 host=$2
+    local name=$1 link=$2
     shift 2
-    printf '<a href="http://x:y@%s/basicauth/child.html">c</a>\n' "$host" \
-        >"${doc}/mal.html"
+    printf '<a href="%s">c</a>\n' "$link" >"${doc}/mal.html"
     mkdir "${tmpdir}/${name}"
     local_crawl --log "${tmpdir}/log-${name}" -O "${tmpdir}/${name}" --quiet \
         --robots=0 --timeout=30 --retries=0 "${BASEURL}/mal.html" "$@" ||
         fail "${name} crawl failed: $(cat "${tmpdir}/log-${name}")"
 }
 
-typed="http://user:secret@127.0.0.1:${SRV_PORT}/basicauth/index.html"
+# expect NAME FILE MARKER LABEL: the mirror of NAME holds MARKER in FILE.
+expect() {
+    printf '[%s] ..\t' "$4"
+    grep -q "$3" "${tmpdir}/$1/127.0.0.1_${SRV_PORT}/$2" 2>/dev/null ||
+        fail_dump "$4: no $3 in $2" "${tmpdir}/$1/hts-log.txt"
+    echo OK
+}
 
-crawl plain "127.0.0.1:${SRV_PORT}" "$typed"
-printf '[the user page keeps the typed login] ..\t'
-grep -q AUTHED-CHILD "$(child "${tmpdir}/plain")" ||
-    fail_dump "a login named by a page replaced the typed one" \
-        "${tmpdir}/plain/hts-log.txt"
-echo OK
+crawl plain "http://x:y@${host}/basicauth/child.html" "$typed"
+expect plain basicauth/child.html AUTHED-CHILD \
+    "a page login does not replace the typed one"
 
-crawl alias "localhost:${SRV_PORT}" \
-    --host-alias "localhost:${SRV_PORT}=127.0.0.1:${SRV_PORT}" "$typed" \
-    '+*/basicauth/*'
-printf '[the same through --host-alias] ..\t'
-grep -q AUTHED-CHILD "$(child "${tmpdir}/alias")" ||
-    fail_dump "a login named on an alias host replaced the typed one" \
-        "${tmpdir}/alias/hts-log.txt"
-echo OK
+crawl alias "http://x:y@localhost:${SRV_PORT}/basicauth/child.html" \
+    --host-alias "localhost:${SRV_PORT}=${host}" "$typed" '+*/basicauth/*'
+expect alias basicauth/child.html AUTHED-CHILD "the same through --host-alias"
 
-# Control: with no typed login, the page's own login is still used.
-printf '<a href="http://user:secret@127.0.0.1:%s/basicauth/child.html">c</a>\n' \
-    "$SRV_PORT" >"${doc}/own.html"
-mkdir "${tmpdir}/own"
-local_crawl --log "${tmpdir}/log-own" -O "${tmpdir}/own" --quiet --robots=0 \
-    --timeout=30 --retries=0 "${BASEURL}/own.html" ||
-    fail "own crawl failed: $(cat "${tmpdir}/log-own")"
-printf '[a page login is kept when none was typed] ..\t'
-grep -q AUTHED-CHILD "$(child "${tmpdir}/own")" ||
-    fail_dump "a page login was dropped with no typed login" \
-        "${tmpdir}/own/hts-log.txt"
-echo OK
+crawl empty "http://@${host}/basicauth/child.html" "$typed"
+expect empty basicauth/child.html AUTHED-CHILD \
+    "an empty page login does not replace the typed one"
+
+long=$(printf 'a%.0s' $(seq 800))
+crawl long "http://${long}:y@${host}/basicauth/child.html" "$typed"
+expect long basicauth/child.html AUTHED-CHILD \
+    "an 800-byte page login does not replace the typed one"
+
+crawl own "http://user:secret@${host}/basicauth/child.html"
+expect own basicauth/child.html AUTHED-CHILD \
+    "a page login is kept when none was typed"
+
+crawl other "http://guest:guest@${host}/guestauth/index.html" "$typed"
+expect other guestauth/child.html GUEST-CHILD \
+    "a page login to another folder is kept"
+
+# The typed https login fails to connect, but is kept for https:// only.
+crawl scheme "http://guest:guest@${host}/guestauth/index.html" \
+    "https://user:secret@${host}/guestauth/other.html"
+expect scheme guestauth/child.html GUEST-CHILD \
+    "a typed https login does not replace an http page login"

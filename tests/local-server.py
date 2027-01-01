@@ -6634,6 +6634,21 @@ document.write('<a href=\'SITE/\'>q</a>');
             ).encode()
         self.send_raw(body, "text/html")
 
+    # A second protected folder, on guest:guest, linking its child by path.
+    def route_guestauth(self):
+        want = "Basic " + base64.b64encode(b"guest:guest").decode()
+        if self.headers.get("Authorization") != want:
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="g"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path.endswith("/child.html"):
+            body = b"<html><body>GUEST-CHILD</body></html>"
+        else:
+            body = b'<html><body>GUEST<a href="child.html">c</a></body></html>'
+        self.send_raw(body, "text/html")
+
     # A redirect into /basicauth/ that names the login in its Location.
     def route_loginmoved(self):
         self.send_redirect(
@@ -7964,6 +7979,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/basicauth/"):
             self.route_basicauth()
+            return True
+        if path.startswith("/guestauth/"):
+            self.route_guestauth()
             return True
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()
