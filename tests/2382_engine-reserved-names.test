@@ -12,7 +12,7 @@ set -euo pipefail
 selftest_queue_lines "reserved: 183 cases, 0 failures
 reserved: OK" reserved
 
-# A device name in a full save name loses its last byte.
+# A device name in a full save name loses its last character.
 selftest_queue_tail '/co_.html' savename '/*/con' text/html filpad=2022
 
 selftest_run_queued
