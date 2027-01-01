@@ -468,9 +468,46 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Is this XML or a playlist at a page name? A browser opens it as a page only
+   when its body starts like HTML. */
+static hts_boolean xml_at_page_name(const char *mime, const char *file) {
+  return ishtml_ext(hts_fil_ext(file)) == 1 &&
+         (hts_streq_ci(mime, "text/xml") ||
+          hts_streq_ci(mime, "application/xml") ||
+          hts_streq_ci(mime, "application/xhtml+xml") ||
+          may_be_hypertext_mime__(mime));
+}
+
+/* Does a type servers send when unsure (may_unknown2) keep the URL's
+   extension? Not XML or a playlist at a page name. */
+static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
+                                       const char *file) {
+  return may_unknown2(opt, mime, file) && !xml_at_page_name(mime, file);
+}
+
+/* Write to ext the extension a browser gives this type. Does it replace the
+   URL's? The type's own does. A subtype replaces only none or a page's, and
+   a generic one (bin, or a +xml/+json syntax) only a name that opens as a
+   page, and xml not an XML one. */
+static hts_boolean browser_ext_replaces(hts_buf ext, const char *mime,
+                                        const char *file) {
+  const hts_span old = hts_fil_ext(file);
+
+  switch (hts_mime_browser_ext(ext, mime, hts_span_at(NULL, 0))) {
+  case HTS_EXT_TYPE:
+    return HTS_TRUE;
+  case HTS_EXT_SUBTYPE:
+    return old.len == 0 || ishtml_ext(old) == 1;
+  case HTS_EXT_GENERIC:
+    return hts_ext_opens_as_page(old) &&
+           (ishtml_ext(old) == 1 || strcmp(ext.p, "xml") != 0);
+  }
+  return HTS_FALSE;
+}
+
 static wire_verdict wire_ext_verdict(httrackp *opt, const char *wiremime,
                                      const char *file, hts_buf urlmime) {
-  if (may_unknown2(opt, wiremime, file))
+  if (kept_type_keeps_ext(opt, wiremime, file))
     return WIRE_KEEPS_EXT; /* type kept verbatim (keep-list / bogus-multiple) */
   urlmime.p[0] = '\0';
   /* type implied by the URL extension, only when confidently known (flag 0) */
@@ -578,29 +615,33 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   case WIRE_CONTESTED:
     break;
   }
+  /* contested only for its page name: the body decides */
+  const hts_boolean kept = xml_at_page_name(wiremime, file);
+
   if (src != NULL) {
     if (hts_sniff_mime_known(urlmime)) {
       unsigned char head[HTS_SNIFF_LEN];
       const size_t n = sniff_body_head(opt, src, head, sizeof(head));
+      const hts_span body = hts_span_at((const char *) head, n);
 
+      if (n > 0 && kept) /* does a browser open it as a page? */
+        return strcmp(hts_sniff_unknown_mime(body), "text/html") == 0 ? 0 : 1;
       if (n > 0)
-        return hts_sniff_mime_consistent(hts_span_at((const char *) head, n),
-                                         urlmime)
-                   ? 0
-                   : 1;
+        return hts_sniff_mime_consistent(body, urlmime) ? 0 : 1;
     }
     /* no bytes: reproduce the previous run's verdict (cached X-Save name) */
     if (src->prev_save != NULL && src->prev_save[0] != '\0') {
       char prevmime[256];
 
       prevmime[0] = '\0';
-      if (get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save,
-                             0) &&
-          hts_streq_ci(prevmime, urlmime))
-        return 0;
+      return get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save,
+                                0) &&
+                     hts_streq_ci(prevmime, urlmime)
+                 ? 0
+                 : 1;
     }
   }
-  return 1;
+  return kept ? 0 : 1; /* no body: keep the page name, as before */
 }
 
 int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
@@ -624,8 +665,9 @@ static int resolve_extension(httrackp *opt, const sniff_src *src,
     return 2;
   }
   if (wire_patches_ext(opt, src, contenttype, fil) &&
-      give_mimext(ext, contenttype))
+      browser_ext_replaces(ext, contenttype, fil))
     return 1;
+  ext.p[0] = '\0';
   return 0;
 }
 
@@ -1306,6 +1348,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
+  /* the reply's type, for a name left with no extension; empty if unknown */
+  char named_type[HTS_MIMETYPE_SIZE] = "";
   /* status of the reply that gave the type; 0 when no reply did */
   int resolved_status = 0;
   hts_boolean mime_refused = HTS_FALSE;
@@ -1538,6 +1582,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                      previous_save};
 
               resolved_status = r.statuscode;
+              strcpybuff(named_type, r.contenttype);
               page_type = is_html_mime_type(r.contenttype);
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
                                           fil, HTS_BUF(ext));
@@ -1562,17 +1607,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                      NULL};
 
               resolved_status = headers->r.statuscode;
+              strcpybuff(named_type, headers->r.contenttype);
               page_type = is_html_mime_type(headers->r.contenttype);
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
                                           headers->r.contenttype,
                                           headers->url_fil, HTS_BUF(ext));
             } else if (mime_type != NULL) {
               resolved_status = headers->r.statuscode;
+              strcpybuff(named_type, mime_type);
               page_type = is_html_mime_type(mime_type);
               ext[0] = '\0';
-              if (*mime_type) {
-                give_mimext(HTS_BUF(ext), mime_type);
-              }
+              if (*mime_type &&
+                  !browser_ext_replaces(HTS_BUF(ext), mime_type, fil))
+                ext[0] = '\0';
               if (strnotempty(ext)) {
                 char mime_from_file[128];
 
@@ -1835,6 +1882,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
                   // no error: change the type?
                   resolved_status = back[b].r.statuscode;
+                  strcpybuff(named_type, back[b].r.contenttype);
                   page_type = is_html_mime_type(back[b].r.contenttype);
                   ext_chg = resolve_extension(opt, NULL, back[b].r.cdispo,
                                               back[b].r.contenttype,
@@ -2051,11 +2099,15 @@ static int url_savename_try(lien_adrfilsave *const afs,
               tmpl_tail(&t, dot_pos + 1);
             else
               tmpl_tail_short_ext(&t, dot_pos + 1, page_type);
-          } else {
+          } else { // the reply's type, html when unknown
+            char type_ext[32];
+
+            (void) !hts_mime_browser_ext(HTS_BUF(type_ext), named_type,
+                                         hts_span_at(NULL, 0));
             if (!short_ver)
-              tmpl_tail(&t, &DEFAULT_EXT[1]); // skip the leading dot
+              tmpl_tail(&t, type_ext);
             else
-              tmpl_tail(&t, &DEFAULT_EXT_SHORT[1]); // skip the leading dot
+              tmpl_tailn(&t, type_ext, 3);
           }
           break;
         case 'p': // path without trailing /
@@ -2263,13 +2315,18 @@ static int url_savename_try(lien_adrfilsave *const afs,
       save_append_tail(HTS_BUF(afs->save), DEFAULT_HTML);
   }
 
-  // Without an extension, force .html (not used for delayed types)
+  // Without an extension, add the type's (not used for delayed types)
   // so /a/b and /a/b/index.html cannot clash.
   if (opt->savename_type != -1 &&
       opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD) {
     if (hts_path_ext_dot(afs->save, "/") == NULL) {
-      save_append_tail(HTS_BUF(afs->save), ".html");
-      hts_log_print(opt, LOG_DEBUG, "Default HTML type set for %s%s => %s",
+      char type_ext[32] = ".";
+
+      (void) !hts_mime_browser_ext(
+          hts_buf_at(type_ext + 1, sizeof(type_ext) - 1), named_type,
+          hts_span_at(NULL, 0));
+      save_append_tail(HTS_BUF(afs->save), type_ext);
+      hts_log_print(opt, LOG_DEBUG, "Default type extension set for %s%s => %s",
                     adr_nologin(opt, adr_complete), fil_complete, afs->save);
     }
   }
