@@ -791,6 +791,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
+    # ... and one whose robots.txt needs the basicauth login.
+    AUTH_ROBOTS_UA = "authrobots"
     # A crawl whose User-Agent holds this gets sitemapdir/pages.xml.gz cut short.
     CUT_SITEMAP_UA = "cutsitemap"
     # ... and "robotsblobNNNN", which sizes the Disallow list so the engine's
@@ -877,6 +879,16 @@ class Handler(SimpleHTTPRequestHandler):
         host = self.headers.get("Host") or ""
         if self.SLOW_LOCAL_ROBOTS_UA in ua and host.startswith("localhost"):
             time.sleep(2)
+        if (
+            self.AUTH_ROBOTS_UA in ua
+            and self.headers.get("Authorization")
+            != "Basic " + base64.b64encode(b"user:secret").decode()
+        ):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
@@ -1732,6 +1744,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_keepalive(self, path):
         conn = "Upgrade, Keep-Alive" if path.startswith("/kalist/") else "keep-alive"
         ka = (("Connection", conn),)
+        self.close_connection = False  # keep the socket open, as offered
         if path.endswith(".png"):
             self.send_raw(self.FAKE_PNG, "image/png", ka)
             return
@@ -4598,6 +4611,8 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
+        # out of its folder, for a login typed for /hops/ (test 3200)
+        "up.html": (302, "/top.html"),
         # localhost is a second host name of this server. Extensionless names
         # make an add_url probe their type, and so follow the redirect.
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
@@ -4702,6 +4717,37 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(b"GIF89a filelink-ok", "image/gif")
         else:
             self.send_error(404)
+
+    # Same-host links that -K3 would write as a path a browser reads as the
+    # host away.invalid. The redirects add a backslash and a raw TAB, and the
+    # last links are controls.
+    ROOTURI_PAGE = r"""<script src="SITE//away.invalid/widget.js"></script>
+<script src="SITE/\away.invalid/backslash.js"></script>
+<a href="SITE///away.invalid/page.html">page</a>
+<a href="rooturi-go.php">moved</a>
+<a href="rooturi-tab.php">tabbed</a>
+<style>
+body { background: url(SITE//away.invalid/back.gif); }
+div { background: url(SITE/\\away.invalid/escaped.gif); }
+</style>
+<script>
+var escaped = "SITE/\x2faway.invalid/escaped.js";
+document.write("<a href=\"SITE/\">home</a>");
+document.write('<a href=\'SITE/\'>q</a>');
+</script>
+<script src="/rooturi-clock.js"></script>
+<a href="SITE/">home</a>
+"""
+
+    def route_rooturi_index(self):
+        site = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_html(self.ROOTURI_PAGE.replace("SITE", site))
+
+    def route_rooturi_go(self):
+        self.send_redirect("/\\away.invalid/moved.html")
+
+    def route_rooturi_tab(self):
+        self.send_redirect("/\t/away.invalid/tabbed.html")
 
     # A Location past the header-line read buffer (#1291): the engine only ever
     # sees a cut value, so it must drop the header rather than follow a target
@@ -4883,6 +4929,28 @@ class Handler(SimpleHTTPRequestHandler):
             lines += [b"#EXT-X-ENDLIST"]
             self.send_raw(eol.join(lines) + eol, mime)
         elif name.endswith(".cgi"):
+            self.route_bigm3u_song()
+        else:
+            self.send_error(404)
+
+    # Link lists holding NULs, typed or left to the extension guess.
+    NULLIST = {
+        "map.aam": ("application/x-authorware-map", b"hdr\0seg1.html\0\0seg2.html\0"),
+        "guess.aam": ("application/octet-stream", b"hdr\0seg3.html\0"),
+        "typed.m3u": ("audio/x-mpegurl", b"#EXTM3U\nsonga.cgi\0\n"),
+        "guess.m3u": ("application/octet-stream", b"#EXTM3U\nsongb.cgi\0\n"),
+    }
+
+    def route_nullist(self):
+        name = self.path.split("?")[0].rsplit("/", 1)[-1]
+        if name == "index.html":
+            self.send_html("".join('<a href="%s">l</a>\n' % n for n in self.NULLIST))
+        elif name in self.NULLIST:
+            mime, body = self.NULLIST[name]
+            self.send_raw(body, mime)
+        elif name in ("seg1.html", "seg2.html", "seg3.html"):
+            self.send_html("segment")
+        elif name in ("songa.cgi", "songb.cgi"):
             self.route_bigm3u_song()
         else:
             self.send_error(404)
@@ -6358,6 +6426,73 @@ class Handler(SimpleHTTPRequestHandler):
                 ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
             )
 
+    # --- a redirect to a target whose type is not the link's name's ---------
+    # The names in REDIRTYPE_LATE answer on the first crawl and redirect later.
+    REDIRTYPE_TEXT = b"REDIRTYPE <script>document.title = 1</script>\n"
+    REDIRTYPE_PNG = b"\x89PNG\r\n\x1a\nREDIRTYPE-PNG"
+    REDIRTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg">REDIRTYPE-SVG</svg>'
+    REDIRTYPE_MOVED = {
+        "dl/": "up/dl.txt",
+        "av/": "up/av.png",
+        "isvg/": "up/i.svg",
+        "itxt/": "up/i.txt",
+        "st/": "up/st.css",
+        "sc/": "up/sc.js",
+        "st2/": "up/st.txt",
+        "sc2/": "up/sc.txt",
+        "sc3/": "up/sc.css",
+        "sv/": "up/sv.svg",
+        "f12": "up/note.txt",
+        "pic": "up/pic.svg",
+        "x.txt": "up/x.png",
+        "s.svg": "up/s.txt",
+        "blob.qqq": "up/blob.txt",
+        "q.svg": "up/q.svg?v=1",
+    }
+    REDIRTYPE_LATE = {
+        "f12": "text/html",
+        "pic": "image/svg+xml",
+        "x.txt": "text/plain",
+        "s.svg": "image/svg+xml",
+        "blob.qqq": "application/x-qqq",
+        "q.svg": "image/svg+xml",
+    }
+    REDIRTYPE_TARGETS = {
+        ".txt": (REDIRTYPE_TEXT, "text/plain"),
+        ".png": (REDIRTYPE_PNG, "image/png"),
+        ".svg": (REDIRTYPE_SVG, "image/svg+xml"),
+        ".css": (b"p{} /* REDIRTYPE-CSS */", "text/css"),
+        ".js": (b"var REDIRTYPE_JS;", "application/javascript"),
+    }
+
+    def route_redirtype(self, path):
+        name = path[len("/redirtype/") :]
+        first = Handler.REFETCH_SEEN.get("redirtype", 1) <= 1
+        ext = "." + name.rsplit(".", 1)[-1]
+        if name == "index.html":
+            Handler.REFETCH_SEEN["redirtype"] = self.refetch_pass()
+            self.send_html(
+                '<a href="f12">f</a> <a href="dl/">d</a> <img src="av/">'
+                ' <a href="pic">s</a> <img src="isvg/"> <img src="itxt/">'
+                ' <a href="x.txt">x</a> <a href="s.svg">s</a>'
+                ' <a href="blob.qqq">b</a> <a href="q.svg">q</a>'
+                ' <link rel="stylesheet" href="st/"><script src="sc/"></script>'
+                ' <script src="sv/"></script> <link rel="stylesheet" href="st2/">'
+                ' <script src="sc2/"></script> <script src="sc3/"></script>'
+            )
+        elif name in self.REDIRTYPE_LATE and first:
+            body = b"<p>REDIRTYPE-PREVIEW</p>"
+            if self.REDIRTYPE_LATE[name] == "image/svg+xml":
+                body = self.REDIRTYPE_SVG.replace(b"SVG", b"OLD")
+            self.send_raw(body, self.REDIRTYPE_LATE[name])
+        elif name in self.REDIRTYPE_MOVED:
+            target = "/redirtype/" + self.REDIRTYPE_MOVED[name]
+            self.send_raw(b"", "text/html", [("Location", target)], status=302)
+        elif name.startswith("up/") and ext in self.REDIRTYPE_TARGETS:
+            self.send_raw(*self.REDIRTYPE_TARGETS[ext])
+        else:
+            self.send_error(404)
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -6545,6 +6680,13 @@ class Handler(SimpleHTTPRequestHandler):
                 '<html><body>AUTHED<a href="%s">c</a></body></html>' % child
             ).encode()
         self.send_raw(body, "text/html")
+
+    # A redirect into /basicauth/ that names the login in its Location.
+    def route_loginmoved(self):
+        self.send_redirect(
+            "http://user:secret@%s/basicauth/%s"
+            % (self.headers.get("Host"), self.path.rsplit("/", 1)[1])
+        )
 
     # --- a 100 Continue ahead of a header-less response (#1740) -------------
     # The interim block is not the final response's headers, so the WARC record
@@ -7475,6 +7617,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall5/wall.php": route_cookiewall5_wall,
         "/manycookies/index.html": route_manycookies_index,
         "/manycookies/gate.html": route_manycookies_gate,
+        "/rooturi.html": route_rooturi_index,
+        "/rooturi-go.php": route_rooturi_go,
+        "/rooturi-tab.php": route_rooturi_tab,
         "/redir/index.html": route_redir_index,
         "/redir/amp.html": route_redir_amp,
         "/redir/amptarget.php": route_redir_amptarget,
@@ -7493,6 +7638,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
+        "/hops/up.html": route_hops,
         "/hops/self.html": route_hops,
         "/hops/tolocalok.html": route_hops,
         "/hops/tolocal.php": route_hops,
@@ -7773,6 +7919,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/typeflip/"):
             self.route_typeflip()
             return True
+        if path.startswith("/redirtype/"):
+            self.route_redirtype(path)
+            return True
         if path.startswith("/skipadd/"):
             self.route_skipadd(path)
             return True
@@ -7866,6 +8015,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/basicauth/"):
             self.route_basicauth()
             return True
+        if path.startswith("/loginmoved/"):
+            self.route_loginmoved()
+            return True
         if path.startswith("/charref/"):
             self.route_charref()
             return True
@@ -7877,6 +8029,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/playlistmime/"):
             self.route_playlistmime()
+            return True
+        if path.startswith("/nullist/"):
+            self.route_nullist()
             return True
         if path.startswith("/aliasloop/"):
             self.route_aliasloop()
@@ -7906,6 +8061,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.origin_form()
+        # On arrival, so a test can tell which paths a login reached.
+        if self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO %s\n" % urlsplit(self.path).path)
+            sys.stderr.flush()
+        if urlsplit(self.path).path == "/robots.txt":
+            sys.stderr.write(
+                "ROBOTS-GET %s login=%s\n"
+                % (
+                    self.headers.get("Host"),
+                    "yes" if self.headers.get("Authorization") else "no",
+                )
+            )
+            sys.stderr.flush()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()

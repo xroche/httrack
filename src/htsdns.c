@@ -639,11 +639,14 @@ static hts_boolean hts_dns_resolve_nocache_list_bounded(
 
 /* Cache key and resolver input: identification and any ":port" stripped. */
 static void dns_cache_key(hts_buf host, const char *iadr) {
-  char *a;
+  const char *const start = jump_identification_const(iadr);
+  // search all of it, since "ftp:x" without its login parses as a scheme
+  const char *const port = jump_toport_const(iadr);
 
-  hts_buf_cpy(host, jump_identification_const(iadr));
-  if ((a = jump_toport(host.p)))
-    *a = '\0';
+  hts_buf_cpy(host, start);
+  // the port never precedes start, but keep the index non-negative
+  if (port != NULL && port >= start)
+    host.p[port - start] = '\0';
 }
 
 static hts_boolean dns_same_addr(const void *a, size_t size, const SOCaddr *b) {

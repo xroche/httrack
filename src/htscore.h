@@ -440,11 +440,14 @@ HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
                                               const char *address,
                                               const char *file);
 
-/* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
-   numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
-HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
-                                                   const char *adr, int ptr,
-                                                   int numero_passe);
+/* Queue the robots.txt of host adr once per host, as a link of ptr in pass
+   numero_passe. typed_adr/typed_fil is the start URL as the user typed it,
+   or NULL for any other link. robots.txt carries its login only when it is
+   on the host of adr and its folder is the root. HTS_FALSE when
+   hts_record_link() failed. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(
+    httrackp *opt, const char *adr, const char *fil, int ptr, int numero_passe,
+    const char *typed_adr, const char *typed_fil);
 
 /* Make the most recently recorded link its own parent: a normal fetch (no
    test, no import) at the given depth and pass, with the full retry budget. */
@@ -652,6 +655,11 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 /* Is src UTF-16 text with a byte order mark? map counts its bytes. */
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
+
+/* Replace each NUL of r's body in place: with DEL, which like a browser's
+   U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u
+   or .aam list, where a DEL would become part of a link. */
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list);
 
 // Flush html to save on disk; *fp closed+NULLed on write.
 // Precondition: html.len>0.

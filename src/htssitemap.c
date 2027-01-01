@@ -416,8 +416,11 @@ void hts_sitemap_seed(httrackp *opt, const char *starturl) {
       if (strstr(url, ":/") == NULL)
         hts_log_print(opt, LOG_ERROR, "Sitemap URL must be absolute: %s",
                       url_nologin(opt, url));
-      else if (ident_url_absolute(url, &af) >= 0)
+      else if (ident_url_absolute(url, &af) >= 0) {
+        /* the user typed it, as a start URL: its login is kept */
+        hts_keep_typed_login(opt, af.adr, af.fil);
         (void) sitemap_queue(opt, af.adr, af.fil, 0, HTS_SITEMAP_SRC_USER);
+      }
     }
   }
   if (starturl == NULL || starturl[0] == '\0' ||
@@ -437,20 +440,35 @@ void hts_sitemap_seed(httrackp *opt, const char *starturl) {
   if (!opt->sitemap)
     return;
   /* Answered in hts_sitemap_robots, once the parsed rules are installed. */
-  if (hts_record_link(opt, af.adr, "/robots.txt", "", "", "", NULL)) {
+  if (adr_login_for_path(HTS_BUF(url), af.adr, af.fil, "/robots.txt") &&
+      hts_record_link(opt, url, "/robots.txt", "", "", "", NULL)) {
     hts_link_set_self_parented(opt, 0, 0);
     /* Claim the host so the parser does not queue robots.txt a second time. */
     if (opt->robotsptr != NULL)
-      robots_claim(opt, (robots_wizard *) opt->robotsptr, af.adr);
+      robots_claim(opt, (robots_wizard *) opt->robotsptr, url);
   }
 }
 
 void hts_sitemap_robots(httrackp *opt, const char *adr, const char *sitemaps) {
   hts_sitemap_state *const st = (hts_sitemap_state *) opt->sitemap_state;
+  char BIGSTK probe[HTS_URLMAXSIZE * 2];
   int queued = 0;
+  const char *current = NULL;
 
-  if (st == NULL || !opt->sitemap || st->probe_done ||
-      !hts_streq_ci(st->anchor_adr, adr))
+  if (st == NULL || !opt->sitemap || st->probe_done)
+    return;
+  /* Count only the answer to the host's current probe, because a typed root
+     login may have upgraded it since. */
+  if (opt->robotsptr != NULL)
+    current =
+        robots_probe((const robots_wizard *) opt->robotsptr, st->anchor_adr);
+  if (current == NULL) {
+    if (!adr_login_for_path(HTS_BUF(probe), st->anchor_adr, st->anchor_fil,
+                            "/robots.txt"))
+      return;
+    current = probe;
+  }
+  if (!hts_streq_ci(current, adr))
     return;
   st->probe_done = HTS_TRUE;
   if (sitemaps != NULL) {
