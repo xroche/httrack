@@ -240,7 +240,8 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
 /* Append the confining lines of the old cache's entry for adr fil. */
 static int cache_put_old_confines(cache_back *cache, const char *adr,
                                   const char *fil, hts_buf headers,
-                                  size_t *used, int *dropped, size_t reserve) {
+                                  size_t *used, int *dropped, size_t reserve,
+                                  unsigned skip) {
   char BIGSTK key[CACHE_KEY_SIZE];
   char BIGSTK block[CACHE_HEADERS_SIZE + 2];
   size_t keyLen = 0;
@@ -258,7 +259,7 @@ static int cache_put_old_confines(cache_back *cache, const char *adr,
                               sizeof(block) - 2);
   replaced = len > 0 ? hts_cache_put_confines(headers, used, dropped, reserve,
                                               hts_span_at(block, (size_t) len),
-                                              HTS_TRUE)
+                                              HTS_TRUE, skip)
                      : 0;
   (void) !unzCloseCurrentFile((unzFile) cache->zipInput); /* read-only */
   return replaced;
@@ -375,17 +376,23 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
      must not drop it (X-Addr/X-Fil are pass-through metadata) */
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Save",
                    url_save_suffix); // Original save filename
-  /* A 304 entry comes from the old cache, which holds what the server sent. */
   confinesReserve = strlen(url_adr) + strlen(url_fil) + sizeof("X-Addr: \r\n") +
                     sizeof("X-Fil: \r\n");
-  confinesReplaced =
-      r->headers != NULL
-          ? hts_cache_put_confines(HTS_BUF(headers), &headersSize,
-                                   &headersDropped, confinesReserve,
-                                   hts_span_of(r->headers), HTS_FALSE)
-          : cache_put_old_confines(cache, url_adr, url_fil, HTS_BUF(headers),
-                                   &headersSize, &headersDropped,
-                                   confinesReserve);
+  confinesReplaced = 0;
+  if (r->headers != NULL) {
+    confinesReplaced = hts_cache_put_confines(
+        HTS_BUF(headers), &headersSize, &headersDropped, confinesReserve,
+        hts_span_of(r->headers), HTS_FALSE, 0);
+  }
+  /* a 304 replaces only the stored types it carries (RFC 9111 4.3.4) */
+  if (r->headers == NULL || r->notmodified) {
+    confinesReplaced += cache_put_old_confines(
+        cache, url_adr, url_fil, HTS_BUF(headers), &headersSize,
+        &headersDropped, confinesReserve,
+        r->headers != NULL
+            ? hts_cache_confines_in(hts_span_of(r->headers), HTS_FALSE)
+            : 0);
+  }
   if (confinesReplaced != 0) {
     hts_log_print(opt, LOG_WARNING,
                   "%d confining header(s) cached as a stricter stand-in: %s%s",

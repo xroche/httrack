@@ -1478,7 +1478,7 @@ static int PT_SaveCache__New_Fun(void *arg, const char *url, PT_Element element)
   if (hts_cache_put_confines(
           HTS_BUF(headers), &headersSize, &headersDropped, 0,
           hts_span_of(element->headers != NULL ? element->headers : ""),
-          HTS_TRUE) != 0) {
+          HTS_TRUE, 0) != 0) {
     fprintf(stderr, "Headers of %s: confining line(s) kept as a stand-in" LF,
             url);
   }

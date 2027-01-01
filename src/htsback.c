@@ -5680,7 +5680,11 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
    * reswitch */
   {
     htsblk tmp;
+    /* the cache entry takes the confining lines this answer sent */
+    char *confines = back[i].r.headers;
 
+    back[i].r.headers = NULL;
+    hts_cache_trim_confines(&confines);
     memset(&tmp, 0, sizeof(tmp));
     back_connxfr(&back[i].r, &tmp);
     /* Only a server-sent 304 has revisit headers (#826). */
@@ -5694,6 +5698,11 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     back[i].r.location = back[i].location_buffer;
     back_connxfr(&tmp, &back[i].r);
     warc_move_request(&tmp, &back[i].r);
+    if (confines != NULL && confines[0] != '\0') {
+      back[i].r.headers = confines;
+    } else {
+      freet(confines);
+    }
   }
 
   /* without our cached copy, a server's 304 cannot vouch for a file on disk */

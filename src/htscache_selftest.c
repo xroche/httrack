@@ -5837,7 +5837,7 @@ static int st_cache_confines(httrackp *opt, int argc, char **argv) {
     memset(headers, 'P', pre);
     headers[pre] = '\0';
     (void) hts_cache_put_confines(HTS_BUF(headers), &used, &dropped, reserve,
-                                  hts_span_of(StringBuff(block)), HTS_FALSE);
+                                  hts_span_of(StringBuff(block)), HTS_FALSE, 0);
     if (used != pre && used + reserve >= sizeof(headers)) {
       fprintf(stderr, "cache-confines: %d bytes used the reserve\n", (int) pre);
       fail = 1;

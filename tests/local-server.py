@@ -1622,39 +1622,65 @@ class Handler(SimpleHTTPRequestHandler):
         imgs = "".join('<img src="i%d.png">\n' % i for i in range(1, 21))
         self.send_raw(f"<html><body>\n{imgs}</body></html>\n".encode(), "text/html", ka)
 
-    # Pages a site serves confined (3251). Any conditional request gets a bare
-    # 304, so an update must take the headers from its own cache.
+    # Pages a site serves confined (3251). A conditional request gets a 304
+    # that is bare unless armed, so an update takes the rest from its cache.
     CONFINE = {
         "sandboxed.html": (("Content-Security-Policy", "sandbox"),),
         "policies.html": (
-            ("Content-Security-Policy", "default-src 'none'; upgrade-insecure-requests"),
+            (
+                "Content-Security-Policy",
+                "default-src 'none'; upgrade-insecure-requests",
+            ),
             ("Content-Security-Policy", "block-all-mixed-content"),
             ("Content-Security-Policy", "script-src 'none'"),
         ),
         "long.html": (("Content-Security-Policy", "default-src 'self' " + "a" * 3000),),
         "huge.html": (("Content-Security-Policy", "default-src 'self' " + "a" * 7900),),
         "lower.html": (("content-security-policy", "sandbox"),),
-        "folded.html": (("Content-Security-Policy", "default-src 'none';\r\n script-src 'none'"),),
+        "folded.html": (
+            ("Content-Security-Policy", "default-src 'none';\r\n script-src 'none'"),
+        ),
         "vtab.html": (("Content-Security-Policy", "default-src 'none'\vscript-src *"),),
         "nosniff.txt": (("X-Content-Type-Options", "nosniff"),),
         "download.html": (("Content-Disposition", 'attachment; filename="d.html"'),),
+        "longcd.html": (
+            ("Content-Disposition", 'attachment; filename="%s.html"' % ("d" * 3500)),
+        ),
+        "tabfold.html": (("Content-Security-Policy", "script-src *;\r\n\tsandbox"),),
         "plain.html": (),
+        "later.html": (),
+        "mixed.html": (
+            ("Content-Security-Policy", "sandbox"),
+            ("X-Content-Type-Options", "nosniff"),
+        ),
     }
+    # After /confine/arm, these pages send new policies, on a 304 too.
+    CONFINE_ARMED = {
+        "later.html": (("Content-Security-Policy", "sandbox"),),
+        "mixed.html": (("Content-Security-Policy", "script-src 'none'"),),
+    }
+    confine_armed = False
 
     def route_confine(self, path):
-        name = path[len("/confine/"):]
+        name = path[len("/confine/") :]
+        armed = Handler.confine_armed and self.CONFINE_ARMED.get(name)
         if name == "index.html":
             links = "".join('<a href="%s">%s</a>\n' % (n, n) for n in self.CONFINE)
             self.send_html("<html><body>\n%s</body></html>\n" % links)
+        elif name == "arm":
+            Handler.confine_armed = True
+            self.send_html("armed\n")
         elif name not in self.CONFINE:
             self.send_error(404)
         elif self.headers.get("If-Modified-Since") or self.headers.get("If-None-Match"):
             self.send_response(304)
             self.send_header("ETag", '"%s"' % name)
+            for header in armed or ():
+                self.send_header(*header)
             self.end_headers()
         else:
             ctype = "text/plain" if name.endswith(".txt") else "text/html"
-            extra = (("ETag", '"%s"' % name),) + self.CONFINE[name]
+            extra = (("ETag", '"%s"' % name),) + (armed or self.CONFINE[name])
             self.send_raw(b"<script>CONFINED</script>\n", ctype, extra)
 
     # Fake-binary blobs for the image/pdf/typeless cases.

@@ -2,6 +2,7 @@
 #
 # ProxyTrack serves a page with the headers that confined it on the site,
 # after a crawl, a 304 update and a --convert, minus the https-only directives.
+# A 304 that sends a confining header replaces the stored ones of its type.
 # A value it cannot keep whole is served as a stricter stand-in.
 
 set -euo pipefail
@@ -38,10 +39,18 @@ want = {
     "vtab.html": [(csp, stand_in)],
     "nosniff.txt": [("X-Content-Type-Options", "nosniff")],
     "download.html": [("Content-Disposition", 'attachment; filename="d.html"')],
+    "longcd.html": [("Content-Disposition", 'attachment; filename="%s.html"' % ("d" * 3500))],
+    "tabfold.html": [(csp, stand_in)],
     "plain.html": [],
+    "later.html": [],
+    "mixed.html": [(csp, "sandbox"), ("X-Content-Type-Options", "nosniff")],
 }
+# the 304 of the update replaces the types it carries, and only those
+if round_ != "crawl":
+    want["later.html"] = [(csp, "sandbox")]
+    want["mixed.html"] = [(csp, "script-src 'none'"), ("X-Content-Type-Options", "nosniff")]
 if round_ == "forged":
-    want["sandboxed.html"] = want["lower.html"] = [(csp, stand_in)]
+    want["sandboxed.html"] = want["lower.html"] = want["later.html"] = [(csp, stand_in)]
 bad = 0
 for page, expected in want.items():
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
@@ -89,12 +98,14 @@ check_replies() { # check_replies ROUND ZIP
 local_crawl --log "$tmpdir/crawl1.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" ||
     fail_dump "first crawl failed" "$tmpdir/crawl1.log"
 check_replies crawl "$tmpdir/m/hts-cache/new.zip"
+"$python" -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1]).read()' \
+    "$BASEURL/confine/arm"
 
 local_crawl --log "$tmpdir/crawl2.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" --update ||
     fail_dump "update failed" "$tmpdir/crawl2.log"
-# every page must have come back 304, which the server sends bare
+# every page must have come back 304
 n=$(grep -c "untouched.*/confine/[a-z]*\.[a-z]*[[:space:]]" "$tmpdir/m/hts-cache/new.txt" || true)
-test "$n" -eq 10 || fail_dump "$n pages untouched by the update, not 10" "$tmpdir/m/hts-cache/new.txt"
+test "$n" -eq 14 || fail_dump "$n pages untouched by the update, not 14" "$tmpdir/m/hts-cache/new.txt"
 check_replies update "$tmpdir/m/hts-cache/new.zip"
 
 proxytrack --convert "$tmpdir/conv.zip" "$tmpdir/m/hts-cache/new.zip" >"$tmpdir/conv.log" 2>&1 ||
@@ -107,7 +118,7 @@ import sys
 
 data = open(sys.argv[1], "rb").read()
 line = b"Content-Security-Policy: sandbox\r\n"
-assert data.count(line) == 2, data.count(line)
+assert data.count(line) == 3, data.count(line)
 open(sys.argv[2], "wb").write(data.replace(line, b"Content-Security-Policy: sandbo\v\r\n"))
 PY
 check_replies forged "$tmpdir/m/hts-cache/forged.zip"

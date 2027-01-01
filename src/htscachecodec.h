@@ -245,16 +245,32 @@ static HTS_UNUSED size_t hts_cache_confine_need(
   return need;
 }
 
+/* Returns the confining types that block carries, one bit per id. */
+static HTS_UNUSED unsigned hts_cache_confines_in(hts_span block,
+                                                 hts_boolean stored) {
+  hts_header_field f;
+  unsigned types = 0;
+
+  while (hts_header_next(&block, &f)) {
+    const hts_cache_confine *const c = hts_cache_confine_find(f.name, stored);
+
+    if (c != NULL && !hts_span_empty(f.value)) {
+      types |= 1u << c->id;
+    }
+  }
+  return types;
+}
+
 /* Append the confining lines of block, a response's headers or, when stored, a
    cache entry's, leaving reserve bytes free for the lines that follow. A value
    not kept whole, or with no room, goes in as its stand-in, because part of a
    policy may confine less: room for each type's stand-in is held until the
-   type's last line. Returns how many lines a stand-in replaced, and counts in
-   *dropped those that did not fit at all. */
+   type's last line. Types in the skip mask are left out. Returns how many lines
+   a stand-in replaced, and counts in *dropped those that did not fit at all. */
 static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
                                              int *dropped, size_t reserve,
-                                             hts_span block,
-                                             hts_boolean stored) {
+                                             hts_span block, hts_boolean stored,
+                                             unsigned skip) {
   const hts_cache_confine *pending[HTS_CACHE_CONFINES] = {NULL};
   unsigned left[HTS_CACHE_CONFINES] = {0};
   hts_boolean done[HTS_CACHE_CONFINES] = {HTS_FALSE};
@@ -265,7 +281,7 @@ static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
   while (hts_header_next(&rest, &f)) {
     const hts_cache_confine *const c = hts_cache_confine_find(f.name, stored);
 
-    if (c != NULL && !hts_span_empty(f.value)) {
+    if (c != NULL && !hts_span_empty(f.value) && (skip & (1u << c->id)) == 0) {
       pending[c->id] = c;
       left[c->id]++;
     }
@@ -278,7 +294,7 @@ static HTS_UNUSED int hts_cache_put_confines(hts_buf headers, size_t *used,
     hts_boolean whole;
     size_t need, room;
 
-    if (c == NULL || hts_span_empty(f.value)) {
+    if (c == NULL || hts_span_empty(f.value) || (skip & (1u << c->id)) != 0) {
       continue;
     }
     if (--left[c->id] == 0) {
