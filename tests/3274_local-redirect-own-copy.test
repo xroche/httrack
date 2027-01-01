@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# A redirect target whose complete file the previous cache gives to it alone
+# keeps that file when its update is cut.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3274.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+theirs="localhost_${SRV_PORT}/ownredir"
+
+crawl() { # crawl <label> <outdir> [args...]
+    local label=$1 out=$2
+    shift 2
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "$out" --quiet \
+        --robots=0 --timeout=30 -R2 "${BASEURL}/ownredir/index.html" \
+        "+localhost*" "$@" || fail "${label}: crawl failed"
+}
+
+# Each source fails once, then redirects to its target, saved under the
+# source's name. updz.png is the gzip-coded variant.
+out="${tmpdir}/out"
+crawl first "$out"
+for name in upd updz; do
+    assert_eq "8196" "$(wc -c <"${out}/${theirs}/${name}.png" | tr -d ' ')" \
+        "${name}.png: first run size"
+    cp "${out}/${theirs}/${name}.png" "${tmpdir}/${name}.png"
+done
+
+: >"$SRV_LOG"
+crawl update "$out" --update
+lost=
+for name in upd updz; do
+    # the target answers every fetch after its first with a cut body
+    test "$(count_matching_lines -F "GET /ownredir/ours-${name}.png HTTP/1.1\" 200" \
+        "$SRV_LOG")" -ge 1 || fail "${name}.png: the update did not fetch the target"
+    if cmp -s "${out}/${theirs}/${name}.png" "${tmpdir}/${name}.png"; then
+        ok "${name}.png: a cut update kept the target's own file"
+    else
+        lost="${lost} ${name}.png"
+    fi
+done
+test -z "$lost" || fail "a cut update lost the target's own file:${lost}"

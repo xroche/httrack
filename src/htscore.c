@@ -166,6 +166,12 @@ RUN_CALLBACK0(opt, end); \
       unzClose(cache.zipInput);                                                \
       cache.zipInput = NULL;                                                   \
     }                                                                          \
+    if (cache.prev_saves) {                                                    \
+      coucal_delete(&cache.prev_saves);                                        \
+    }                                                                          \
+    if (cache.prev_refs) {                                                     \
+      coucal_delete(&cache.prev_refs);                                         \
+    }                                                                          \
     (void) !cache_file_close(opt, &cache.txt, "hts-cache/new.txt");            \
     opt->state.strc.lst = NULL;                                                \
     (void) !cache_file_close(opt, &cache.lst, "hts-cache/new.lst");            \
@@ -2334,6 +2340,7 @@ static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
     hts_note_stop(&opt->state.exit_xh);
   }
   cache_init(cache, opt);
+  back_claims_snapshot(opt, cache);
   hts_changes_previous_cache(opt, cache);
   opt->state._hts_in_html_parsing = 0;
 }
