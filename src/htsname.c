@@ -845,6 +845,10 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* no other path saves a name with an ending clean_ending() strips */
+  if (candidate[cut - 1] == ' ' ||
+      (candidate[cut - 1] == '.' && !clean_urls_keeps_chars(opt)))
+    return HTS_FALSE;
   /* the placeholder passed the reserved-name check, the bare name may not */
   {
     const char *const html = StringBuff(opt->path_html_utf8);
