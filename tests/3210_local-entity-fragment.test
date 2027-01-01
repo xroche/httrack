@@ -1,0 +1,21 @@
+#!/bin/bash
+# A '#' written as a character reference starts the fragment, as a browser
+# reads it: the link fetches a.txt, not "a.txt#top.html" saved as a page.
+set -e
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'entfrag/a.txt' \
+    --found 'entfrag/b.txt' \
+    --found 'entfrag/c.txt' \
+    --found 'entfrag/d.txt' \
+    --found 'entfrag/f(1).txt' \
+    --file-matches 'entfrag/index.html' 'href="a\.txt&#35;top\.html"' \
+    --file-matches 'entfrag/index.html' 'href="b\.txt&#x23;top\.html"' \
+    --file-matches 'entfrag/index.html' 'href="c\.txt&num;top\.html"' \
+    --file-matches 'entfrag/index.html' 'href="d\.txt&#035top\.html"' \
+    --file-matches 'entfrag/index.html' 'href="&#35;top"' \
+    --file-matches 'entfrag/index.html' 'href="f\(1\)\.txt"' \
+    --file-not-matches 'entfrag/index.html' 'href="g[^"]*&#351;' \
+    httrack 'BASEURL/entfrag/index.html'
