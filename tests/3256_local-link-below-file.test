@@ -27,6 +27,8 @@ cat >"${doc}/forum.html" <<'HTML'
 <a href="q.html">9</a> <a href="q.html/y.html">10</a> <a href="q.html_">11</a>
 <a href="deep.html">12</a> <a href="deep.html/b.html">13</a>
 <a href="deep.html/b.html/c.html">14</a>
+<a href="x/z.html/q/w.html">15</a> <a href="x/z.html">16</a>
+<a href="chain.html">17</a>
 </body></html>
 HTML
 printf '<html><body>PRICE-10</body></html>\n' >"${doc}/page.html"
@@ -36,6 +38,19 @@ printf 'var APP = 1;\n' >"${doc}/app.js"
 printf '<html><body>Q-PAGE</body></html>\n' >"${doc}/q.html"
 printf '<html><body>Q-UNDERSCORE</body></html>\n' >"${doc}/q.html_"
 printf '<html><body>DEEP</body></html>\n' >"${doc}/deep.html"
+mkdir "${doc}/x"
+printf '<html><body>GRAND</body></html>\n' >"${doc}/x/z.html"
+# 34 levels, past one 32-folder batch, deepest linked first
+dirs=('')
+for ((i = 1; i <= 34; i++)); do
+    dirs[i]="${dirs[i - 1]}d${i}.html/"
+done
+for ((i = 34; i >= 1; i--)); do
+    printf '<a href="%s">%d</a>\n' "${dirs[i]%/}" "$i"
+done >"${doc}/chain.html"
+# only one link below e1.html, so no shorter name records that folder
+printf '<a href="%s">e</a> <a href="e1.html">e1</a>\n' \
+    "${dirs[34]//d/e}x.html" >>"${doc}/chain.html"
 local_server_start --root "$doc"
 require_httrack
 
@@ -88,6 +103,30 @@ printf '[each folder level that is a file is renamed] ..\t'
 grep -q DEEP "${out}/deep.html" || fail "$(cd "$out" && find . -type f)"
 test -f "${out}/deep.html_/b.html_/c.html" ||
     fail "$(cd "$out" && find . -type f)"
+echo OK
+
+printf '[a file named like a grandparent folder is renamed] ..\t'
+test -f "${out}/x/z.html/q/w.html" || fail "$(cd "$out" && find . -type f)"
+grep -q GRAND "${out}/x/z-2.html" || fail "$(cd "$out" && find . -type f)"
+grep -q 'href="x/z-2.html"' "${out}/forum.html" ||
+    fail "$(grep -o 'href="[^"]*"' "${out}/forum.html")"
+echo OK
+
+printf '[every level of a deep chain is saved] ..\t'
+test -f "${out}/${dirs[34]%/}" || fail "level 34 is missing"
+for ((i = 1; i < 34; i++)); do
+    test -f "${out}/${dirs[i - 1]}d${i}-2.html" || fail "level $i is missing"
+done
+echo OK
+
+printf '[the outermost folder of a single deep link is kept] ..\t'
+test -f "${out}/${dirs[34]//d/e}x.html" || fail "the deep e link is missing"
+test -f "${out}/e1-2.html" || fail "$(ls "$out")"
+echo OK
+
+printf '[no save failed on a folder] ..\t'
+errors=$(grep 'Is a directory' "${out}/hts-log.txt" || true)
+test -z "$errors" || fail "$errors"
 echo OK
 
 printf '[no file was moved aside] ..\t'
