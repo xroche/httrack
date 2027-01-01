@@ -773,6 +773,7 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
         return q;
       }
       coucal_remove(sback->ready, sav); /* it could not be read back */
+      opt->links_unqueued = HTS_TRUE;   /* so its page goes unparsed */
     }
   }
   return -1;
