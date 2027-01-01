@@ -4842,6 +4842,28 @@ document.write('<a href=\'SITE/\'>q</a>');
         else:
             self.send_error(404)
 
+    # Link lists holding NULs, typed or left to the extension guess.
+    NULLIST = {
+        "map.aam": ("application/x-authorware-map", b"hdr\0seg1.html\0\0seg2.html\0"),
+        "guess.aam": ("application/octet-stream", b"hdr\0seg3.html\0"),
+        "typed.m3u": ("audio/x-mpegurl", b"#EXTM3U\nsonga.cgi\0\n"),
+        "guess.m3u": ("application/octet-stream", b"#EXTM3U\nsongb.cgi\0\n"),
+    }
+
+    def route_nullist(self):
+        name = self.path.split("?")[0].rsplit("/", 1)[-1]
+        if name == "index.html":
+            self.send_html("".join('<a href="%s">l</a>\n' % n for n in self.NULLIST))
+        elif name in self.NULLIST:
+            mime, body = self.NULLIST[name]
+            self.send_raw(body, mime)
+        elif name in ("seg1.html", "seg2.html", "seg3.html"):
+            self.send_html("segment")
+        elif name in ("songa.cgi", "songb.cgi"):
+            self.route_bigm3u_song()
+        else:
+            self.send_error(404)
+
     # a long header httrack never parses, like the one algolia.com sends
     LONGCSP = ("Content-Security-Policy-Report-Only", "script-src " + "a" * 4800)
 
@@ -7900,6 +7922,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/playlistmime/"):
             self.route_playlistmime()
+            return True
+        if path.startswith("/nullist/"):
+            self.route_nullist()
             return True
         if path.startswith("/aliasloop/"):
             self.route_aliasloop()

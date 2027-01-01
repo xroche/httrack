@@ -1410,6 +1410,49 @@ static int ucs2_check(const unsigned short *units, size_t count,
   return err;
 }
 
+/* Does replacing the NULs of in[0..len) give out, size and the byte past it
+   kept? */
+static int nul_replace_check(const char *in, size_t len, const char *out,
+                             hts_boolean media_list) {
+  htsblk r;
+  int err = 0;
+
+  memset(&r, 0, sizeof(r));
+  r.adr = malloct(len + 1);
+  if (r.adr == NULL)
+    return 1;
+  memcpy(r.adr, in, len);
+  r.adr[len] = '\0'; /* the terminator, which must stay a NUL */
+  r.size = (LLint) len;
+  hts_blk_replace_nuls(&r, media_list);
+  ST_FAIL_IF(err, r.size != (LLint) len || memcmp(r.adr, out, len) != 0 ||
+                      r.adr[len] != '\0');
+  freet(r.adr);
+  return err;
+}
+
+static int st_nul_replace(httrackp *opt, int argc, char **argv) {
+  int err = 0;
+  htsblk empty;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err, nul_replace_check("a\0b", 3,
+                                    "a\x7f"
+                                    "b",
+                                    HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("\0=\0", 3, "\x7f=\x7f", HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", HTS_FALSE));
+  /* a .ram, .m3u or .aam entry is a link, so its NUL ends it */
+  ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4, "a b ", HTS_TRUE));
+  memset(&empty, 0, sizeof(empty));
+  hts_blk_replace_nuls(&empty, HTS_FALSE);
+  ST_FAIL_IF(err, empty.adr != NULL || empty.size != 0);
+  printf("nul-replace: %s\n", err ? "FAIL" : "OK");
+  return err;
+}
+
 /* The growth is the UCS4 re-encoder's only allocation, so any return at all
    from a starved run says the refusal was not caught. */
 static int st_ucs4_oom(httrackp *opt, int argc, char **argv) {
@@ -7040,6 +7083,8 @@ const struct selftest_entry selftests_lib[] = {
      st_arrays},
     {"ucs4-oom", "", "a UCS4 re-encode the allocator refuses aborts",
      st_ucs4_oom},
+    {"nul-replace", "", "a page's NUL bytes become DEL, a media list's a space",
+     st_nul_replace},
     {"ucs2", "[oom]", "UCS2 to UTF-8 re-encoding, and its failure return",
      st_ucs2},
     {"lastchar", "",

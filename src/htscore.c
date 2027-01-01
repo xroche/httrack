@@ -1359,8 +1359,20 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
   }
 }
 
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list) {
+  const char with = media_list ? ' ' : '\x7f';
+  LLint i;
+
+  if (r->adr == NULL)
+    return;
+  for (i = 0; i < r->size; i++) {
+    if (r->adr[i] == '\0')
+      r->adr[i] = with;
+  }
+}
+
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
-   binary one, and blank the NULs the parser cannot handle. Returns is_binary,
+   binary one, and replace the NULs the parser cannot handle. Returns is_binary,
    or HTS_TRUE when the body turns out binary. */
 static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
@@ -1377,7 +1389,6 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
     /* Check bogus chars */
     if ((r->adr) && (r->size)) {
       unsigned int map[256];
-      int i;
 
       map_characters(hts_blk_body(r), &map[0]);
       hts_boolean ucs2_swap;
@@ -1406,7 +1417,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
           r->adr = new_adr;
           r->size = (LLint) new_size;
         }
-        /* NULs also count with no server type, or the blanking below
+        /* NULs also count with no server type, or the replacement below
            corrupts an untyped binary (#1415). */
       } else if (map_looks_binary(map, (size_t) r->size) ||
                  ((map[0] > r->size / 100) && (map[0] > 10) &&
@@ -1418,12 +1429,10 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
                       adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       }
 
-      /* This hack allows you to avoid problems with parsing '\0' characters  */
+      /* the parser reads C strings */
       if (!is_binary && !*error) {
-        for (i = 0; i < r->size; i++) {
-          if (r->adr[i] == '\0')
-            r->adr[i] = ' ';
-        }
+        hts_blk_replace_nuls(
+            r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       }
     }
   }
