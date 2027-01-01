@@ -200,12 +200,13 @@ static size_t cookie_need(const char *cook_name, const char *cook_value,
          strlen(path) + COOKIE_HEADROOM;
 }
 
-/* See htsbauth.h. Records are kept longest path first. */
+/* See htsbauth.h. Records are kept longest path first. reloaded marks a
+   record that a jar file gives back, and exempts it from COOKIE_HEADROOM. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
                            const char *path, const cookie_attr *attr,
                            hts_boolean cap_host, t_cookie *keep,
-                           size_t *evicted) {
+                           size_t *evicted, hts_boolean reloaded) {
   static const cookie_attr session = {.host_only = HTS_FALSE,
                                       .secure = HTS_FALSE,
                                       .http_only = HTS_FALSE,
@@ -236,17 +237,21 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
   old = cookie_find_exact(cookie->data, cook_name, domain, path);
   used = strlen(cookie->data) -
          (old != NULL ? (size_t) (cookie_nextfield(old) - old) : 0);
-  if (need > cookie->max_len || used > cookie->max_len - need)
+  // a saved jar meets only the exact-length test below, so it fits on reload
+  if (!reloaded && (need > cookie->max_len || used > cookie->max_len - need))
     return -1; // no room to add it
   /* The Netscape fields, then an eighth only this jar reads, because the file
      form marks HttpOnly with a "#HttpOnly_" prefix instead (see cookie_save).
+     A domain cookie takes the leading dot the file gives it, so a reload
+     does not grow it.
      The checks above bound the record far below sizeof(cook). */
-  (void) snprintf(cook, sizeof(cook), "%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
-                  domain, host_only ? "FALSE" : "TRUE", path,
-                  attr->secure ? "TRUE" : "FALSE", (LLint) attr->expires,
-                  cook_name, cook_value,
-                  attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
-  /* fires only if the record outgrows COOKIE_HEADROOM */
+  (void) snprintf(
+      cook, sizeof(cook), "%s%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
+      host_only || domain[0] == '.' ? "" : ".", domain,
+      host_only ? "FALSE" : "TRUE", path, attr->secure ? "TRUE" : "FALSE",
+      (LLint) attr->expires, cook_name, cook_value,
+      attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
+  /* fires only if the record outgrows COOKIE_HEADROOM, or was given none */
   if (used >= cookie->max_len || strlen(cook) >= cookie->max_len - used)
     return -1; // no room to add it
   if (old != NULL)
@@ -271,7 +276,7 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
 int cookie_set(t_cookie *cookie, const char *cook_name, const char *cook_value,
                const char *domain, const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_FALSE, NULL, NULL);
+                         HTS_FALSE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -279,7 +284,7 @@ int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, NULL, NULL);
+                         HTS_TRUE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -332,7 +337,7 @@ hts_boolean cookie_set_making_room(t_cookie *cookie, const char *cook_name,
                                    const char *path, const cookie_attr *attr,
                                    t_cookie *keep, size_t *evicted) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, keep, evicted) == 0;
+                         HTS_TRUE, keep, evicted, HTS_FALSE) == 0;
 }
 
 /* A host may hold this many records, or this many bytes of them (a quarter of
@@ -368,7 +373,8 @@ typedef struct cookie_rec {
   size_t plen; // path length, the age rank
   size_t pos;  // place in the jar, the tie-break
   size_t host;
-  hts_boolean kept; // keep names it, so it stays
+  hts_boolean secure; // goes after the host's other records (RFC 6265bis 5.7)
+  hts_boolean kept;   // keep names it, so it stays
 } cookie_rec;
 
 /* One host: its tally, and its records in eviction order. */
@@ -405,6 +411,8 @@ static int cookie_rec_cmp(const void *x, const void *y) {
 
   if (a->host != b->host)
     return a->host < b->host ? -1 : 1;
+  if (a->secure != b->secure)
+    return a->secure ? 1 : -1;
   if (a->plen != b->plen)
     return a->plen < b->plen ? -1 : 1;
   return a->pos < b->pos ? -1 : a->pos > b->pos ? 1 : 0;
@@ -476,6 +484,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     recs[i].plen = cookie_field(a, 2).len;
     recs[i].pos = i;
     recs[i].host = table[h] - 1;
+    recs[i].secure = cookie_is_secure(a);
     recs[i].kept = keep != NULL && cookie_key_in(keep, a);
     hosts[recs[i].host].count++;
     hosts[recs[i].host].bytes += recs[i].len;
@@ -1421,8 +1430,10 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
               cookie_warn(
                   opt, filter, given, &refused, "a cookie appears twice",
                   "Cookies: '%.64s' appears twice in %s", cook_name, given);
-            if (cookie_set(cookie, cook_name, cook_value, domain, path,
-                           &attr) != 0) {
+            // a saved jar must come back whole, a bundle keeps the headroom
+            if (cookie_set_impl(cookie, cook_name, cook_value, domain, path,
+                                &attr, HTS_FALSE, NULL, NULL,
+                                filter == NULL) != 0) {
               // with full_skips, the bundles alone fit, so -%K filled the jar
               if (filter != NULL && filter->full_skips)
                 cookie_warn(opt, filter, given, NULL,
