@@ -1439,6 +1439,28 @@ static back_copy_claim back_disk_copy_claim(httrackp *opt, cache_back *cache,
              : BACK_COPY_OTHER;
 }
 
+/* Does the previous cache give save to the link of this run that saves under
+   it too? A redirect target takes its source's name, so the file there is then
+   the copy of the source it replaced. */
+static hts_boolean back_source_copy(httrackp *opt, cache_back *cache,
+                                    const char *save) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  char BIGSTK adr[HTS_URLMAXSIZE * 2];
+  void *claim = NULL;
+  const char *fil;
+  int k;
+
+  if (opt->hash == NULL || cache->prev_saves == NULL ||
+      !back_claim_key(HTS_BUF(key), save) ||
+      !coucal_read_pvoid(cache->prev_saves, key, &claim) || claim == NULL ||
+      (fil = strchr(claim, '\n')) == NULL ||
+      !hts_buf_put_span(HTS_BUF(adr),
+                        hts_span_at(claim, (size_t) (fil - (char *) claim))))
+    return HTS_FALSE;
+  k = hash_read(opt->hash, adr, fil + 1, HASH_STRUCT_ADR_PATH);
+  return k >= 0 && strcmp(heap_sav(opt, k), save) == 0;
+}
+
 /* May a file claimed so hold another URL's bytes? It may when another URL
    claims it, or when the caller says so and this URL does not claim it. */
 static hts_boolean back_claim_foreign(back_copy_claim claim,
@@ -1529,6 +1551,14 @@ static void back_keep_cut_ref(httrackp *opt, const lien_back *back,
     opt->abort_left_partial = HTS_TRUE;
 }
 
+/* May the file at b's name, which b did not write, stand as b's copy? Not
+   another URL's file, unless that URL is the redirect source b replaced. */
+static hts_boolean back_copy_may_stand(httrackp *opt, cache_back *cache,
+                                       const lien_back *b,
+                                       const hts_fetch_end *end) {
+  return !end->foreign_copy || back_source_copy(opt, cache, b->url_sav);
+}
+
 /* Note the copy that stands at a transfer's name in place of its answer, so
    the update purge keeps it and --changes lists it. Return whether one
    stands. */
@@ -1546,10 +1576,12 @@ static hts_boolean back_note_previous_copy(httrackp *opt,
    that ended as `end`: the
    previous copy, or else the cut copy, kept from the purge but out of
    --changes. Return whether a previous copy stands. */
-static hts_boolean back_note_standing_copy(httrackp *opt, const lien_back *back,
+static hts_boolean back_note_standing_copy(httrackp *opt, cache_back *cache,
+                                           const lien_back *back,
                                            const hts_fetch_end *end) {
   if (!end->wrote)
-    return back_note_previous_copy(opt, back);
+    return back_copy_may_stand(opt, cache, back, end) &&
+           back_note_previous_copy(opt, back);
   hts_changes_cut(opt, back->url_sav);
   if (back->url_sav[0] != '\0' && fexist_utf8(back->url_sav))
     filenote(&opt->state.strc, back->url_sav, NULL);
@@ -1575,7 +1607,7 @@ static void back_finalize_unstored(httrackp *opt, cache_back *cache,
   if (!back->testmode &&
       back_keeps_previous_copy(opt, cache, &back->r, back->url_adr,
                                back->url_fil, back->url_sav) &&
-      back_note_standing_copy(opt, back, end) && keep_entry) {
+      back_note_standing_copy(opt, cache, back, end) && keep_entry) {
     /* This run stored no entry, and the entry is what names the copy on the
        next run: keep the previous one (#1421). */
     cache_keep_previous(opt, cache, back->url_adr, back->url_fil,
@@ -4457,7 +4489,8 @@ void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
     back_mark_stopped(opt, &back->r, &sback->end[i]);
   /* put back what the transfer replaced before saying what stands */
   back_finalize(opt, cache, sback, i);
-  if (!back->testmode && back_answer_unsaved(back, &sback->end[i]))
+  if (!back->testmode && back_answer_unsaved(back, &sback->end[i]) &&
+      back_copy_may_stand(opt, cache, back, &sback->end[i]))
     (void) back_note_previous_copy(opt, back); /* none may stand */
   if (opt->manifest || opt->stats_patterns)
     back_manifest_slot(opt, back, &sback->end[i], sback->cancelled[i]);
@@ -4499,7 +4532,8 @@ int back_finish_leftovers(httrackp *opt, cache_back *cache,
       if (itemback != NULL) {
         if (back_transfer_failed(itemback->r.statuscode))
           hts_changes_unfinished(opt, itemback->url_sav);
-        else if (back_answer_unsaved(itemback, &spooled->end))
+        else if (back_answer_unsaved(itemback, &spooled->end) &&
+                 back_copy_may_stand(opt, cache, itemback, &spooled->end))
           (void) back_note_previous_copy(opt, itemback); /* none may stand */
         if (opt->manifest || opt->stats_patterns)
           back_manifest_slot(opt, itemback, &spooled->end, spooled->cancelled);

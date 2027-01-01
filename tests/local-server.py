@@ -2359,6 +2359,17 @@ class Handler(SimpleHTTPRequestHandler):
     def route_diskcopy_moved(self):
         self.send_redirect("/ranged/asset.gif")
 
+    # 3275: three files under one name. b drops every connection before a reply.
+    def route_diskcopy_splice(self):
+        part = self.path.split("/")[2]
+        if part == "a":
+            self.send_raw(b"A" * 100, "application/octet-stream")
+        elif part == "b":
+            self.close_connection = True
+            self.connection.close()
+        else:
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+
     # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
     # stops it midway.
     def route_diskcopy_gzip(self):
@@ -7570,6 +7581,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/owncut.bin": route_uptrunc_file,
         "/diskcopy/gzip/data": route_diskcopy_gzip,
         "/diskcopy/r/cutonce.bin": route_diskcopy_moved,
+        "/diskcopy/a/x.bin": route_diskcopy_splice,
+        "/diskcopy/b/x.bin": route_diskcopy_splice,
+        "/diskcopy/c/x.bin": route_diskcopy_splice,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,

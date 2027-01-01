@@ -96,3 +96,17 @@ crawl brokenref-2 "$out" "${BASEURL}/ranged/asset.bin" -N '%h/x.bin'
 assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
     "brokenref: Range requests"
 ok "brokenref: another link's file was fetched over whole"
+
+# A link that fails before any byte does not keep another link's file as its
+# own, so no later link resumes that file.
+out="${tmpdir}/splice"
+printf 'ok\n' >"${root}/ok.txt"
+crawl splice-1 "$out" "${BASEURL}/diskcopy/a/x.bin"
+crawl splice-2 "$out" "${BASEURL}/ok.txt" "${BASEURL}/diskcopy/b/x.bin" -R0
+: >"$reqlog"
+crawl splice-3 "$out" "${BASEURL}/diskcopy/c/x.bin"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "splice: Range requests"
+test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
+    fail "splice: x.bin does not hold the link's own body"
+ok "splice: another link's file was not resumed"
