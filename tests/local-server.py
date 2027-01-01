@@ -997,6 +997,21 @@ class Handler(SimpleHTTPRequestHandler):
             "application/xml",
         )
 
+    # A repeat of a queued child is dropped, but a path differing in case is not.
+    def route_sitemap_dupindex(self):
+        host = self.headers.get("Host")
+        self.send_raw(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex>'
+                + "".join(
+                    f"<sitemap><loc>http://{host}/sitemapdir/{n}.xml</loc></sitemap>"
+                    for n in ("cap1", "cap1", "CAP1")
+                )
+                + "</sitemapindex>\n"
+            ).encode(),
+            "application/xml",
+        )
+
     def route_sitemap_cappage(self):
         self.send_html("\tReached through a nested sitemapindex.")
 
@@ -6760,6 +6775,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/robots.txt": route_robots,
         "/reqheaders/echo.txt": route_reqheaders,
         "/sitemapdir/index.xml": route_sitemap_index,
+        "/sitemapdir/dupindex.xml": route_sitemap_dupindex,
         "/sitemap.xml": route_sitemap_index,
         "/sitemapdir/pages.xml.gz": route_sitemap_pages,
         "/sitemapdir/start.html": route_sitemap_start,
@@ -7629,7 +7645,7 @@ class Handler(SimpleHTTPRequestHandler):
         if handler is None:
             if re.fullmatch(r"/sitemapdir/chain\d+\.xml", path):
                 handler = type(self).route_sitemap_chain
-            elif re.fullmatch(r"/sitemapdir/cap\d+\.xml", path):
+            elif re.fullmatch(r"/sitemapdir/cap\d+\.xml", path, re.IGNORECASE):
                 handler = type(self).route_sitemap_capset
             elif re.fullmatch(r"/sitemapdir/cap\d+\.html", path):
                 handler = type(self).route_sitemap_cappage
