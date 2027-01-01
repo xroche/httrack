@@ -2101,6 +2101,18 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   /* a host that reads as "https:" must not reach the https entry */
   assertf(bauth_check(cookie, "http://https:", "//www.example.com/s/q.html") ==
           NULL);
+  /* a proxied ftp:// URL never gets the web login, nor the reverse */
+  assertf(bauth_prefix(prefix, sizeof(prefix), "ftp://www.example.com",
+                       "/secure/x.bin") == prefix);
+  assertf(strcmp(prefix, "ftp://www.example.com/secure/") == 0);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/secure/x.bin") ==
+          NULL);
+  assertf(bauth_check(cookie, "FTP://www.example.com", "/secure/") == NULL);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/s/q.html") == NULL);
+  assertf(bauth_add(cookie, "ftp://ftp.example.com", "/f/p.bin", "ZnRw") == 1);
+  assertf(bauth_check(cookie, "ftp://ftp.example.com", "/f/q.bin") != NULL);
+  assertf(bauth_check(cookie, "ftp.example.com", "/f/q.bin") == NULL);
+  assertf(bauth_check(cookie, "https://ftp.example.com", "/f/q.bin") == NULL);
   /* an http login follows a redirect to https, and a later https login is
      still stored beside it */
   assertf(bauth_add(cookie, "old.example.com", "/d/p.html", "aHR0cA==") == 1);

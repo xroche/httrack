@@ -1919,9 +1919,10 @@ char *bauth_check(t_cookie * cookie, const char *adr, const char *fil) {
 char *bauth_prefix(char *prefix, size_t size, const char *adr,
                    const char *fil) {
   const char *const host = jump_identification_const(adr);
-  /* the key carries the scheme, so an https login never matches plain http */
-  const char *const scheme =
-      hts_starts_with_ci(adr, "https://") ? "https://" : "http://";
+  /* the key carries the scheme, so a login never crosses http, https and ftp */
+  const char *const scheme = hts_starts_with_ci(adr, "https://") ? "https://"
+                             : hts_starts_with_ci(adr, "ftp://") ? "ftp://"
+                                                                 : "http://";
   const size_t used = strlen(scheme) + strlen(host);
   char *a;
 
