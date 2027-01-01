@@ -1626,3 +1626,11 @@ Messages to show
 Μηνύματα προς προβολή
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Ορισμένα αρχεία αυτής της εργασίας δεν ήταν δυνατό να σβηστούν. Ελέγξτε ότι έχετε δικαίωμα να τροποποιήσετε αυτόν τον φάκελο και δοκιμάστε ξανά.\n%1
+Show project tree
+Εμφάνιση δέντρου εργασίας
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+Το HTTrack δεν μπορεί να αντιγράψει αυτή τη διεύθυνση. Ελέγξτε την ή αφαιρέστε τη γραμμή:\n%1
+Enter a number from %1 to %2.
+Πληκτρολογήστε έναν αριθμό από %1 έως %2.
+Report a bug
+Αναφορά σφάλματος

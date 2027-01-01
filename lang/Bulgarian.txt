@@ -1626,3 +1626,11 @@ Messages to show
 Съобщения за показване
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Някои файлове на този проект не можаха да бъдат премахнати. Проверете дали имате право да променяте тази директория, след това опитайте отново.\n%1
+Show project tree
+Покажи дървото на проекта
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack не може да създаде огледален сайт от този адрес. Проверете го или премахнете реда:\n%1
+Enter a number from %1 to %2.
+Въведете число от %1 до %2.
+Report a bug
+Съобщи за грешка

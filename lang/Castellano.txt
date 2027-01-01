@@ -213,9 +213,9 @@ Do you really want to quit WinHTTrack Website Copier?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Modo de volcado -\n\nRellene la(s) direccion(es) en la lista de URLs.
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
-- Modo de volcado semiautomático (con preguntas); rellene la(s) direccion(es) en la lista de URLs.
+- Modo de volcado semiautomático (con preguntas) -\n\nRellene la(s) direccion(es) en la lista de URLs.
 - File Download Mode -\n\nEnter file address(es) in URL box
-- Modo de telecarga de ficheros; rellene la(s) direccion(es) de los ficheros en la lista de URLs.
+- Modo de telecarga de ficheros -\n\nRellene la(s) direccion(es) de los ficheros en la lista de URLs.
 - Link Testing Mode -\n\nEnter Web address(es) with links to test in URL box
 - Modo de comprobación de enlaces -\n\nRellene la(s) direccion(es) de las páginas con enlaces a comprobar en el recuadro de URL.
 - Update Mode -\n\nVerify address(es) in URL box, check parameters if necessary then click on 'NEXT' button
@@ -227,7 +227,7 @@ Ruta de ficheros log
 Path
 Ruta
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
-Modo de volcado de enlaces; rellene las direcciones de las páginas que contengan los enlaces a volcar en la lista de URLs.
+- Modo de volcado de enlaces -\n\nRellene las direcciones de las páginas que contengan los enlaces a volcar en la lista de URLs.
 New project / Import?
 ¿Nuevo proyecto / importar?
 Choose criterion
@@ -1626,3 +1626,11 @@ Messages to show
 Mensajes que mostrar
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Algunos ficheros de este proyecto no se han podido borrar. Compruebe que tiene permiso para modificar esta carpeta y vuelva a intentarlo.\n%1
+Show project tree
+Mostrar árbol del proyecto
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack no puede volcar esta dirección. Compruébela o elimine la línea:\n%1
+Enter a number from %1 to %2.
+Escriba un número de %1 a %2.
+Report a bug
+Informar de un error

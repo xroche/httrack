@@ -1626,3 +1626,11 @@ Messages to show
 Näidatavad teated
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Mõnda selle projekti faili ei õnnestunud eemaldada. Kontrolli, et sul on õigus seda kausta muuta, ja proovi siis uuesti.\n%1
+Show project tree
+Näita projektipuud
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack ei saa seda aadressi kopeerida. Kontrolli aadressi või eemalda rida:\n%1
+Enter a number from %1 to %2.
+Sisesta arv vahemikus %1 kuni %2.
+Report a bug
+Teata veast

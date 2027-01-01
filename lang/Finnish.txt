@@ -1626,3 +1626,11 @@ Messages to show
 Näytettävät viestit
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Joitakin tämän projektin tiedostoja ei voitu poistaa. Tarkista, että sinulla on oikeus muokata tätä kansiota, ja yritä sitten uudelleen.\n%1
+Show project tree
+Näytä projektipuu
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack ei voi peilata tätä osoitetta. Tarkista osoite tai poista rivi:\n%1
+Enter a number from %1 to %2.
+Anna luku väliltä %1–%2.
+Report a bug
+Ilmoita virheestä

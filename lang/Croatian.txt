@@ -1626,3 +1626,11 @@ Messages to show
 Dojave za prikaz
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Neke datoteke tog projekta nije bilo moguće ukloniti. Provjerite imate li dopuštenje za mijenjanje ove mape, a zatim pokušajte ponovno.\n%1
+Show project tree
+Prikazati stablo projekta
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack ne može zrcaliti ovu adresu. Provjerite je ili uklonite redak:\n%1
+Enter a number from %1 to %2.
+Upišite broj od %1 do %2.
+Report a bug
+Prijaviti pogrešku

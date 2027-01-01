@@ -1626,3 +1626,11 @@ Messages to show
 Паведамленні для паказу
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Некаторыя файлы гэтага праекта не ўдалося выдаліць. Праверце, ці маеце вы права змяняць гэту тэчку, потым паспрабуйце зноў.\n%1
+Show project tree
+Паказаць дрэва праекта
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack не можа стварыць люстэрка для гэтага адраса. Праверце яго або выдаліце радок:\n%1
+Enter a number from %1 to %2.
+Увядзіце лік ад %1 да %2.
+Report a bug
+Паведаміць пра памылку

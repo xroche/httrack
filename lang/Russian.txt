@@ -1626,3 +1626,11 @@ Messages to show
 Сообщения для показа
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Некоторые файлы этого проекта не удалось удалить. Проверьте, есть ли у вас права на изменение этой папки, затем повторите попытку.\n%1
+Show project tree
+Показать дерево проекта
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack не может создать зеркало для этого адреса. Проверьте его или удалите строку:\n%1
+Enter a number from %1 to %2.
+Введите число от %1 до %2.
+Report a bug
+Сообщить об ошибке

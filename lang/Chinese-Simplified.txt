@@ -1626,3 +1626,11 @@ Messages to show
 要显示的日志消息
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 此工程的部分文件无法删除。请检查您是否有权限修改此文件夹，然后重试。\n%1
+Show project tree
+显示工程树
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack 无法镜像此地址。请检查该地址，或删除这一行：\n%1
+Enter a number from %1 to %2.
+请输入 %1 到 %2 之间的数字。
+Report a bug
+报告错误

@@ -1626,3 +1626,11 @@ Messages to show
 Пораки за прикажување
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Некои датотеки од овој проект не можеа да се отстранат. Проверете дали имате дозвола да го менувате овој фолдер, па обидете се повторно.\n%1
+Show project tree
+Прикажи го дрвото на проектот
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack не може да ја копира оваа адреса. Проверете ја или отстранете го редот:\n%1
+Enter a number from %1 to %2.
+Внесете број од %1 до %2.
+Report a bug
+Пријави грешка

@@ -1626,3 +1626,11 @@ Messages to show
 Te tonen mededelingen
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Sommige bestanden van dit project konden niet verwijderd worden. Controleer of je deze map mag wijzigen en probeer het dan opnieuw.\n%1
+Show project tree
+Projectboom tonen
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack kan dit adres niet spiegelen. Controleer het adres of verwijder de regel:\n%1
+Enter a number from %1 to %2.
+Voer een getal in van %1 tot %2.
+Report a bug
+Fout melden
