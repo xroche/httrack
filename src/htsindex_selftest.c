@@ -203,8 +203,17 @@ static int st_indexrecord(httrackp *opt, int argc, char **argv) {
   LLint pending;
   int i;
 
-  for (i = 0; i < NWORDS; i++)
-    snprintf(body + i * 6, 7, "w%04d ", i);
+  for (i = 0; i < NWORDS; i++) { /* "w0000 ".."w0299 " */
+    char *const w = body + i * 6;
+
+    w[0] = 'w';
+    w[1] = (char) ('0' + i / 1000);
+    w[2] = (char) ('0' + i / 100 % 10);
+    w[3] = (char) ('0' + i / 10 % 10);
+    w[4] = (char) ('0' + i % 10);
+    w[5] = ' ';
+  }
+  body[NWORDS * 6] = '\0';
   memset(name, 'n', NAMELEN);
   name[NAMELEN] = '\0';
   index_init("");
