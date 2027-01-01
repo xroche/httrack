@@ -538,7 +538,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
@@ -554,7 +554,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
