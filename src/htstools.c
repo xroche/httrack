@@ -1647,6 +1647,16 @@ hts_boolean hts_rename_over(httrackp *opt, const char *src, const char *dst) {
   return rename_over_aside(opt, csrc, cdst);
 }
 
+hts_boolean hts_rmdir_empty(const char *path) {
+  char cpath[CATBUFF_SIZE];
+  size_t len;
+
+  fconv(cpath, sizeof(cpath), path);
+  len = strlen(cpath);
+  /* rmdir refuses a full directory, and a trailing separator names one */
+  return len != 0 && cpath[len - 1] != PATH_SEPARATOR && RMDIR(cpath) == 0;
+}
+
 hts_boolean hts_rename_over_aside_selftest(httrackp *opt, const char *src,
                                            const char *dst) {
   char csrc[CATBUFF_SIZE], cdst[CATBUFF_SIZE];

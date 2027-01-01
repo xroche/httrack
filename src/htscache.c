@@ -573,12 +573,13 @@ hts_boolean hts_move_kept(httrackp *opt, const char *from, const char *to) {
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
+  fconv(catbuff, sizeof(catbuff), from);
+  fconv(catbuff2, sizeof(catbuff2), to);
   /* No other link of this run is saved under to, so a file there is stale. */
-  if ((fexist_utf8(fconv(catbuff, sizeof(catbuff), to)) &&
-       UNLINK(fconv(catbuff, sizeof(catbuff), to)) != 0) ||
+  if ((fexist_utf8(catbuff2) && UNLINK(catbuff2) != 0) ||
       structcheck_utf8(to) != 0 ||
-      RENAME(fconv(catbuff, sizeof(catbuff), from),
-             fconv(catbuff2, sizeof(catbuff2), to)) != 0) {
+      (RENAME(catbuff, catbuff2) != 0 &&
+       (!hts_rmdir_empty(to) || RENAME(catbuff, catbuff2) != 0))) {
     hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
                   from, to);
     return HTS_FALSE;
