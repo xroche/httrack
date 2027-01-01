@@ -1,0 +1,35 @@
+#!/bin/bash
+# -K4 and -%p keep every link as written, so the <base href> they resolve
+# against must stay too.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root/sub" "$root/static"
+
+cat >"$root/index.html" <<'HTML'
+<!DOCTYPE html><html><body><a href="sub/page.html">p</a></body></html>
+HTML
+cat >"$root/sub/page.html" <<'HTML'
+<!DOCTYPE html><html><head><base href="/static/"><title>t</title>
+<script src="app.js"></script></head>
+<body><svg xml:base="/static/"><a href="x.html">x</a></svg></body></html>
+HTML
+echo '/* app */' >"$root/static/app.js"
+echo '<html>x</html>' >"$root/static/x.html"
+
+for mode in -K4 -%p; do
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+        --errors 0 \
+        --found static/app.js \
+        --found static/x.html \
+        --file-matches sub/page.html '<base href="/static/">' \
+        --file-matches sub/page.html 'xml:base="/static/"' \
+        --file-matches sub/page.html '<script src="app\.js">' \
+        httrack BASEURL/index.html -q -%v0 -r3 "$mode"
+done
