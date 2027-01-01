@@ -61,7 +61,7 @@ tail_is '/x.com1' 'com1_/x.com1' type=1004
 tail_is '/com1.bin' 'images/com1_.bin' type=1001
 tail_is '/com1.bin' 'com1_.bin' 'userdef=%n.%t'
 tail_is '/com1.bin' 'com1_.bin' 'userdef=%p/%n.%t'
-tail_is '/com1.bin/x' 'com1_.bin/x.html' 'userdef=%p/%n.%t'
+tail_is '/com1.bin/x' 'com1_.bin/x.bin' 'userdef=%p/%n.%t'
 tail_is '/com1.bin/x' 'com1_.bin/x' type=1000
 tail_is '/x.bin' 'aux_.example.com.bin' 'userdef=%h.%t' adr=aux.example.com
 # A host directory keeps its name.
