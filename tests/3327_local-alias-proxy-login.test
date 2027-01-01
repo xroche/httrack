@@ -1,0 +1,46 @@
+#!/bin/bash
+# A host alias naming a scheme, in any case, is fetched through an http proxy
+# like any URL of that scheme: the login goes in Authorization, not the line.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_aliasproxy.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+mkdir -p "$tmpdir/root"
+printf 'page\n' >"$tmpdir/root/x.html"
+require_httrack
+
+i=0
+for scheme in http HTTP; do
+    i=$((i + 1))
+    # the local server stands in for the proxy
+    local_server_start --root "$tmpdir/root" --log "$tmpdir/srv$i.log" \
+        --env LOCAL_SERVER_VERBOSE=1
+    local_crawl --log "$tmpdir/crawl$i.log" -O "$tmpdir/out$i" --quiet \
+        --robots=0 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
+        --host-alias "old.invalid=$scheme://new.invalid" \
+        'http://u:p@old.invalid/x.html' || true
+    local_server_stop "$SRV_PID"
+    srv=$(<"$tmpdir/srv$i.log")
+    grep -qF '"GET http://new.invalid/x.html HTTP/1.1"' <<<"$srv" ||
+        fail "$scheme: no proxy request for new.invalid/x.html: $srv"
+    grep -qF 'LOGIN-SENT-TO /x.html' <<<"$srv" ||
+        fail "$scheme: the login was not sent as Authorization: $srv"
+    if grep -qF 'u:p@' <<<"$srv"; then
+        fail "$scheme: the login reached the request line: $srv"
+    fi
+done
+
+# an upper-case https:// still tunnels to the TLS port
+local_server_start --root "$tmpdir/root" --log "$tmpdir/srv-tls.log" \
+    --env LOCAL_SERVER_VERBOSE=1
+local_crawl --log "$tmpdir/crawl-tls.log" -O "$tmpdir/out-tls" --quiet \
+    --robots=0 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
+    --host-alias 'old.invalid=HTTPS://new.invalid' \
+    'http://old.invalid/x.html' || true
+local_server_stop "$SRV_PID"
+grep -qF '"CONNECT new.invalid:443 ' "$tmpdir/srv-tls.log" ||
+    fail "HTTPS: no CONNECT to port 443: $(<"$tmpdir/srv-tls.log")"

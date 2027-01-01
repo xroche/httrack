@@ -1143,7 +1143,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         !hts_proxy_is_socks(retour->req.proxy.name) &&
         !hts_proxy_is_connect(retour->req.proxy.name) &&
         (strncmp(adr, "https://", 8) != 0)) {
-      if (!link_has_authority(adr)) { // default http
+      // a host alias can spell plain http with its scheme
+      if (!link_has_authority(adr) || hts_starts_with_ci(adr, "http://")) {
         print_buffer(&bstr, "http://%s",
                      escape_check_url_addr(jump_identification_const(adr),
                                            HTS_BUF(esc)));
@@ -4491,6 +4492,7 @@ static const char *hts_host_alias_resolve_rules(const char *rules,
       if (!hts_buf_put_span(HTS_BUF(schemebuf),
                             hts_span_between(canonbuf, cproto)))
         return NULL;
+      hts_lowcase(schemebuf); /* the engine reads schemes in lower case */
       schemelen = (size_t) (cproto - canonbuf);
     }
     credlen = (size_t) (host - proto);

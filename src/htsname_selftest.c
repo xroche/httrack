@@ -1372,6 +1372,9 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(hts_host_alias("b.com=https://a.com", "http://b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "https://a.com") == 0);
+  assertf(strcmp(hts_host_alias("b.com=HTTPS://a.com", "b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "https://a.com") == 0);
   assertf(strcmp(hts_host_alias("https://www.foo.com=ftp://ftp.foo.com",
                                 "https://www.foo.com", HTS_TRUE, HTS_BUF(dest)),
                  "ftp://ftp.foo.com") == 0);
