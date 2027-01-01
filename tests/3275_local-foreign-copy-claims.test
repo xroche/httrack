@@ -148,9 +148,11 @@ cachehit cachehit a 1 x.bin -C1
 cachehit renamedhit a 1 y.bin -C1
 cachehit n304 n304 2 x.bin
 HTTRACK_DEBUG_INMEM_MAX=50 cachehit bigpage h 1 x.bin -C1
-crawl twohit-0 "${tmpdir}/twohit-0" "${BASEURL}/diskcopy/cutonce.bin" -R0 \
+# the reference names the file by its path, so it is made in the same folder
+crawl twohit-0 "${tmpdir}/twohit" "${BASEURL}/diskcopy/cutonce.bin" -R0 \
     -N '%h/x.bin'
-cp -R "${tmpdir}/twohit-0/hts-cache/ref" "${tmpdir}/twohit-more"
+cp -R "${tmpdir}/twohit/hts-cache/ref" "${tmpdir}/twohit-more"
+rm -rf "${tmpdir}/twohit"
 cachehit twohit a 1 x.bin -C1
 # A body kept in the zip is served whatever claims its name.
 cachehit kzip a 0 x.bin -C1 -k
