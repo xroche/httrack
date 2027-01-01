@@ -35,6 +35,13 @@ both /d~.txt/a.txt $host/d_.txt/a.txt $host/d_.txt/a.txt
 both /~u/a~b.txt $host/_u/a_b.txt "$host/${t}u/a${t}b.txt"
 both /files/sums~.txt.gz $host/files/sums_.txt.gz "$host/files/sums${t}.txt.gz"
 both /files/sums~x.txt $host/files/sums_x.txt "$host/files/sums${t}x.txt"
+# A case-folding file system drops ZWNJ and soft hyphen, and reads long s as s.
+zwnj=$'\xe2\x80\x8c' shy=$'\xc2\xad'
+both /files/sums~%E2%80%8C.txt "$host/files/sums_${zwnj}.txt" "$host/files/sums_${zwnj}.txt"
+both /files/sums~4%C2%AD2.t%E2%80%8Cxt%C2%AD "$host/files/sums_4${shy}2.t${zwnj}xt${shy}" "$host/files/sums_4${shy}2.t${zwnj}xt${shy}"
+both /files/sums~%E2%80%8C7.txt "$host/files/sums_${zwnj}7.txt" "$host/files/sums_${zwnj}7.txt"
+both /files/sums%C2%AD~.txt "$host/files/sums${shy}_.txt" "$host/files/sums${shy}_.txt"
+both /files/sums~%C5%BF.txt "$host/files/sums_"$'\xc5\xbf'".txt" "$host/files/sums${t}"$'\xc5\xbf'".txt"
 selftest_run_queued
 
 # A crawl must not take a moved-aside file for a copy of a link's own.

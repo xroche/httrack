@@ -418,22 +418,20 @@ static void escapeTmpDir(char *s) {
 /* Rename a component named like structcheck()'s "<file>~N.txt", whose '~' the
    --clean-urls cleanup kept, so no link resumes a file moved aside. */
 static void escapeAsideName(char *s) {
-  char *seg = s;
+  char *c;
 
-  for (;;) {
-    const hts_span name = hts_span_at(seg, strcspn(seg, "/"));
-    const hts_span ext = hts_span_of(".txt");
+  for (c = strchr(s, '~'); c != NULL; c = strchr(c + 1, '~')) {
+    const char *p = skipDropped(c + 1);
+    size_t len;
 
-    if (hts_span_ends_with_ci(name, ext)) {
-      const hts_span stem = hts_span_trim(
-          hts_span_at(name.p, name.len - ext.len), "", "0123456789");
-
-      if (hts_span_ends_with(stem, hts_span_of("~")))
-        seg[stem.len - 1] = '_';
+    while (hts_isdigit(*p))
+      p = skipDropped(p + 1);
+    len = foldedNameAt(p, ".txt");
+    if (len != 0) {
+      p = skipDropped(p + len);
+      if (*p == '/' || *p == '\0')
+        *c = '_';
     }
-    if (seg[name.len] == '\0')
-      break;
-    seg += name.len + 1;
   }
 }
 
