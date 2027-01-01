@@ -1143,9 +1143,8 @@ static int st_cookiecap(httrackp *opt, int argc, char **argv) {
   return st_verdict("cookie-cap", err);
 }
 
-/* -#test=cookieimport <dir>: load a jar (and, on Windows, copied IE cookies
-   *@*.txt) from a long, non-ASCII folder via the UTF-8/long-path wrappers
-   (#133). POSIX compiles the IE block out; there it is a positive control. */
+/* -#test=cookieimport <dir>: load a jar from a long, non-ASCII folder via the
+   UTF-8/long-path wrappers (#133), and leave an old IE cookie file alone. */
 static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   char dir[HTS_URLMAXSIZE * 2];
   size_t base = 0;
@@ -1160,7 +1159,7 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   char fpath[HTS_URLMAXSIZE * 2];
   char file[HTS_URLMAXSIZE * 2];
 
-  assertf(sprintfbuff(fpath, "%s/", dir)); /* IE glob wants a trailing sep */
+  assertf(sprintfbuff(fpath, "%s/", dir));
 
   /* cookies.txt: one Netscape record (host, _, path, _, _, name, value). */
   assertf(sprintfbuff(file, "%scookies.txt", fpath));
@@ -1172,20 +1171,13 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
     fclose(fp);
   }
 
-  /* A copied IE cookie u@v.txt: name, value, url, then 6 unused fields. */
+  /* An IE cookie file, which a crawl can save under such a name. */
   assertf(sprintfbuff(file, "%su@v.txt", fpath));
   {
     FILE *fp = FOPEN(file, "wb");
 
     assertf(fp != NULL);
-    char longval[400];
-
-    memset(longval, 'v', sizeof(longval) - 1);
-    longval[sizeof(longval) - 1] = '\0';
     fprintf(fp, "IECOOK\nieval\nwww.example.com/\n0\n0\n0\n0\n0\n*\n");
-    /* a value past the reader's cap must not shift the next record */
-    fprintf(fp, "IELONG\n%s\nwww.example.com/\n0\n0\n0\n0\n0\n*\n", longval);
-    fprintf(fp, "IECOOK2\nieval2\nwww.example.com/\n0\n0\n0\n0\n0\n*\n");
     fclose(fp);
   }
 
@@ -1195,14 +1187,15 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   ck.data[0] = '\0';
   assertf(cookie_load(NULL, &ck, fpath, "cookies.txt") == 0);
   assertf(strstr(ck.data, "JARCOOK") != NULL); /* jar read on a long path */
-#ifdef _WIN32
-  /* the IE scan merged the cookie and unlinked the consumed file */
-  assertf(strstr(ck.data, "IECOOK") != NULL);
-  assertf(strstr(ck.data, "\tIECOOK2\tieval2\n") != NULL);
-  assertf(FOPEN(file, "rb") == NULL);
-#endif
+  assertf(strstr(ck.data, "IECOOK") == NULL);
+  {
+    FILE *fp = FOPEN(file, "rb");
 
-  (void) UNLINK(file); /* u@v.txt (already gone on Windows) */
+    assertf(fp != NULL);
+    fclose(fp);
+  }
+
+  (void) UNLINK(file); /* u@v.txt */
   assertf(sprintfbuff(file, "%scookies.txt", fpath));
   (void) UNLINK(file);
   dir[dirlen] = '\0';
@@ -1219,12 +1212,7 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
     *slash = '\0';
   }
 
-  printf("cookieimport: merged jar%s under a %u-char non-ASCII dir: OK\n",
-#ifdef _WIN32
-         " + IE cookie",
-#else
-         "",
-#endif
+  printf("cookieimport: read jar under a %u-char non-ASCII dir: OK\n",
          (unsigned) dirlen);
   return 0;
 }
@@ -1423,7 +1411,8 @@ static hts_boolean cookie_sent(const char *hdr, const char *pair) {
 }
 
 /* RFC 6265 5.3: a Domain= the request host may not claim drops the cookie,
-   and an expired Max-Age or Expires erases the stored one. */
+   and an expired Max-Age or Expires erases the stored one. RFC 6265bis 5.7:
+   a "__Host-" or "__Secure-" cookie breaking its prefix rules is dropped. */
 static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
   static const char LABEL[] = "cookie-setscope";
 #define PAST "Expires=Thu, 01 Jan 1970 00:00:00 GMT"
@@ -1617,6 +1606,74 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        "sid=NEW", HTS_TRUE},
       {"https://sec.test", "Set-Cookie: sid=; Max-Age=0", "https://sec.test",
        "sid=NEW", HTS_FALSE},
+      // a sibling host cannot replace a __Host- cookie through Domain=
+      {"https://bank.test", "Set-Cookie: __Host-sid=GOOD; Secure; Path=/",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test",
+       "Set-Cookie: __Host-sid=EVIL; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test", NULL, "https://bank.test", "__Host-sid=EVIL",
+       HTS_FALSE},
+      // nor erase it, and the prefix matches whatever its case
+      {"https://evil.bank.test",
+       "Set-Cookie: __Host-sid=; Secure; Path=/; Domain=bank.test; Max-Age=0",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test",
+       "Set-Cookie: __HOST-uc=1; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "__HOST-uc=1", HTS_FALSE},
+      // plain http sets neither prefix, even with no Secure record to hide
+      {"http://bank.test", "Set-Cookie: __Host-pl=1; Path=/",
+       "https://bank.test", "__Host-pl=1", HTS_FALSE},
+      {"http://bank.test", "Set-Cookie: __Secure-pl=1", "https://bank.test",
+       "__Secure-pl=1", HTS_FALSE},
+      // __Host- needs an explicit Path attribute, even when the default is "/"
+      {"https://np.test", "Set-Cookie: __Host-np=1; Secure", "https://np.test",
+       "__Host-np=1", HTS_FALSE},
+      {"https://np.test", "Set-Cookie: __Host-pp=1; Secure; Path=x",
+       "https://np.test", "__Host-pp=1", HTS_TRUE},
+      // __Host- needs the path "/" (checked in the jar after the loop)
+      {"https://bank.test", "Set-Cookie: __Host-pa=1; Secure; Path=/app",
+       "https://bank.test", "__Host-pa=1", HTS_FALSE},
+      {"https://bank.test", "Set-Cookie: pa=1; Secure; Path=/app",
+       "https://bank.test", "pa=1", HTS_FALSE},
+      // __Secure- needs Secure, and with it may name a parent domain
+      {"https://bank.test", "Set-Cookie: __Secure-ns=1", "https://bank.test",
+       "__Secure-ns=1", HTS_FALSE},
+      {"https://www.bank.test",
+       "Set-Cookie: __Secure-dom=1; Secure; Domain=bank.test",
+       "https://bank.test", "__Secure-dom=1", HTS_TRUE},
+      // a prefix counts only at the start of the name
+      {"https://evil.bank.test",
+       "Set-Cookie: x__Host-in=1; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "x__Host-in=1", HTS_TRUE},
+  };
+
+  /* RFC 6265bis 4.1.3: what each name prefix requires of its cookie */
+  static const struct {
+    const char *name, *path;
+    hts_boolean secure, host_only, http_only, https;
+    hts_boolean want;
+  } prefixes[] = {
+      {"sid", "/app", HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_TRUE},
+      {"__Secure-a", "/app", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE,
+       HTS_TRUE},
+      {"__Secure-a", "/", HTS_FALSE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Secure-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_FALSE},
+      {"__Host-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE},
+      {"__Host-a", "/", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/app", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/", HTS_FALSE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_FALSE},
+      {"__hOST-a", "/", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host", "/app", HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_TRUE},
+      {"__Http-a", "/app", HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE, HTS_TRUE},
+      {"__Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Http-a", "/", HTS_FALSE, HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_FALSE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_TRUE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE,
+       HTS_FALSE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE,
+       HTS_FALSE},
   };
 
   /* a cookie path matches on a "/" boundary (RFC 6265 5.1.4) */
@@ -1653,6 +1710,24 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
              steps[i].header != NULL ? steps[i].header : "(query)",
              steps[i].host, steps[i].pair, steps[i].want ? "not" : "wrongly",
              steps[i].query);
+      err = 1;
+    }
+  }
+  if (cookie_find(jar.data, "__Host-pa", "bank.test", "/app") != NULL ||
+      cookie_find(jar.data, "pa", "bank.test", "/app") == NULL) {
+    printf("%s: __Host- stored at a path other than /\n", LABEL);
+    err = 1;
+  }
+  for (i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
+    const cookie_attr attr = {.host_only = prefixes[i].host_only,
+                              .secure = prefixes[i].secure,
+                              .http_only = prefixes[i].http_only,
+                              .expires = 0};
+
+    if (cookie_prefix_allowed(prefixes[i].name, &attr, prefixes[i].path,
+                              prefixes[i].https) != prefixes[i].want) {
+      printf("%s: prefix row %d: %s is %s\n", LABEL, (int) i, prefixes[i].name,
+             prefixes[i].want ? "refused" : "wrongly allowed");
       err = 1;
     }
   }
@@ -3611,6 +3686,9 @@ static int st_bauth_scheme(httrackp *opt, int argc, char **argv) {
   fail |= !bauth_add(cookie, "ftp://host.test", "/e/f.pdf", "ZnRw");
   fail |= bauth_check(cookie, "http://host.test", "/e/b.html") != NULL;
   fail |= bauth_check(cookie, "https://host.test", "/e/b.html") != NULL;
+  /* urlhack merges www.host.test with host.test; the path keeps its case */
+  fail |= !bauth_covers_merged(cookie, "https://www.host.test", "/d/x");
+  fail |= bauth_covers_merged(cookie, "http://www.host.test", "/D/x");
   bauth_free(cookie);
   freet(cookie);
   return st_verdict("bauth-scheme", fail);
@@ -3735,7 +3813,7 @@ const struct selftest_entry selftests_cookie[] = {
     {"cookiecase", "", "cookie domains match without regard to case",
      st_cookiecase},
     {"cookieimport", "<dir>",
-     "load a jar (and Windows IE cookies) from a long+non-ASCII folder",
+     "load a jar from a long+non-ASCII folder, ignoring IE cookie files",
      st_cookieimport},
     {"cookielong", "<dir>",
      "a long cookies.txt loads in linear time, with the same result",

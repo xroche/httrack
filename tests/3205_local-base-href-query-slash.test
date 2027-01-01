@@ -1,0 +1,74 @@
+#!/bin/bash
+#
+# A "/" in the query of a <base href> must not end the base directory.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+work=$(mktemp -d)
+trap 'set +e; rm -rf "$work"' EXIT
+
+root="$work/root"
+mkdir -p "$root"
+
+# Each start directory carries one base, and "page.html" must resolve to the
+# directory of the base's path, as a browser does.
+page() {
+    mkdir -p "$root/$1"
+    cat >"$root/$1/index.html" <<HTML
+<!DOCTYPE html><html><head><base href="$2"><title>t</title></head>
+<body><a href="page.html">p</a></body></html>
+HTML
+    printf 'reached\n' >"$root/$1/page.html"
+}
+
+page rel 'x?d=/deep/'
+page qonly '?d=/deep/'
+page abspath '/abspath/x?d=/deep/'
+page entity 'x&#35;/deep/'
+page scheme 'http:?d=/deep/'
+
+# A feed's xml:base and an applet codebase take their directory the same way.
+mkdir -p "$root/xmlb" "$root/applet/cb"
+printf '<feed xmlns="http://www.w3.org/2005/Atom" xml:base="x?d=/deep/"><entry><link href="page.html"/></entry></feed>\n' \
+    >"$root/xmlb/index.atom"
+printf 'reached\n' >"$root/xmlb/page.html"
+printf '<html><body><applet codebase="cb?d=/deep/" code="A.class"></applet></body></html>\n' \
+    >"$root/applet/index.html"
+printf 'class\n' >"$root/applet/cb/A.class"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$root" --errors 0 "$@" \
+        --debug-log
+}
+
+crawl --found rel/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/rel/index.html -q -%v0 -r3
+
+# With no path the base names the page's own directory, and is still emptied
+# in the saved copy.
+crawl --found qonly/page.html --log-not-found 'deep/page' \
+    --file-matches qonly/index.html '<base href="">' \
+    httrack BASEURL/qonly/index.html -q -%v0 -r3
+
+crawl --found abspath/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/abspath/index.html -q -%v0 -r3
+
+# An entity can bring a "#" in, and the fragment closes no directory either.
+crawl --found entity/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/entity/index.html -q -%v0 -r3
+
+# The page's own scheme with only a query names the page's directory too.
+crawl --found scheme/page.html --log-not-found 'deep/page' \
+    --file-matches scheme/index.html '<base href="">' \
+    httrack BASEURL/scheme/index.html -q -%v0 -r3
+
+crawl --found xmlb/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/xmlb/index.atom -q -%v0 -r3
+
+crawl --found applet/cb/A.class --log-not-found 'deep/A' \
+    httrack BASEURL/applet/index.html -q -%v0 -r3

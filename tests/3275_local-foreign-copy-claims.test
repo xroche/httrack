@@ -1,0 +1,210 @@
+#!/bin/bash
+#
+# Which links the previous cache and hts-cache/ref give a file to decides
+# whether a link may resume or restore it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3275.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+reqlog="${tmpdir}/requests"
+local_server_start --root "$root" --env RANGED_LOG="$(nativepath "$reqlog")" \
+    --env LOCAL_SERVER_VERBOSE=1
+host="127.0.0.1_${SRV_PORT}"
+
+crawl() { # crawl <label> <outdir> [args...]
+    local label=$1 out=$2
+    shift 2
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "$out" --quiet \
+        --robots=0 --timeout=30 -N '%h/%n.%t' "$@" ||
+        fail "${label}: crawl failed"
+}
+
+refs() { # refs <outdir>: how many resume references it holds
+    find "${1}/hts-cache" -path '*/ref/*' -type f | wc -l | tr -d ' '
+}
+
+# A redirect whose target does not fit the source's name leaves the moved page
+# there, so the cache entry of the redirect claims the file.
+printf '<html><body><a href="/diskcopy/cutonce.bin">x</a></body></html>\n' \
+    >"${root}/own.html"
+for kind in moved noref; do
+    out="${tmpdir}/${kind}"
+    crawl "${kind}-1" "$out" "${BASEURL}/own.html" -R0
+    assert_eq "1" "$(refs "$out")" "${kind}: resume references"
+    crawl "${kind}-2" "$out" "${BASEURL}/diskcopy/r/cutonce.bin" -R0 "+*"
+    grep -q 'asset\.gif' "${out}/${host}/cutonce.bin" ||
+        fail "${kind}: cutonce.bin does not hold the moved page"
+    test "$kind" = moved || rm -rf "${out}/hts-cache/ref"
+    : >"$reqlog"
+    crawl "${kind}-3" "$out" "${BASEURL}/own.html" -R0
+    assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+        "${kind}: Range requests"
+    test "$(head -c 7 "${out}/${host}/cutonce.bin")" = "RANGED-" ||
+        fail "${kind}: cutonce.bin does not hold the link's own cut body"
+    ok "${kind}: the moved page was not resumed as cutonce.bin"
+done
+
+# Another link's resume reference names the file a link's cache entry names,
+# so a cut update of that link does not restore it.
+out="${tmpdir}/twoclaims"
+crawl twoclaims-1 "$out" "${BASEURL}/diskcopy/cut/data.bin" -R0 -N '%h/x.bin'
+assert_eq "1" "$(refs "$out")" "twoclaims: resume references"
+cp -R "${out}/hts-cache/ref" "${tmpdir}/twoclaims-ref"
+crawl twoclaims-2 "$out" "${BASEURL}/uptrunc/file.bin" -N '%h/x.bin'
+cp "${out}/${host}/x.bin" "${tmpdir}/x.bin"
+test "$(head -c 15 "${tmpdir}/x.bin")" = "MIRRORED-BIN-V1" ||
+    fail "twoclaims: the second run did not save /uptrunc/file.bin"
+rm -rf "${out}/hts-cache/ref"
+cp -R "${tmpdir}/twoclaims-ref" "${out}/hts-cache/ref"
+crawl twoclaims-3 "$out" "${BASEURL}/uptrunc/file.bin" -R0 --update \
+    -N '%h/x.bin'
+if cmp -s "${out}/${host}/x.bin" "${tmpdir}/x.bin"; then
+    fail "twoclaims: a file two links claim was restored"
+fi
+test "$(head -c 15 "${out}/${host}/x.bin")" = "MIRRORED-BIN-V1" ||
+    fail "twoclaims: x.bin does not hold the link's cut body"
+ok "twoclaims: a file two links claim was not restored"
+
+# A broken cache entry still claims the file it names, even when the link's
+# older resume reference names another file.
+crawl brokenref-0 "${tmpdir}/brokenref-0" "${BASEURL}/own.html" -R0 \
+    -N '%h/%n-y.%t'
+assert_eq "1" "$(refs "${tmpdir}/brokenref-0")" "brokenref: resume references"
+out="${tmpdir}/brokenref"
+# the retry resumes the cut, so the cache holds the file whole
+crawl brokenref-1 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/x.bin'
+assert_eq "0" "$(refs "$out")" "brokenref: resume references after the retry"
+LC_ALL=C perl -0777 -pi -e \
+    's{X-StatusCode: 200((?:(?!X-StatusCode).)*?X-Fil: /diskcopy/cutonce\.bin)}{X-StatusCode: -99$1}s or die' \
+    "${out}/hts-cache/new.zip"
+mkdir -p "${out}/hts-cache/ref"
+cp "${tmpdir}/brokenref-0/hts-cache/ref/"* "${out}/hts-cache/ref/"
+assert_eq "1" "$(refs "$out")" "brokenref: copied resume references"
+: >"$reqlog"
+crawl brokenref-2 "$out" "${BASEURL}/ranged/asset.bin" -N '%h/x.bin'
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "brokenref: Range requests"
+ok "brokenref: another link's file was fetched over whole"
+
+# A link that fails before any byte does not keep another link's file as its
+# own, so no later link resumes that file.
+out="${tmpdir}/splice"
+printf 'ok\n' >"${root}/ok.txt"
+crawl splice-1 "$out" "${BASEURL}/diskcopy/a/x.bin"
+crawl splice-2 "$out" "${BASEURL}/ok.txt" "${BASEURL}/diskcopy/b/x.bin" -R0
+: >"$reqlog"
+crawl splice-3 "$out" "${BASEURL}/diskcopy/c/x.bin"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "splice: Range requests"
+test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
+    fail "splice: x.bin does not hold the link's own body"
+ok "splice: another link's file was not resumed"
+
+# cachehit <kind> <route> <GETs> <name> [args...]: run 1 leaves another link's
+# cut file and resume reference at $CLAIM (x.bin), run 2 caches
+# /diskcopy/<route>/x.bin at x.bin, and run 3, with both put back and any other
+# x.bin gone, must save the route's own body as name.
+# Runs 2 and 3 take args, and ${kind}-more holds extra references for run 3.
+cachehit() {
+    local kind=$1 route=$2 gets=$3 name=$4 out="${tmpdir}/${1}"
+    local url="${BASEURL}/diskcopy/${2}/x.bin" claim=${CLAIM:-x.bin}
+    shift 4
+    crawl "${kind}-1" "$out" "${BASEURL}/diskcopy/cut/data.bin" -R0 \
+        -N "%h/${claim}"
+    assert_eq "1" "$(refs "$out")" "${kind}: resume references"
+    cp -R "${out}/hts-cache/ref" "${tmpdir}/${kind}-ref"
+    head -c 100 "${out}/${host}/${claim}" >"${tmpdir}/${kind}-x.bin"
+    crawl "${kind}-2" "$out" "$url" -N '%h/x.bin' "$@"
+    rm -rf "${out}/hts-cache/ref"
+    cp -R "${tmpdir}/${kind}-ref" "${out}/hts-cache/ref"
+    test ! -d "${tmpdir}/${kind}-more" ||
+        cp "${tmpdir}/${kind}-more/"* "${out}/hts-cache/ref/"
+    rm -f "${out}/${host}/x.bin"
+    cp "${tmpdir}/${kind}-x.bin" "${out}/${host}/${claim}"
+    test "$route" != n304 || : >"${root}/n304-once"
+    : >"$SRV_LOG"
+    crawl "${kind}-3" "$out" "$url" -N "%h/${name}" "$@"
+    assert_eq "$gets" "$(count_matching_lines -F "GET /diskcopy/${route}/x.bin" \
+        "$SRV_LOG")" "${kind}: requests"
+    test "$(head -c 7 "${out}/${host}/${name}")" = "AAAAAAA" ||
+        fail "${kind}: ${name} does not hold the link's own body"
+    ok "${kind}: ${name} holds the link's own body"
+}
+
+# A cache hit whose body is a file on disk does not serve that file when
+# another link's resume reference, or two of them, name it. The -N change reads
+# it from its cached name, and an unsolicited 304 does not vouch for it.
+cachehit cachehit a 1 x.bin -C1
+cachehit renamedhit a 1 y.bin -C1
+cachehit n304 n304 2 x.bin
+# With its cached file gone, the reader takes the body from the new name.
+CLAIM=y.bin cachehit gonehit a 1 y.bin -C1
+CLAIM=y.bin cachehit gone304 n304 2 y.bin
+# A revalidation would let a 304 vouch for the file.
+cachehit lmhit lm 1 x.bin -C2
+HTTRACK_DEBUG_INMEM_MAX=50 cachehit bigpage h 1 x.bin -C1
+# the reference names the file by its path, so it is made in the same folder
+crawl twohit-0 "${tmpdir}/twohit" "${BASEURL}/diskcopy/cutonce.bin" -R0 \
+    -N '%h/x.bin'
+cp -R "${tmpdir}/twohit/hts-cache/ref" "${tmpdir}/twohit-more"
+rm -rf "${tmpdir}/twohit"
+cachehit twohit a 1 x.bin -C1
+# A body kept in the zip is served whatever claims its name.
+cachehit kzip a 0 x.bin -C1 -k
+cachehit page h 0 x.bin -C1
+
+# The link's own resume reference does not make its cached file foreign, even
+# under a new name.
+out="${tmpdir}/ownref"
+crawl ownref-1 "$out" "${BASEURL}/diskcopy/cutonce.bin" -R0 -N '%h/x.bin'
+assert_eq "1" "$(refs "$out")" "ownref: resume references"
+cp -R "${out}/hts-cache/ref" "${tmpdir}/ownref-ref"
+crawl ownref-2 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/x.bin'
+assert_eq "0" "$(refs "$out")" "ownref: resume references after the resume"
+cp -R "${tmpdir}/ownref-ref" "${out}/hts-cache/ref"
+: >"$SRV_LOG"
+crawl ownref-3 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/y.bin' -C1
+assert_eq "0" "$(count_matching_lines -F "GET /diskcopy/cutonce.bin" \
+    "$SRV_LOG")" "ownref: requests"
+test "$(head -c 7 "${out}/${host}/y.bin")" = "RANGED-" ||
+    fail "ownref: y.bin does not hold the link's own body"
+ok "ownref: a file only the link's own reference names was served from the cache"
+
+# Another zip entry naming the file claims a whole file, not a cut one.
+out="${tmpdir}/zipclaim"
+mkdir -p "${root}/zc"
+head -c 100 /dev/zero | tr '\0' 'D' >"${root}/zc/y.bin"
+crawl zipclaim-1 "$out" "${BASEURL}/diskcopy/a/x.bin" "${BASEURL}/zc/y.bin"
+LC_ALL=C perl -0777 -pi -e 's{(X-Save: [^\r\n]*/)y\.bin}{${1}x.bin}g or die' \
+    "${out}/hts-cache/new.zip"
+: >"$SRV_LOG"
+crawl zipclaim-2 "$out" "${BASEURL}/diskcopy/a/x.bin" -C1
+assert_eq "0" "$(count_matching_lines -F "GET /diskcopy/a/x.bin" "$SRV_LOG")" \
+    "zipclaim: requests"
+ok "zipclaim: a file another zip entry names was served from the cache"
+
+# The same when the link that claims the file is saved under another name in
+# this run.
+out="${tmpdir}/renamed"
+crawl renamed-1 "$out" "${BASEURL}/diskcopy/a/x.bin"
+crawl renamed-2 "$out" "${BASEURL}/diskcopy/b/x.bin" \
+    "${BASEURL}/diskcopy/a/x.bin" -R0 -c1
+: >"$reqlog"
+crawl renamed-3 "$out" "${BASEURL}/diskcopy/c/x.bin"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "renamed: Range requests"
+test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
+    fail "renamed: x.bin does not hold the link's own body"
+ok "renamed: another link's file was not resumed"

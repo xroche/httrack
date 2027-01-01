@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #ifdef HTS_INTERNAL_BYTECODE
 
 #include "htsbuf.h"
+#include "htsurlport.h"
 #include "coucal/coucal.h"
 
 /* Forward definitions */
@@ -57,16 +58,16 @@ typedef enum hash_struct_type {
 // tables de hachage
 void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized);
 void hash_free(hash_struct *hash);
-/* Test helper: HTS_TRUE if the two URLs dedupe together under opt's urlhack
-   flags. */
+/* Test helper: HTS_TRUE if the two URLs dedupe together under opt's flags. */
 hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
                             const char *adrb, const char *filb);
 /* Test helper: as hash_url_equals, under HASH's flags and rules. */
 hts_boolean hash_url_equals_in(hash_struct *hash, const char *adra,
                                const char *fila, const char *adrb,
                                const char *filb);
-/* Build the dedup key of ADR/FIL, the canonical host then the path, into DST
-   and return it. Each half is clipped to fit, so DST is always NUL-terminated.
+/* Build the dedup key of ADR/FIL, the canonical host then the path, into DST,
+   with an https host marked under --check-cert. Return it. Each half is
+   clipped to fit, so DST is always NUL-terminated.
    It only feeds the hash, which also folds the host's case. */
 const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
                          hts_buf dst);
@@ -96,6 +97,18 @@ void hash_guess_miss_add(hash_struct *hash, const struct hts_guess_miss *miss);
 /* Is SAVE recorded, or held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_taken(const hash_struct *hash,
                                                  const char *save);
+/* hash_savename_fold() starts from this value. */
+#define HASH_SAVENAME_SEED ((uint64_t) 14695981039346656037u)
+/* Fold S, lowercased, into H, so one pass over a name hashes each prefix. */
+uint64_t hash_savename_fold(uint64_t h, hts_span s);
+/* May a name recorded by hash_write() or hash_guess_miss_add() fold to H? A
+   false answer is certain, a true one needs hash_savename_taken(). */
+HTS_CHECK_RESULT hts_boolean hash_savename_may_exist(const hash_struct *hash,
+                                                     uint64_t h);
+/* Is SAVE, case folded, a folder of a name recorded by hash_write() or
+   hash_guess_miss_add()? A rare hash collision answers true wrongly. */
+HTS_CHECK_RESULT hts_boolean hash_savename_is_folder(const hash_struct *hash,
+                                                     const char *save);
 /* Is SAVE held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_held_by_miss(const hash_struct *hash,
                                                         const char *save);

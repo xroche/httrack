@@ -251,6 +251,13 @@ struct cache_back {
   /** URLs whose previous entry this run already carried forward (#1421), so a
       retry of the same link does not store it again. */
   coucal kept;
+  /** Save names the previous cache gives to any URL, lowercased; built by
+      htsback.c. */
+  coucal prev_saves;
+  /** The part of prev_saves that hts-cache/ref gives. */
+  coucal prev_refs;
+  /** Has prev_saves taken the previous zip's claims yet? */
+  hts_boolean prev_saves_zip;
   /* optional log files */
   FILE *log;
   FILE *errlog;
@@ -287,12 +294,17 @@ struct hash_struct {
   coucal guess_misses;
   /* save names of failed guesses, which the collision walk treats as taken */
   coucal guess_miss_saves;
+  /* hash_savename_fold() of every name in sav and guess_miss_saves, and of
+     each of their folders with its trailing '/' */
+  coucal sav_folded;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;
   /* effective urlhack sub-flags: www.==host / // collapse / query-arg sort */
   hts_boolean norm_host;
   hts_boolean norm_slash;
   hts_boolean norm_query;
+  /* --check-cert: keep https links apart from their http twins */
+  hts_boolean split_tls;
   /* query-strip keys (owned); copied from opt->strip_query at hash_init */
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */
@@ -655,6 +667,12 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 /* Is src UTF-16 text with a byte order mark? map counts its bytes. */
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
+
+/* Would normalize_body_chars() skip a hypertext body typed contenttype as
+   binary? map counts its bytes. */
+HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
+                                                     const unsigned int *map,
+                                                     const char *contenttype);
 
 /* Replace each NUL of r's body in place: with DEL, which like a browser's
    U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u

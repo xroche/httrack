@@ -93,6 +93,10 @@ site="${out}/127.0.0.1_${SRV_PORT}/ctpurge/twice"
 
 local_crawl --log "${tmpdir}/twice1" "${common[@]}" -O "$out" \
     "${BASEURL}/ctpurge/twice/index.html"
+test -s "${site}/blob.html" || fail "pass 1 did not mirror blob.html"
+# Pass 1 now parses a body opening with <html>, so plant the raw bytes it served.
+printf '<html>\n\n' >"${site}/blob.html"
+head -c 64 /dev/zero >>"${site}/blob.html"
 holds_nuls "${site}/blob.html"
 test -s "${site}/gone.html" || fail "pass 1 did not mirror gone.html"
 

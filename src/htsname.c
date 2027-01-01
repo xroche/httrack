@@ -371,6 +371,36 @@ static void escapeTmpDir(char *s) {
   }
 }
 
+/* Rename a component named like structcheck()'s "<file>~N.txt", whose '~' the
+   --clean-urls cleanup kept, so no link resumes a file moved aside. */
+static void escapeAsideName(char *s) {
+  char *seg = s;
+
+  for (;;) {
+    const hts_span name = hts_span_at(seg, strcspn(seg, "/"));
+    const hts_span ext = hts_span_of(".txt");
+
+    if (hts_span_ends_with_ci(name, ext)) {
+      const hts_span stem = hts_span_trim(
+          hts_span_at(name.p, name.len - ext.len), "", "0123456789");
+
+      if (hts_span_ends_with(stem, hts_span_of("~")))
+        seg[stem.len - 1] = '_';
+    }
+    if (seg[name.len] == '\0')
+      break;
+    seg += name.len + 1;
+  }
+}
+
+/* Escape the engine names that only --clean-urls lets through. */
+static void escape_kept_chars(const httrackp *opt, char *s) {
+  if (clean_urls_keeps_chars(opt)) {
+    escapeTmpDir(s);
+    escapeAsideName(s);
+  }
+}
+
 /* Returns the host folder name under --clean-urls. It keeps today's name,
    because it is the folder people deploy rather than a part of the URL path. */
 static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
@@ -871,6 +901,22 @@ static size_t save_tail_offset(const char *save) {
                                                                        : len;
 }
 
+/* A raw '\' is a '/' as in a browser, and "%2F" a '\' that names keep. */
+static void path_fold_separators(char *s) {
+  char *w = s;
+
+  while (*s != '\0') {
+    if (*s == '%' && hts_ehex(s + 1) == '/') {
+      *w++ = '\\';
+      s += 3;
+    } else {
+      *w++ = *s == '\\' ? '/' : *s;
+      s++;
+    }
+  }
+  *w = '\0';
+}
+
 /* The last dot of the name part, or NULL when the name carries no extension. */
 static char *name_last_dot(char *path) {
   char *lastDot = NULL;
@@ -919,6 +965,10 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* no other path saves a name with an ending clean_ending() strips */
+  if (candidate[cut - 1] == ' ' ||
+      (candidate[cut - 1] == '.' && !clean_urls_keeps_chars(opt)))
+    return HTS_FALSE;
   /* the placeholder passed the reserved-name check, the bare name may not */
   {
     const char *const html = StringBuff(opt->path_html_utf8);
@@ -928,6 +978,7 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
     if (strncmp(candidate, html, hlen) == 0) {
       strcpybuff(rel, candidate + hlen);
       url_savename_escape_reserved(HTS_BUF(rel));
+      escape_kept_chars(opt, rel);
       if (strcmp(rel, candidate + hlen) != 0)
         return HTS_FALSE;
     }
@@ -1008,6 +1059,84 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
   return n;
 }
 
+/* Does the directory PATH hold any entry? An unreadable one counts as full. */
+static hts_boolean dir_has_entries(const char *path) {
+  DIR *const d = opendir(path);
+  const struct dirent *entry;
+  hts_boolean found = HTS_FALSE;
+
+  if (d == NULL)
+    return HTS_TRUE;
+  while (!found && (entry = readdir(d)) != NULL)
+    found = strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0
+                ? HTS_TRUE
+                : HTS_FALSE;
+  closedir(d);
+  return found;
+}
+
+/* Is SAVE a folder of a saved link, or a non-empty one on disk? A file there
+   would fail, but filecreate() removes an empty directory. */
+static hts_boolean savename_is_dir(const hash_struct *hash, const char *save) {
+  STRUCT_STAT st;
+
+  return hash_savename_is_folder(hash, save) ||
+                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode) &&
+                  dir_has_entries(save))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is SAVE another link's name, or a folder a file cannot replace? */
+static hts_boolean savename_blocked(const hash_struct *hash, const char *save) {
+  return hash_savename_taken(hash, save) || savename_is_dir(hash, save);
+}
+
+/* Is the folder of SAVE ending at AT, whose name folds to H, a link's file? */
+static hts_boolean savename_dir_is_file(const hash_struct *hash, hts_buf save,
+                                        size_t at, uint64_t h) {
+  hts_boolean taken;
+
+  if (!hash_savename_may_exist(hash, h))
+    return HTS_FALSE;
+  save.p[at] = '\0';
+  taken = hash_savename_taken(hash, save.p);
+  save.p[at] = '/';
+  return taken;
+}
+
+/* Add '_' to each folder of SAVE, from FROM on, that is another link's file,
+   so structcheck() never moves that file aside to make room. */
+static void savename_escape_file_dirs(hts_buf save, const hash_struct *hash,
+                                      size_t from) {
+  uint64_t h =
+      hash_savename_fold(HASH_SAVENAME_SEED, hts_span_at(save.p, from));
+  uint64_t hstart = h;
+  size_t start = from, i;
+
+  for (i = from; save.p[i] != '\0'; i++) {
+    if (save.p[i] == '/' && i > start) {
+      int tries;
+
+      for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
+        /* a name no '_' frees joins the next part */
+        if (tries == 8) {
+          save.p[i] = '_';
+          break;
+        }
+        escapeNameAt(save, save.p + start, i - start);
+        i = (size_t) (strchr(save.p + start, '/') - save.p);
+        h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
+      }
+    }
+    h = hash_savename_fold(h, hts_span_at(save.p + i, 1));
+    if (save.p[i] == '/') {
+      start = i + 1;
+      hstart = h;
+    }
+  }
+}
+
 /* Walk the collision names from SAVE, skipping names an earlier walk found
    taken, until one is free, which then lands in SAVE. An irregular step, one
    onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
@@ -1023,7 +1152,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
     int n;
 
     hash->savename_probes++;
-    if (!hash_savename_taken(hash, save.p))
+    if (!savename_blocked(hash, save.p))
       break;
     n = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
@@ -1392,6 +1521,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     }
   }
 
+  path_fold_separators(fil);
   // decode remaining % (normally not necessary; already done in htsparse.c)
   // this will NOT decode buggy %xx (ie. not UTF-8) ones
   if (hts_unescapeUrl(fil, HTS_BUF(catbuff)) == 0) {
@@ -1894,13 +2024,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     // passer structures
     start_pos = fil;
-    while((a > fil) && (*a != '/') && (*a != '\\')) {
+    while ((a > fil) && (*a != '/')) {
       if (*a == '.')            // point? noter position
         if (!dot_pos)
           dot_pos = a;
       a--;
     }
-    if ((*a == '/') || (*a == '\\'))
+    if (*a == '/')
       a++;
     nom_pos = a;
   }
@@ -2158,14 +2288,6 @@ static int url_savename_try(lien_adrfilsave *const afs,
     switch (opt->savename_type % 100) {
     case 4:
     case 5: { // one directory per file type
-      const char *a = hts_lastcharptr(fil);
-
-      // passer structures
-      while ((a > fil) && (*a != '/') && (*a != '\\'))
-        a--;
-      if ((*a == '/') || (*a == '\\'))
-        a++;
-
       // html?
       if ((ext_chg != 0) ? (ishtml_ext(hts_span_of(ext)) == 1)
                          : (ishtml(opt, fil) == 1)) {
@@ -2533,8 +2655,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
   /* after every cut, which can end a component on "~hts-tmp" */
-  if (clean_urls_keeps_chars(opt))
-    escapeTmpDir(afs->save);
+  escape_kept_chars(opt, afs->save);
   {
     /* bounded so an added '_' keeps parent+name under the cap */
     const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
@@ -2574,8 +2695,12 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
+  if (!url_only && opt->liens != NULL)
+    savename_escape_file_dirs(HTS_BUF(afs->save), hash,
+                              strlen(StringBuff(opt->path_html_utf8)));
   if (!url_only && opt->liens != NULL &&
       (hash_savename_held_by_miss(hash, afs->save) ||
+       savename_is_dir(hash, afs->save) ||
        !savename_free_for_chain(
            opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
            former))) {
@@ -2716,10 +2841,8 @@ void url_savename_addstr(hts_buf d, const char *s) {
 
   if (i + 1 >= d.size) /* nothing fits, and d already carries its NUL */
     return;
-  while (*s != '\0' && i + 1 < d.size) {
-    d.p[i++] = *s == '\\' ? '/' : *s;
-    s++;
-  }
+  while (*s != '\0' && i + 1 < d.size)
+    d.p[i++] = *s++;
   d.p[i] = '\0';
 }
 

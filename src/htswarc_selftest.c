@@ -2053,6 +2053,24 @@ static int sf_limit_run(httrackp *opt, const char *root, const char *page,
   return n;
 }
 
+#ifdef __linux__
+/* Bytes this process has read so far, or -1. */
+static LLint sf_rchar(void) {
+  char line[128];
+  LLint n = -1;
+  FILE *fp = fopen("/proc/self/io", "r");
+
+  if (fp == NULL)
+    return -1;
+  while (fgets(line, sizeof(line), fp) != NULL) {
+    if (strncmp(line, "rchar: ", 7) == 0)
+      n = (LLint) strtoll(line + 7, NULL, 10);
+  }
+  fclose(fp);
+  return n;
+}
+#endif
+
 /* Above the tag parser's attribute limit, so the fixture crosses it. */
 #define SF_ST_MAX_ATTRS 64
 
@@ -2478,6 +2496,91 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     StringFree(marked);
     StringFree(got);
   }
+  /* A name the site chose reaches the page only percent-encoded: in the type
+     of a data: URI, and in a link an inlined script keeps. */
+  {
+    static const char epage[] =
+        "<img src='\001img/q.font%27%20onerror%3D%27x\002'>\n"
+        "<script src=\"\001t.js\002\"></script>\n";
+    static const char ejs[] =
+        "e.innerHTML = `<a href=\"\001dl/%24%7Ba%601%60%7D.zip\002\">`;\n";
+    char BIGSTK eroot[HTS_URLMAXSIZE];
+    char BIGSTK epath[HTS_URLMAXSIZE * 2];
+    char *got, *js;
+
+    assertf(hts_fpath_join(HTS_BUF(eroot), argv[0], "mirror-esc/"));
+    opt->single_file_max_size = 1024;
+    sf_put_marked(opt, eroot, "sub/page.html",
+                  hts_span_at(epage, sizeof(epage) - 1));
+    sf_put_marked(opt, eroot, "sub/t.js", hts_span_at(ejs, sizeof(ejs) - 1));
+    sf_put(eroot, "sub/img/q.font' onerror='x",
+           hts_span_at(sf_png, SF_PNG_LEN));
+    sf_put(eroot, "sub/dl/${a`1`}.zip", hts_span_of("PK"));
+    assertf(hts_fpath_join(HTS_BUF(epath), eroot, "sub/page.html"));
+    sf_check(singlefile_rewrite_file(opt, eroot, epath),
+             "escaping fixture not rewritten");
+    got = readfile_utf8(epath);
+    assertf(got != NULL);
+    sf_check(strstr(got, "src='data:application/font%27%20onerror") != NULL,
+             "a quote in an unlisted extension reached the data: type");
+    js = sf_decode(got, "application/x-javascript", NULL);
+    sf_check(js != NULL && strstr(js, "dl/%24%7Ba%601%60%7D.zip") != NULL,
+             "a link kept in an inlined script came back unescaped");
+    freet(js);
+    freet(got);
+  }
+  /* Every byte outside the escaper's allow-list comes out percent-encoded. */
+  {
+#ifdef _WIN32
+#define SF_HOSTILE "font;base64,(x)=#&!,"
+#define SF_HOSTILE_ENC "font%3Bbase64%2C%28x%29%3D%23%26%21%2C"
+#else
+#define SF_HOSTILE "font;base64,(x)=#&!,:\"<>"
+#define SF_HOSTILE_ENC "font%3Bbase64%2C%28x%29%3D%23%26%21%2C%3A%22%3C%3E"
+#endif
+    static const char hpage[] = "<img src='\001q." SF_HOSTILE_ENC "\002'>\n"
+                                "<img src='\001s.svg\002'>\n"
+                                "<link rel=stylesheet href='\001h.css\002'>\n";
+    static const char hcss[] =
+        "b{background:url(\001big/z." SF_HOSTILE_ENC ".png\002)}\n";
+    char BIGSTK hroot[HTS_URLMAXSIZE];
+    char BIGSTK hpath[HTS_URLMAXSIZE * 2];
+    char *got, *css, *p;
+
+    assertf(hts_fpath_join(HTS_BUF(hroot), argv[0], "mirror-esc2/"));
+    opt->single_file_max_size = 1024;
+    sf_put_marked(opt, hroot, "page.html",
+                  hts_span_at(hpage, sizeof(hpage) - 1));
+    sf_put_marked(opt, hroot, "h.css", hts_span_at(hcss, sizeof(hcss) - 1));
+    sf_put(hroot, "q." SF_HOSTILE, hts_span_at(sf_png, SF_PNG_LEN));
+    sf_put(hroot, "s.svg", hts_span_of("<svg/>"));
+    {
+      static char big[2048];
+
+      memset(big, 'x', sizeof(big));
+      sf_put(hroot, "big/z." SF_HOSTILE ".png", hts_span_at(big, sizeof(big)));
+    }
+    assertf(hts_fpath_join(HTS_BUF(hpath), hroot, "page.html"));
+    sf_check(singlefile_rewrite_file(opt, hroot, hpath),
+             "hostile-name fixture not rewritten");
+    got = readfile_utf8(hpath);
+    assertf(got != NULL);
+    p = strstr(got, "src='data:");
+    sf_check(p != NULL &&
+                 strncmp(p + 10, "application/" SF_HOSTILE_ENC ";base64,",
+                         strlen("application/" SF_HOSTILE_ENC ";base64,")) == 0,
+             "a data: type kept a byte outside the allow-list");
+    sf_check(strstr(got, "src='data:image/svg+xml;base64,") != NULL,
+             "a '+' in a listed type was encoded");
+    css = sf_decode(got, "text/css", NULL);
+    sf_check(css != NULL &&
+                 strstr(css, "url(big/z." SF_HOSTILE_ENC ".png)") != NULL,
+             "a rebased link kept a byte outside the allow-list");
+    freet(css);
+    freet(got);
+#undef SF_HOSTILE
+#undef SF_HOSTILE_ENC
+  }
   (void) outlen;
 
   /* The pass must read back any mark singlefile_mark writes. emit_max derives
@@ -2557,6 +2660,34 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
                  "a wrapping digit run was read as a mark");
       }
       freet(pad);
+      StringFree(marked);
+      StringFree(got);
+    }
+  }
+
+  /* A mark one secret byte off this run's is page text, whichever byte. */
+  {
+    size_t k;
+
+    for (k = sizeof(SINGLEFILE_MARK_INTRO) - 1; k < SINGLEFILE_INTRO_LEN; k++) {
+      char miss[SINGLEFILE_INTRO_LEN + 1];
+      String marked = STRING_EMPTY, got = STRING_EMPTY;
+
+      strcpybuff(miss, singlefile_intro(opt));
+      miss[k] = miss[k] == '0' ? '1' : '0';
+      StringClear(marked);
+      StringCat(marked, "<img src=\"nothere.png");
+      StringCat(marked, miss);
+      StringCat(marked, ".-.11\">\n");
+      StringClear(got);
+      (void) singlefile_rewrite_html(
+          opt, root, page,
+          hts_span_at(StringBuff(marked), StringLength(marked)),
+          SINGLEFILE_MAX_PAGE_SIZE, &got);
+      sf_check(StringLength(got) == StringLength(marked) &&
+                   memcmp(StringBuff(got), StringBuff(marked),
+                          StringLength(got)) == 0,
+               "a mark with a near-miss secret was read as this run's");
       StringFree(marked);
       StringFree(got);
     }
@@ -2690,6 +2821,58 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     opt->maxtime = saved_maxtime;
     StringFree(marked);
   }
+
+#ifdef __linux__
+  /* A redirect chain records one save name once per hop: the pass must still
+     read the file once, not once per link. rchar counts bytes read. */
+  {
+    char BIGSTK droot[HTS_URLMAXSIZE];
+    char BIGSTK dbig[HTS_URLMAXSIZE * 2];
+    char BIGSTK dpage[HTS_URLMAXSIZE * 2];
+    const size_t big_len = 1024 * 1024;
+    char *bigbuf = (char *) malloct(big_len);
+    struct_back *sback = NULL;
+    hash_struct hash;
+    hash_struct *const saved_hash = opt->hash;
+    cache_back cache;
+    const hts_boolean saved_single = opt->single_file;
+    LLint before, after;
+    int k;
+
+    assertf(bigbuf != NULL);
+    memset(bigbuf, 'A', big_len);
+    memset(&cache, 0, sizeof(cache));
+    assertf(hts_fpath_join(HTS_BUF(droot), argv[0], "dedupe"));
+    assertf(hts_fpath_join(HTS_BUF(dbig), droot, "hop.png"));
+    sf_put(droot, "hop.png", hts_span_at(bigbuf, big_len));
+    st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+    assertf(hts_fpath_join(HTS_BUF(dpage), droot, "hop.html"));
+    sf_put(droot, "hop.html", hts_span_at(bigbuf, big_len));
+    /* Each hop has its own URL: only the save name is shared. */
+    for (k = 0; k < 64; k++) {
+      char fil[32];
+
+      snprintf(fil, sizeof(fil), "/hop%d.png", k);
+      assertf(hts_record_link(opt, "example.com", fil, dbig, "", "", NULL));
+      snprintf(fil, sizeof(fil), "/hop%d.html", k);
+      assertf(hts_record_link(opt, "example.com", fil, dpage, "", "", NULL));
+    }
+    StringCopy(opt->path_html_utf8, droot);
+    opt->single_file = HTS_TRUE;
+    opt->hash = NULL; /* no owned-file record: the caller vouches */
+    before = sf_rchar();
+    singlefile_process_mirror(opt);
+    after = sf_rchar();
+    opt->hash = &hash;
+    opt->single_file = saved_single;
+    sf_check(before >= 0 && after - before < (LLint) big_len * 12,
+             "a save name shared by many links was read once per link");
+    st_mirror_wiring_free(opt, &cache, &sback, &hash);
+    opt->hash = saved_hash;
+    opt->lien_tot = 0;
+    freet(bigbuf);
+  }
+#endif
 
   if (!sf_colon_ok)
     printf("singlefile: ':' is not a legal filename here, so the scheme guard "
