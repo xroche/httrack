@@ -1610,6 +1610,11 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        "__Host-np=1", HTS_FALSE},
       {"https://np.test", "Set-Cookie: __Host-pp=1; Secure; Path=x",
        "https://np.test", "__Host-pp=1", HTS_TRUE},
+      // __Host- needs the path "/" (checked in the jar after the loop)
+      {"https://bank.test", "Set-Cookie: __Host-pa=1; Secure; Path=/app",
+       "https://bank.test", "__Host-pa=1", HTS_FALSE},
+      {"https://bank.test", "Set-Cookie: pa=1; Secure; Path=/app",
+       "https://bank.test", "pa=1", HTS_FALSE},
       // __Secure- needs Secure, and with it may name a parent domain
       {"https://bank.test", "Set-Cookie: __Secure-ns=1", "https://bank.test",
        "__Secure-ns=1", HTS_FALSE},
@@ -1686,6 +1691,11 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
              steps[i].query);
       err = 1;
     }
+  }
+  if (cookie_find(jar.data, "__Host-pa", "bank.test", "/app") != NULL ||
+      cookie_find(jar.data, "pa", "bank.test", "/app") == NULL) {
+    printf("%s: __Host- stored at a path other than /\n", LABEL);
+    err = 1;
   }
   for (i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
     const cookie_attr attr = {.host_only = prefixes[i].host_only,
