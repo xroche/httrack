@@ -155,9 +155,9 @@ kept robots '<iframe srcdoc="<meta name=robots content=nofollow>"></iframe><a hr
 # as_u16be FILE: re-encode the one-byte FILE as the UTF-16BE its label says
 as_u16be() {
     local h
-    od -An -v -tx1 "$1" | tr -s ' ' '\n' | while read -r h; do
+    while read -r h; do
         [[ -z $h ]] || printf '%b' "\\x00\\x$h"
-    done >"$1.u16"
+    done < <(od -An -v -tx1 "$1" | tr -s ' ' '\n') >"$1.u16"
     mv "$1.u16" "$1"
 }
 # served NAME EXT HTML: page() for a page whose charset the header declares
