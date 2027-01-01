@@ -3924,6 +3924,12 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           launch_ftp(str);
           return 0;
         }
+        // a tunnel would carry the link and its login as http to the host
+        if (hts_proxy_is_connect(back[p].r.req.proxy.name)) {
+          back_slot_fail(opt, sback, p, STATUSCODE_NON_FATAL,
+                         "ftp:// is not supported over a CONNECT proxy");
+          return 0;
+        }
       } else if (hts_starts_with_ci(back[p].url_adr, "https://")) {
 #if HTS_USEOPENSSL
         back[p].r.ssl = 1; // let's rock

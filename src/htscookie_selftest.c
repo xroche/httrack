@@ -3594,6 +3594,28 @@ static int st_cookie_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("cookie-sized", fail);
 }
 
+/* An http login is never offered to ftp, and an ftp login never to http. */
+static int st_bauth_scheme(httrackp *opt, int argc, char **argv) {
+  t_cookie *cookie = calloct(1, sizeof(t_cookie));
+  char key[256];
+  int fail = 0;
+
+  assertf(cookie != NULL);
+  fail |=
+      bauth_prefix(key, sizeof(key), "ftp://u:p@host.test", "/d/f") == NULL ||
+      strcmp(key, "ftp://host.test/d/") != 0;
+  fail |= !bauth_add(cookie, "http://host.test", "/d/a.html", "aHR0cA==");
+  fail |= bauth_check(cookie, "ftp://host.test", "/d/f.pdf") != NULL;
+  fail |= bauth_check(cookie, "FTP://host.test", "/d/f.pdf") != NULL;
+  fail |= bauth_check(cookie, "http://host.test", "/d/b.html") == NULL;
+  fail |= !bauth_add(cookie, "ftp://host.test", "/e/f.pdf", "ZnRw");
+  fail |= bauth_check(cookie, "http://host.test", "/e/b.html") != NULL;
+  fail |= bauth_check(cookie, "https://host.test", "/e/b.html") != NULL;
+  bauth_free(cookie);
+  freet(cookie);
+  return st_verdict("bauth-scheme", fail);
+}
+
 /* Write n blank lines, then last, to path. */
 static void cookie_write_long(const char *path, int n, const char *last) {
   FILE *fp = FOPEN(path, "wb");
@@ -3699,6 +3721,8 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_cookie[] = {
+    {"bauth-scheme", "", "a login is never offered to another scheme",
+     st_bauth_scheme},
     {"cookie-sized", "",
      "cookie_get() and bauth_prefix() stay inside the buffer they are given",
      st_cookie_sized},
