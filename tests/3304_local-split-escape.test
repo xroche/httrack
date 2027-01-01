@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# A link spelling ".." in split escapes ("%2%65%2%65") is requested and saved
+# as written, so the mirror never serves a file the live page cannot reach.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_splitesc.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root/w/clock" "$root/u"
+printf 'var clock;\n' >"$root/w/clock/run.js"
+
+pages=()
+wants=()
+page() { # page NAME SRC [REQUEST]: REQUEST when the link is not sent as written
+    printf '<html><body><script src="%s"></script></body></html>\n' "$2" \
+        >"$root/$1.html"
+    pages+=("$1")
+    wants+=("${3:-$2}")
+}
+# a dot segment spelled in pieces: the site serves nothing under these names
+page bare-digit "/w/%2%65%2%65/u/bare-digit.js"
+page bare-upper "/w/%2%45%2%45/u/bare-upper.js"
+page bare-both "/w/%%32%65%%32%65/u/bare-both.js" "/w/%%32e%%32e/u/bare-both.js"
+page bare-first "/w/%%32e%%32e/u/bare-first.js"
+page bare-slash "/w/%2%65%2%65%2%66u/bare-slash.js"
+# an escape that has no '%' in front of it to complete
+page plain "/w/%63lock/run.js" "/w/clock/run.js"
+for p in "${pages[@]}"; do
+    printf 'var upload;\n' >"$root/u/$p.js"
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/index.html"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" \
+    --log "$tmp/server.log"
+mir=$tmp/out/127.0.0.1_$SRV_PORT
+# the split names answer 404, which the crawl counts as errors
+local_crawl --log "$tmp/log" "$BASEURL/index.html" -O "$tmp/out" \
+    --robots=0 --quiet -%F '' || true
+test -f "$mir/index.html" || fail_dump "no index.html" "$tmp/log"
+
+bad=
+for i in "${!pages[@]}"; do
+    grep -qF "\"GET ${wants[$i]} HTTP/" "$tmp/server.log" ||
+        bad="$bad ${pages[$i]}"
+done
+test -z "$bad" || fail_dump "wrong request for:$bad" "$tmp/server.log"
+grep -qF '<script src="w/clock/run.js">' "$mir/plain.html" ||
+    fail "plain: got $(cat "$mir/plain.html" 2>&1)"
+test ! -e "$mir/u" || fail "an upload was mirrored: $(ls "$mir/u")"

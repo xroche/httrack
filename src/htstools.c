@@ -387,6 +387,13 @@ int lienrelatif_ci(hts_buf s, const char *link, const char *curr_fil) {
   return relative_link(s, link, curr_fil, HTS_TRUE);
 }
 
+/* see htstools.h */
+hts_boolean hts_adr_same_host(const char *a, const char *b) {
+  const char *const host = jump_identification_const(a);
+
+  return *host != '\0' && hts_streq_ci(host, jump_identification_const(b));
+}
+
 /* Is the link absolute (http://www..) or relative (/bar/foo.html) ? */
 int link_has_authority(const char *lien) {
   return hts_shared_link_has_authority(lien);

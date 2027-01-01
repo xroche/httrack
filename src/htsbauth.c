@@ -200,12 +200,13 @@ static size_t cookie_need(const char *cook_name, const char *cook_value,
          strlen(path) + COOKIE_HEADROOM;
 }
 
-/* See htsbauth.h. Records are kept longest path first. */
+/* See htsbauth.h. Records are kept longest path first. reloaded marks a
+   record that a jar file gives back, and exempts it from COOKIE_HEADROOM. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
                            const char *path, const cookie_attr *attr,
                            hts_boolean cap_host, t_cookie *keep,
-                           size_t *evicted) {
+                           size_t *evicted, hts_boolean reloaded) {
   static const cookie_attr session = {.host_only = HTS_FALSE,
                                       .secure = HTS_FALSE,
                                       .http_only = HTS_FALSE,
@@ -236,17 +237,21 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
   old = cookie_find_exact(cookie->data, cook_name, domain, path);
   used = strlen(cookie->data) -
          (old != NULL ? (size_t) (cookie_nextfield(old) - old) : 0);
-  if (need > cookie->max_len || used > cookie->max_len - need)
+  // a saved jar meets only the exact-length test below, so it fits on reload
+  if (!reloaded && (need > cookie->max_len || used > cookie->max_len - need))
     return -1; // no room to add it
   /* The Netscape fields, then an eighth only this jar reads, because the file
      form marks HttpOnly with a "#HttpOnly_" prefix instead (see cookie_save).
+     A domain cookie takes the leading dot the file gives it, so a reload
+     does not grow it.
      The checks above bound the record far below sizeof(cook). */
-  (void) snprintf(cook, sizeof(cook), "%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
-                  domain, host_only ? "FALSE" : "TRUE", path,
-                  attr->secure ? "TRUE" : "FALSE", (LLint) attr->expires,
-                  cook_name, cook_value,
-                  attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
-  /* fires only if the record outgrows COOKIE_HEADROOM */
+  (void) snprintf(
+      cook, sizeof(cook), "%s%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
+      host_only || domain[0] == '.' ? "" : ".", domain,
+      host_only ? "FALSE" : "TRUE", path, attr->secure ? "TRUE" : "FALSE",
+      (LLint) attr->expires, cook_name, cook_value,
+      attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
+  /* fires only if the record outgrows COOKIE_HEADROOM, or was given none */
   if (used >= cookie->max_len || strlen(cook) >= cookie->max_len - used)
     return -1; // no room to add it
   if (old != NULL)
@@ -271,7 +276,7 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
 int cookie_set(t_cookie *cookie, const char *cook_name, const char *cook_value,
                const char *domain, const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_FALSE, NULL, NULL);
+                         HTS_FALSE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -279,7 +284,7 @@ int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, NULL, NULL);
+                         HTS_TRUE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -332,7 +337,7 @@ hts_boolean cookie_set_making_room(t_cookie *cookie, const char *cook_name,
                                    const char *path, const cookie_attr *attr,
                                    t_cookie *keep, size_t *evicted) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, keep, evicted) == 0;
+                         HTS_TRUE, keep, evicted, HTS_FALSE) == 0;
 }
 
 /* A host may hold this many records, or this many bytes of them (a quarter of
@@ -368,7 +373,8 @@ typedef struct cookie_rec {
   size_t plen; // path length, the age rank
   size_t pos;  // place in the jar, the tie-break
   size_t host;
-  hts_boolean kept; // keep names it, so it stays
+  hts_boolean secure; // goes after the host's other records (RFC 6265bis 5.7)
+  hts_boolean kept;   // keep names it, so it stays
 } cookie_rec;
 
 /* One host: its tally, and its records in eviction order. */
@@ -405,6 +411,8 @@ static int cookie_rec_cmp(const void *x, const void *y) {
 
   if (a->host != b->host)
     return a->host < b->host ? -1 : 1;
+  if (a->secure != b->secure)
+    return a->secure ? 1 : -1;
   if (a->plen != b->plen)
     return a->plen < b->plen ? -1 : 1;
   return a->pos < b->pos ? -1 : a->pos > b->pos ? 1 : 0;
@@ -476,6 +484,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     recs[i].plen = cookie_field(a, 2).len;
     recs[i].pos = i;
     recs[i].host = table[h] - 1;
+    recs[i].secure = cookie_is_secure(a);
     recs[i].kept = keep != NULL && cookie_key_in(keep, a);
     hosts[recs[i].host].count++;
     hosts[recs[i].host].bytes += recs[i].len;
@@ -657,6 +666,32 @@ hts_boolean cookie_domain_match(const char *jar_dom, const char *host) {
   return HTS_TRUE;
 }
 
+/* See htsbauth.h. */
+hts_boolean cookie_domain_same_site(const char *dom, const char *host) {
+  char bare[COOKIE_MAX_DOMAIN];
+  size_t len = strlen(host), dom_len;
+  const char *reg;
+
+  if (dom[0] == '.')
+    dom++;
+  // cookie_domain_match would strip a second dot
+  if (dom[0] == '.' || !cookie_domain_match(dom, host))
+    return HTS_FALSE;
+  dom_len = strlen(dom);
+  if (dom_len == len || !hts_psl_loaded())
+    return HTS_TRUE;
+  // the suffix list knows no trailing dot, and DOM ends like HOST
+  if (len != 0 && host[len - 1] == '.') {
+    len--;
+    dom_len--;
+  }
+  if (!hts_buf_put_span(HTS_BUF(bare), hts_span_at(host, len)))
+    return HTS_FALSE;
+  reg = hts_psl_registrable_domain(bare);
+  // DOM and REG both end HOST, so DOM covers REG when it is no shorter
+  return reg != NULL && dom_len >= strlen(reg);
+}
+
 /* Is DOMAIN a public suffix such as "com"? A leading or trailing dot is
    ignored. */
 static hts_boolean cookie_domain_is_suffix(const char *domain) {
@@ -690,9 +725,7 @@ hts_boolean cookie_domain_allowed(const char *domain, const char *host) {
   hts_lowcase(dom);
   if (strcmp(dom, host) == 0)
     return HTS_TRUE;
-  if (!cookie_domain_match(dom, host))
-    return HTS_FALSE;
-  return !cookie_domain_is_suffix(dom);
+  return cookie_domain_same_site(dom, host);
 }
 
 /* RFC 6265bis 5.6.1 caps a cookie's life at 400 days, which also keeps the
@@ -785,7 +818,7 @@ char *cookie_find(char *s, const char *cook_name, const char *domain, const char
 
       /* The path below is byte-exact where the domain is not, because RFC 6265
          folds a host name and matches a path literally. */
-      if (cookie_domain_match(chk_dom, domain) &&
+      if (cookie_domain_same_site(chk_dom, domain) &&
           (!cookie_is_host_only(a) ||
            cookie_same_domain(hts_span_of(chk_dom), domain)) &&
           cookie_path_covers(cookie_field(a, 2), path))
@@ -1126,10 +1159,17 @@ static hts_boolean cookie_flat_ignore(int *ignored) {
 }
 
 /* See htsbundle.h. */
+hts_boolean cookie_flat_host_only(const char *cook_name) {
+  return hts_starts_with_ci(cook_name, "__Host-");
+}
+
+/* See htsbundle.h. */
 hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
-                             const char *domain, const cookie_attr *attr,
-                             const char *given, int *ignored) {
+                             const char *host, const char *domain,
+                             const cookie_attr *attr, const char *given,
+                             int *ignored) {
   char *const eq = strchr(pair, '=');
+  cookie_attr own = *attr;
 
   if (eq == NULL || eq == pair) {
     if (cookie_flat_ignore(ignored))
@@ -1138,6 +1178,11 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
     return HTS_FALSE;
   }
   *eq = '\0';
+  // a browser set a "__Host-" cookie with no Domain, so only its host has it
+  if (cookie_flat_host_only(pair)) {
+    domain = host;
+    own.host_only = HTS_TRUE;
+  }
   // a browser lists the most specific path first, so the first one wins
   if (cookie_find_exact(cookie->data, pair, domain, "/") != NULL) {
     if (cookie_flat_ignore(ignored))
@@ -1147,7 +1192,7 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
           given);
     return HTS_FALSE;
   }
-  if (cookie_set(cookie, pair, eq + 1, domain, "/", attr) != 0) {
+  if (cookie_set(cookie, pair, eq + 1, domain, "/", &own) != 0) {
     if (cookie_flat_ignore(ignored))
       hts_log_print(opt, LOG_WARNING,
                     "Cookies: ignoring '%.64s' in %s (not stored)", pair,
@@ -1249,8 +1294,8 @@ static int cookie_load_flat(httrackp *opt, t_cookie *cookie, FILE *fp,
         pair[--len] = '\0';
       if (line_start)
         p = cookie_flat_start(p);
-      if (*p != '\0' &&
-          cookie_flat_pair(opt, cookie, p, domain, &attr, given, &ignored))
+      if (*p != '\0' && cookie_flat_pair(opt, cookie, p, host, domain, &attr,
+                                         given, &ignored))
         stored++;
     }
     len = 0;
@@ -1421,8 +1466,10 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
               cookie_warn(
                   opt, filter, given, &refused, "a cookie appears twice",
                   "Cookies: '%.64s' appears twice in %s", cook_name, given);
-            if (cookie_set(cookie, cook_name, cook_value, domain, path,
-                           &attr) != 0) {
+            // a saved jar must come back whole, a bundle keeps the headroom
+            if (cookie_set_impl(cookie, cook_name, cook_value, domain, path,
+                                &attr, HTS_FALSE, NULL, NULL,
+                                filter == NULL) != 0) {
               // with full_skips, the bundles alone fit, so -%K filled the jar
               if (filter != NULL && filter->full_skips)
                 cookie_warn(opt, filter, given, NULL,
@@ -1852,6 +1899,26 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
   return HTS_FALSE;
 }
 
+/* See htsbauth.h. */
+hts_boolean bauth_known(t_cookie *cookie, const char *adr, const char *auth) {
+  char buffer[HTS_URLMAXSIZE * 2];
+
+  if (cookie) {
+    /* the key of the site's root: every folder key of the site starts so */
+    const char *const site = bauth_prefix(HTS_SIZED(buffer), adr, "/");
+    const bauth_chain *chain = &cookie->auth;
+
+    if (site == NULL)
+      return HTS_FALSE;
+    for (; chain != NULL; chain = chain->next) {
+      if (strncmp(chain->prefix, site, strlen(site)) == 0 &&
+          strcmp(chain->auth, auth) == 0)
+        return HTS_TRUE;
+    }
+  }
+  return HTS_FALSE;
+}
+
 /* Release the heap tail of the list; the head node is embedded in the jar. */
 void bauth_free(t_cookie *cookie) {
   if (cookie != NULL) {
@@ -1895,9 +1962,10 @@ char *bauth_check(t_cookie * cookie, const char *adr, const char *fil) {
 char *bauth_prefix(char *prefix, size_t size, const char *adr,
                    const char *fil) {
   const char *const host = jump_identification_const(adr);
-  /* the key carries the scheme, so an https login never matches plain http */
-  const char *const scheme =
-      hts_starts_with_ci(adr, "https://") ? "https://" : "http://";
+  /* the key carries the scheme, so a login never crosses http, https and ftp */
+  const char *const scheme = hts_starts_with_ci(adr, "https://") ? "https://"
+                             : hts_starts_with_ci(adr, "ftp://") ? "ftp://"
+                                                                 : "http://";
   const size_t used = strlen(scheme) + strlen(host);
   char *a;
 

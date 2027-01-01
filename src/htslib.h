@@ -562,6 +562,10 @@ HTS_CHECK_RESULT int hts_basic_auth_value(httrackp *opt, const char *url,
 HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
                                               hts_buf out);
 
+/* Store the login adr names, if any, for the folder of fil and below. Call it
+   only on a URL the user typed, never on a page link or a redirect. */
+void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil);
+
 /* Copy the bare host name of a URL address into out for the TLS SNI
    extension: no scheme, userinfo or port. FALSE with out emptied when there is
    no DNS name to send (IP literal, empty, or too long), as RFC 6066 forbids

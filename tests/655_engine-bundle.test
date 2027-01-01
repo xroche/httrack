@@ -171,21 +171,23 @@ http://c.test ua=H headers=global" bundle "$dir" \
 
 # The registrable domain follows the suffix list, not the last two labels. A
 # host with none (a public suffix, a single label) covers itself alone, and so
-# does an address.
+# does an address. A scope stops at a suffix below it (s3.amazonaws.com).
 bundle uk '# HTTrack bundle 1' 'ua UK' 'header X-UK: 1'
 selftest_queue_lines "a.alpha.co.uk ua=UK headers=X-UK: 1|
 other.co.uk ua=global headers=global
 s3.amazonaws.com ua=UK headers=X-UK: 1|
 attacker.s3.amazonaws.com ua=global headers=global
+www.amazonaws.com ua=UK headers=X-UK: 1|
 wiki ua=UK headers=X-UK: 1|
 a.wiki ua=global headers=global
 127.0.0.1 ua=UK headers=X-UK: 1|
 127.0.0.2 ua=global headers=global" bundle "$dir" \
     'http://www.alpha.co.uk/#httrack-bundle=uk' \
     'http://s3.amazonaws.com/x#httrack-bundle=uk' \
+    'http://amazonaws.com/#httrack-bundle=uk' \
     'http://wiki/#httrack-bundle=uk' 'http://127.0.0.1:8080/#httrack-bundle=uk' \
     host:a.alpha.co.uk host:other.co.uk host:s3.amazonaws.com \
-    host:attacker.s3.amazonaws.com host:wiki host:a.wiki host:127.0.0.1 \
+    host:attacker.s3.amazonaws.com host:www.amazonaws.com host:wiki host:a.wiki host:127.0.0.1 \
     host:127.0.0.2
 
 # scope lines replace the default, and a cookie outside them is dropped. CRLF

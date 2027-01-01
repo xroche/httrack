@@ -1447,7 +1447,9 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                 hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
             if (got > 0) {
+              /* file a login only when the user typed it for this site */
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
+                  bauth_known(cookie, adr, autorisation) &&
                   !bauth_add(cookie, adr, fil, autorisation))
                 /* debug: it repeats on every request under this login */
                 hts_log_print(opt, LOG_DEBUG,
@@ -1907,22 +1909,8 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
     }
   } else if (HEADER_IS(name, "Content-Encoding")) {
     if (retour) {
-      char tempo[1100];
-      char *a = value;
-
-      while(is_space(*a))
-        a++;
-      {
-        char *a = strchr(value, ';');
-
-        if (a)
-          *a = '\0';
-      }
-      // Bound to tempo[1100]; no token => leave empty, don't read uninit tempo.
-      if (sscanf(a, "%1099s", tempo) == 1 && strlen(tempo) < 64)
-        strcpybuff(retour->contentencoding, tempo);
-      else
-        retour->contentencoding[0] = '\0';
+      /* RFC 9110 5.3: a repeated line extends the list */
+      hts_codec_list_add(HTS_BUF(retour->contentencoding), value);
       /* A coding to undo (or one we can not undo, which must fail the fetch
          rather than save the coded bytes as the page) */
       if (hts_codec_parse(retour->contentencoding) != HTS_CODEC_IDENTITY)
@@ -2993,9 +2981,9 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
 
     SOCaddr_clear(server);
 
-    // tester un éventuel port
     if (port == -1) {
-      const char *a = jump_toport_const(iadr);
+      // search all of it, since "ftp:x" without its login parses as a scheme
+      const char *a = jump_toport_const(_iadr);
 
 #if HTS_USEOPENSSL
       if (retour->ssl)
@@ -4724,6 +4712,30 @@ int hts_adr_basic_auth_value(httrackp *opt, const char *adr, hts_buf out) {
   return basic_auth_of(opt, adr, &v, out);
 }
 
+/* See htslib.h. */
+void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
+  char autorisation[1100];
+  lien_adrfil BIGSTK canon;
+
+  /* an FTP login is not a Basic login */
+  if (opt->cookie == NULL || !link_has_authorization(adr) ||
+      adr_scheme_is(adr, "ftp") ||
+      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) <= 0)
+    return;
+  if (!bauth_add(opt->cookie, adr, fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(adr));
+  /* requests go to the --host-alias canonical host, so keep it there too */
+  strcpybuff(canon.adr, adr);
+  strcpybuff(canon.fil, fil);
+  if (strcmp(hts_host_alias_fold(opt, &canon), adr) != 0 &&
+      !bauth_add(opt->cookie, canon.adr, canon.fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(canon.adr));
+}
+
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {
   hts_url_view v;
 
@@ -5278,7 +5290,13 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
         || ( ( no_high & 1 ) && CHAR_HIG(nchar) )
         ;
 
-      if (!test && nchar >= 0) {  /* can safely unescape */
+      // a hex digit must not complete a bare "%" or "%X": "%2%65" is no "%2e"
+      const hts_boolean joins =
+          nchar >= 0 && hts_ehexh((char) nchar) >= 0 &&
+          ((j >= 1 && catbuff[j - 1] == '%') ||
+           (j >= 2 && catbuff[j - 2] == '%' && hts_ehexh(catbuff[j - 1]) >= 0));
+
+      if (!test && nchar >= 0 && !joins) { /* can safely unescape */
         catbuff[j++] = (char) nchar;
         i += 2;
       } else {
