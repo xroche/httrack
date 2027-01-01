@@ -2296,6 +2296,19 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                 url_nologin(opt, lien));
 
   if (link_role_is_base(p_type)) {
+    if (p_type == HTS_LINK_BASE &&
+        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
+      *stre->error_ = 1;
+      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
+                    url_nologin(opt, lien));
+      return HTS_FALSE;
+    }
+
+    // only the path names the directory: a '/' in the query closes none
+    lien[strcspn(lien, "?#")] = '\0';
+    if (!strnotempty(lien))
+      hts_buf_cpy(link, "./"); // the page's own directory
+
     // a codebase names a directory
     if (p_type == HTS_LINK_CODEBASE) {
       if (strnotempty(lien)) {
@@ -2303,14 +2316,6 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
           hts_buf_cat(link, "/");
         }
       }
-    }
-
-    if (p_type == HTS_LINK_BASE &&
-        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
-      *stre->error_ = 1;
-      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
-                    url_nologin(opt, lien));
-      return HTS_FALSE;
     }
 
     /* A base with no authority is relative per RFC 3986 5.2,

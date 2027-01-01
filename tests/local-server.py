@@ -691,6 +691,7 @@ class Handler(SimpleHTTPRequestHandler):
         ".cp1255": "text/html; charset=windows-1255",
         # FreeBSD and Fedora's build root have no system MIME table
         ".xhtml": "application/xhtml+xml",
+        ".atom": "application/atom+xml",  # unknown to Windows Python
         ".svgxml": "image/svg-xml",  # the older spelling of the svg type
     }
 
