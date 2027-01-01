@@ -5028,9 +5028,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       opt->urlmode != HTS_URLMODE_KEEP_ORIGINAL) { // skip it
     /* An emptied base href leaves <base >, which means "no
        base" and stops a framework that requires one (Angular
-       throws). An empty href makes the page's own folder the base:
-       rewritten links are already relative to it, but a link left
-       as written then resolves there rather than against the base. */
+       throws). An empty href keeps the document itself as the
+       base, so every reference resolves as it did. */
     if (lk->p_type == HTS_LINK_BASE)
       sink_add(&ps->sink, lk->p_xmlbase ? "xml:base=\"\"" : "href=\"\"");
     // resume at the attribute's end, not at a '#' inside it
