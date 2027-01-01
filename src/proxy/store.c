@@ -57,7 +57,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsback.h"
-#include "htslib.h" /* hts_effective_mime */
+#include "htslib.h" /* hts_mime_declared */
 #include "htsio.h"
 #include "htsurlport.h"
 #include "htscachecodec.h"
@@ -2515,10 +2515,12 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
         const long int fposEnd = dataLength >= 0 ? fposMeta + dataLength : -1;
         const char *pos;
         LLint declaredLength = 0;
+        /* a full line: the charset may lie beyond r->contenttype's size */
+        char contentType[sizeof(index->line)] = "";
         const hts_cache_field fields[] = {
             {"Content-Length", HTS_CACHE_FIELD_LLINT, &declaredLength, 0},
-            {"Content-Type", HTS_CACHE_FIELD_STRING, r->contenttype,
-             sizeof(r->contenttype)},
+            {"Content-Type", HTS_CACHE_FIELD_STRING, contentType,
+             sizeof(contentType)},
             {"Last-Modified", HTS_CACHE_FIELD_STRING, r->lastmodified,
              sizeof(r->lastmodified)},
             {"Etag", HTS_CACHE_FIELD_STRING, r->etag, sizeof(r->etag)},
@@ -2566,16 +2568,34 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
                         ? (size_t) declaredLength
                         : 0;
 
-          /* FIXME charset */
-          if (r->contenttype[0] != '\0') {
-            char *pos = strchr(r->contenttype, ';');
+          /* keep the record's charset, as X-Charset does in a zip cache */
+          if (contentType[0] != '\0') {
+            char *pos = strchr(contentType, ';');
+            char charset[sizeof(r->charset)];
 
+            /* one token, as replies quote it, and none if too long */
+            if (hts_header_param(contentType, ";", "charset",
+                                 HTS_SIZED(charset))) {
+              const char *const c = charset + strspn(charset, HTS_SPACES);
+
+              (void) strclipbuff(r->charset, sizeof(r->charset), c);
+              r->charset[strcspn(r->charset, HTS_SPACES)] = '\0';
+              /* a reply prints it in quotes, so only token bytes may stay */
+              if (r->charset[strspn(r->charset, "abcdefghijklmnopqrstuvwxyz"
+                                                "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                                "0123456789!#$%&'*+-.^_`|~")] !=
+                  '\0') {
+                r->charset[0] = '\0';
+              }
+            }
             if (pos != NULL) {
               *pos = 0;
-              if ((pos = strchr(r->contenttype, ' ')) != NULL) {
+              if ((pos = strchr(contentType, ' ')) != NULL) {
                 *pos = 0;
               }
             }
+            (void) strclipbuff(r->contenttype, sizeof(r->contenttype),
+                               contentType);
           }
 
           /* Read data */
@@ -2702,6 +2722,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
   char uri[ARC_WRITE_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
   char location[ARC_WRITE_LINE_MAX + 1], line[ARC_WRITE_LINE_MAX + 1];
+  const hts_boolean typed = hts_mime_declared(element->contenttype);
+  const hts_boolean charset = typed && element->charset[0] != '\0';
   hts_boolean fit;
   int size_headers;
 
@@ -2719,22 +2741,21 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     tm = &unknown_date;
   }
 
-  fit = hts_buf_printf(room,
-                       "HTTP/1.0 %d %s"
-                       "\r\n"
-                       "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
-                       "Content-type: %s%s%s%s"
-                       "\r\n"
-                       "Last-modified: %s"
-                       "\r\n"
-                       "Content-length: %d"
-                       "\r\n",
-                       element->statuscode, element->msg,
-                       /**/ hts_effective_mime(element->contenttype),
-                       (element->charset[0] ? "; charset=\"" : ""),
-                       (element->charset[0] ? element->charset : ""),
-                       (element->charset[0] ? "\"" : ""),
-                       /**/ element->lastmodified, (int) body_size);
+  fit = hts_buf_printf(
+      room,
+      "HTTP/1.0 %d %s"
+      "\r\n"
+      "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
+      "%s%s%s%s%s%s"
+      "Last-modified: %s"
+      "\r\n"
+      "Content-length: %d"
+      "\r\n",
+      element->statuscode, element->msg,
+      /**/ (typed ? "Content-type: " : ""), (typed ? element->contenttype : ""),
+      (charset ? "; charset=\"" : ""), (charset ? element->charset : ""),
+      (charset ? "\"" : ""), (typed ? "\r\n" : ""),
+      /**/ element->lastmodified, (int) body_size);
   if (element->location != NULL && element->location[0] != '\0') {
     if (!arc_headers_cat(room, "Location: ") ||
         !arc_headers_cat(room, element->location) ||
@@ -2769,7 +2790,7 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     strcpybuff(location, "-");
   }
   fit = arc_field_cpy(HTS_BUF(uri), url) &&
-        arc_field_cpy(HTS_BUF(mime), hts_effective_mime(element->contenttype));
+        arc_field_cpy(HTS_BUF(mime), typed ? element->contenttype : "no-type");
   while (fit &&
          !hts_buf_printf(
              HTS_BUF(line),

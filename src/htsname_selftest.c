@@ -1250,6 +1250,35 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(
       hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
 
+  /* a www label directly under a public suffix names a distinct site */
+  assertf(hash_url_equals(opt, "www-4.foo.com", "/a", "WWW.foo.com", "/a"));
+  assertf(hash_url_equals(opt, "www2.foo.co.uk:8080", "/a", "foo.co.uk:8080",
+                          "/a"));
+  assertf(hash_url_equals(opt, "www.foo.com.", "/a", "foo.com.", "/a"));
+  assertf(!hash_url_equals(opt, "www12.com", "/a", "www34.com", "/a"));
+  assertf(strcmp(jump_normalized_const("www.foo.com/x"), "foo.com/x") == 0);
+  assertf(strcmp(jump_normalized_const("www.github.io/x"), "www.github.io/x") ==
+          0);
+  assertf(strcmp(jump_normalized_const("www.github.io?x"), "www.github.io?x") ==
+          0);
+  {
+    char lng[4 + 2 * 149 + 4];
+    int i;
+
+    // a host longer than DNS allows keeps its www
+    strcpybuff(lng, "www.");
+    for (i = 0; i < 149; i++)
+      strcatbuff(lng, "a.");
+    strcatbuff(lng, "com");
+    assertf(!hash_url_equals(opt, lng, "/a", lng + 4, "/a"));
+  }
+  assertf(!hash_url_equals(opt, "www.co.uk.", "/a", "www2.co.uk.", "/a"));
+  assertf(!hash_url_equals(opt, "www-1.s3.amazonaws.com", "/a",
+                           "s3.amazonaws.com", "/a"));
+  assertf(!hash_url_equals(opt, "www.github.io:8080", "/a", "github.io:8080",
+                           "/a"));
+  assertf(!hash_url_equals(opt, "WWW.GitHub.IO", "/a", "github.io", "/a"));
+
   /* keep-www-prefix: host off; // and query still collapse */
   opt->no_www_dedup = HTS_TRUE;
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
@@ -1344,6 +1373,21 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
                                 HTS_BUF(dest)),
                  "a.com") == 0);
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
+  /* under a public suffix the www name is a host apart, in rule and in link */
+  assertf(strcmp(hts_host_alias("www.github.io=a.com", "www.github.io",
+                                HTS_TRUE, HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(hts_host_alias("www.github.io=a.com", "github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  assertf(hts_host_alias("github.io=a.com", "www-2.github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  /* a glob rule still drops its www */
+  assertf(strcmp(hts_host_alias("www.*=a.com", "www.b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(strcmp(hts_host_alias("www.github.*=a.com", "www.github.io", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "a.com") == 0);
   /* with the collapse off the two names are distinct, and so are the rules */
@@ -2173,6 +2217,16 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
                  "aHR0cA==") == 0);
   assertf(bauth_check(cookie, "https://other.example.com", "/s/q.html") ==
           NULL);
+
+  /* bauth_known(): the same login, in any folder of the same scheme and host */
+  assertf(bauth_known(cookie, adr, "dXNlcjpwYXNz"));
+  assertf(bauth_known(cookie, "user:pass@www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, adr, "aHR0cHM="));
+  assertf(!bauth_known(cookie, "https://www.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.co", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "www.example.com:81", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(cookie, "other.example.com", "dXNlcjpwYXNz"));
+  assertf(!bauth_known(NULL, adr, "dXNlcjpwYXNz"));
 
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */

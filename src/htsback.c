@@ -2141,9 +2141,9 @@ static int back_letlive(httrackp *opt, cache_back *cache, struct_back *sback,
   if (src && !src->is_file && src->soc != INVALID_SOCKET &&
       !statuscode_is_internal(src->statuscode) &&
       /* not yet supported (chunk trailers) */
-      src->keep_alive_trailers == 0 && !(checkerror = check_sockerror(src->soc))
-      /*&& !check_sockdata(src->soc) */ /* no unexpected data */
-  ) {
+      src->keep_alive_trailers == 0 &&
+      /* unread bytes are refused at reuse, in back_trylive() */
+      !(checkerror = check_sockerror(src->soc))) {
     htsblk tmp;
 
     memset(&tmp, 0, sizeof(tmp));
@@ -2900,6 +2900,43 @@ static void back_maydeletehttp(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Is nothing waiting on this parked connection: no byte, close or error?
+   Bytes there answer no request, and must not become the next reply. */
+static hts_boolean back_live_is_idle(htsblk *r) {
+#if HTS_USEOPENSSL
+  if (r->ssl) {
+    /* decrypted bytes may sit in OpenSSL, where select() cannot see them */
+    sigpipe_mask m;
+    hts_ssl_read_cap cap;
+    char c;
+    int ret, err;
+
+    BIO *const rbio = SSL_get_rbio(r->ssl_con);
+    const uint64_t wire = rbio != NULL ? (uint64_t) BIO_number_read(rbio) : 0;
+
+    sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
+    ERR_clear_error(); // SSL_get_error() reads this thread's queue
+    ret = SSL_peek(r->ssl_con, &c, 1);
+    err = ret > 0 ? SSL_ERROR_NONE : SSL_get_error(r->ssl_con, ret);
+    hts_ssl_read_cap_release(&cap);
+    sigpipe_release(&m);
+    if (err != SSL_ERROR_WANT_READ && err != SSL_ERROR_WANT_WRITE)
+      return HTS_FALSE;
+    /* the peek may have read part of a record it cannot decrypt yet */
+    if (rbio != NULL && (uint64_t) BIO_number_read(rbio) != wire)
+      return HTS_FALSE;
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L &&                                   \
+    (!defined(LIBRESSL_VERSION_NUMBER) ||                                      \
+     LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+    if (SSL_has_pending(r->ssl_con))
+      return HTS_FALSE;
+#endif
+  }
+#endif
+  return !check_readinput(r);
+}
+
 /* attempt to attach a live connection to this slot */
 static int back_trylive(httrackp *opt, cache_back *cache, struct_back *sback,
                         const int p) {
@@ -2908,8 +2945,15 @@ static int back_trylive(httrackp *opt, cache_back *cache, struct_back *sback,
 
   assertf(p >= 0 && p < back_max);
   if (p >= 0 && back_status(&back[p]) != STATUS_ALIVE) { // we never know..
-    int i = back_searchlive(opt, sback, back[p].url_adr);       // search slot
+    int i;
 
+    while ((i = back_searchlive(opt, sback, back[p].url_adr)) >= 0 && i != p &&
+           !back_live_is_idle(&back[i].r)) {
+      hts_log_print(opt, LOG_DEBUG,
+                    "(Keep-Alive): live socket #%d (%s) closed (not idle)",
+                    back[i].r.debugid, adr_nologin(opt, back[i].url_adr));
+      back_delete(opt, cache, sback, i);
+    }
     if (i >= 0 && i != p) {
       deletehttp(&back[p].r);   // security check
       back_connxfr(&back[i].r, &back[p].r);     // transfer live connection settings from i to p
@@ -6250,8 +6294,8 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
       if (back[i].head_request) {
         hts_log_print(opt, LOG_DEBUG, "Tested file: %s%s",
                       adr_nologin(opt, back[i].url_adr), back[i].url_fil);
-        // close the connection
-        if (!back[i].http11) { /* NO KA */
+        // a GET test leaves its body unread, so only a HEAD may keep the socket
+        if (!back[i].http11 || back[i].head_request != 1) {
           deletehttp(&back[i].r);
         }
         back_set_finished(opt, sback, i);

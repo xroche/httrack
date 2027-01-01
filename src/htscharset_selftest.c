@@ -569,7 +569,13 @@ static int st_utf8_strict(httrackp *opt, int argc, char **argv) {
       {"/a%F4%90%80%80b", "/a%F4%90%80%80b"},
       {"/a%F8%88%80%80%80b", "/a%F8%88%80%80%80b"},
       {"/a%E2%82%ACb", "/a\xe2\x82\xac"
-                       "b"}};
+                       "b"},
+      // a decoded hex digit never completes a bare "%" or "%X" before it
+      {"/%2%65%2%65/", "/%2%65%2%65/"},
+      {"/%%32e/", "/%%32e/"},
+      {"/%25%32%65/", "/%%32e/"},
+      {"/%2%2e/", "/%2./"},
+      {"/%a%62/", "/%a%62/"}};
   static const char *const ents[][2] = {{"a&#xD800;b", "a&#xD800;b"},
                                         {"a&#xDFFF;b", "a&#xDFFF;b"},
                                         {"a&#xE9;b", "a\xc3\xa9"

@@ -440,6 +440,25 @@ int link_has_authorization(const char *lien) {
   return memchr(adr, '@', (size_t) (hts_authority_end(adr) - adr)) != NULL;
 }
 
+hts_boolean adr_login_for_path(hts_buf out, const char *adr,
+                               const char *from_fil, const char *to_fil) {
+  size_t folder = strcspn(from_fil, "?");
+
+  while (folder > 0 && from_fil[folder - 1] != '/')
+    folder--;
+  if (!link_has_authorization(adr) || strncmp(to_fil, from_fil, folder) == 0)
+    return hts_buf_try_cpy(out, adr);
+  return adr_drop_login(out, adr);
+}
+
+hts_boolean adr_drop_login(hts_buf out, const char *adr) {
+  /* when adr fits, its copy without the login fits too */
+  if (strlen(adr) >= out.size)
+    return HTS_FALSE;
+  hts_url_drop_login(out, adr, HTS_URL_STORED);
+  return HTS_TRUE;
+}
+
 // conversion chemin de fichier/dossier vers 8-3 ou ISO9660
 void long_to_83(int mode, hts_buf n83, char *save) {
   n83.p[0] = '\0';

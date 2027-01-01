@@ -1,0 +1,66 @@
+#!/bin/bash
+#
+# A redirect never saves a text or an SVG under the link's page name, while a
+# target of the type the link loads or of the name's own type still takes it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_redirtype.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 -%F "")
+local_server_start
+
+out="${tmpdir}/out"
+dir="${out}/127.0.0.1_${SRV_PORT}/redirtype"
+text='REDIRTYPE <script>document.title = 1</script>'
+
+# moved_page FILE TARGET [MARKER] checks FILE is a moved page linking to TARGET, which holds MARKER.
+moved_page() {
+    local marker=${3:-$text}
+    ! grep -qF "$marker" "${dir}/$1" || fail "$1 holds the content of its redirect target"
+    grep -q 'Page has moved' "${dir}/$1" || fail "$1 is not a moved page: $(cat "${dir}/$1")"
+    grep -qF "$2" "${dir}/$1" || fail "$1 does not link $2: $(cat "${dir}/$1")"
+    grep -qF "$marker" "${dir}/up/$2" || fail "up/$2 does not hold $marker"
+}
+
+# kept FILE MARKER checks FILE holds its redirect target's MARKER.
+kept() {
+    grep -qF "$2" "${dir}/$1" || fail "$1 does not hold its redirect target: $(head -c 200 "${dir}/$1")"
+}
+
+local_crawl --log "${tmpdir}/c1" "${common[@]}" -O "$out" "${BASEURL}/redirtype/index.html"
+grep -q 'REDIRTYPE-PREVIEW' "${dir}/f12.html" || fail "f12.html is not the preview page"
+moved_page dl/index.html dl.txt
+ok "a slash link redirected to a text leaves a moved page"
+
+test "$(cat "${dir}/av/index.html")" = "$(printf '\211PNG\r\n\032\nREDIRTYPE-PNG')" ||
+    fail "the image link lost its picture: $(od -c "${dir}/av/index.html" | head -3)"
+moved_page isvg/index.html i.svg REDIRTYPE-SVG
+moved_page itxt/index.html i.txt
+ok "an image link keeps a picture, but not an SVG or a text"
+
+kept st/index.html REDIRTYPE-CSS
+kept sc/index.html REDIRTYPE_JS
+moved_page sv/index.html sv.svg REDIRTYPE-SVG
+moved_page st2/index.html st.txt
+moved_page sc2/index.html sc.txt
+moved_page sc3/index.html sc.css REDIRTYPE-CSS
+ok "a style or script link keeps its own type, but not an SVG, a text or the other's type"
+
+local_crawl --log "${tmpdir}/c2" "${common[@]}" -O "$out" --update "${BASEURL}/redirtype/index.html"
+moved_page f12.html note.txt
+moved_page s.svg s.txt
+moved_page blob.qqq blob.txt
+ok "a page, SVG or unknown name turned into a redirect to a text leaves a moved page on update"
+
+kept pic.svg REDIRTYPE-SVG
+kept q.svg REDIRTYPE-SVG
+kept x.txt REDIRTYPE-PNG
+ok "a redirect to the name's own type, or from an inert name, keeps the name"

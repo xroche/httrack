@@ -1899,6 +1899,26 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
   return HTS_FALSE;
 }
 
+/* See htsbauth.h. */
+hts_boolean bauth_known(t_cookie *cookie, const char *adr, const char *auth) {
+  char buffer[HTS_URLMAXSIZE * 2];
+
+  if (cookie) {
+    /* the key of the site's root: every folder key of the site starts so */
+    const char *const site = bauth_prefix(HTS_SIZED(buffer), adr, "/");
+    const bauth_chain *chain = &cookie->auth;
+
+    if (site == NULL)
+      return HTS_FALSE;
+    for (; chain != NULL; chain = chain->next) {
+      if (strncmp(chain->prefix, site, strlen(site)) == 0 &&
+          strcmp(chain->auth, auth) == 0)
+        return HTS_TRUE;
+    }
+  }
+  return HTS_FALSE;
+}
+
 /* Release the heap tail of the list; the head node is embedded in the jar. */
 void bauth_free(t_cookie *cookie) {
   if (cookie != NULL) {

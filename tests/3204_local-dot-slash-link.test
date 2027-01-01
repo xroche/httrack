@@ -1,0 +1,80 @@
+#!/bin/bash
+#
+# A link starting with "./" stays below its page's folder whatever follows, so
+# "./http://host/x" and ".///host/x" name files of this site (RFC 3986 4.2).
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+work=$(mktemp -d)
+trap 'set +e; rm -rf "$work"' EXIT
+
+root="$work/root"
+mkdir -p "$root/site" "$root/base/cdn.example.co.uk" "$root/seg/dir"
+cat >"$root/site/index.html" <<'HTML'
+<!DOCTYPE html><html><head><title>t</title>
+<script src="./http://other.example/w.js"></script>
+<script src=".///other.example/v.js"></script>
+</head><body>
+<a href="./plain.html">plain</a>
+<a href="././twice.html">twice</a>
+<a href=".//slash.html">slash</a>
+<a href="./name:colon.html">colon</a>
+<a href="./?v=2">query</a>
+<applet code="./http://other.example/App.class"></applet>
+<applet code="..other.example.Dots"></applet>
+<applet code="/.other.example.Slash"></applet>
+<applet code="http:..other.example.Sc"></applet>
+<applet code="foo./Bar.Fd"></applet>
+</body></html>
+HTML
+printf 'reached\n' >"$root/site/plain.html"
+printf 'reached\n' >"$root/site/twice.html"
+# the server answers /site//slash.html with this file
+printf 'reached\n' >"$root/site/slash.html"
+
+# a <base href> takes a dotted first name for a host (test 452), and "./dir/" is
+# the control
+base_page() {
+    cat >"$root/$1/index.html" <<HTML
+<!DOCTYPE html><html><head><base href="$2"><title>t</title></head>
+<body><a href="page.html">p</a></body></html>
+HTML
+}
+base_page base './cdn.example.co.uk/'
+base_page seg './dir/'
+printf 'reached\n' >"$root/base/cdn.example.co.uk/page.html"
+printf 'reached\n' >"$root/seg/dir/page.html"
+
+# nothing serves the scripts, the colon name or the applets, so --debug-log
+# shows each URL asked
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "$@" --debug-log
+}
+
+crawl --found site/plain.html --found site/twice.html --found site/slash.html \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/http://other\.example/w\.js' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site///other\.example/v\.js' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/name:colon\.html' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\?v=2' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/http://other/example/App\.class' \
+    --log-not-found ' -> other\.example/' \
+    --log-not-found ' -> other/example/' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other/example\.Dots\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/\.other/example\.Slash\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/\.\.other/example\.Sc\.class' \
+    --log-found ' -> 127\.0\.0\.1:[0-9]+/site/foo\./Bar\.Fd\.class' \
+    --log-not-found ' -> 127\.0\.0\.1:[0-9]+/site/index\.html\?v=2' \
+    --file-not-matches site/index.html 'src="[^"]*//other\.example' \
+    httrack BASEURL/site/index.html -q -%v0 -r3
+
+crawl --errors 0 --found base/cdn.example.co.uk/page.html \
+    --log-not-found 'http://cdn\.example\.co\.uk/' \
+    httrack BASEURL/base/index.html -q -%v0 -r3
+
+crawl --errors 0 --found seg/dir/page.html \
+    httrack BASEURL/seg/index.html -q -%v0 -r3

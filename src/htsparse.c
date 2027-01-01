@@ -1785,6 +1785,23 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
   sink_add_url_htmlescaped(sink, fil);
 }
 
+/* Append the path 'fil' with no host, as -K3 writes it. A path a browser
+   would read as "//host" (after dropping TAB, CR, LF, or with a backslash for
+   a slash) gets the URL standard's "/." in front. 'open_ended' is set when
+   page text follows the path directly. */
+static void sink_add_root_path(parse_sink *const sink, const char *const fil,
+                               const hts_boolean open_ended) {
+  if (fil[0] == '/') {
+    const char *a = fil + 1;
+
+    while (is_retorsep(*a))
+      a++;
+    if (*a == '/' || *a == '\\' || (open_ended && *a == '\0'))
+      sink_add(sink, "/.");
+  }
+  sink_add_url_htmlescaped(sink, fil);
+}
+
 const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const hts_boolean url,
                                       const char *const s, hts_buf out) {
@@ -2214,6 +2231,20 @@ static hts_boolean base_check_host(hts_buf link, const char *page_adr,
   return HTS_TRUE;
 }
 
+/* May the "./" in front of link be dropped? Only before a plain name, because
+   the rest alone could name another host, folder or query (RFC 3986 4.2). */
+static hts_boolean link_dot_slash_is_redundant(const char *link,
+                                               const hts_link_role p_type) {
+  size_t name;
+
+  if (link[0] != '.' || link[1] != '/')
+    return HTS_FALSE;
+  if (p_type == HTS_LINK_BASE && link_base_is_hostname(link + 2))
+    return HTS_FALSE;
+  name = strcspn(link + 2, ":/?");
+  return name != 0 && link[2 + name] != ':';
+}
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
    which a link other than a base only does for its length. */
@@ -2413,7 +2444,7 @@ static hts_boolean page_is_iso2022jp(const htsblk *const r) {
     return HTS_FALSE;
 
   char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
-                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
+                   ? hts_getCharsetFromMeta(hts_blk_body(r))
                    : NULL;
   const char *const charset = meta != NULL ? meta : r->charset;
   const hts_span label =
@@ -5038,7 +5069,11 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
-    sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
+    // a backslash ends a CSS or script link, but \" or \' only closes a string
+    const hts_boolean cut_at_escape =
+        eadr[-1] == '\\' && eadr[0] != '"' && eadr[0] != '\'';
+
+    sink_add_root_path(&ps->sink, afs->af.fil, cut_at_escape);
     sri_drop_if_copied(ps);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
@@ -5305,8 +5340,18 @@ capture_record(parse_state *const ps, httrackp *const opt,
           if (!hts_starts_with_ci(afs->af.adr, "ftp://") &&
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
+              /* page 0 lists the start URLs, and former is one as typed
+                 when it moved; a link by path inherits its page's login */
+              const lien_adrfil *const typed = ptr != 0 ? NULL
+                                               : former->adr[0] != '\0'
+                                                   ? former
+                                                   : &afs->af;
+
               if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
-                  !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
+                  !hts_record_robots_txt(opt, afs->af.adr, afs->af.fil, ptr,
+                                         numero_passe,
+                                         typed != NULL ? typed->adr : NULL,
+                                         typed != NULL ? typed->fil : NULL))
                 return HTS_FALSE;
             }
           }
@@ -5784,8 +5829,8 @@ static capture_link_status capture_link(parse_state *const ps,
         }
       }
 
-      // supprimer le(s) ./
-      while ((lien[0] == '.') && (lien[1] == '/')) {
+      // drop each redundant "./"
+      while (link_dot_slash_is_redundant(lien, lk->p_type)) {
         char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
         strcpybuff(tempo, lien + /* ./ */ 2);
@@ -5798,19 +5843,20 @@ static capture_link_status capture_link(parse_state *const ps,
       // CODE="mixer/MixerApplet.class" yes, this is dirty but I'm so lazzy..
       // and besides the java "code" convention is really a pain in html code
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
-        char *a = strrchr(lien, '.');
+        // skip a kept "./", because only the class name has dots
+        char *const name = lien + (lien[0] == '.' && lien[1] == '/' ? 2 : 0);
+        char *const last = strrchr(name, '.');
+        char *b;
 
         *ln->add_class_dots_to_patch = 0;
-        if (a) {
-          char *b;
-
-          do {
-            b = strchr(lien, '.');
-            if ((b != a) && (b)) {
-              (*ln->add_class_dots_to_patch)++;
-              *b = '/';
-            }
-          } while ((b != a) && (b));
+        // only a dot between two names is a package dot: others could make
+        // "//host"
+        for (b = name; last != NULL && b < last; b++) {
+          if (*b == '.' && b != name && strchr("/:.", b[-1]) == NULL &&
+              strchr("/:.", b[1]) == NULL) {
+            (*ln->add_class_dots_to_patch)++;
+            *b = '/';
+          }
         }
       }
       origin = heap_relative_adr(opt, ptr, ln->from_parent);
@@ -5867,6 +5913,9 @@ static capture_link_status capture_link(parse_state *const ps,
               adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
               heap_relative_fil(opt, ptr, ln->from_parent),
               adr_nologin(opt, afs.af.adr), afs.af.fil);
+          // a start URL: the user typed its login, so keep it for its folder
+          if (ptr == 0)
+            hts_keep_typed_login(opt, afs.af.adr, afs.af.fil);
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,
@@ -6198,17 +6247,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
                   heap_sav(opt, ptr));
 
-    /* Hack to avoid NULL char problems with C syntax */
-    /* Yes, some bogus HTML pages can embed null chars
-    and therefore can not be properly handled if this hack is not done
-    */
+    /* the parser reads C strings, and a preprocess hook may add NULs */
     if (r->adr != NULL) {
-      size_t i;
-      for(i = 0 ; i < (size_t) r->size ; i++) {
-        if (r->adr[i] == '\0') {
-          r->adr[i] = ' ';
-        }
-      }
+      hts_blk_replace_nuls(
+          r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       /* Only chance can put this run's secret in a fetched document. */
       if (opt->single_file) {
         sf_may_mark = singlefile_may_mark(opt, hts_blk_body(r));
