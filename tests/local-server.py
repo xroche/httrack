@@ -6393,7 +6393,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_html(
             "".join(
                 '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
-                for n in ("chunked", "empty", "sized")
+                for n in ("chunked", "empty", "sized", "gzipped")
             )
         )
 
@@ -6401,20 +6401,32 @@ class Handler(SimpleHTTPRequestHandler):
         name = self.path.rsplit("/", 1)[-1][: -len(".html")]
         plain = name.startswith("plain-")
         name = name[len("plain-") :] if plain else name
-        if name != "sized":
+        if name in self.INTERIM_BARE:
             field, body = self.INTERIM_BARE[name]
             self.send_bare_body(body, None if plain else field)
             return
+        # the 100 repeats the final Content-Encoding: still one coding
+        gzipped = name == "gzipped"
         self.close_connection = True
         try:
             if not plain:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n%s\r\n\r\n"
+                    % (
+                        b"Content-Encoding: gzip"
+                        if gzipped
+                        else b"Transfer-Encoding: chunked"
+                    )
                 )
-            body = b"<p>INTERIM-SIZED</p>\n"
+            body = b"<p>INTERIM-%s</p>\n" % name.upper().encode()
+            extra = b""
+            if gzipped:
+                body = gzip.compress(body, mtime=0)
+                extra = b"Content-Encoding: gzip\r\n"
             self.wfile.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
-                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n%s"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % (extra, len(body))
+                + body
             )
             self.wfile.flush()
             self.connection.shutdown(socket.SHUT_WR)
@@ -6726,6 +6738,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/interim/plain-empty.html": route_interim_page,
         "/interim/sized.html": route_interim_page,
         "/interim/plain-sized.html": route_interim_page,
+        "/interim/gzipped.html": route_interim_page,
+        "/interim/plain-gzipped.html": route_interim_page,
         "/resumechunked/index.html": route_resume_chunked_index,
         "/resumechunked/file.bin": route_resume_chunked,
         "/resumechunked/whole.bin": route_resume_chunked_whole,
