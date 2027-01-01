@@ -35,6 +35,8 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsback.h"
+#include "htsfetch.h"
+#include "htshash.h"
 #include "htslib.h"
 #include "htsio.h"
 #include "htssafe.h"
@@ -69,6 +71,7 @@ typedef struct sf_ctx {
   const char *root; /* mirror root, '/'-separated, no trailing separator */
   size_t root_len;
   const char *page_dir; /* directory holding the page being rewritten */
+  const char *page_adr; /* address that served the page, NULL if not known */
   int *warn_budget;
   LLint budget; /* bytes this page may still inline */
   int inlined;
@@ -549,6 +552,19 @@ static void sf_warn_mismatch(sf_ctx *ctx, const char *path, char want,
       mime, want == SINGLEFILE_CLASS_CSS ? "a stylesheet" : "a script");
 }
 
+/* A page of one origin called another origin's file a stylesheet or a script,
+   and the file's name does not say that it is one. */
+static void sf_warn_foreign(sf_ctx *ctx, const char *path, char want) {
+  if (*ctx->warn_budget <= 0)
+    return;
+  (*ctx->warn_budget)--;
+  hts_log_print(ctx->opt, LOG_WARNING,
+                "single-file: %s has no asset type and was referenced as %s "
+                "from another origin, left as a link",
+                path,
+                want == SINGLEFILE_CLASS_CSS ? "a stylesheet" : "a script");
+}
+
 static void sf_warn_oversize(sf_ctx *ctx, const char *path, LLint size,
                              LLint cap) {
   if (*ctx->warn_budget <= 0)
@@ -571,6 +587,44 @@ static void sf_warn_oversize(sf_ctx *ctx, const char *path, LLint size,
 static void sf_expand(sf_ctx *ctx, const char *base_dir, int depth,
                       hts_span body, String *out);
 static size_t sf_strip_marks(const char *intro, hts_buf body);
+
+/* The address this run fetched the file saved as sav from, or NULL. A
+   followed redirect keeps the save name, so the folder says nothing. */
+static const char *sf_adr_of(const httrackp *opt, const char *sav) {
+  int i;
+
+  /* no table outside a mirror, and the table aborts on an over-long key */
+  if (opt->hash == NULL || strlen(sav) >= HTS_URLMAXSIZE * 2)
+    return NULL;
+  i = hash_read(opt->hash, sav, NULL, HASH_STRUCT_FILENAME);
+  return i >= 0 && i < opt->lien_tot && heap_at(opt, i) != NULL
+             ? heap_adr(opt, i)
+             : NULL;
+}
+
+/* Did the page's own origin serve the file at path, a '/'-separated name
+   under ctx->root? The live page could read only such a file. */
+static hts_boolean sf_same_origin(const sf_ctx *ctx, const char *path) {
+  String sav = STRING_EMPTY;
+  const char *adr;
+
+  if (ctx->page_adr == NULL || strncmp(path, ctx->root, ctx->root_len) != 0 ||
+      path[ctx->root_len] != '/')
+    return HTS_FALSE;
+  /* the table keys on the output path as typed, not the normalized root */
+  StringCopy(sav, StringBuff(ctx->opt->path_html_utf8));
+  StringCat(sav, path + ctx->root_len + 1);
+  adr = sf_adr_of(ctx->opt, StringBuff(sav));
+  StringFree(sav);
+  if (adr == NULL)
+    return HTS_FALSE;
+  /* hts_fetch_site_of() tells only https apart */
+  if (adr_scheme_is(adr, "ftp") != adr_scheme_is(ctx->page_adr, "ftp"))
+    return HTS_FALSE;
+  return hts_fetch_site_of(ctx->page_adr, adr) == HTS_FETCH_SITE_SAME_ORIGIN
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
 
 /* Replace the reference ref, resolved against base_dir, with its
    data: URI appended to out. rebase_dir re-expresses an un-inlinable asset
@@ -601,15 +655,20 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
     return HTS_FALSE;
   }
   cls = sf_mime_class(ctx->opt, StringBuff(path), HTS_BUF(mime));
-  /* The referencing context decides when the name carries no usable type.
-     A contradiction between the two is a bug and is not inlined. */
+  /* The referencing context decides when the name carries no usable type,
+     but only for the page's own origin, whose author wrote that context. A
+     contradiction between the two is a bug and is not inlined. */
   if (want != SINGLEFILE_CLASS_ANY) {
     const int wanted = want == SINGLEFILE_CLASS_CSS ? SF_C_CSS : SF_C_JS;
 
     if (cls == 0) {
-      cls = wanted;
-      strlcpybuff(mime, wanted == SF_C_CSS ? "text/css" : "text/javascript",
-                  sizeof(mime));
+      if (sf_same_origin(ctx, StringBuff(path))) {
+        cls = wanted;
+        strlcpybuff(mime, wanted == SF_C_CSS ? "text/css" : "text/javascript",
+                    sizeof(mime));
+      } else {
+        sf_warn_foreign(ctx, StringBuff(path), want);
+      }
     } else if (cls != wanted) {
       sf_warn_mismatch(ctx, StringBuff(path), want, mime);
       cls = 0;
@@ -839,6 +898,7 @@ hts_boolean singlefile_rewrite_html(httrackp *opt, const char *root,
   ctx.root = StringBuff(nroot);
   ctx.root_len = StringLength(nroot);
   ctx.page_dir = StringBuff(dir);
+  ctx.page_adr = sf_adr_of(opt, page_path);
   ctx.warn_budget = &budget;
   ctx.budget = page_budget;
   ctx.inlined = 0;
