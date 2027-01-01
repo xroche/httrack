@@ -1654,8 +1654,10 @@ class Handler(SimpleHTTPRequestHandler):
             ("X-Content-Type-Options", "nosniff"),
         ),
     }
-    # After /confine/arm, these pages send new policies, on a 304 too.
+    # After /confine/arm, these pages send new policies, on a 304 too. An empty
+    # one replaces nothing.
     CONFINE_ARMED = {
+        "sandboxed.html": (("Content-Security-Policy", ""),),
         "later.html": (("Content-Security-Policy", "sandbox"),),
         "mixed.html": (("Content-Security-Policy", "script-src 'none'"),),
     }

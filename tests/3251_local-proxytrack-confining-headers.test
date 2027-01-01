@@ -45,7 +45,7 @@ want = {
     "later.html": [],
     "mixed.html": [(csp, "sandbox"), ("X-Content-Type-Options", "nosniff")],
 }
-# the 304 of the update replaces the types it carries, and only those
+# the 304 of the update replaces the types it carries non-empty, and only those
 if round_ != "crawl":
     want["later.html"] = [(csp, "sandbox")]
     want["mixed.html"] = [(csp, "script-src 'none'"), ("X-Content-Type-Options", "nosniff")]
