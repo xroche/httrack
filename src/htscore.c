@@ -4981,7 +4981,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
   if (from->browser_headers > -1)
     to->browser_headers = from->browser_headers;
 
-  if (from->check_cert > -1)
+  /* The link table keys on it, so it cannot change under a running mirror. */
+  if (from->check_cert > -1 && to->hash == NULL)
     to->check_cert = from->check_cert;
   if (from->sandbox != HTS_SANDBOX_MODE_UNSET)
     to->sandbox = from->sandbox;
