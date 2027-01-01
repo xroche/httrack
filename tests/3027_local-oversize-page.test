@@ -84,7 +84,7 @@ env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
 
 # A page that cannot be saved is an error, never parsed from what memory holds.
 env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
-    --plant-dir 'oversize/close.html' \
+    --plant-file 'oversize/close.html/keep' \
     --rerun-args '-r3' \
     --log-found 'Unable to save file .*oversize/close\.html' \
     --not-found 'oversize/hidden.html' \

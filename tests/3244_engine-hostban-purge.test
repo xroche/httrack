@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# An update that bans a host (-H) must not purge the pages the ban skipped.
+
+set -eu
+
+out=$(httrack -#test=hostbanpurge)
+
+test "$out" = "hostbanpurge self-test: OK" || {
+    echo "expected 'hostbanpurge self-test: OK', got: $out" >&2
+    exit 1
+}

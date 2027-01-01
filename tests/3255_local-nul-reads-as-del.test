@@ -1,0 +1,44 @@
+#!/bin/bash
+# A page's NUL byte is saved as DEL, which like a browser's U+FFFD ends no
+# token, never as a space that would end an unquoted attribute value.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+assert_selftest "nul-replace: OK" nul-replace
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_nuldel.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+printf '<html><body><img src=pic.png alt=me\0title=x></body></html>\n' >"$tmp/index.html"
+printf '<html><body><img src=pic.png alt=me~title=x></body></html>\n' >"$tmp/hook.html"
+printf 'PNG' >"$tmp/pic.png"
+test "$(tr -cd '\000' <"$tmp/index.html" | wc -c)" -eq 1
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 \
+    --found pic.png \
+    --file-matches index.html $'alt=me\x7ftitle=x>' \
+    --file-not-matches index.html 'alt=me[[:space:]]' \
+    httrack 'BASEURL/index.html'
+
+# A link list still splits at a NUL, typed or guessed from its extension.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 0 \
+    --found nullist/seg1.html --found nullist/seg2.html \
+    --found nullist/seg3.html \
+    --found nullist/songa.mp3 --found nullist/songb.mp3 \
+    httrack 'BASEURL/nullist/index.html'
+
+# A NUL that a preprocess hook writes is replaced by the parser itself.
+if [ ! -r "${PREPROCESSNOPAGE_LIB:-}" ]; then
+    echo "preprocess hook case skipped: PREPROCESSNOPAGE_LIB not built"
+    exit 0
+fi
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 \
+    --found pic.png \
+    --file-matches hook.html $'alt=me\x7ftitle=x>' \
+    --file-not-matches hook.html 'alt=me[[:space:]]' \
+    httrack 'BASEURL/hook.html' --wrapper "${PREPROCESSNOPAGE_LIB},nul"
