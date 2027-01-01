@@ -117,15 +117,23 @@ name '/a/x.html' 'application/x-mpegurl' 'x.m3u' 'body=#EXTM3U'
 name '/a/x.html' 'application/vnd.apple.mpegurl' 'x.m3u8' 'body=#EXTM3U'
 name '/a/x.html' 'text/plain' 'x.html' 'body=hi'
 name '/a/x.svg' 'text/xml' 'x.svg' 'body=<data/>'
-# A slash URL takes its reply's type, and HTML keeps index.html.
-name '/api/5/' 'application/json' 'index.json' 'body={'
-name '/api/5/' 'text/html' 'index.html' 'body=<html>'
-name '/api/5/' 'text/plain' 'index.txt' 'body=hi'
-name '/api/5/' 'application/vnd.api+json' 'index.json'
-name '/api/5/' 'application/vnd.foo' 'index.bin'
+# -u1 names a slash URL index.html untyped, and -u2 after its reply's type.
+name '/api/5/' 'application/json' 'index.html' 'body={'
+name '/api/5/' 'application/json' 'index.json' 'body={' u=2
+name '/api/5/' 'text/html' 'index.html' 'body=<html>' u=2
+name '/api/5/' 'text/plain' 'index.txt' 'body=hi' u=2
+name '/api/5/' 'text/plain' 'index.txt' status=-1 u=2
+name '/api/5/' 'unknown/unknown' 'index.html' 'body=hi' u=2
+name '/api/5/' 'application/vnd.api+json' 'index.json' u=2
+name '/api/5/' 'application/vnd.foo' 'index.bin' u=2
+name '/api/5/' 'application/json' 'index.json' 'body={' u=2 clean=1
+name '/api/5/' 'application/json' 'index.json' 'body={' u=2 delayed=1
+# -%N0 names it before any reply.
+name '/api/5/' 'application/json' 'index.html' 'body={' u=2 delayed=0
 # The slash must end the path: a query's does not count.
-name '/api/6/?x=1' 'application/json' 'indexa255.json' 'body={'
-name '/api/6?x=/' 'text/plain' '61603' 'body=hi'
+name '/api/6/?x=1' 'application/json' 'indexa255.json' 'body={' u=2
+name '/api/6/?x=1' 'application/json' 'indexa255.html' 'body={'
+name '/api/6?x=/' 'text/plain' '61603' 'body=hi' u=2
 
 # An FTP folder is the raw text listing unless a proxy fetched it, as -%f0 skips it.
 name '/d/' 'text/html' 'index.txt' adr=ftp://127.0.0.1

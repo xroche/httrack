@@ -127,9 +127,8 @@ test "$rc" -eq 0 || fail_dump "update: exited $rc" "$tmpdir/update.out"
 has_text on c13/r/index.html "URL=http://127.0.0.1:$port/c13/r"
 no_dead on
 
-# c15: an endless chain of same-file hops into new folders obeys -r. Without
-# the option a slash hop waits for its type like any link, so its redirects
-# run to the hop cap inside that wait.
+# c15: an endless chain of same-file hops into new folders obeys -r as without
+# the option
 chain_requests() { # chain_requests NAME [extra httrack args...]
     local before
     before=$(requests /c15/)
@@ -138,7 +137,7 @@ chain_requests() { # chain_requests NAME [extra httrack args...]
 }
 n_on=$(chain_requests chain --clean-urls)
 n_off=$(chain_requests chainoff)
-if [ "$n_on" -ne 4 ] || [ "$n_off" -ne 8 ]; then
+if [ "$n_on" -ne 4 ] || [ "$n_off" -ne 4 ]; then
     fail_dump "chain: $n_on requests, $n_off without the option" "$tmpdir/chain/hts-log.txt"
 fi
 has_file chain c15/j0/index.html

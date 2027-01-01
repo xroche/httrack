@@ -442,7 +442,8 @@ static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
 /* Write to ext the extension a browser gives this type. Does it replace the
    URL's? The type's own does. A subtype replaces only none or a page's, and
    a generic one (bin, or a +xml/+json syntax) only a name that opens as a
-   page, and xml not an XML one. A slash URL's name is index.html. */
+   page, and xml not an XML one. A slash URL's index.html takes any type's
+   extension. */
 static hts_boolean browser_ext_replaces(hts_buf ext, const char *mime,
                                         const char *file) {
   const hts_span old = hts_fil_ext(file);
@@ -1370,11 +1371,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
         && protocol != PROTOCOL_FTP
       ) {
       // tester type avec requète HEAD si on ne connait pas le type du fichier
-      // -u1 spares a slash URL the probe, not the wait for its reply's type,
-      // except where --clean-urls hangs its moved pages on index.html
-      if (!((opt->check_type == 1) && (hts_lastchar(fil) == '/') &&
-            (opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD ||
-             opt->clean_urls)))
+      if (!((opt->check_type == 1) &&
+            (hts_lastchar(fil) == '/'))) // slash doit être html?
         if (opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD ||
             ishtml(opt, fil) < 0) { // unsure whether it's html or a file
           // lire dans le cache
@@ -1467,7 +1465,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     hts_strcasecmp(mime_type, mime_from_file) !=
                         0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
-                  if (!may_unknown2(opt, mime_type, fil)) {
+                  if (!may_unknown2(opt, mime_type, fil) ||
+                      url_path_is_dir(fil)) {
                     ext_chg = 1;
                   }
                 } else {

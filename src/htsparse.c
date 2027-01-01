@@ -6015,8 +6015,8 @@ static capture_link_status capture_link(parse_state *const ps,
         const hts_boolean waits =
             r_sv != -1 && !link_role_is_base(lk->p_type) &&
             forbidden_url == 0 && IS_DELAYED_EXT(afs.save);
-        // -u1 names a slash URL index.html untested under -%N1 or
-        // --clean-urls, so wait under that name unless a page already holds it
+        // -u1 (the default) names a slash URL index.html untested, so wait
+        // under that name unless a page already holds it
         const hts_boolean slash_guess_waits =
             new_guess && r_sv != -1 && forbidden_url == 0 && !just_test_it &&
             opt->check_type == 1 &&
