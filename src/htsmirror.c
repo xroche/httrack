@@ -189,6 +189,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
+  heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -420,6 +421,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
                                        same_savefile, HTS_FALSE);
+                    // the source's bytes under this name are not the target's
+                    if (!same_savefile)
+                      heap_top(opt)->disk_copy_foreign = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -1176,6 +1180,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
                  heap_at(opt, ptr)->testmode, heap_at(opt, ptr)->refetch_whole,
+                 heap_at(opt, ptr)->disk_copy_foreign,
                  &heap_at(opt, ptr)->fetch) == -1) {
       printf("PANIC! : Crash adding error, unexpected error found.. [%d]\n",
              __LINE__);

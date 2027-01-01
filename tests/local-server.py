@@ -2223,6 +2223,110 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(self.BADPART_V2)
 
+    # 3240: localhost serves an image cut short, and redirects the retry to a
+    # file of 127.0.0.1, which then takes over the image's name.
+    LEFTOVER_OURS = b"\x89PNG" + bytes((i * 11 + 5) % 256 for i in range(8192))
+    LEFTOVER_THEIRS = bytes(b ^ 0x55 for b in LEFTOVER_OURS)
+
+    def leftover_log(self):
+        log = os.environ.get("LEFTOVER_LOG")
+        if log:
+            name = self.path.rsplit("/", 1)[-1]
+            rng = self.headers.get("Range", "-")
+            ims = "if-modified" if self.headers.get("If-Modified-Since") else "-"
+            self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
+
+    LEFTOVER_ONCE = ("ours-flaky.png", "ours-dropy.png", "ours-cutt.png")
+    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png")
+
+    def leftover_cut(self, sent):
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(self.LEFTOVER_OURS)))
+        self.end_headers()
+        self.wfile.write(self.LEFTOVER_OURS[:sent])
+        self.close_connection = True
+
+    # #581 without a redirect: cut, an unusable 206, a whole GET cut again,
+    # and then the retry resumes from the link's own bytes.
+    def route_leftover_c581(self):
+        self.leftover_log()
+        step = self.refetch_pass()
+        if step == 1:
+            self.leftover_cut(4096)
+        elif step == 2:
+            start = 5000  # past what is on disk
+            body = self.LEFTOVER_OURS[start:]
+            self.send_response(206, "Partial Content")
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Content-Range",
+                "bytes %d-%d/%d"
+                % (start, len(self.LEFTOVER_OURS) - 1, len(self.LEFTOVER_OURS)),
+            )
+            self.end_headers()
+            self.wfile.write(body)
+        elif step == 3:
+            self.leftover_cut(6000)
+        else:
+            self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
+    def route_leftover_index(self):
+        there = "http://localhost:%d/leftover/" % self.server.server_address[1]
+        names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
+        names += ("flaky.png", "dropy.png", "cutt.png", "nocut.png", "c581.png")
+        self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
+
+    # The first reply announces one byte more than it sends: whole.png sends
+    # the target's full length, short.png part of it, none.png fails instead.
+    # done.png and gone.png arrive whole, and redirect only on --update.
+    # gone.png then redirects to a closed port. flaky.png, dropy.png and
+    # cutt.png are whole.png with a target that fails once: a 500, a reply
+    # with no body, and a body cut short. nocut.png is cutt.png with no
+    # leftover, like none.png.
+    def route_leftover_theirs(self):
+        name = self.path.rsplit("/", 1)[-1]
+        self.leftover_log()
+        if self.refetch_pass() > 1:
+            here = "http://127.0.0.1:%d/leftover/" % self.server.server_address[1]
+            if name == "gone.png":
+                here = "http://127.0.0.1:1/leftover/"
+            self.send_redirect(here + "ours-" + name)
+            return
+        if name in ("none.png", "nocut.png"):
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        sent = 4096 if name == "short.png" else len(self.LEFTOVER_THEIRS)
+        extra = 0 if name in ("done.png", "gone.png") else 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(self.LEFTOVER_THEIRS) + extra))
+        self.end_headers()
+        self.wfile.write(self.LEFTOVER_THEIRS[:sent])
+        self.close_connection = True
+
+    def route_leftover_ours(self):
+        self.leftover_log()
+        name = self.path.rsplit("/", 1)[-1]
+        first = name in self.LEFTOVER_ONCE and self.refetch_pass() == 1
+        if first and name == "ours-flaky.png":
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if first:
+            self.leftover_cut(0 if name == "ours-dropy.png" else 4096)
+            return
+        if self.headers.get("If-Modified-Since") and not self.headers.get("Range"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
 
@@ -6946,6 +7050,26 @@ class Handler(SimpleHTTPRequestHandler):
         "/u16resume/u8.css": route_u16resume_u8,
         "/u16resume/zero.css": route_u16resume_zero,
         "/u16resume/bad.css": route_u16resume_bad,
+        "/leftover/index.html": route_leftover_index,
+        "/leftover/whole.png": route_leftover_theirs,
+        "/leftover/short.png": route_leftover_theirs,
+        "/leftover/none.png": route_leftover_theirs,
+        "/leftover/done.png": route_leftover_theirs,
+        "/leftover/gone.png": route_leftover_theirs,
+        "/leftover/flaky.png": route_leftover_theirs,
+        "/leftover/dropy.png": route_leftover_theirs,
+        "/leftover/cutt.png": route_leftover_theirs,
+        "/leftover/nocut.png": route_leftover_theirs,
+        "/leftover/c581.png": route_leftover_c581,
+        "/leftover/ours-whole.png": route_leftover_ours,
+        "/leftover/ours-short.png": route_leftover_ours,
+        "/leftover/ours-none.png": route_leftover_ours,
+        "/leftover/ours-done.png": route_leftover_ours,
+        "/leftover/ours-flaky.png": route_leftover_ours,
+        "/leftover/ours-dropy.png": route_leftover_ours,
+        "/leftover/ours-cutt.png": route_leftover_ours,
+        "/leftover/ours-nocut.png": route_leftover_ours,
+        "/leftover/ours-plain.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,

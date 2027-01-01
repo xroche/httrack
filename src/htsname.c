@@ -1458,7 +1458,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
               /* a rule set during that wait refuses it: the caller drops it */
             } else if (back_add(sback, opt, cache, current.adr, current.fil,
                                 BACK_ADD_TEST, referer_adr, referer_fil, 1,
-                                HTS_FALSE, NULL) != -1) {
+                                HTS_FALSE, HTS_FALSE, NULL) != -1) {
               int b;
 
               b = back_index(opt, sback, current.adr, current.fil, BACK_ADD_TEST);
@@ -1593,6 +1593,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                                     moved.adr, moved.fil,
                                                     methode, referer_adr,
                                                     referer_fil, 1, HTS_FALSE,
+                                                    HTS_FALSE,
                                                     NULL) != -1) { // OK
                                   hts_log_print(
                                       opt, LOG_DEBUG,
