@@ -3,7 +3,8 @@
 # A browser decodes no entity in script or style text, so a link there is
 # requested and saved as written: "http&colon;//host/x.js" stays a path of the
 # site. Attributes, style= values, handlers and written HTML still decode, and
-# so do XML documents, svg and math, and the tags a script holds.
+# so do XML documents out of CDATA, and the tags a script holds. An HTML page
+# reads svg and math scripts raw too.
 
 set -euo pipefail
 
@@ -29,7 +30,7 @@ cat >"$root/index.html" <<'EOF'
 <div style="background: url(m2.gif?a&#38;b)">d</div>
 <a onclick="location.href='m3.html?a&#38;b'">o</a>
 <script>document.write('<img src="m4.gif?a&#38;b">');</script>
-<a href="x.xhtml">x</a> <a href="p.svg">p</a>
+<a href="x.xhtml">x</a> <a href="p.svg">p</a> <a href="p2.svgxml">p2</a>
 <svg><script>var f1="f1.html?a=1&amp;b=2";</script><style>a{fill:url(f2.gif?a=1&amp;b=2)}</style></svg>
 <math><style>a{color:url(f3.gif?a=1&amp;b=2)}</style></math>
 <svg><style><![CDATA[a{fill:url(f4.gif?a=1&amp;b=2)}]]></style></svg>
@@ -47,16 +48,29 @@ cat >"$root/index.html" <<'EOF'
 <script>el.innerHTML='<b:href="n6.html?a=1&amp;b=2">';</script>
 <script>el.innerHTML='a < b href="n7.html?a=1&amp;b=2">';</script>
 <script>el.innerHTML='<b title "n8.html?a=1&amp;b=2">';</script>
+<script>e.innerHTML="<img src=\"q1.gif?a=1&amp;b=2\">";</script>
+<script>e.innerHTML='<img src=\'q2.gif?a=1&amp;b=2\'>';</script>
+<script>e.innerHTML='<img alt="a>b" src="q3.gif?a=1&amp;b=2">';</script>
+<script>e.innerHTML='<img src = "q4.gif?a=1&amp;b=2">';</script>
+<script>e.innerHTML='<img data-a_b:c.d="q5.gif?a=1&amp;b=2">';</script>
+<script type="text/template"><img alt="LONGALT" src="n10.gif?a=1&amp;b=2"></script>
+<svg><foreignObject><script>x.src="http&colon;//mallory.example/g1.js";</script></foreignObject></svg>
+<div><svg></div><script>x.src="http&colon;//mallory.example/g2.js";</script>
 </body></html>
 EOF
 cat >"$root/x.xhtml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><head>
+<link rel="icon" href="x8.gif"/>
 <script>var x1="x1.html?a=1&amp;b=2"; var x2="http&#58;//mallory.example/x2.js";</script>
 <style>a{background:url(x3.gif?a=1&amp;b=2)}</style>
 <script>//<![CDATA[
 var x4="x4.html?a=1&amp;b=2";
-//]]></script>
+//]]>
+var x5="x5.html?a=1&amp;b=2";</script>
+<script><![CDATA[ el.innerHTML='<img src="x6.gif?a=1&amp;b=2">'; ]]></script>
+<style><![CDATA[ a{}</style>
+<script>var x7="x7.html?a=1&amp;b=2";</script>
 </head><body></body></html>
 EOF
 cat >"$root/p.svg" <<'EOF'
@@ -67,11 +81,17 @@ cat >"$root/app.js" <<'EOF'
 var e = "j1.html?a&#38;b";
 el.innerHTML = '<img src="j2.gif?a=1&amp;b=2">';
 EOF
+cat >"$root/p2.svgxml" <<'EOF'
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg"><script>var p2="p2.html?a=1&amp;b=2";</script></svg>
+EOF
+# an alt longer than the 2048 bytes the walk back to '<' reads
+perl -pi -e 's/LONGALT/"x" x 2100/e' "$root/index.html"
 echo 'b { background: url(k1.gif?a&#38b) }' >"$root/s.css"
-for f in s1 s2 s3 j1 m1 m3 f1 i3 i4 t2 n1 n2 n3 n4 n5 n6 n7 n8 x1 x4 p1; do
+for f in s1 s2 s3 j1 m1 m3 f1 i3 i4 t2 n1 n2 n3 n4 n5 n6 n7 n8 x1 x4 x5 x7 p1 p2; do
     echo ok >"$root/$f.html"
 done
-for f in c1 c2 k1 m2 m4 f2 f3 f4 i1 i2 t1 t3 j2 x3; do
+for f in c1 c2 k1 m2 m4 f2 f3 f4 i1 i2 t1 t3 j2 x3 x6 q1 q2 q3 q4 q5 n10 x8; do
     printf 'GIF89a' >"$root/$f.gif"
 done
 
@@ -82,7 +102,7 @@ out=$tmp/out
 local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$out" \
     -r3 --robots=0 --quiet --retries=0 || true
 site=$out/127.0.0.1_$SRV_PORT
-for f in index.html app.js s.css x.xhtml p.svg; do
+for f in index.html app.js s.css x.xhtml p.svg p2.svgxml.svg; do
     test -f "$site/$f" || fail_dump "no $f" "$tmp/crawl.log"
 done
 
@@ -117,6 +137,15 @@ want index.html 'href="n57fff.html?a=1&amp;b=2"' 'n5.html?a=1&amp;b=2'
 want index.html '<b:href="n67fff.html?a=1&amp;b=2">' 'n6.html?a=1&amp;b=2'
 want index.html 'b href="n77fff.html?a=1&amp;b=2"' 'n7.html?a=1&amp;b=2'
 want index.html 'title "n87fff.html?a=1&amp;b=2"' 'n8.html?a=1&amp;b=2'
+want index.html 'src="n107fff.gif?a=1&amp;b=2"' 'n10.gif?a=1&amp;b=2'
+# svg and math in an HTML page, whose markup a browser may have closed
+want index.html '"f17fff.html?a=1&amp;b=2"' 'f1.html?a=1&amp;b=2'
+want index.html 'url(f27fff.gif?a=1&amp;b=2)' 'f2.gif?a=1&amp;b=2'
+want index.html 'url(f37fff.gif?a=1&amp;b=2)' 'f3.gif?a=1&amp;b=2'
+want index.html '"http%26colon%3b/mallory.example/g1.html"' \
+    'http&colon;//mallory.example/g1.js'
+want index.html '"http%26colon%3b/mallory.example/g2.html"' \
+    'http&colon;//mallory.example/g2.js'
 # CDATA in svg or XML keeps its text
 want index.html 'url(f47fff.gif?a=1&amp;b=2)' 'f4.gif?a=1&amp;b=2'
 want x.xhtml '"x47fff.html?a=1&amp;b=2"' 'x4.html?a=1&amp;b=2'
@@ -125,24 +154,31 @@ want index.html 'href="m1b96e.html?a&amp;b"' 'm1.html?a&b'
 want index.html 'url(m2b96e.gif?a&amp;b)' 'm2.gif?a&b'
 want index.html "'m3b96e.html?a&amp;b'" 'm3.html?a&b'
 want index.html 'src="m4b96e.gif?a&amp;b"' 'm4.gif?a&b'
-# XML documents, svg and math
-want index.html '"f1ed04.html?a=1&amp;b=2"' 'f1.html?a=1&b=2'
-want index.html 'url(f2ed04.gif?a=1&amp;b=2)' 'f2.gif?a=1&b=2'
-want index.html 'url(f3ed04.gif?a=1&amp;b=2)' 'f3.gif?a=1&b=2'
+# XML documents, out of CDATA
 want x.xhtml '"x1ed04.html?a=1&amp;b=2"' 'x1.html?a=1&b=2'
 want x.xhtml '"http://mallory.example/x2.js"' 'x.xhtml'
 want x.xhtml 'url(x3ed04.gif?a=1&amp;b=2)' 'x3.gif?a=1&b=2'
+want x.xhtml 'href="x8.gif"' 'x8.gif'
+want x.xhtml '"x5ed04.html?a=1&amp;b=2"' 'x5.html?a=1&b=2'
+want x.xhtml '"x7ed04.html?a=1&amp;b=2"' 'x7.html?a=1&b=2'
 want p.svg '"p1ed04.html?a=1&amp;b=2"' 'p1.html?a=1&b=2'
+want p2.svgxml.svg '"p2ed04.html?a=1&amp;b=2"' 'p2.html?a=1&b=2'
 # a tag's value in a script string, or in a script of another type
 want index.html 'src="i1ed04.gif?a=1&amp;b=2"' 'i1.gif?a=1&b=2'
 want index.html 'src="i2b96e.gif?a&amp;b"' 'i2.gif?a&b'
 want index.html 'href="i3ed04.html?a=1&amp;b=2"' 'i3.html?a=1&b=2'
 want index.html 'href="i4ed04.html?a=1&amp;b=2"' 'i4.html?a=1&b=2'
 want app.js 'src="j2ed04.gif?a=1&amp;b=2"' 'j2.gif?a=1&b=2'
+want x.xhtml 'src="x6ed04.gif?a=1&amp;b=2"' 'x6.gif?a=1&b=2'
+want index.html 'src=\"q1ed04.gif?a=1&amp;b=2\"' 'q1.gif?a=1&b=2'
+want index.html "src=\\'q2ed04.gif?a=1&amp;b=2\\'" 'q2.gif?a=1&b=2'
+want index.html 'src="q3ed04.gif?a=1&amp;b=2"' 'q3.gif?a=1&b=2'
+want index.html 'src = "q4ed04.gif?a=1&amp;b=2"' 'q4.gif?a=1&b=2'
+want index.html 'c.d="q5ed04.gif?a=1&amp;b=2"' 'q5.gif?a=1&b=2'
 want index.html 'src="t1ed04.gif?a=1&amp;b=2"' 't1.gif?a=1&b=2'
 want index.html 'href="t2ed04.html?a=1&amp;b=2"' 't2.html?a=1&b=2'
 want index.html 'src="t3ed04.gif?a=1&amp;b=2"' 't3.gif?a=1&b=2'
-if grep -q 'mallory\.example/skin\.js' "$site/index.html"; then
+if grep -q 'http://mallory\.example/' "$site/index.html"; then
     fail_dump "script text names another host" "$site/index.html"
 fi
 test -z "$bad" || fail_dump "wrong link" "$tmp/server.log"

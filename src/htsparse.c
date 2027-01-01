@@ -228,13 +228,6 @@ static void script_brackets_reset(script_brackets *const b,
   b->entities = entities;
 }
 
-/* How a browser reads the character references of a script or style body. */
-typedef enum {
-  BODY_TEXT_RAW = 0, /* not at all, bar in markup a script string holds */
-  BODY_TEXT_MARKUP,  /* as markup: an XML document, or svg or math content */
-  BODY_TEXT_TEMPLATE /* a script not JavaScript: in its tags */
-} body_text_kind;
-
 /* Holds the script, style and comment state of a parse. */
 typedef struct {
   int incomment;                /* inside <!-- */
@@ -259,8 +252,8 @@ typedef struct {
   int inscriptgen;           /* inside generated HTML, as in obj.write("...") */
   const char *scriptgen_end; /* the closing quote of that string */
   hts_boolean css_file;      /* the whole document is a stylesheet */
-  body_text_kind body_text;  /* how the body reads references */
-  const char *cdata_seen;    /* a markup body is scanned for CDATA up to here */
+  hts_boolean template_body; /* a script not JavaScript: its tags are markup */
+  const char *cdata_seen;    /* an XML body is scanned for CDATA up to here */
   hts_boolean in_cdata;      /* and is inside a CDATA section there */
   hts_boolean link_decodes;  /* the link being cut decodes references */
 } parse_script;
@@ -2994,7 +2987,7 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   script_brackets_reset(&ps->script.brackets, HTS_FALSE);
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
-  ps->script.body_text = BODY_TEXT_RAW;
+  ps->script.template_body = HTS_FALSE;
 }
 
 /* Emit the --footer, plus the charset meta when emited_footer is 1, so the
@@ -3456,10 +3449,7 @@ static hts_boolean tag_leave(parse_state *const ps, const httrackp *const opt,
     ps->script.inscript = 1;
     script_state_reset(ps, gt + 1);
     ps->script.js_literals = script_tag_is_js(&ps->tag.cur);
-    if (ps->doc.xml || ps->doc.foreign_depth > 0)
-      ps->script.body_text = BODY_TEXT_MARKUP;
-    else if (!css && !ps->script.js_literals)
-      ps->script.body_text = BODY_TEXT_TEMPLATE;
+    ps->script.template_body = !css && !ps->script.js_literals;
     ps->script.cdata_seen = gt + 1;
     ps->script.in_cdata = HTS_FALSE;
     if (!css && script_tag_is_module(&ps->tag.cur))
@@ -5628,7 +5618,7 @@ static hts_boolean doc_is_xml(httrackp *const opt, const htsblk *const r,
          compare_mime(opt, r->contenttype, file, "image/svg-xml");
 }
 
-/* Is "at" inside a CDATA section of the markup body? Each call scans on from
+/* Is "at" inside a CDATA section of the XML body? Each call scans on from
    the last one, so the links of a body cost one pass. */
 static hts_boolean body_in_cdata(parse_script *const s, const char *const at) {
   const char *p = s->cdata_seen;
@@ -5646,16 +5636,25 @@ static hts_boolean body_in_cdata(parse_script *const s, const char *const at) {
   return s->in_cdata;
 }
 
+/* Is the quote at "p" one of the markup, rather than an unescaped "stop",
+   which would end the string holding it? */
+static hts_boolean attr_quote_at(const char *const p, const char *const floor,
+                                 const char stop) {
+  return *p != stop || (p > floor && p[-1] == '\\');
+}
+
 /* Is the value whose quote is at "open" an attribute of a tag, as in
-   <img alt=x src="a.gif">? The walk back to the tag's '<' reads no byte
-   before "start", and fails at a '>' or at "stop", the quote of the string
-   holding the markup. */
+   <img alt="a>b" src=\"a.gif\">? The walk back to the tag's '<' reads no
+   byte before "start", and fails at a '>' or at an unescaped "stop", the
+   quote of the string holding the markup. */
 static hts_boolean markup_attr_value(const char *const open,
                                      const char *const start, const char stop) {
   const char *const floor = open - start > 2048 ? open - 2048 : start;
   const char *p = open;
   const char *name_end;
 
+  if (p > floor && p[-1] == '\\')
+    p--;
   while (p > floor && is_realspace(p[-1]))
     p--;
   if (p == floor || *--p != '=')
@@ -5673,33 +5672,42 @@ static hts_boolean markup_attr_value(const char *const open,
 
     if (c == '<')
       return hts_isalpha((unsigned char) p[1]);
-    if (c == '>' || (stop != '\0' && c == stop))
+    if (c == '>')
       return HTS_FALSE;
+    if (c == '"' || c == '\'') {
+      if (!attr_quote_at(p, floor, stop))
+        return HTS_FALSE;
+      do { // skip an earlier quoted value
+        if (p == floor)
+          return HTS_FALSE;
+        p--;
+      } while (*p != c || !attr_quote_at(p, floor, stop));
+    }
   }
   return HTS_FALSE;
 }
 
 /* Does a browser decode the references of the script or style link at
    ps->html? OPEN is the quote that opened it, or NULL. It does in an XML
-   document and in svg or math, out of CDATA, and in the value of a tag that a
-   script string or a script of another type holds. JSON has no such tag. */
+   document out of CDATA, and in the value of a tag that a script string or a
+   script of another type holds. An HTML page reads svg and math scripts raw
+   too, because their markup can close early. */
 static hts_boolean link_in_markup(parse_state *const ps,
                                   const char *const open) {
   parse_script *const s = &ps->script;
+  char stop;
 
-  switch (s->body_text) {
-  case BODY_TEXT_MARKUP:
-    return !body_in_cdata(s, ps->html);
-  case BODY_TEXT_TEMPLATE:
-    return open != NULL && markup_attr_value(open, s->body, '\0');
-  case BODY_TEXT_RAW: {
-    const char stop = js_quote_of(s->inscript_state_pos);
-
-    return open != NULL && stop != '\0' && stop != *open &&
-           markup_attr_value(open, s->body, stop);
-  }
-  }
-  return HTS_FALSE;
+  if (!s->inscript)
+    return HTS_FALSE;
+  if (ps->doc.xml && !body_in_cdata(s, ps->html))
+    return HTS_TRUE;
+  if (open == NULL)
+    return HTS_FALSE;
+  if (s->template_body)
+    return markup_attr_value(open, s->body, '\0');
+  stop = js_quote_of(s->inscript_state_pos);
+  return stop != '\0' && attr_quote_at(open, s->body, stop) &&
+         markup_attr_value(open, s->body, stop);
 }
 
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan

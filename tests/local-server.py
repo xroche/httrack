@@ -691,6 +691,7 @@ class Handler(SimpleHTTPRequestHandler):
         ".cp1255": "text/html; charset=windows-1255",
         # FreeBSD and Fedora's build root have no system MIME table
         ".xhtml": "application/xhtml+xml",
+        ".svgxml": "image/svg-xml",  # the older spelling of the svg type
     }
 
     # Quieter logging; the launcher captures httrack's own log anyway.
