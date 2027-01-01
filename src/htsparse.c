@@ -5746,7 +5746,8 @@ static capture_link_status capture_link(parse_state *const ps,
         // only a dot between two names is a package dot: others could make
         // "//host"
         for (b = name; last != NULL && b < last; b++) {
-          if (*b == '.' && b != name && strchr("/:.", b[-1]) == NULL) {
+          if (*b == '.' && b != name && strchr("/:.", b[-1]) == NULL &&
+              strchr("/:.", b[1]) == NULL) {
             (*ln->add_class_dots_to_patch)++;
             *b = '/';
           }
