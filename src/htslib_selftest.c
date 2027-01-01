@@ -1465,6 +1465,49 @@ static int ucs2_check(const unsigned short *units, size_t count,
   return err;
 }
 
+/* Does replacing the NULs of in[0..len) give out, size and the byte past it
+   kept? */
+static int nul_replace_check(const char *in, size_t len, const char *out,
+                             hts_boolean media_list) {
+  htsblk r;
+  int err = 0;
+
+  memset(&r, 0, sizeof(r));
+  r.adr = malloct(len + 1);
+  if (r.adr == NULL)
+    return 1;
+  memcpy(r.adr, in, len);
+  r.adr[len] = '\0'; /* the terminator, which must stay a NUL */
+  r.size = (LLint) len;
+  hts_blk_replace_nuls(&r, media_list);
+  ST_FAIL_IF(err, r.size != (LLint) len || memcmp(r.adr, out, len) != 0 ||
+                      r.adr[len] != '\0');
+  freet(r.adr);
+  return err;
+}
+
+static int st_nul_replace(httrackp *opt, int argc, char **argv) {
+  int err = 0;
+  htsblk empty;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err, nul_replace_check("a\0b", 3,
+                                    "a\x7f"
+                                    "b",
+                                    HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("\0=\0", 3, "\x7f=\x7f", HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", HTS_FALSE));
+  /* a .ram, .m3u or .aam entry is a link, so its NUL ends it */
+  ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4, "a b ", HTS_TRUE));
+  memset(&empty, 0, sizeof(empty));
+  hts_blk_replace_nuls(&empty, HTS_FALSE);
+  ST_FAIL_IF(err, empty.adr != NULL || empty.size != 0);
+  printf("nul-replace: %s\n", err ? "FAIL" : "OK");
+  return err;
+}
+
 /* The growth is the UCS4 re-encoder's only allocation, so any return at all
    from a starved run says the refusal was not caught. */
 static int st_ucs4_oom(httrackp *opt, int argc, char **argv) {
@@ -4078,6 +4121,63 @@ static int st_normfil(httrackp *opt, int argc, char **argv) {
   printf("[%s]\n",
          fil_normalized_filtered(argv[0], dest, argc == 2 ? argv[1] : NULL));
   return 0;
+}
+
+/* Prints argv[0] after unescape_http_unharm(), in the mode the link parser
+   uses for the path of a link. */
+static int st_unharm(httrackp *opt, int argc, char **argv) {
+  char dest[HTS_URLMAXSIZE * 2];
+
+  if (argc != 1 || strlen(argv[0]) >= sizeof(dest)) {
+    fprintf(stderr, "unharm: takes one path\n");
+    return 1;
+  }
+  printf("[%s]\n", unescape_http_unharm(dest, sizeof(dest), argv[0], 1 | 2));
+  return 0;
+}
+
+/* The server decodes the request path one time only, so a partial decode done
+   first must leave the result of the full decode unchanged, and must not grow
+   the string. Checked for every sequence of one to five of the pieces below,
+   under each value of no_high. */
+static int st_unharmsweep(httrackp *opt, int argc, char **argv) {
+  static const char *const alphabet[] = {
+      "%", "2", "e", "g", "%32", "%65", "%45", "%67", "%2f", "%25", "%e9"};
+
+  enum { NALPHA = sizeof(alphabet) / sizeof(alphabet[0]), MAXTOK = 5 };
+
+  parsediff_stats st = {0, 0};
+  int ntok;
+
+  for (ntok = 1; ntok <= MAXTOK; ntok++) {
+    int pick[MAXTOK] = {0};
+    int i;
+
+    do {
+      char in[MAXTOK * 3 + 1], part[sizeof(in)], want[sizeof(in)];
+      char got[sizeof(in)];
+      int no_high;
+
+      in[0] = '\0';
+      for (i = 0; i < ntok; i++)
+        strcatbuff(in, alphabet[pick[i]]);
+      unescape_http(want, sizeof(want), in);
+      for (no_high = 0; no_high < 4; no_high++) {
+        st.cases++;
+        unescape_http_unharm(part, sizeof(part), in, no_high);
+        unescape_http(got, sizeof(got), part);
+        if (strcmp(got, want) != 0 || strlen(part) > strlen(in))
+          parsediff_fail(&st, "unescape_http_unharm", in, part, want, got);
+      }
+      /* step to the next sequence: pick[] is a counter in base NALPHA */
+      for (i = 0; i < ntok && ++pick[i] == NALPHA; i++)
+        pick[i] = 0;
+    } while (i < ntok);
+  }
+  printf("unharmsweep: %lu cases, %lu failures\n", st.cases, st.failures);
+  if (st.failures == 0)
+    printf("unharmsweep: OK\n");
+  return st.failures != 0;
 }
 
 /* This is the old --strip-query rule matcher. */
@@ -7038,6 +7138,8 @@ const struct selftest_entry selftests_lib[] = {
      st_arrays},
     {"ucs4-oom", "", "a UCS4 re-encode the allocator refuses aborts",
      st_ucs4_oom},
+    {"nul-replace", "", "a page's NUL bytes become DEL, a media list's a space",
+     st_nul_replace},
     {"ucs2", "[oom]", "UCS2 to UTF-8 re-encoding, and its failure return",
      st_ucs2},
     {"lastchar", "",
@@ -7058,6 +7160,11 @@ const struct selftest_entry selftests_lib[] = {
      st_querynext},
     {"normfil", "<path> [strip]", "the dedup key of a path, query sorted",
      st_normfil},
+    {"unharm", "<path>", "a path after the link parser's partial decode",
+     st_unharm},
+    {"unharmsweep", "",
+     "a partial decode never changes what a full decode of the path gives",
+     st_unharmsweep},
     {"spandiff", "",
      "the span iterator matches the rule-list parsers it replaced",
      st_spandiff},

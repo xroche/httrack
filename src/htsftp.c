@@ -556,7 +556,7 @@ hts_boolean ftp_split_hostport(const char *adr, hts_buf host, int *port,
 
 /* Percent-decode src into dst; HTS_FALSE if it does not fit or decodes to
    a control byte, which would inject an FTP command. */
-static hts_boolean ftp_decode_userinfo(hts_span src, hts_buf dst) {
+static hts_boolean ftp_decode(hts_span src, hts_buf dst) {
   size_t i, j = 0;
 
   for (i = 0; i < src.len; i++) {
@@ -577,6 +577,15 @@ static hts_boolean ftp_decode_userinfo(hts_span src, hts_buf dst) {
   return hts_span_is_control_free(hts_span_at(dst.p, j));
 }
 
+/* Decode a URL path into an FTP path (see htsftp.h). */
+hts_boolean ftp_decode_path(const char *fil, hts_buf path) {
+  if (!ftp_decode(hts_span_at(fil, strcspn(fil, "?")), path)) {
+    path.p[0] = '\0';
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Split a hostile-URL "user[:pass]" userinfo (see htsftp.h). */
 hts_boolean ftp_split_userpass(hts_span info, hts_buf user, hts_buf pass) {
   /* the raw colon, so %3A stays in the name */
@@ -586,8 +595,7 @@ hts_boolean ftp_split_userpass(hts_span info, hts_buf user, hts_buf pass) {
   assertf(user.size > 0 && pass.size > 0); /* the size-1 math underflows on 0 */
   // fail safe for a caller that ignores the result
   user.p[0] = pass.p[0] = '\0';
-  if (!ftp_decode_userinfo(name, user) ||
-      (has_pass && !ftp_decode_userinfo(word, pass))) {
+  if (!ftp_decode(name, user) || (has_pass && !ftp_decode(word, pass))) {
     user.p[0] = pass.p[0] = '\0';
     return HTS_FALSE;
   }
@@ -1045,10 +1053,16 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
     a = back->url_fil;
     if (a != NULL && *a != '\0') {
       if (strnotempty(a)) {
-        const size_t len_a =
-            strlen(unescape_http(ftp_path, sizeof(ftp_path), a));
+        size_t len_a;
         hts_boolean fits;
 
+        /* a url_fil always fits, so only a control byte fails the decode */
+        HTS_COMPILE_ASSERT(sizeof(back->url_fil) <= sizeof(ftp_path));
+        if (!ftp_decode_path(a, HTS_BUF(ftp_path))) {
+          ftp_fail(&back->r, "Invalid control character in FTP URL");
+          goto done;
+        }
+        len_a = strlen(ftp_path);
         if (len_a > 0 &&
             ftp_path[len_a - 1] == '/') { /* obviously a directory listing */
           transfer_list = 1;

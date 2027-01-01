@@ -791,6 +791,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
+    # ... and one whose robots.txt needs the basicauth login.
+    AUTH_ROBOTS_UA = "authrobots"
     # A crawl whose User-Agent holds this gets sitemapdir/pages.xml.gz cut short.
     CUT_SITEMAP_UA = "cutsitemap"
     # ... and "robotsblobNNNN", which sizes the Disallow list so the engine's
@@ -877,6 +879,16 @@ class Handler(SimpleHTTPRequestHandler):
         host = self.headers.get("Host") or ""
         if self.SLOW_LOCAL_ROBOTS_UA in ua and host.startswith("localhost"):
             time.sleep(2)
+        if (
+            self.AUTH_ROBOTS_UA in ua
+            and self.headers.get("Authorization")
+            != "Basic " + base64.b64encode(b"user:secret").decode()
+        ):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
@@ -1099,6 +1111,109 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", "/sitemapdir/pages.xml.gz")
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    # A sitemap moved onto another host's file, which a page there links.
+    def sitemapmove_file(self):
+        port = self.server.server_address[1]
+        return "http://localhost:%d/sitemapmove/kept.zip" % port
+
+    def route_sitemapmove_offhost(self):
+        self.send_response(302)
+        self.send_header("Location", self.sitemapmove_file())
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_start(self):
+        self.send_html('\t<a href="link.html">next</a>')
+
+    def route_sitemapmove_link(self):
+        self.send_html('\t<a href="%s">kept</a>' % self.sitemapmove_file())
+
+    def route_sitemapmove_kept(self):
+        self.send_raw(b"PK kept", "application/zip")
+
+    # The same move, but the file's first fetch drops, so a retry carries it to
+    # a page that links it only later.
+    sitemapmove_drop_seen = 0
+
+    def route_sitemapmove_retry(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header(
+            "Location", "http://localhost:%d/sitemapmove/dropped.zip" % port
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_dropped(self):
+        Handler.sitemapmove_drop_seen += 1
+        if Handler.sitemapmove_drop_seen == 1:
+            self.close_connection = True
+            return
+        self.send_raw(b"PK dropped", "application/zip")
+
+    def route_sitemapmove_start2(self):
+        self.send_html('\t<a href="slow.html">next</a>')
+
+    def route_sitemapmove_slow(self):
+        time.sleep(2)
+        port = self.server.server_address[1]
+        self.send_html(
+            '\t<a href="http://localhost:%d/sitemapmove/dropped.zip">z</a>' % port
+        )
+
+    # A sitemap URL naming a file that a page also links.
+    def route_sitemapmove_start3(self):
+        self.send_html('\t<a href="direct.zip">d</a>')
+
+    def route_sitemapmove_direct(self):
+        self.send_raw(b"PK direct", "application/zip")
+
+    # A sitemap moved to its www twin, whose pages the filters accept.
+    def route_sitemapmove_www(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header("Location", "http://localhost:%d/sitemapmove/real.xml" % port)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_real(self):
+        port = self.server.server_address[1]
+        self.send_raw(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?><urlset>'
+                "<url><loc>http://localhost:%d/sitemapmove/frommap.html</loc>"
+                "</url></urlset>\n" % port
+            ).encode(),
+            "application/xml",
+        )
+
+    def route_sitemapmove_frommap(self):
+        self.send_html('\t<img src="x.png">')
+
+    def route_sitemapmove_png(self):
+        self.send_raw(b"\x89PNG map", "image/png")
+
+    # A page slow to answer, so the moved sitemap is fetched while it is awaited.
+    def route_sitemapmove_start4(self):
+        self.send_html('\t<a href="slowpage.html">next</a>')
+
+    def route_sitemapmove_slowpage(self):
+        time.sleep(1)
+        self.send_html("\t<p>slow</p>")
+
+    # A sitemap URL naming a directory page without its slash.
+    def route_sitemapslash_start(self):
+        self.send_html('\t<a href="pg/">p</a>')
+
+    def route_sitemapslash_pg(self):
+        self.send_response(302)
+        self.send_header("Location", "/sitemapslash/pg/")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapslash_dir(self):
+        self.send_html("\t<p>dir page</p>")
 
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
@@ -1642,11 +1757,75 @@ class Handler(SimpleHTTPRequestHandler):
     def route_keepalive(self, path):
         conn = "Upgrade, Keep-Alive" if path.startswith("/kalist/") else "keep-alive"
         ka = (("Connection", conn),)
+        self.close_connection = False  # keep the socket open, as offered
         if path.endswith(".png"):
             self.send_raw(self.FAKE_PNG, "image/png", ka)
             return
         imgs = "".join('<img src="i%d.png">\n' % i for i in range(1, 21))
         self.send_raw(f"<html><body>\n{imgs}</body></html>\n".encode(), "text/html", ka)
+
+    # Pages a site serves confined (3251). A conditional request gets a 304
+    # that is bare unless armed, so an update takes the rest from its cache.
+    CONFINE = {
+        "sandboxed.html": (("Content-Security-Policy", "sandbox"),),
+        "policies.html": (
+            (
+                "Content-Security-Policy",
+                "default-src 'none'; upgrade-insecure-requests",
+            ),
+            ("Content-Security-Policy", "block-all-mixed-content"),
+            ("Content-Security-Policy", "script-src 'none'"),
+        ),
+        "long.html": (("Content-Security-Policy", "default-src 'self' " + "a" * 3000),),
+        "huge.html": (("Content-Security-Policy", "default-src 'self' " + "a" * 7900),),
+        "lower.html": (("content-security-policy", "sandbox"),),
+        "folded.html": (
+            ("Content-Security-Policy", "default-src 'none';\r\n script-src 'none'"),
+        ),
+        "vtab.html": (("Content-Security-Policy", "default-src 'none'\vscript-src *"),),
+        "nosniff.txt": (("X-Content-Type-Options", "nosniff"),),
+        "download.html": (("Content-Disposition", 'attachment; filename="d.html"'),),
+        "longcd.html": (
+            ("Content-Disposition", 'attachment; filename="%s.html"' % ("d" * 3500)),
+        ),
+        "tabfold.html": (("Content-Security-Policy", "script-src *;\r\n\tsandbox"),),
+        "plain.html": (),
+        "later.html": (),
+        "mixed.html": (
+            ("Content-Security-Policy", "sandbox"),
+            ("X-Content-Type-Options", "nosniff"),
+        ),
+    }
+    # After /confine/arm, these pages send new policies, on a 304 too. An empty
+    # one replaces nothing.
+    CONFINE_ARMED = {
+        "sandboxed.html": (("Content-Security-Policy", ""),),
+        "later.html": (("Content-Security-Policy", "sandbox"),),
+        "mixed.html": (("Content-Security-Policy", "script-src 'none'"),),
+    }
+    confine_armed = False
+
+    def route_confine(self, path):
+        name = path[len("/confine/") :]
+        armed = Handler.confine_armed and self.CONFINE_ARMED.get(name)
+        if name == "index.html":
+            links = "".join('<a href="%s">%s</a>\n' % (n, n) for n in self.CONFINE)
+            self.send_html("<html><body>\n%s</body></html>\n" % links)
+        elif name == "arm":
+            Handler.confine_armed = True
+            self.send_html("armed\n")
+        elif name not in self.CONFINE:
+            self.send_error(404)
+        elif self.headers.get("If-Modified-Since") or self.headers.get("If-None-Match"):
+            self.send_response(304)
+            self.send_header("ETag", '"%s"' % name)
+            for header in armed or ():
+                self.send_header(*header)
+            self.end_headers()
+        else:
+            ctype = "text/plain" if name.endswith(".txt") else "text/html"
+            extra = (("ETag", '"%s"' % name),) + (armed or self.CONFINE[name])
+            self.send_raw(b"<script>CONFINED</script>\n", ctype, extra)
 
     # Fake-binary blobs for the image/pdf/typeless cases.
     FAKE_PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -4508,6 +4687,8 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
+        # out of its folder, for a login typed for /hops/ (test 3200)
+        "up.html": (302, "/top.html"),
         # localhost is a second host name of this server. Extensionless names
         # make an add_url probe their type, and so follow the redirect.
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
@@ -4612,6 +4793,37 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(b"GIF89a filelink-ok", "image/gif")
         else:
             self.send_error(404)
+
+    # Same-host links that -K3 would write as a path a browser reads as the
+    # host away.invalid. The redirects add a backslash and a raw TAB, and the
+    # last links are controls.
+    ROOTURI_PAGE = r"""<script src="SITE//away.invalid/widget.js"></script>
+<script src="SITE/\away.invalid/backslash.js"></script>
+<a href="SITE///away.invalid/page.html">page</a>
+<a href="rooturi-go.php">moved</a>
+<a href="rooturi-tab.php">tabbed</a>
+<style>
+body { background: url(SITE//away.invalid/back.gif); }
+div { background: url(SITE/\\away.invalid/escaped.gif); }
+</style>
+<script>
+var escaped = "SITE/\x2faway.invalid/escaped.js";
+document.write("<a href=\"SITE/\">home</a>");
+document.write('<a href=\'SITE/\'>q</a>');
+</script>
+<script src="/rooturi-clock.js"></script>
+<a href="SITE/">home</a>
+"""
+
+    def route_rooturi_index(self):
+        site = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_html(self.ROOTURI_PAGE.replace("SITE", site))
+
+    def route_rooturi_go(self):
+        self.send_redirect("/\\away.invalid/moved.html")
+
+    def route_rooturi_tab(self):
+        self.send_redirect("/\t/away.invalid/tabbed.html")
 
     # A Location past the header-line read buffer (#1291): the engine only ever
     # sees a cut value, so it must drop the header rather than follow a target
@@ -4797,6 +5009,28 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    # Link lists holding NULs, typed or left to the extension guess.
+    NULLIST = {
+        "map.aam": ("application/x-authorware-map", b"hdr\0seg1.html\0\0seg2.html\0"),
+        "guess.aam": ("application/octet-stream", b"hdr\0seg3.html\0"),
+        "typed.m3u": ("audio/x-mpegurl", b"#EXTM3U\nsonga.cgi\0\n"),
+        "guess.m3u": ("application/octet-stream", b"#EXTM3U\nsongb.cgi\0\n"),
+    }
+
+    def route_nullist(self):
+        name = self.path.split("?")[0].rsplit("/", 1)[-1]
+        if name == "index.html":
+            self.send_html("".join('<a href="%s">l</a>\n' % n for n in self.NULLIST))
+        elif name in self.NULLIST:
+            mime, body = self.NULLIST[name]
+            self.send_raw(body, mime)
+        elif name in ("seg1.html", "seg2.html", "seg3.html"):
+            self.send_html("segment")
+        elif name in ("songa.cgi", "songb.cgi"):
+            self.route_bigm3u_song()
+        else:
+            self.send_error(404)
+
     # a long header httrack never parses, like the one algolia.com sends
     LONGCSP = ("Content-Security-Policy-Report-Only", "script-src " + "a" * 4800)
 
@@ -4866,6 +5100,49 @@ class Handler(SimpleHTTPRequestHandler):
             sys.stderr.write("NSWAP-FULL %s\n" % query)
             sys.stderr.flush()
         self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
+
+    # --- /jsredir/: redirects to a Location that is not an address, whose
+    # moved page must lead to the live URL and not to the Location ---
+    JSREDIR_TARGETS = {
+        "/jsredir/js/": "JavaScript:alert(1)",
+        "/jsredir/vb/": "vbscript:alert(1)",
+        "/jsredir/data/": "data:text/html,<script>alert(1)</script>",
+        "/jsredir/mail/": "MAILTO:alert(1)@example.com",
+        "/jsredir/page/": "../target.html",
+        "/jsredir/file/": "file:///etc/passwd",
+        "/jsredir/foo/": "foo:bar",
+        "/jsredir/empty/": "",
+        "/jsredir/long/": "http://example.com/" + "a" * 4096,
+        "/jsredir/login/": "javascript:alert(1)",
+    }
+
+    def route_jsredir_index(self):
+        links = ["js/", "vb/", "data/", "mail/", "page/", "late.html"]
+        links += ["file/", "foo/", "empty/", "long/"]
+        links.append("http://u:pw@%s/jsredir/login/" % self.headers["Host"])
+        self.send_html("".join('<a href="%s">go</a>\n' % link for link in links))
+
+    def route_jsredir_go(self):
+        self.send_response(302, "Found")
+        self.send_header("Location", self.JSREDIR_TARGETS[urlsplit(self.path).path])
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # A page on the first crawl, then a redirect to javascript: on --update.
+    def route_jsredir_late(self):
+        seen = Handler.REFETCH_SEEN.get(self.path, 0)
+        if self.command != "HEAD":
+            Handler.REFETCH_SEEN[self.path] = seen + 1
+        if seen == 0:
+            self.send_html("jsredir late")
+        else:
+            self.send_response(302, "Found")
+            self.send_header("Location", "javascript:alert(1)")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    def route_jsredir_target(self):
+        self.send_html("jsredir target")
 
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
     def route_mime304_index(self):
@@ -5276,9 +5553,27 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
-    # #128: holds the only socket while the test adds a scan rule.
+    # #128: holds the socket until SHORT_TRICKLE_RELEASE exists, else for 8s.
     def route_short_trickle(self):
-        self.route_trickle_page(8)
+        release = os.environ.get("SHORT_TRICKLE_RELEASE")
+        if not release:
+            self.route_trickle_page(8)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", "16")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            self.wfile.write(b"xy")
+            self.wfile.flush()
+            deadline = time.monotonic() + 60
+            while not os.path.exists(release) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.wfile.write(b"xy" * 7)
+        except OSError:
+            pass
 
     # Holds the headers until the test creates STOPTYPE_RELEASE, so a ^C
     # lands before the engine knows the type.
@@ -6268,6 +6563,73 @@ class Handler(SimpleHTTPRequestHandler):
                 ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
             )
 
+    # --- a redirect to a target whose type is not the link's name's ---------
+    # The names in REDIRTYPE_LATE answer on the first crawl and redirect later.
+    REDIRTYPE_TEXT = b"REDIRTYPE <script>document.title = 1</script>\n"
+    REDIRTYPE_PNG = b"\x89PNG\r\n\x1a\nREDIRTYPE-PNG"
+    REDIRTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg">REDIRTYPE-SVG</svg>'
+    REDIRTYPE_MOVED = {
+        "dl/": "up/dl.txt",
+        "av/": "up/av.png",
+        "isvg/": "up/i.svg",
+        "itxt/": "up/i.txt",
+        "st/": "up/st.css",
+        "sc/": "up/sc.js",
+        "st2/": "up/st.txt",
+        "sc2/": "up/sc.txt",
+        "sc3/": "up/sc.css",
+        "sv/": "up/sv.svg",
+        "f12": "up/note.txt",
+        "pic": "up/pic.svg",
+        "x.txt": "up/x.png",
+        "s.svg": "up/s.txt",
+        "blob.qqq": "up/blob.txt",
+        "q.svg": "up/q.svg?v=1",
+    }
+    REDIRTYPE_LATE = {
+        "f12": "text/html",
+        "pic": "image/svg+xml",
+        "x.txt": "text/plain",
+        "s.svg": "image/svg+xml",
+        "blob.qqq": "application/x-qqq",
+        "q.svg": "image/svg+xml",
+    }
+    REDIRTYPE_TARGETS = {
+        ".txt": (REDIRTYPE_TEXT, "text/plain"),
+        ".png": (REDIRTYPE_PNG, "image/png"),
+        ".svg": (REDIRTYPE_SVG, "image/svg+xml"),
+        ".css": (b"p{} /* REDIRTYPE-CSS */", "text/css"),
+        ".js": (b"var REDIRTYPE_JS;", "application/javascript"),
+    }
+
+    def route_redirtype(self, path):
+        name = path[len("/redirtype/") :]
+        first = Handler.REFETCH_SEEN.get("redirtype", 1) <= 1
+        ext = "." + name.rsplit(".", 1)[-1]
+        if name == "index.html":
+            Handler.REFETCH_SEEN["redirtype"] = self.refetch_pass()
+            self.send_html(
+                '<a href="f12">f</a> <a href="dl/">d</a> <img src="av/">'
+                ' <a href="pic">s</a> <img src="isvg/"> <img src="itxt/">'
+                ' <a href="x.txt">x</a> <a href="s.svg">s</a>'
+                ' <a href="blob.qqq">b</a> <a href="q.svg">q</a>'
+                ' <link rel="stylesheet" href="st/"><script src="sc/"></script>'
+                ' <script src="sv/"></script> <link rel="stylesheet" href="st2/">'
+                ' <script src="sc2/"></script> <script src="sc3/"></script>'
+            )
+        elif name in self.REDIRTYPE_LATE and first:
+            body = b"<p>REDIRTYPE-PREVIEW</p>"
+            if self.REDIRTYPE_LATE[name] == "image/svg+xml":
+                body = self.REDIRTYPE_SVG.replace(b"SVG", b"OLD")
+            self.send_raw(body, self.REDIRTYPE_LATE[name])
+        elif name in self.REDIRTYPE_MOVED:
+            target = "/redirtype/" + self.REDIRTYPE_MOVED[name]
+            self.send_raw(b"", "text/html", [("Location", target)], status=302)
+        elif name.startswith("up/") and ext in self.REDIRTYPE_TARGETS:
+            self.send_raw(*self.REDIRTYPE_TARGETS[ext])
+        else:
+            self.send_error(404)
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -6455,6 +6817,13 @@ class Handler(SimpleHTTPRequestHandler):
                 '<html><body>AUTHED<a href="%s">c</a></body></html>' % child
             ).encode()
         self.send_raw(body, "text/html")
+
+    # A redirect into /basicauth/ that names the login in its Location.
+    def route_loginmoved(self):
+        self.send_redirect(
+            "http://user:secret@%s/basicauth/%s"
+            % (self.headers.get("Host"), self.path.rsplit("/", 1)[1])
+        )
 
     # --- a 100 Continue ahead of a header-less response (#1740) -------------
     # The interim block is not the final response's headers, so the WARC record
@@ -6901,6 +7270,25 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapdir/filtered.xml": route_sitemap_filtered,
         "/sitemapdir/gated.html": route_sitemap_gated,
         "/sitemapdir/moved.xml": route_sitemap_moved,
+        "/sitemapmove/offhost.xml": route_sitemapmove_offhost,
+        "/sitemapmove/start.html": route_sitemapmove_start,
+        "/sitemapmove/link.html": route_sitemapmove_link,
+        "/sitemapmove/kept.zip": route_sitemapmove_kept,
+        "/sitemapmove/www.xml": route_sitemapmove_www,
+        "/sitemapmove/real.xml": route_sitemapmove_real,
+        "/sitemapmove/frommap.html": route_sitemapmove_frommap,
+        "/sitemapmove/x.png": route_sitemapmove_png,
+        "/sitemapmove/retry.xml": route_sitemapmove_retry,
+        "/sitemapmove/dropped.zip": route_sitemapmove_dropped,
+        "/sitemapmove/start2.html": route_sitemapmove_start2,
+        "/sitemapmove/slow.html": route_sitemapmove_slow,
+        "/sitemapmove/start3.html": route_sitemapmove_start3,
+        "/sitemapmove/direct.zip": route_sitemapmove_direct,
+        "/sitemapmove/start4.html": route_sitemapmove_start4,
+        "/sitemapmove/slowpage.html": route_sitemapmove_slowpage,
+        "/sitemapslash/start.html": route_sitemapslash_start,
+        "/sitemapslash/pg": route_sitemapslash_pg,
+        "/sitemapslash/pg/": route_sitemapslash_dir,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,
@@ -7187,6 +7575,19 @@ class Handler(SimpleHTTPRequestHandler):
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
+        "/jsredir/index.html": route_jsredir_index,
+        "/jsredir/js/": route_jsredir_go,
+        "/jsredir/vb/": route_jsredir_go,
+        "/jsredir/data/": route_jsredir_go,
+        "/jsredir/mail/": route_jsredir_go,
+        "/jsredir/page/": route_jsredir_go,
+        "/jsredir/file/": route_jsredir_go,
+        "/jsredir/foo/": route_jsredir_go,
+        "/jsredir/empty/": route_jsredir_go,
+        "/jsredir/long/": route_jsredir_go,
+        "/jsredir/login/": route_jsredir_go,
+        "/jsredir/late.html": route_jsredir_late,
+        "/jsredir/target.html": route_jsredir_target,
         "/mimechg/index.html": route_mimechg_index,
         "/mimechg/chg.php": route_mimechg_chg,
         "/mimegif/index.html": route_mimegif_index,
@@ -7369,6 +7770,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall5/wall.php": route_cookiewall5_wall,
         "/manycookies/index.html": route_manycookies_index,
         "/manycookies/gate.html": route_manycookies_gate,
+        "/rooturi.html": route_rooturi_index,
+        "/rooturi-go.php": route_rooturi_go,
+        "/rooturi-tab.php": route_rooturi_tab,
         "/redir/index.html": route_redir_index,
         "/redir/amp.html": route_redir_amp,
         "/redir/amptarget.php": route_redir_amptarget,
@@ -7387,6 +7791,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
+        "/hops/up.html": route_hops,
         "/hops/self.html": route_hops,
         "/hops/tolocalok.html": route_hops,
         "/hops/tolocal.php": route_hops,
@@ -7667,6 +8072,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/typeflip/"):
             self.route_typeflip()
             return True
+        if path.startswith("/redirtype/"):
+            self.route_redirtype(path)
+            return True
         if path.startswith("/skipadd/"):
             self.route_skipadd(path)
             return True
@@ -7678,6 +8086,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/confine/"):
+            self.route_confine(path)
             return True
         if path.startswith("/badpartial/"):
             self.route_badpartial(path)
@@ -7760,6 +8171,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/basicauth/"):
             self.route_basicauth()
             return True
+        if path.startswith("/loginmoved/"):
+            self.route_loginmoved()
+            return True
         if path.startswith("/charref/"):
             self.route_charref()
             return True
@@ -7771,6 +8185,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/playlistmime/"):
             self.route_playlistmime()
+            return True
+        if path.startswith("/nullist/"):
+            self.route_nullist()
             return True
         if path.startswith("/aliasloop/"):
             self.route_aliasloop()
@@ -7800,6 +8217,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.origin_form()
+        # On arrival, so a test can tell which paths a login reached.
+        if self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO %s\n" % urlsplit(self.path).path)
+            sys.stderr.flush()
+        if urlsplit(self.path).path == "/robots.txt":
+            sys.stderr.write(
+                "ROBOTS-GET %s login=%s\n"
+                % (
+                    self.headers.get("Host"),
+                    "yes" if self.headers.get("Authorization") else "no",
+                )
+            )
+            sys.stderr.flush()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()

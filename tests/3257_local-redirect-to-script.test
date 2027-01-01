@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# A redirect to a Location that is not an address (javascript:, data:, file:,
+# an unknown scheme) gets a moved page leading to the live URL, without its
+# login; mailto: is kept.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+live='http://[^"]*/jsredir'
+args=()
+for d in js vb data file foo empty long login; do
+    args+=(--file-matches "jsredir/$d/index.html" '<TITLE>Page has moved</TITLE>'
+        --file-matches "jsredir/$d/index.html" "HREF=\"$live/$d/\""
+        --file-not-matches "jsredir/$d/index.html" 'alert|script:|data:|file:|foo:|aaaa|pw@')
+done
+# The server sends MAILTO: in upper case, so a case-sensitive check fails.
+args+=(--file-matches 'jsredir/mail/index.html' 'HREF="[Mm][Aa][Ii][Ll][Tt][Oo]:alert\(1\)@example\.com"')
+bash "$top_srcdir/tests/local-crawl.sh" "${args[@]}" \
+    --file-matches 'jsredir/index.html' 'href="js/index.html"' \
+    --file-matches 'jsredir/page/index.html' 'HREF="\.\./target\.html"' \
+    --found 'jsredir/target.html' \
+    --file-matches 'jsredir/late.html' 'jsredir late' \
+    httrack 'BASEURL/jsredir/index.html'
+
+# A page saved by the first crawl that now redirects to javascript:.
+bash "$top_srcdir/tests/local-crawl.sh" --rerun-args '--update' \
+    --file-matches 'jsredir/late.html' "HREF=\"$live/late\\.html\"" \
+    --file-not-matches 'jsredir/late.html' 'alert|script:' \
+    httrack 'BASEURL/jsredir/index.html'
