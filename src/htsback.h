@@ -142,13 +142,13 @@ int back_index_peek(httrackp *opt, struct_back *sback, const char *adr,
 HTS_INLINE int back_exist(struct_back * sback, httrackp * opt, const char *adr,
                           const char *fil, const char *sav);
 int back_nsoc(const struct_back *sback);
-/* refetch_whole forces a whole-file GET and spends the free restart (#581). */
-HTS_CHECK_RESULT int back_add(struct_back *sback, httrackp *opt,
-                              cache_back *cache, const char *adr,
-                              const char *fil, const char *save,
-                              const char *referer_adr, const char *referer_fil,
-                              int test, hts_boolean refetch_whole,
-                              const hts_fetch_meta *fetch);
+/* refetch_whole forces a whole-file GET and spends the free restart (#581).
+   disk_copy_foreign: the file at save is another URL's, so never resume it. */
+HTS_CHECK_RESULT int
+back_add(struct_back *sback, httrackp *opt, cache_back *cache, const char *adr,
+         const char *fil, const char *save, const char *referer_adr,
+         const char *referer_fil, int test, hts_boolean refetch_whole,
+         hts_boolean disk_copy_foreign, const hts_fetch_meta *fetch);
 HTS_CHECK_RESULT int back_add_if_not_exists(struct_back *sback, httrackp *opt,
                                             cache_back *cache, const char *adr,
                                             const char *fil, const char *save,

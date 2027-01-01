@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# structcheck(): the path-length guard, the <name>.txt rename that once
+# structcheck(): the path-length guard, the <name>~.txt rename that once
 # built its target with an unbounded sprintf (#745), and a bare file name.
 
 set -euo pipefail

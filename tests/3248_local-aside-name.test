@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# No URL is saved under a "<file>~N.txt" name, which structcheck() gives a file
+# it moves out of a folder's way. Else that URL resumes the moved file.
+
+set -euo pipefail
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+HTTRACK_PATH=$(httrack_path)
+PATH="$(dirname "$HTTRACK_PATH"):$PATH"
+scratch=$(mktemp -d)
+cleanup_push rm -rf "$scratch"
+cd "$scratch"
+
+both() { # both FIL OFF ON
+    selftest_queue_tail "/$2" savename "$1" text/plain clean=0
+    selftest_queue_tail "/$3" savename "$1" text/plain clean=1
+}
+
+# --clean-urls keeps any other '~', except on Windows
+if target_is_windows; then
+    t=_
+else
+    t='~'
+fi
+host=www.example.com
+both /files/sums~.txt $host/files/sums_.txt $host/files/sums_.txt
+both /files/sums~1.txt $host/files/sums_1.txt $host/files/sums_1.txt
+both /files/sums~42.TXT $host/files/sums_42.TXT $host/files/sums_42.TXT
+both /files/~.txt $host/files/_.txt $host/files/_.txt
+both /files/x~y~1.txt $host/files/x_y_1.txt "$host/files/x${t}y_1.txt"
+both /d~.txt/a.txt $host/d_.txt/a.txt $host/d_.txt/a.txt
+both /~u/a~b.txt $host/_u/a_b.txt "$host/${t}u/a${t}b.txt"
+both /files/sums~.txt.gz $host/files/sums_.txt.gz "$host/files/sums${t}.txt.gz"
+both /files/sums~x.txt $host/files/sums_x.txt "$host/files/sums${t}x.txt"
+selftest_run_queued
+
+# A crawl must not take a moved-aside file for a copy of a link's own.
+mkdir -p root/d
+printf '<a href="/d/sums~.txt">sums</a>\n' >root/index.html
+printf 'the site list, longer than the moved file\n' >root/d/sums~.txt
+local_server_start --root "$scratch/root" --log "$scratch/server.log"
+out=$scratch/out
+mkdir -p "$out/127.0.0.1_$SRV_PORT/d"
+moved=$out/127.0.0.1_$SRV_PORT/d/sums~.txt
+printf 'MOVED\n' >"$moved"
+local_crawl --log "$scratch/crawl.log" "$BASEURL/index.html" -O "$out" \
+    --quiet --robots=0 --timeout=30 --clean-urls ||
+    fail_dump "crawl failed" "$scratch/crawl.log"
+test "$(cat "$moved")" = MOVED || fail_dump "the moved file changed" "$moved"
+assert_file "$out/127.0.0.1_$SRV_PORT/d/sums_.txt" "the link's own copy"

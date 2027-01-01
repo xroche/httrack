@@ -101,6 +101,11 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
                                    const char *adr, const char *fil,
                                    hts_buf return_save,
                                    hts_buf return_location);
+/* Does the previous run's cache index hold an entry of host, a bare host[:port]
+   as jump_identification_const() gives it? With no index entry at all, the
+   answer is yes. */
+HTS_CHECK_RESULT hts_boolean cache_may_hold_host(cache_back *cache,
+                                                 const char *host);
 htsblk cache_readex(httrackp *opt, cache_back *cache, const char *adr,
                     const char *fil, const char *save, hts_buf location,
                     hts_buf return_save, int readonly);

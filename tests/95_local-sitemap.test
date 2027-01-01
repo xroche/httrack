@@ -73,6 +73,22 @@ crawl --errors 0 \
     httrack 'BASEURL/sitemapdir/start.html' -r2 \
     --sitemap-url 'BASEURL/sitemapdir/chain0.xml'
 
+# A repeated child sitemap is queued once, and one whose path differs in case
+# is another sitemap.
+crawl --errors 0 \
+    --found 'sitemapdir/cap1.html' \
+    --log-found '2 of 3 child sitemap\(s\) listed by 127\.0\.0\.1:[0-9]+/sitemapdir/dupindex\.xml' \
+    httrack 'BASEURL/sitemapdir/start.html' -r2 \
+    --sitemap-url 'BASEURL/sitemapdir/dupindex.xml'
+
+# The same sitemap path on another host is another sitemap, so httrack tries
+# the .invalid one too, which can only fail.
+crawl --errors 1 \
+    --log-found '1 of 2 child sitemap\(s\) listed by 127\.0\.0\.1:[0-9]+/sitemapdir/index\.xml' \
+    --log-found 'at link alias\.example\.invalid/sitemapdir/index\.xml' \
+    httrack 'BASEURL/sitemapdir/start.html' -r2 --sitemap \
+    --sitemap-url 'http://alias.example.invalid/sitemapdir/index.xml'
+
 # A site cannot widen a subtree crawl by putting its sitemap at the root: the
 # page below the start directory is seeded, the one above it is refused.
 crawl --errors 0 \

@@ -57,7 +57,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsback.h"
-#include "htslib.h" /* hts_effective_mime */
+#include "htslib.h" /* hts_mime_declared */
 #include "htsio.h"
 #include "htsurlport.h"
 #include "htscachecodec.h"
@@ -186,7 +186,7 @@ static const _PT_Index_Functions _IndexFuncts[] = {
 
 struct _PT_Index__New {
   PT_INDEX_COMMON_STRUCTURE;
-  char path[1024];              /* either empty, or must include ending / */
+  char path[1024]; /* mirror root, ending in /; empty if none */
   int fixedPath;
   int safeCache;
   unzFile zFile;
@@ -202,7 +202,7 @@ struct _PT_Index__Old {
   PT_Mutex fileLock;
   int version;
   char lastmodified[1024];
-  char path[1024];              /* either empty, or must include ending / */
+  char path[1024]; /* mirror root, ending in /; empty if none */
   int fixedPath;
   int safeCache;
 };
@@ -928,21 +928,37 @@ static PT_Element PT_ReadCache(PT_Index index, const char *url, int flags) {
 /* New HTTrack cache (new.zip) format                           */
 /* ------------------------------------------------------------ */
 
-/* Set path to filename's parent directory, separator included, from an
-   absolute filename. Empty when there is none, or when it would not fit: a
-   truncated prefix names a different directory. */
-static void index_base_path(hts_buf path, const char *filename) {
-  const char *abpath;
-  int slashes;
+/* Does c separate folders here? A POSIX name can hold a '\\'. */
+static hts_boolean is_native_sep(char c) {
+#ifdef _WIN32
+  return HTS_IS_PATH_SEP(c);
+#else
+  return c == '/';
+#endif
+}
 
-  for (slashes = 2, abpath = hts_lastcharptr(filename);
-       abpath > filename &&
-       ((*abpath != '/' && *abpath != '\\') || --slashes > 0);
-       abpath--)
-    ;
+/* Set path to the parent of filename's hts-cache folder, separator included.
+   Empty for any other folder, or when the root would not fit. */
+static void index_base_path(hts_buf path, const char *filename) {
+  const char *name, *dir, *end;
+
   path.p[0] = '\0';
-  if (slashes == 0 && *abpath != 0 &&
-      hts_buf_put_span(path, hts_span_between(filename, abpath + 1))) {
+  for (name = filename + strlen(filename);
+       name > filename && !is_native_sep(name[-1]); name--)
+    ;
+  if (name == filename) {
+    return;
+  }
+  for (dir = name - 1; dir > filename && !is_native_sep(dir[-1]); dir--)
+    ;
+  end = dir;
+  if (!hts_skip_prefix_ci(&end, "hts-cache") || end != name - 1) {
+    return;
+  }
+  if (dir == filename) { /* run from the mirror: "" would mean no root */
+    hts_buf_cpy(path, "./");
+  } else if (hts_buf_put_span(path, hts_span_between(filename, dir))) {
+#ifdef _WIN32
     char *c;
 
     for (c = path.p; *c != '\0'; c++) {
@@ -950,6 +966,7 @@ static void index_base_path(hts_buf path, const char *filename) {
         *c = '/';
       }
     }
+#endif
   }
 }
 
@@ -1030,8 +1047,11 @@ static void PT_Element_refuse_save(PT_Element r, const char *save) {
   r->statuscode = STATUSCODE_INVALID;
 }
 
-/* Resolve save under root into dst, refusing a name that leaves it. */
+/* Resolve save under root into dst, refusing a name that leaves it. An empty
+   root leaves dst empty.
+   relativeNames is set for new.zip, whose names are relative to root. */
 static void PT_resolve_previous_save(hts_buf dst, const char *root,
+                                     hts_boolean relativeNames,
                                      const char *save, PT_Element r,
                                      const char *url, int *fixedPath,
                                      int *safeCache) {
@@ -1049,8 +1069,12 @@ static void PT_resolve_previous_save(hts_buf dst, const char *root,
     return;
   }
   pathLen = (int) strlen(root);
+  /* no mirror around the store, so no file on disk to read */
+  if (pathLen == 0)
+    return;
   /* old (<3.40) buggy format */
-  if (pathLen > 0 && strncmp(save, root, pathLen) == 0) {
+  if (relativeNames ? hts_cache_save_holds_root(save, root)
+                    : (pathLen > 0 && strncmp(save, root, pathLen) == 0)) {
     hts_buf_cpy(dst, save);
   }
   // relative ? (hack)
@@ -1303,8 +1327,8 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
           }
 
           PT_resolve_previous_save(HTS_BUF(previous_save), index->path,
-                                   previous_save_, r, url, &index->fixedPath,
-                                   &index->safeCache);
+                                   HTS_TRUE, previous_save_, r, url,
+                                   &index->fixedPath, &index->safeCache);
 
           /* The 32-bit zip writer cannot store an in-cache body of INT_MAX
              or more. */
@@ -1475,6 +1499,13 @@ static int PT_SaveCache__New_Fun(void *arg, const char *url, PT_Element element)
                    url_fil); // Original URI filename
   ZIP_FIELD_STRING(headers, headersSize, headersDropped, "X-Save",
                    ""); // Original save filename
+  if (hts_cache_put_confines(
+          HTS_BUF(headers), &headersSize, &headersDropped, 0,
+          hts_span_of(element->headers != NULL ? element->headers : ""),
+          HTS_TRUE, 0) != 0) {
+    fprintf(stderr, "Headers of %s: confining line(s) kept as a stand-in" LF,
+            url);
+  }
   if (headersDropped != 0) {
     fprintf(stderr, "Headers of %s: %d field(s) dropped" LF, url,
             headersDropped);
@@ -1941,7 +1972,7 @@ static PT_Element PT_ReadCache__Old(PT_Index index_, const char *url,
         r->size = ok ? (size_t) size_read : 0;
       }
 
-      PT_resolve_previous_save(HTS_BUF(previous_save), cache->path,
+      PT_resolve_previous_save(HTS_BUF(previous_save), cache->path, HTS_FALSE,
                                previous_save_, r, url, &cache->fixedPath,
                                &cache->safeCache);
 
@@ -2491,10 +2522,12 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
         const long int fposEnd = dataLength >= 0 ? fposMeta + dataLength : -1;
         const char *pos;
         LLint declaredLength = 0;
+        /* a full line: the charset may lie beyond r->contenttype's size */
+        char contentType[sizeof(index->line)] = "";
         const hts_cache_field fields[] = {
             {"Content-Length", HTS_CACHE_FIELD_LLINT, &declaredLength, 0},
-            {"Content-Type", HTS_CACHE_FIELD_STRING, r->contenttype,
-             sizeof(r->contenttype)},
+            {"Content-Type", HTS_CACHE_FIELD_STRING, contentType,
+             sizeof(contentType)},
             {"Last-Modified", HTS_CACHE_FIELD_STRING, r->lastmodified,
              sizeof(r->lastmodified)},
             {"Etag", HTS_CACHE_FIELD_STRING, r->etag, sizeof(r->etag)},
@@ -2542,16 +2575,34 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
                         ? (size_t) declaredLength
                         : 0;
 
-          /* FIXME charset */
-          if (r->contenttype[0] != '\0') {
-            char *pos = strchr(r->contenttype, ';');
+          /* keep the record's charset, as X-Charset does in a zip cache */
+          if (contentType[0] != '\0') {
+            char *pos = strchr(contentType, ';');
+            char charset[sizeof(r->charset)];
 
+            /* one token, as replies quote it, and none if too long */
+            if (hts_header_param(contentType, ";", "charset",
+                                 HTS_SIZED(charset))) {
+              const char *const c = charset + strspn(charset, HTS_SPACES);
+
+              (void) strclipbuff(r->charset, sizeof(r->charset), c);
+              r->charset[strcspn(r->charset, HTS_SPACES)] = '\0';
+              /* a reply prints it in quotes, so only token bytes may stay */
+              if (r->charset[strspn(r->charset, "abcdefghijklmnopqrstuvwxyz"
+                                                "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                                "0123456789!#$%&'*+-.^_`|~")] !=
+                  '\0') {
+                r->charset[0] = '\0';
+              }
+            }
             if (pos != NULL) {
               *pos = 0;
-              if ((pos = strchr(r->contenttype, ' ')) != NULL) {
+              if ((pos = strchr(contentType, ' ')) != NULL) {
                 *pos = 0;
               }
             }
+            (void) strclipbuff(r->contenttype, sizeof(r->contenttype),
+                               contentType);
           }
 
           /* Read data */
@@ -2678,6 +2729,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
   char uri[ARC_WRITE_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
   char location[ARC_WRITE_LINE_MAX + 1], line[ARC_WRITE_LINE_MAX + 1];
+  const hts_boolean typed = hts_mime_declared(element->contenttype);
+  const hts_boolean charset = typed && element->charset[0] != '\0';
   hts_boolean fit;
   int size_headers;
 
@@ -2695,22 +2748,21 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     tm = &unknown_date;
   }
 
-  fit = hts_buf_printf(room,
-                       "HTTP/1.0 %d %s"
-                       "\r\n"
-                       "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
-                       "Content-type: %s%s%s%s"
-                       "\r\n"
-                       "Last-modified: %s"
-                       "\r\n"
-                       "Content-length: %d"
-                       "\r\n",
-                       element->statuscode, element->msg,
-                       /**/ hts_effective_mime(element->contenttype),
-                       (element->charset[0] ? "; charset=\"" : ""),
-                       (element->charset[0] ? element->charset : ""),
-                       (element->charset[0] ? "\"" : ""),
-                       /**/ element->lastmodified, (int) body_size);
+  fit = hts_buf_printf(
+      room,
+      "HTTP/1.0 %d %s"
+      "\r\n"
+      "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
+      "%s%s%s%s%s%s"
+      "Last-modified: %s"
+      "\r\n"
+      "Content-length: %d"
+      "\r\n",
+      element->statuscode, element->msg,
+      /**/ (typed ? "Content-type: " : ""), (typed ? element->contenttype : ""),
+      (charset ? "; charset=\"" : ""), (charset ? element->charset : ""),
+      (charset ? "\"" : ""), (typed ? "\r\n" : ""),
+      /**/ element->lastmodified, (int) body_size);
   if (element->location != NULL && element->location[0] != '\0') {
     if (!arc_headers_cat(room, "Location: ") ||
         !arc_headers_cat(room, element->location) ||
@@ -2745,7 +2797,7 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     strcpybuff(location, "-");
   }
   fit = arc_field_cpy(HTS_BUF(uri), url) &&
-        arc_field_cpy(HTS_BUF(mime), hts_effective_mime(element->contenttype));
+        arc_field_cpy(HTS_BUF(mime), typed ? element->contenttype : "no-type");
   while (fit &&
          !hts_buf_printf(
              HTS_BUF(line),

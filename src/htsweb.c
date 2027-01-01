@@ -60,6 +60,11 @@ Please visit our Website: http://www.httrack.com
 #include "htsthread.h"
 
 /* External modules */
+/* Keep this copy hidden. It hashes unlike libhttrack's own copy, so the
+   library must never bind to it. */
+#ifndef _WIN32
+#define COUCAL_EXTERN extern
+#endif
 #include "coucal.c"
 #include "htsmd5.c"
 #include "md5.c"

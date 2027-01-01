@@ -54,8 +54,8 @@ jobs:
             echo "::notice::not re-running: $why"
             exit 0
           }
-          # windows-build cancels in progress runs of the same ref, so re-running
-          # a superseded run would cancel the one that superseded it.
+          # A re-run of a superseded run would cancel the newer run of its ref on
+          # a PR, and on master would displace the newest pending one.
           newest=$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/windows-build.yml/runs?branch=$BRANCH&per_page=50" \
             --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$HEAD_REPO\") | .id] | max")

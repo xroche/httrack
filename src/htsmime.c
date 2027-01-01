@@ -562,6 +562,36 @@ hts_boolean get_userhttptype(httrackp *opt, hts_buf s, const char *fil) {
   return HTS_FALSE;
 }
 
+/* Would a browser open a file named *.EXT as a page or an XML document? */
+static hts_boolean ext_opens_as_page(hts_span ext) {
+  /* such names with no row in the tables */
+  static const char *const page_exts[] = {
+      HTS_SPAN_WORDS("xht", "xhtm", "xhtml", "xsl", "xslt", "svgz")};
+  const char *const mime = hts_mime_find(1, ext);
+
+  if (ishtml_ext(ext) == 1 || hts_span_index_ci(ext, page_exts) >= 0)
+    return HTS_TRUE;
+  return mime != NULL &&
+         (is_html_mime_type(mime) ||
+          hts_span_ends_with_ci(hts_span_of(mime), hts_span_of("xml")) ||
+          hts_streq_ci(mime, "message/rfc822"));
+}
+
+/* May the subtype of an "application/" type with no table row name the file?
+   It comes off the wire, so only a short plain word that is not a page's. */
+static hts_boolean subtype_is_safe_ext(const char *sub) {
+  const size_t len = strlen(sub);
+  size_t i;
+
+  if (len == 0 || len > 4)
+    return HTS_FALSE;
+  for (i = 0; i < len; i++) {
+    if (!hts_isalnum((unsigned char) sub[i]))
+      return HTS_FALSE;
+  }
+  return !ext_opens_as_page(hts_span_of(sub));
+}
+
 // give the file extension for a mime type (e.g. "image/gif" -> "gif")
 // returns 1 if an extension was found (and written to s), 0 otherwise
 int give_mimext(hts_buf s, const char *st) {
@@ -584,11 +614,9 @@ int give_mimext(hts_buf s, const char *st) {
 
     if (hts_skip_prefix_ci(&a, "application/x-") ||
         hts_skip_prefix_ci(&a, "application/")) {
-      if ((int) strlen(a) >= 1) {
-        if ((int) strlen(a) <= 4) {
-          hts_buf_cpy(s, a);
-          ok = 1;
-        }
+      if (subtype_is_safe_ext(a)) {
+        hts_buf_cpy(s, a);
+        ok = 1;
       }
     }
   }
