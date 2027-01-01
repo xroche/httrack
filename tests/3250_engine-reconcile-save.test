@@ -68,3 +68,20 @@ grep -q 'beyond repair' "$mirror/hts-log.txt" || fail "the previous cache was no
 grep -q '^R' "$saved" || fail "Big File_1.zip kept the other URL's bytes"
 # an entry whose file still holds its own URL stays
 grep -q '"GET /files/Kept%20One.bin HTTP/1.[01]" 304' "$dir/server.err" || fail "Kept One.bin was fetched again"
+# an older run's damaged.txt, with no log from the last run, must not be read
+awk -F '\t' -v OFS='\t' '$9 ~ /Kept%20One\.bin$/ { sub(/Kept%20One\.bin$/, "Other.bin", $8) } { print }' \
+    "$mirror/hts-cache/damaged.txt" >"$dir/stale.txt"
+grep -q 'Other\.bin	[^	]*Kept%20One\.bin	' "$dir/stale.txt" || fail "no stale claim on Kept One.bin"
+mv "$dir/stale.txt" "$mirror/hts-cache/damaged.txt"
+rm "$mirror/hts-cache/new.txt"
+: >"$mirror/hts-cache/new.zip"
+: >"$dir/server.err"
+mirror --update
+grep -q '"GET /files/Kept%20One.bin HTTP/1.[01]" 304' "$dir/server.err" || fail "a stale damaged.txt dropped Kept One.bin"
+# a damaged.txt that cannot be read must not wedge the cache load
+rm "$mirror/hts-cache/damaged.txt"
+mkdir "$mirror/hts-cache/damaged.txt"
+: >"$mirror/hts-cache/new.zip"
+rc=0
+run_with_timeout 120 "$httrack_bin" "$url" -O "$mirror" -q --update >/dev/null 2>&1 || rc=$?
+test "$rc" != 124 || fail "an unreadable damaged.txt hung the cache load"

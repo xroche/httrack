@@ -1304,11 +1304,13 @@ static hts_boolean reconcile_index_log(httrackp *opt, coucal saves,
   char BIGSTK line[HTS_URLMAXSIZE * 16];
   char BIGSTK key[sizeof(line) + 2];
   FILE *const fp = FOPEN(hts_logpath(opt, "hts-cache/damaged.txt"), "rb");
+  hts_boolean ok;
 
   if (fp == NULL)
     return HTS_FALSE;
   (void) escape_check_url(StringBuff(opt->path_html_utf8), root, sizeof(root));
-  while (!feof(fp)) {
+  /* a read error never sets EOF */
+  while (!feof(fp) && !ferror(fp)) {
     /* fields 8 and 9 are the URL and file, whole only if a 10th follows */
     char *field[10];
     char *save;
@@ -1333,8 +1335,9 @@ static hts_boolean reconcile_index_log(httrackp *opt, coucal saves,
     if (reconcile_pair_key(HTS_BUF(key), save, field[7]))
       (void) coucal_inc(pairs, key);
   }
+  ok = !ferror(fp);
   fclose(fp);
-  return HTS_TRUE;
+  return ok;
 }
 
 /* Copy old.zip without its entries whose file the newer run saved for
@@ -1522,25 +1525,31 @@ static hts_boolean cache_new_generation_usable(httrackp *opt) {
   return HTS_TRUE;
 }
 
-/* Move the damaged generation aside, so old.* stay one consistent set. */
-static void cache_set_aside_damaged(httrackp *opt) {
+/* Move the damaged generation aside, so old.* stay one consistent set.
+   Returns whether damaged.txt now holds that generation's log. */
+static hts_boolean cache_set_aside_damaged(httrackp *opt) {
   static const char *const names[][2] = {
       {"hts-cache/new.zip", "hts-cache/damaged.zip"},
       {"hts-cache/new.lst", "hts-cache/damaged.lst"},
       {"hts-cache/new.txt", "hts-cache/damaged.txt"}};
   char BIGSTK dst[HTS_URLMAXSIZE * 2];
+  hts_boolean moved = HTS_FALSE;
   size_t i;
 
   for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    const hts_boolean present = fexist_utf8(hts_logpath(opt, names[i][0]));
+
     strcpybuff(dst, hts_logpath(opt, names[i][1]));
-    if (fexist_utf8(hts_logpath(opt, names[i][0])) &&
-        !hts_rename_over(opt, hts_logpath(opt, names[i][0]), dst))
+    moved = present && hts_rename_over(opt, hts_logpath(opt, names[i][0]), dst);
+    if (present && !moved)
       hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
                     "Cache: could not set %s aside", names[i][0]);
   }
   hts_log_print(opt, LOG_WARNING,
                 "Cache: the last cache is beyond repair, so the previous "
                 "cache is used instead");
+  /* the log is the last pair */
+  return moved;
 }
 
 hts_boolean cache_may_hold_host(cache_back *cache, const char *host) {
@@ -1596,9 +1605,10 @@ void cache_init(cache_back * cache, httrackp * opt) {
       if (fexist_utf8(hts_logpath(opt, "hts-cache/new.zip"))) {
         if (!cache_new_generation_usable(opt)) {
           keep_old = HTS_TRUE;
-          cache_set_aside_damaged(opt);
-          /* the damaged run may have saved another URL under an old file */
-          if (!reconcile_drop_taken(opt, HTS_TRUE))
+          /* the damaged run may have saved another URL under an old file,
+             and an older run's damaged.txt does not tell which */
+          if (!cache_set_aside_damaged(opt) ||
+              !reconcile_drop_taken(opt, HTS_TRUE))
             hts_log_print(opt, LOG_WARNING,
                           "Cache: could not check the previous cache against "
                           "the last run's files, some old entries may name "
