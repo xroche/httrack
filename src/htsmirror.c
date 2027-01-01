@@ -190,6 +190,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
   heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
+  heap_top(opt)->unnamed_move = heap_at(opt, ptr)->unnamed_move;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -294,7 +295,9 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   char got[HTS_MIMETYPE_SIZE];
   char *query;
 
-  if (!savename_is_active(opt, heap_sav(opt, ptr)))
+  /* an unsaved link (a sitemap) leaves no page to stand in for the target */
+  if (!strnotempty(heap_sav(opt, ptr)) ||
+      !savename_is_active(opt, heap_sav(opt, ptr)))
     return HTS_TRUE;
   (void) !hts_buf_cpy_clip(HTS_BUF(path), fil); /* only the extension counts */
   if ((query = strchr(path, '?')) != NULL)
@@ -492,6 +495,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // the source's bytes under this name are not the target's
                     if (!same_savefile)
                       heap_top(opt)->disk_copy_foreign = HTS_TRUE;
+                    // so a page linking the target still names and saves it
+                    if (!strnotempty(heap_sav(opt, ptr)))
+                      heap_top(opt)->unnamed_move = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }

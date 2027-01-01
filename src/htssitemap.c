@@ -377,6 +377,7 @@ static hts_boolean sitemap_queue_(httrackp *opt, const char *adr,
     return HTS_TRUE;
   if (!hts_record_link(opt, adr, fil, "", "", "", NULL))
     return HTS_FALSE;
+  heap_top(opt)->unnamed_move = HTS_TRUE; /* a page linking it names it anew */
   hts_link_set_self_parented(opt, opt->depth + 1, 0);
   hts_log_print(opt, LOG_INFO, "Sitemap: queued %s%s", adr_nologin(opt, adr),
                 fil);

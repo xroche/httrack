@@ -1112,6 +1112,109 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    # A sitemap moved onto another host's file, which a page there links.
+    def sitemapmove_file(self):
+        port = self.server.server_address[1]
+        return "http://localhost:%d/sitemapmove/kept.zip" % port
+
+    def route_sitemapmove_offhost(self):
+        self.send_response(302)
+        self.send_header("Location", self.sitemapmove_file())
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_start(self):
+        self.send_html('\t<a href="link.html">next</a>')
+
+    def route_sitemapmove_link(self):
+        self.send_html('\t<a href="%s">kept</a>' % self.sitemapmove_file())
+
+    def route_sitemapmove_kept(self):
+        self.send_raw(b"PK kept", "application/zip")
+
+    # The same move, but the file's first fetch drops, so a retry carries it to
+    # a page that links it only later.
+    sitemapmove_drop_seen = 0
+
+    def route_sitemapmove_retry(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header(
+            "Location", "http://localhost:%d/sitemapmove/dropped.zip" % port
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_dropped(self):
+        Handler.sitemapmove_drop_seen += 1
+        if Handler.sitemapmove_drop_seen == 1:
+            self.close_connection = True
+            return
+        self.send_raw(b"PK dropped", "application/zip")
+
+    def route_sitemapmove_start2(self):
+        self.send_html('\t<a href="slow.html">next</a>')
+
+    def route_sitemapmove_slow(self):
+        time.sleep(2)
+        port = self.server.server_address[1]
+        self.send_html(
+            '\t<a href="http://localhost:%d/sitemapmove/dropped.zip">z</a>' % port
+        )
+
+    # A sitemap URL naming a file that a page also links.
+    def route_sitemapmove_start3(self):
+        self.send_html('\t<a href="direct.zip">d</a>')
+
+    def route_sitemapmove_direct(self):
+        self.send_raw(b"PK direct", "application/zip")
+
+    # A sitemap moved to its www twin, whose pages the filters accept.
+    def route_sitemapmove_www(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header("Location", "http://localhost:%d/sitemapmove/real.xml" % port)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_real(self):
+        port = self.server.server_address[1]
+        self.send_raw(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?><urlset>'
+                "<url><loc>http://localhost:%d/sitemapmove/frommap.html</loc>"
+                "</url></urlset>\n" % port
+            ).encode(),
+            "application/xml",
+        )
+
+    def route_sitemapmove_frommap(self):
+        self.send_html('\t<img src="x.png">')
+
+    def route_sitemapmove_png(self):
+        self.send_raw(b"\x89PNG map", "image/png")
+
+    # A page slow to answer, so the moved sitemap is fetched while it is awaited.
+    def route_sitemapmove_start4(self):
+        self.send_html('\t<a href="slowpage.html">next</a>')
+
+    def route_sitemapmove_slowpage(self):
+        time.sleep(1)
+        self.send_html("\t<p>slow</p>")
+
+    # A sitemap URL naming a directory page without its slash.
+    def route_sitemapslash_start(self):
+        self.send_html('\t<a href="pg/">p</a>')
+
+    def route_sitemapslash_pg(self):
+        self.send_response(302)
+        self.send_header("Location", "/sitemapslash/pg/")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapslash_dir(self):
+        self.send_html("\t<p>dir page</p>")
+
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
     # against the parent page, so every target lands directly under /jsmime/.
@@ -7104,6 +7207,25 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/sitemapdir/filtered.xml": route_sitemap_filtered,
         "/sitemapdir/gated.html": route_sitemap_gated,
         "/sitemapdir/moved.xml": route_sitemap_moved,
+        "/sitemapmove/offhost.xml": route_sitemapmove_offhost,
+        "/sitemapmove/start.html": route_sitemapmove_start,
+        "/sitemapmove/link.html": route_sitemapmove_link,
+        "/sitemapmove/kept.zip": route_sitemapmove_kept,
+        "/sitemapmove/www.xml": route_sitemapmove_www,
+        "/sitemapmove/real.xml": route_sitemapmove_real,
+        "/sitemapmove/frommap.html": route_sitemapmove_frommap,
+        "/sitemapmove/x.png": route_sitemapmove_png,
+        "/sitemapmove/retry.xml": route_sitemapmove_retry,
+        "/sitemapmove/dropped.zip": route_sitemapmove_dropped,
+        "/sitemapmove/start2.html": route_sitemapmove_start2,
+        "/sitemapmove/slow.html": route_sitemapmove_slow,
+        "/sitemapmove/start3.html": route_sitemapmove_start3,
+        "/sitemapmove/direct.zip": route_sitemapmove_direct,
+        "/sitemapmove/start4.html": route_sitemapmove_start4,
+        "/sitemapmove/slowpage.html": route_sitemapmove_slowpage,
+        "/sitemapslash/start.html": route_sitemapslash_start,
+        "/sitemapslash/pg": route_sitemapslash_pg,
+        "/sitemapslash/pg/": route_sitemapslash_dir,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,
