@@ -25,8 +25,8 @@ tail_is '/hts-cache/new.zip' 'hts-cache_/new.zip' type=100
 tail_is '/hts-tmp/a.bin' 'hts-tmp_/a.bin' type=100
 # Wider than the engine directories: the DOS devices share the table.
 tail_is '/nul/x.bin' 'nul_/x.bin' type=100
-# A '.' after the name spares the first component, which may be a hostname.
-tail_is '/nul.bin' 'nul.bin' type=100
+# Without a host directory, a '.' ends a device name in the first component.
+tail_is '/nul.bin' 'nul_.bin' type=100
 tail_is '/d/hts-cache.bin' 'd/hts-cache_.bin' type=100
 
 # A case-folding file system reads long s as s, Kelvin sign as k, and drops

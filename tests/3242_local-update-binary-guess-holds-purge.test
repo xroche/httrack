@@ -1,0 +1,204 @@
+#!/bin/bash
+#
+# A page the update guesses binary from its control characters goes unparsed,
+# so the purge must keep what it linked. A link that was binary all along must
+# not hold the purge. An HTML page that opens with <!doctype html or <html is
+# parsed whatever its control characters.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ctlbin.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 --changes)
+# Over 1% of each page and over 10: map_looks_binary() calls it binary.
+ctl() { printf "%${1}s" '' | tr ' ' '\001'; }
+
+docroot="${tmpdir}/docroot"
+mkdir -p "$docroot"
+for i in 1 2 3; do
+    printf '<html><body>THREAD-%d</body></html>\n' "$i" >"${docroot}/t${i}.html"
+done
+printf '<html><body><a href="blob.html">b</a> <a href="gone.html">g</a></body></html>\n' \
+    >"${docroot}/hub.html"
+printf '<html><body>GONE</body></html>\n' >"${docroot}/gone.html"
+# Over 8 KB, with every control character past the first 512 bytes.
+{
+    printf '<a href="t1.html">x</a>'
+    printf '%9000s' ''
+    ctl 200
+} >"${docroot}/blob.html"
+
+local_server_start --root "$docroot" --log "${tmpdir}/server.log"
+
+# front NAME PREFIX COMMENT: a page linking each thread seven times, as
+# PREFIXtN.html. It opens with no <html, which would keep it parsed.
+front() {
+    local i
+    {
+        printf '<body>'
+        for i in 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3; do
+            printf '<a href="%st%d.html">%d</a> ' "$2" "$i" "$i"
+        done
+        printf '<p>%s</p></body></html>\n' "$3"
+    } >"${docroot}/${1}"
+}
+
+# front_case NAME PREFIX FIRST: mirror NAME after quoting FIRST, update after
+# quoting 400 control characters, and expect the threads kept.
+front_case() {
+    local out="${tmpdir}/${1}" i
+    local site="${out}/127.0.0.1_${SRV_PORT}"
+    mkdir -p "$out"
+    front "$1" "$2" "$3"
+    touch -t 202601010000 "${docroot}"/*.html
+    local_crawl --log "${tmpdir}/${1}1" "${common[@]}" -O "$out" \
+        "${BASEURL}/${1}"
+    for i in 1 2 3; do
+        assert_alive "${site}/t${i}.html" "THREAD-${i}"
+    done
+
+    front "$1" "$2" "$(ctl 400)"
+    touch -t 202602010000 "${docroot}/${1}"
+    local_crawl --log "${tmpdir}/${1}2" "${common[@]}" -O "$out" --update \
+        "${BASEURL}/${1}"
+    assert_logged "$out" "looks like binary: .*/${1}" \
+        "${1}: the update parsed the front page, so nothing was tested"
+    for i in 1 2 3; do
+        assert_alive "${site}/t${i}.html" "THREAD-${i}"
+    done
+    assert_purged false "$out"
+}
+
+front_case front.html '' hello
+# 15 control characters stay under 1% of the page as served, a little over
+# 1500 bytes, but not of the copy, whose absolute links the mirror shortens.
+front near.html "${BASEURL}/" "$(ctl 15)"
+pad=$((1505 - $(wc -c <"${docroot}/near.html")))
+front_case near.html "${BASEURL}/" "$(printf "%${pad}s" '')$(ctl 15)"
+ok "the threads of a page guessed binary survive the update"
+
+# --- a link that was binary on the first crawl holds nothing ----------------
+out="${tmpdir}/hub"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/hub1" "${common[@]}" -O "$out" \
+    "${BASEURL}/hub.html"
+assert_alive "${site}/gone.html" GONE
+test ! -e "${site}/t1.html" || fail "the binary's link was followed"
+
+printf '<html><body><a href="blob.html">b</a></body></html>\n' >"${docroot}/hub.html"
+touch -t 202602010000 "${docroot}/hub.html" "${docroot}/blob.html"
+local_crawl --log "${tmpdir}/hub2" "${common[@]}" -O "$out" --update \
+    "${BASEURL}/hub.html"
+assert_logged "$out" 'looks like binary: .*/blob\.html' \
+    "blob.html was not guessed again, so the guard was not reached"
+test ! -e "${site}/gone.html" ||
+    fail "gone.html left the site and the update kept it"
+assert_purged true "$out"
+ok "a binary that never was a page does not hold the purge"
+
+# --- the same with no Content-Type, so only its NULs make it binary ---------
+# /footer/ sends a .untyped file with no type. Its NULs sit past the 512 bytes
+# the copy check reads, so only the cached body can tell.
+mkdir -p "${docroot}/footer"
+{
+    printf '%600s' ''
+    printf '%20s' '' | tr ' ' '\000'
+} >"${docroot}/footer/zero.untyped"
+printf '<html><body><a href="footer/zero.untyped">b</a> <a href="ugone.html">g</a></body></html>\n' \
+    >"${docroot}/uhub.html"
+printf '<html><body>UGONE</body></html>\n' >"${docroot}/ugone.html"
+touch -t 202601010000 "${docroot}/uhub.html" "${docroot}/ugone.html"
+out="${tmpdir}/uhub"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/uhub1" "${common[@]}" -O "$out" \
+    "${BASEURL}/uhub.html"
+assert_alive "${site}/ugone.html" UGONE
+
+printf '<html><body><a href="footer/zero.untyped">b</a></body></html>\n' >"${docroot}/uhub.html"
+touch -t 202602010000 "${docroot}/uhub.html"
+local_crawl --log "${tmpdir}/uhub2" "${common[@]}" -O "$out" --update \
+    "${BASEURL}/uhub.html"
+assert_logged "$out" 'looks like binary: .*/footer/zero' \
+    "zero.untyped was not guessed again, so the guard was not reached"
+test ! -e "${site}/ugone.html" ||
+    fail "ugone.html left the site and the update kept it"
+assert_purged true "$out"
+ok "an untyped binary does not hold the purge"
+
+# --- a page opening as HTML is parsed despite its control characters --------
+# ctlpage FILE START CHILD: START, a link to CHILD, then 400 control characters.
+ctlpage() {
+    {
+        printf '%b<body><a href="%s">c</a><p>' "$2" "$3"
+        ctl 400
+        printf '</p></body></html>\n'
+    } >"${docroot}/${1}"
+}
+for i in 1 2 3 4 5 6; do
+    printf '<html><body>CHILD-%d</body></html>\n' "$i" >"${docroot}/c${i}.html"
+done
+ctlpage doc.html '<!DOCTYPE html>\n<html>' c1.html
+ctlpage up.html '\xef\xbb\xbf \n <HTML lang="en">' c2.html
+ctlpage footer/unt.untyped '<html>' ../c3.html
+ctlpage plain.html '' c4.html
+ctlpage pic.svg '<html>' c5.html
+ctlpage htmlx.html '<htmlx>' c6.html
+printf '<html><body><a href="doc.html">1</a> <a href="up.html">2</a> <a href="footer/unt.untyped">3</a> <a href="plain.html">4</a> <a href="pic.svg">5</a> <a href="htmlx.html">6</a></body></html>\n' \
+    >"${docroot}/starts.html"
+out="${tmpdir}/starts"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/starts1" "${common[@]}" -O "$out" \
+    "${BASEURL}/starts.html"
+for i in 1 2 3; do
+    assert_alive "${site}/c${i}.html" "CHILD-${i}"
+done
+ok "a page opening with <!doctype html or <html is parsed"
+assert_logged "$out" 'looks like binary: .*/plain\.html' \
+    "plain.html was parsed, so the control row tested nothing"
+assert_logged "$out" 'looks like binary: .*/pic\.svg' \
+    "pic.svg was parsed, so the media row tested nothing"
+assert_logged "$out" 'looks like binary: .*/htmlx\.html' \
+    "htmlx.html was parsed: <htmlx> is not an <html tag"
+for i in 4 5 6; do
+    test ! -e "${site}/c${i}.html" || fail "c${i}.html was followed from a binary"
+done
+ok "no HTML start, or an image type, still reads as binary"
+
+# --- the cached body of a page opening as HTML held links -------------------
+# Both updates find the page binary, so only the previous body can hold k1.
+kpage() {
+    {
+        printf '%s<a href="k1.html">k</a><p>' "$1"
+        ctl 400
+        printf '</p>\n'
+    } >"${docroot}/kept.html"
+}
+printf '<html><body>KEPT-1</body></html>\n' >"${docroot}/k1.html"
+kpage '<html>'
+touch -t 202601010000 "${docroot}/kept.html" "${docroot}/k1.html"
+out="${tmpdir}/kept"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/kept1" "${common[@]}" -O "$out" \
+    "${BASEURL}/kept.html"
+assert_alive "${site}/k1.html" KEPT-1
+kpage '<body>'
+for n in 2 3; do
+    touch -t "20260${n}010000" "${docroot}/kept.html"
+    local_crawl --log "${tmpdir}/kept${n}" "${common[@]}" -O "$out" --update \
+        "${BASEURL}/kept.html"
+    assert_logged "$out" 'looks like binary: .*/kept\.html' \
+        "update ${n}: kept.html was parsed, so nothing was tested"
+    assert_alive "${site}/k1.html" KEPT-1
+done
+ok "a page that opened as HTML holds its links once it reads as binary"

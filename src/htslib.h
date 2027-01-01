@@ -103,6 +103,10 @@ hts_span fil_without_post(const char *fil);
    included. */
 HTS_CHECK_RESULT hts_boolean hts_location_is_safe(const char *location);
 
+/* Turn each '\' before the query of a link into '/', as a browser reads it.
+   Call it on every link a server sends. */
+void hts_link_backslash_to_slash(char *link);
+
 #include "htsopt.h"
 
 /* Engine helpers libhttrack does not export. */
@@ -194,6 +198,13 @@ size_t escape_uri_utf(const char *const src, char *const dest,
 /** Percent-escape the C0 control bytes of @p src (0x00-0x1f) and copy every
     other byte verbatim, so bytes >= 0x7f keep the UTF-8 they carry. */
 size_t escape_control_url(const char *const src, hts_buf dest);
+
+/* Append s to out percent-encoded but for letters, digits and "/-._~+". The
+   result is inert in an HTML attribute of any quoting, an unquoted CSS url(),
+   a JavaScript string or template literal, and a MIME header token. */
+void hts_append_pct_inert(String *out, hts_span s);
+/* The length hts_append_pct_inert() appends for s. */
+size_t hts_pct_inert_len(hts_span s);
 
 /** Append-variant of escape_spc_url(): escapes @p src after the existing
     NUL-terminated content of @p dest. Returns the bytes appended (excluding the
@@ -856,7 +867,8 @@ const char *jump_protocol_const(const char *source);
 /* Returns the stored address ADR past its scheme and "//", if it has one. */
 const char *adr_jump_protocol(const char *adr);
 
-/* Is SCHEME the engine scheme of the stored address ADR? */
+/* Is SCHEME the engine scheme of the stored address ADR? Only a "SCHEME://"
+   prefix counts, so "ftp:host" from "http://ftp:host/" is http. */
 HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 
 /* Return the length of the "scheme:" that LINK opens with when the engine

@@ -73,14 +73,17 @@ typedef struct htsblk htsblk;
 typedef struct hts_fetch_end hts_fetch_end;
 #endif
 
-/* How a transfer ended, kept beside its slot because htsblk and lien_back are
-   installed and must not grow. */
+/* How a transfer started and ended, kept beside its slot because htsblk and
+   lien_back are installed and must not grow. */
 struct hts_fetch_end {
   hts_boolean wrote;     /* Do its own bytes stand at its save name? */
   int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
   hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
   hts_boolean connect_failed; /* Did the TCP connect fail or time out? */
+  hts_boolean foreign_copy;   /* May its save name hold another URL's file? */
+  hts_boolean copy_judged;    /* Was foreign_copy judged at its final name? */
+  hts_boolean disk_copy_foreign; /* Did back_add() say save is another URL's? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 
@@ -142,8 +145,13 @@ int back_index_peek(httrackp *opt, struct_back *sback, const char *adr,
 HTS_INLINE int back_exist(struct_back * sback, httrackp * opt, const char *adr,
                           const char *fil, const char *sav);
 int back_nsoc(const struct_back *sback);
+/* Record which URLs the previous cache and hts-cache/ref give each save name
+   to, before this run writes any. Call once, after cache_init(); the index
+   lives in cache->prev_saves until the cache closes. */
+void back_claims_snapshot(httrackp *opt, cache_back *cache);
 /* refetch_whole forces a whole-file GET and spends the free restart (#581).
-   disk_copy_foreign: the file at save is another URL's, so never resume it. */
+   disk_copy_foreign: the file at save may be another URL's, so never resume it
+   from disk, and keep it only if the previous cache gives it to this URL. */
 HTS_CHECK_RESULT int
 back_add(struct_back *sback, httrackp *opt, cache_back *cache, const char *adr,
          const char *fil, const char *save, const char *referer_adr,
@@ -285,8 +293,9 @@ void back_challenge_target(const char *adr, const char *fil,
    refuses. A refusal drops the coded body and returns HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);
 /* Back up url_sav to tmpfile for back_finalize() to restore on failure. Call
-   right before truncating url_sav. */
-void back_refetch_backup(httrackp *opt, lien_back *const back);
+   right before truncating url_sav. A foreign copy is not backed up. */
+void back_refetch_backup(httrackp *opt, lien_back *const back,
+                         hts_boolean foreign);
 /* Put back the copy that the failed transfer of slot i replaced, and note the
    copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
    only. */

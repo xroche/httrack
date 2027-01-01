@@ -1398,7 +1398,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                         0);
             /* Every failure exit below would else leave the mirror truncated
                (#771); the resume branch appends and needs no backup. */
-            back_refetch_backup(opt, back);
+            back_refetch_backup(opt, back, pStruct->pEnd->foreign_copy);
             back->r.fp = filecreate(&opt->state.strc, back->url_sav);
           }
           if (back->r.fp != NULL)

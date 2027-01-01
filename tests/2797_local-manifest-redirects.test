@@ -17,7 +17,7 @@ cleanup_push cleanup
 # /hops/r1 is a 301 to r2, a 302 to final.html. pic.gif is a 302 to real.gif,
 # old.html a 301 to final.html, and abs.html a 302 to it with an absolute URL.
 # index.html also links r2, which r1's hops reach first, and blocked.html, a
-# 404 the first crawl cannot save because a directory holds its name.
+# 404 the first crawl cannot save because its name is unwritable.
 root="${tmpdir}/root"
 mkdir -p "${root}/hops"
 cat >"${root}/hops/index.html" <<'EOF'
@@ -69,6 +69,10 @@ expect() {
     want=$(cat)
     got=$(lines "$1") || fail_dump "$1: manifest check failed" \
         "${tmpdir}/$1/hts-manifest.jsonl"
+    # Windows plants a real file, which the manifest lists as the copy left
+    if target_is_windows && test "$1" = typed; then
+        got=${got//"blocked.html 404 path H/hops/blocked.html"/"blocked.html 404"}
+    fi
     test "$got" == "$want" ||
         fail_dump "$1: unexpected manifest: ${got}" "${tmpdir}/$1/hts-manifest.jsonl"
     echo "$1 OK"
@@ -77,9 +81,8 @@ expect() {
 common=(--quiet --timeout=30 --manifest)
 
 # The type check follows each redirect before any is fetched.
-mkdir -p "${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops/blocked.html"
-# a file inside keeps the directory, which the save would clear if empty
-: >"${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops/blocked.html/keep"
+mkdir -p "${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops"
+plant_unwritable "${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops/blocked.html"
 local_crawl --log "${tmpdir}/log1" "${common[@]}" -O "${tmpdir}/typed" \
     "${BASEURL}/hops/index.html"
 expect typed <<'EOF'

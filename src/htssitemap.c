@@ -237,6 +237,7 @@ int hts_sitemap_scan(hts_span body, int maxurls, hts_boolean *is_index,
      */
     if (hts_unescapeEntities(url, HTS_BUF(url)) != 0 || !sitemap_url_ok(url))
       continue;
+    hts_link_backslash_to_slash(url);
     n++;
     if (!handler(arg, url))
       break;
@@ -481,6 +482,7 @@ void hts_sitemap_robots(httrackp *opt, const char *adr, const char *sitemaps) {
       lien_adrfil af;
 
       if (len > 0 && hts_buf_put_span(HTS_BUF(line), hts_span_at(p, len))) {
+        hts_link_backslash_to_slash(line);
         /* Same host: a Sitemap: line must not aim the fetcher elsewhere. */
         if (sitemap_url_ok(line) && ident_url_absolute(line, &af) >= 0 &&
             hts_streq_ci(af.adr, adr) &&

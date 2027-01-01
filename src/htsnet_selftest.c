@@ -353,9 +353,19 @@ static int st_socks5(httrackp *opt, int argc, char **argv) {
   }
 
   /* a control byte in the host would be a field of its own in the ATYP=domain
-     request; the port that follows it must not hide it (#1010) */
+     request; the port that follows it must not hide it (#1010). Nor is a
+     name with a space, a DEL or a high byte a host name: a proxy that passes
+     it on in a line of text would take it to stop at that byte. */
   {
-    static const char *const hostile[] = {"ori\rgin.test", "ori\rgin.test:80"};
+    static const char *const hostile[] = {
+        "ori\rgin.test",             /* control byte */
+        "ori\rgin.test:80",          /* control byte, port after it */
+        "evil.test .origin.test",    /* space */
+        "evil.test .origin.test:80", /* space, port after it */
+        "ori\x7fgin.test",           /* DEL */
+        "ori\xa0gin.test",           /* high byte */
+        "origin.test\x7f",           /* bad byte last */
+    };
     size_t k;
 
     for (k = 0; k < sizeof(hostile) / sizeof(hostile[0]); k++) {

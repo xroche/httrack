@@ -2068,7 +2068,7 @@ static size_t st_structcheck_longpath(hts_buf dst, const char *base,
   return n;
 }
 
-/* The path guard, and the <name>.txt rename structcheck() performs when a
+/* The path guard, and the <name>~.txt rename structcheck() performs when a
    regular file sits where a directory has to go (#745). */
 static int st_structcheck(httrackp *opt, int argc, char **argv) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
@@ -2100,7 +2100,7 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   assertf(structcheck_utf8("nx/a/b/c") == 0);
   assertf(dir_exists("nx/a/b/"));
 
-  /* a regular file where a directory belongs is renamed to <name>.txt */
+  /* a regular file where a directory belongs is renamed to <name>~.txt */
   snprintf(path, sizeof(path), "%s/sc", argv[0]);
   fp = fopen(path, "wb");
   assertf(fp != NULL);
@@ -2108,8 +2108,11 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/sc/sub/", argv[0]);
   assertf(structcheck(path) == 0);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/sc.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/sc~.txt", argv[0]);
   assertf(fexist(target));
+  /* "<name>.txt" is the save name of another URL, which would resume it */
+  snprintf(target, sizeof(target), "%s/sc.txt", argv[0]);
+  assertf(!fexist(target));
 
   /* the utf-8 entry point carries the same rename */
   snprintf(path, sizeof(path), "%s/u8", argv[0]);
@@ -2119,7 +2122,7 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/u8/sub/", argv[0]);
   assertf(structcheck_utf8(path) == 0);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/u8.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/u8~.txt", argv[0]);
   assertf(fexist_utf8(target));
 
   /* A deep path is created, and a file in its way is moved aside. */
@@ -2134,20 +2137,20 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   assertf(structcheck_utf8(path) == 0);
   snprintf(path, sizeof(path), "%s/d1/f/x/y/", argv[0]);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/d1/f.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/d1/f~.txt", argv[0]);
   assertf(fexist_utf8(target));
 
-  /* an existing <name>.txt is never replaced */
+  /* an existing <name>~.txt is never replaced */
   for (int u8 = 0; u8 < 2; u8++) {
     const char *const nm = u8 ? "k8" : "kp";
     char got[16];
 
-    snprintf(path, sizeof(path), "%s/%s.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~.txt", argv[0], nm);
     fp = FOPEN(path, "wb");
     assertf(fp != NULL);
     fputs("KEEP", fp);
     fclose(fp);
-    snprintf(path, sizeof(path), "%s/%s.1.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~1.txt", argv[0], nm);
     fp = FOPEN(path, "wb");
     assertf(fp != NULL);
     fputs("TAKEN", fp);
@@ -2160,13 +2163,13 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
     snprintf(path, sizeof(path), "%s/%s/sub/", argv[0], nm);
     assertf((u8 ? structcheck_utf8(path) : structcheck(path)) == 0);
     assertf(dir_exists(path));
-    snprintf(path, sizeof(path), "%s/%s.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~.txt", argv[0], nm);
     fp = FOPEN(path, "rb");
     assertf(fp != NULL);
     memset(got, 0, sizeof(got));
     assertf(fread(got, 1, 4, fp) == 4 && memcmp(got, "KEEP", 4) == 0);
     fclose(fp);
-    snprintf(path, sizeof(path), "%s/%s.2.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~2.txt", argv[0], nm);
     fp = FOPEN(path, "rb");
     assertf(fp != NULL);
     assertf(fread(got, 1, 4, fp) == 4 && memcmp(got, "PAGE", 4) == 0);
