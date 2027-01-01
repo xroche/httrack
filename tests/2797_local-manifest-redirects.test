@@ -69,6 +69,10 @@ expect() {
     want=$(cat)
     got=$(lines "$1") || fail_dump "$1: manifest check failed" \
         "${tmpdir}/$1/hts-manifest.jsonl"
+    # Windows plants a real file, which the manifest lists as the copy left
+    if target_is_windows && test "$1" = typed; then
+        got=${got//"blocked.html 404 path H/hops/blocked.html"/"blocked.html 404"}
+    fi
     test "$got" == "$want" ||
         fail_dump "$1: unexpected manifest: ${got}" "${tmpdir}/$1/hts-manifest.jsonl"
     echo "$1 OK"
