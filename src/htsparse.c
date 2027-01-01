@@ -3071,11 +3071,9 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
     }
     // the charset meta goes with the first emission only
     if (ps->page.emited_footer == 1 && strnotempty(r->charset)) {
-      sink_add(&ps->sink,
-               "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "
-               "content=\"text/html;charset=");
+      sink_add(&ps->sink, HTS_CHARSET_META_OPEN);
       sink_add(&ps->sink, r->charset);
-      sink_add(&ps->sink, "\" /><!-- /Added by HTTrack -->");
+      sink_add(&ps->sink, HTS_CHARSET_META_CLOSE);
       sink_add(&ps->sink, eol);
     }
   }
