@@ -6163,6 +6163,36 @@ class Handler(SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(page)
 
+    retryout_first = {}
+
+    # tN.txt fails for 1.5s from its first request, as in a short outage.
+    # nN.txt are slow, so the crawl has other links to fetch meanwhile.
+    def route_retryout(self):
+        name = urlsplit(self.path).path[len("/retryout/") :]
+        sys.stderr.write("RETRYOUT-GET %s\n" % name)
+        sys.stderr.flush()
+        if name == "index.html":
+            links = ["t%d.txt" % i for i in range(3)] + [
+                "n%d.txt" % i for i in range(20)
+            ]
+            self.send_html("".join('<a href="%s">l</a>\n' % n for n in links))
+            return
+        if name.startswith("n"):
+            time.sleep(0.2)
+            self.send_raw(b"RETRYOUT-SLOW\n", "text/plain")
+            return
+        first = Handler.retryout_first.setdefault(name, time.time())
+        if time.time() - first >= 1.5:
+            self.send_raw(b"RETRYOUT-OK <script>x()</script>\n", "text/plain")
+            return
+        page = b"<html><body>RETRYOUT-BUSY</body></html>\n"
+        self.send_response(502)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(page)
+
     def route_webfont(self):
         name = urlsplit(self.path).path.rsplit("/", 1)[-1]
         base = "http://127.0.0.1:%d/webfont/" % self.server.server_address[1]
@@ -7756,6 +7786,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/retrytype/"):
             self.route_retrytype()
+            return True
+        if path.startswith("/retryout/"):
+            self.route_retryout()
             return True
         if path.startswith("/ctpurge/"):
             self.route_ctpurge()

@@ -81,7 +81,6 @@ struct hts_fetch_end {
   hts_boolean cut_short; /* Did its FTP data connection close early? */
   hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
   hts_boolean connect_failed; /* Did the TCP connect fail or time out? */
-  int delayed_retries;     /* How many failures did the type check ask again? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 

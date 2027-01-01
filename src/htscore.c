@@ -5126,7 +5126,7 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
 
               former.adr[0] = former.fil[0] = '\0';
               r = hts_wait_delayed(str, &afs, NULL, NULL, &former,
-                                   &forbidden_url, NULL, NULL, HTS_TRUE);
+                                   &forbidden_url, NULL, NULL);
             }
             // end resolve unresolved type
             opt->savename_type = a;

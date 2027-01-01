@@ -1,26 +1,39 @@
 #!/bin/bash
 #
-# A link retried after a failure is named from the answer that is kept, and is
-# asked no more often than its retries allow.
+# A link retried after a failure is not named from the failure, and is asked
+# no more often than its retries allow.
 
 set -euo pipefail
 
 : "${top_srcdir:=..}"
 
-# late.html times out, so it is retried after the URL named it.
+# feed.html and late.html fail with no headers, so the URL names them.
 bash "$top_srcdir/tests/local-crawl.sh" \
     --found 'retrytype/notes.txt' --not-found 'retrytype/notes.html' \
     --found 'retrytype/pic.png' --not-found 'retrytype/pic.html' \
-    --found 'retrytype/feed.json' --not-found 'retrytype/feed.html' \
-    --found 'retrytype/late.html' --not-found 'retrytype/late.json' \
+    --found 'retrytype/feed.html' --found 'retrytype/late.html' \
     --file-matches 'retrytype/notes.txt' 'RETRYTYPE-NOTES' \
     --file-matches 'retrytype/pic.png' 'RETRYTYPE-PIC' \
-    --file-matches 'retrytype/feed.json' 'RETRYTYPE-FEED' \
+    --file-matches 'retrytype/feed.html' 'RETRYTYPE-FEED' \
     --file-matches 'retrytype/late.html' 'RETRYTYPE-LATE' \
     --file-matches 'retrytype/index.html' 'href="notes\.txt"' \
     --file-matches 'retrytype/index.html' 'href="pic\.png"' \
-    --file-matches 'retrytype/index.html' 'href="feed\.json"' \
     --server-log-count 'RETRYTYPE-GET notes\.txt$' 2 \
     --server-log-count 'RETRYTYPE-GET down\.txt$' 3 \
     --log-found '\(500\) after 2 retries at link .*retrytype/down\.txt' \
     httrack 'BASEURL/retrytype/index.html' --retries=2 --timeout=2
+
+# with no retries, a failure is asked once and its error page is kept
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --found 'retrytype/notes.html' --not-found 'retrytype/notes.txt' \
+    --server-log-count 'RETRYTYPE-GET down\.txt$' 1 \
+    httrack 'BASEURL/retrytype/index.html' --retries=0 --timeout=2
+
+# the retry waits its turn in the queue, so it outlives a short outage
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --found 'retryout/t0.txt' --found 'retryout/t1.txt' \
+    --found 'retryout/t2.txt' --not-found 'retryout/t0.html' \
+    --file-matches 'retryout/t0.txt' 'RETRYOUT-OK' \
+    --file-matches 'retryout/t2.txt' 'RETRYOUT-OK' \
+    --file-matches 'retryout/index.html' 'href="t1\.txt"' \
+    httrack 'BASEURL/retryout/index.html' --retries=2

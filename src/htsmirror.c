@@ -123,18 +123,6 @@ static hts_boolean hts_failure_may_retry(const htsblk *r) {
   return HTS_FALSE;
 }
 
-/* Drop the fast-header answer kept for a URL, so asking it again reaches the
-   server. */
-static void hts_forget_fast_header(httrackp *opt, cache_back *cache,
-                                   const char *adr, const char *fil) {
-  if (cache->cached_tests != NULL) {
-    const hts_buf key = OPT_GET_HTS_BUF(opt);
-
-    if (cache_url_key(key, adr, fil))
-      coucal_remove(cache->cached_tests, key.p);
-  }
-}
-
 /* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
    no run read links out of it, whatever its type and name claim (#1415). */
 static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
@@ -286,7 +274,7 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
                    stre->hash_, ptr, str->numero_passe, NULL);
   if (named != -1 && IS_DELAYED_EXT(afs->save))
     named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                             &former, &forbidden, NULL, NULL, HTS_TRUE);
+                             &former, &forbidden, NULL, NULL);
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
@@ -898,7 +886,7 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
      parser resolves it before recording, and so must we (#1253). */
   if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
     r_sv = hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url,
-                            NULL, NULL, HTS_TRUE);
+                            NULL, NULL);
   }
   /* nothing is recorded once the run is stopping, a cancelled probe included */
   if (hts_run_is_ending(opt))
@@ -1442,9 +1430,6 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       if (stre->cancelled_ != NULL)
         *stre->cancelled_ = sback->cancelled[b];
       *stre->end_ = sback->end[b];
-      /* the type check already spent these tries on the link */
-      heap_at(opt, ptr)->retry = hts_max_int(
-          0, heap_at(opt, ptr)->retry - sback->end[b].delayed_retries);
       back[b].r.adr = NULL; // ne pas faire de desalloc ensuite
       r->headers = NULL;    // back_maydelete() frees the block this aliases
 
@@ -1485,7 +1470,7 @@ static void delayed_reply_set(hts_delayed_reply *reply, const htsblk *r) {
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
                      int *forbidden_url, hts_fetch_meta *fetch,
-                     hts_delayed_reply *reply, hts_boolean retry_failures) {
+                     hts_delayed_reply *reply) {
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1495,7 +1480,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   const int ptr = *str->ptr_;
 
   int in_error = 0;
-  int retries = 0; /* failures asked again before the link had a name */
   hts_boolean cancelled = HTS_FALSE;
   LLint in_error_size = 0;
   char in_error_msg[32];
@@ -1518,9 +1502,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
     /* Follow while type is unknown and redirects occurs */
     for (loops = 0, continue_loop = 1;
-         IS_DELAYED_EXT(afs->save) && continue_loop &&
-         loops - retries < 7; /* a retry is not a redirect hop */
-         loops++) {
+         IS_DELAYED_EXT(afs->save) && continue_loop && loops < 7; loops++) {
       continue_loop = 0;
 
       /* a redirect target too, before the wait a pause holds */
@@ -1673,7 +1655,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
         /* Wait for headers to be received */
         if (b >= 0) {
           back_set_locked(sback, b); // Locked entry
-          sback->end[b].delayed_retries = retries;
         }
         int st;
         do {
@@ -1739,32 +1720,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             back_maydelete(opt, cache, sback, b);
             b = -1;
             loops--; /* a pause is not a redirect hop */
-            continue_loop = 1;
-            continue;
-          }
-
-          /* Ask a failure due a retry again now, while the link has no name:
-             the error page's type would otherwise name the kept answer. */
-          if (retry_failures && retries < opt->retry &&
-              !back[b].r.refetch_wholefile &&
-              hts_failure_may_retry(&back[b].r)) {
-            retries++;
-            hts_log_print(opt, LOG_NOTICE,
-                          "Retry after error %d (%s) at link %s%s (from %s%s)",
-                          back[b].r.statuscode, back[b].r.msg,
-                          adr_nologin(opt, afs->af.adr), afs->af.fil,
-                          adr_nologin(opt, heap_adr(opt, ptr)),
-                          heap_fil(opt, ptr));
-            if (back[b].r.retry_after >= 0)
-              back_set_retry_after(sback, opt, back[b].r.retry_after);
-            UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                         back[b].url_sav));
-            if (back_status(&back[b]) == STATUS_READY)
-              back_maydelete(opt, cache, sback, b);
-            else
-              back_delete(opt, cache, sback, b);
-            b = -1;
-            hts_forget_fast_header(opt, cache, afs->af.adr, afs->af.fil);
             continue_loop = 1;
             continue;
           }
@@ -1899,7 +1854,12 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 } else if (cookies_changed) {
                   // #15: cookie-wall self-redirect; evict the cached
                   // fast-header so the re-issue refetches with the cookie.
-                  hts_forget_fast_header(opt, cache, afs->af.adr, afs->af.fil);
+                  if (cache->cached_tests != NULL) {
+                    const hts_buf key = OPT_GET_HTS_BUF(opt);
+
+                    if (cache_url_key(key, afs->af.adr, afs->af.fil))
+                      coucal_remove(cache->cached_tests, key.p);
+                  }
                   afs->save[0] = '\0';
                   if (url_savename(afs, former, heap_at(opt, ptr)->adr,
                                    heap_at(opt, ptr)->fil, opt, sback, cache,
@@ -1929,7 +1889,16 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             const hts_boolean pin =
                 b >= 0 && back_status(&back[b]) != STATUS_FREE;
             int named;
+            char url_mime[HTS_MIMETYPE_SIZE];
 
+            /* A failure due a retry does not name the file, because the kept
+               answer comes later. The type its URL implies names it instead. */
+            if (opt->retry > 0 && hts_failure_may_retry(&delayed_back.r) &&
+                get_httptype_sized(opt, url_mime, sizeof(url_mime), afs->af.fil,
+                                   0)) {
+              strcpybuff(delayed_back.r.contenttype, url_mime);
+              delayed_back.r.cdispo[0] = '\0';
+            }
             afs->save[0] = '\0';
             if (pin)
               back_set_pinned(sback, b);
