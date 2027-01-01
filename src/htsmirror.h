@@ -101,11 +101,13 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
   value
 */
 /* When fetch is not NULL, each redirect hop followed is merged into it. When
-   reply is not NULL, it gets the last reply read. */
+   reply is not NULL, it gets the last reply read. With retry_failures, a
+   failure due a retry is asked again before the link is named. */
 HTS_CHECK_RESULT int hts_wait_delayed(htsmoduleStruct *str,
                                       lien_adrfilsave *afs, char *parent_adr,
                                       char *parent_fil, lien_adrfil *former,
                                       int *forbidden_url, hts_fetch_meta *fetch,
-                                      hts_delayed_reply *reply);
+                                      hts_delayed_reply *reply,
+                                      hts_boolean retry_failures);
 
 #endif

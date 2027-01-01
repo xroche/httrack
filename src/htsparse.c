@@ -6048,10 +6048,12 @@ static capture_link_status capture_link(parse_state *const ps,
             opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
             hts_lastchar(afs.af.fil) == '/' &&
             hash_read(pg->hash, afs.save, NULL, HASH_STRUCT_FILENAME) < 0;
+        // a guess or a probe is judged on its first reply
         if (waits)
           r_sv = hts_wait_delayed(pg->str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
-                                  &forbidden_url, ln->link_fetch, &reply);
+                                  &forbidden_url, ln->link_fetch, &reply,
+                                  !new_guess && !just_test_it);
         else if (slash_guess_waits) {
           switch (script_guess_wait_reply(pg, &afs, ln->link_fetch, &reply)) {
           case SCRIPT_GUESS_WAIT_DONE:

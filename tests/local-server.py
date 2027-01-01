@@ -6115,6 +6115,54 @@ class Handler(SimpleHTTPRequestHandler):
             ctype = types.get(name.rsplit(".", 1)[-1], "text/plain")
             self.send_raw(echo.encode(), ctype)
 
+    # name -> (first answer, failures, body, type): a file whose first requests
+    # fail, as on a rate-limited or overloaded host. "drop" closes before any
+    # header, "stall" answers after the crawl's timeout.
+    RETRYTYPE = {
+        "notes.txt": (429, 1, b"RETRYTYPE-NOTES <script>x()</script>\n", "text/plain"),
+        "pic.png": (502, 1, b"\x89PNG\r\n\x1a\nRETRYTYPE-PIC", "image/png"),
+        "feed.html": ("drop", 1, b'{"k": "RETRYTYPE-FEED"}\n', "application/json"),
+        "late.html": ("stall", 1, b'{"k": "RETRYTYPE-LATE"}\n', "application/json"),
+        "down.txt": (500, 99, b"RETRYTYPE-NEVER\n", "text/plain"),
+    }
+    retrytype_hits = {}
+
+    def route_retrytype(self):
+        name = urlsplit(self.path).path[len("/retrytype/") :]
+        # logged on arrival, so a test can count the requests
+        sys.stderr.write("RETRYTYPE-GET %s\n" % name)
+        sys.stderr.flush()
+        if name == "index.html":
+            self.send_html(
+                "".join('<a href="%s">%s</a>\n' % (n, n) for n in self.RETRYTYPE)
+            )
+            return
+        if name not in self.RETRYTYPE:
+            self.send_error(404)
+            return
+        first, failures, body, content_type = self.RETRYTYPE[name]
+        hits = Handler.retrytype_hits[name] = Handler.retrytype_hits.get(name, 0) + 1
+        if hits > failures:
+            self.send_raw(body, content_type, [("X-Content-Type-Options", "nosniff")])
+            return
+        if first == "drop":
+            self.close_connection = True
+            self.connection.close()
+            return
+        if first == "stall":
+            time.sleep(4)
+            self.close_connection = True
+            return
+        page = b"<html><body>RETRYTYPE-ERROR-PAGE</body></html>\n"
+        self.send_response(first)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(page)))
+        if first == 429:
+            self.send_header("Retry-After", "1")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(page)
+
     def route_webfont(self):
         name = urlsplit(self.path).path.rsplit("/", 1)[-1]
         base = "http://127.0.0.1:%d/webfont/" % self.server.server_address[1]
@@ -7705,6 +7753,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/webfont/"):
             self.route_webfont()
+            return True
+        if path.startswith("/retrytype/"):
+            self.route_retrytype()
             return True
         if path.startswith("/ctpurge/"):
             self.route_ctpurge()

@@ -2891,6 +2891,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].cut_short = HTS_FALSE;
   sback->end[i].spilled = HTS_FALSE;
   sback->end[i].connect_failed = HTS_FALSE;
+  sback->end[i].delayed_retries = 0;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
