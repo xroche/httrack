@@ -2030,11 +2030,13 @@ static hts_boolean link_has_scheme(const char *link) {
 }
 
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
-   re-escape its query. Returns HTS_FALSE, with *stre->error_ set, when the
-   link no longer fits. */
+   re-escape its query. RAW_TEXT keeps its entities, as in script or style
+   text. Returns HTS_FALSE, with *stre->error_ set, when the link no longer
+   fits. */
 static hts_boolean decode_link_escapes(htsmoduleStruct *str,
                                        htsmoduleStructExtended *stre,
-                                       hts_buf link, hts_buf catbuff) {
+                                       hts_buf link, hts_buf catbuff,
+                                       const hts_boolean raw_text) {
   httrackp *const opt = (httrackp *) str->opt;
   char *const lien = link.p;
 
@@ -2083,7 +2085,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   }
 
   // decode URI entities with UTF-8 charset
-  if (hts_unescapeEntities(lien, link) != 0) {
+  if (!raw_text && hts_unescapeEntities(lien, link) != 0) {
     hts_log_print(opt, LOG_WARNING, "could not decode URI '%s' as UTF-8",
                   url_nologin(opt, lien));
   }
@@ -2109,7 +2111,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
 
   // decode query entities with the page charset, out-of-place
   // because the escape grows it (#854)
-  if (hasCharset) {
+  if (hasCharset && !raw_text) {
     char BIGSTK decoded[sizeof(query)];
 
     if (hts_unescapeEntitiesWithCharsetSpecial(query, HTS_BUF(decoded), charset,
@@ -5618,6 +5620,8 @@ static capture_link_status capture_link(parse_state *const ps,
   hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
   hts_boolean too_long = HTS_FALSE;
   const char *origin = NULL; /* the address a link resolves against */
+  /* script or style text, where a browser decodes no entity */
+  const hts_boolean raw_text = sink_raw_text(&ps->sink);
 
   /* srcset: skip leading commas, and whitespace in a quoted value, before
      each candidate; the skipped bytes flush verbatim below */
@@ -5684,8 +5688,9 @@ static capture_link_status capture_link(parse_state *const ps,
             break;
             /*case '<': */
           case '#':
-            /* a playlist link can start the buffer (#EXTM3U) */
-            if (eadr == r->adr || *(eadr - 1) != '&') // &#40;
+            /* a playlist link can start the buffer (#EXTM3U); "&#40;" is a
+               reference in markup, but raw text has none */
+            if (eadr == r->adr || *(eadr - 1) != '&' || raw_text)
               ok = 0;
             break;
             // case '?': non!
@@ -5834,7 +5839,8 @@ static capture_link_status capture_link(parse_state *const ps,
         }
       }
 
-      if (!decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff))
+      if (!decode_link_escapes(pg->str, pg->stre, HTS_BUF(lien), pg->catbuff,
+                               raw_text))
         report_too_long(opt, ps, lk, ptr, written);
 
       // convertir les éventuels \ en des / pour éviter des problèmes de

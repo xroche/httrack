@@ -1,0 +1,83 @@
+#!/bin/bash
+#
+# A browser decodes no entity in script or style text, so a link there is
+# requested and saved as written: "http&colon;//host/x.js" stays a path of the
+# site. Attributes, style= values, handlers and written HTML still decode.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3209.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+
+cat >"$root/index.html" <<'EOF'
+<html><head>
+<link rel="stylesheet" href="s.css">
+<script src="app.js"></script>
+<style>b { background: url("c1.gif?a&#38b") } i { background: url("c2.gif?a&#38;b") }</style>
+</head><body>
+<script>window.location="s1.html?q=x&#38b";</script>
+<script>var t="s2.html?q=x&#38;b";</script>
+<script>var c="s3.html?a=1&amp;b=2";</script>
+<script>skin.src = "http&colon;//mallory.example/skin.js";</script>
+<a href="m1.html?a&#38;b">l</a>
+<div style="background: url(m2.gif?a&#38;b)">d</div>
+<a onclick="location.href='m3.html?a&#38;b'">o</a>
+<script>document.write('<img src="m4.gif?a&#38;b">');</script>
+</body></html>
+EOF
+echo 'var e = "j1.html?a&#38;b";' >"$root/app.js"
+echo 'b { background: url(k1.gif?a&#38b) }' >"$root/s.css"
+for f in s1.html s2.html s3.html j1.html m1.html m3.html; do
+    echo ok >"$root/$f"
+done
+for f in c1 c2 k1 m2 m4; do
+    printf 'GIF89a' >"$root/$f.gif"
+done
+
+local_server_start --root "$root" --log "$tmp/server.log" \
+    --env LOCAL_SERVER_VERBOSE=1
+out=$tmp/out
+# skin.js is 404 on purpose
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$out" \
+    -r3 --robots=0 --quiet --retries=0 || true
+site=$out/127.0.0.1_$SRV_PORT
+for f in index.html app.js s.css; do
+    test -f "$site/$f" || fail_dump "no $f" "$tmp/crawl.log"
+done
+
+# want FILE SAVED REQUEST: FILE holds SAVED, and the site got REQUEST
+bad=
+want() {
+    grep -qF -- "$2" "$site/$1" || {
+        echo "$1: no '$2'" >&2
+        bad=1
+    }
+    grep -qF -- "\"GET /$3 HTTP" "$tmp/server.log" || {
+        echo "not requested: /$3" >&2
+        bad=1
+    }
+}
+# raw text: "&#" opens a fragment, and "&amp;" is four bytes of the path
+want index.html 'url("c13318.gif?a&#38b")' 'c1.gif?a&'
+want index.html 'url("c23318.gif?a&#38;b")' 'c2.gif?a&'
+want index.html '"s1eec4.html?q=x&#38b"' 's1.html?q=x&'
+want index.html '"s2eec4.html?q=x&#38;b"' 's2.html?q=x&'
+want index.html '"s37fff.html?a=1&amp;b=2"' 's3.html?a=1&amp;b=2'
+want index.html '"http%26colon%3b/mallory.example/skin.html"' \
+    'http&colon;//mallory.example/skin.js'
+want app.js '"j13318.html?a&#38;b"' 'j1.html?a&'
+want s.css 'url(k13318.gif?a&#38b)' 'k1.gif?a&'
+# controls: markup, where a browser decodes the reference
+want index.html 'href="m1b96e.html?a&amp;b"' 'm1.html?a&b'
+want index.html 'url(m2b96e.gif?a&amp;b)' 'm2.gif?a&b'
+want index.html "'m3b96e.html?a&amp;b'" 'm3.html?a&b'
+want index.html 'src="m4b96e.gif?a&amp;b"' 'm4.gif?a&b'
+if grep -q 'mallory\.example/skin\.js' "$site/index.html"; then
+    fail_dump "script text names another host" "$site/index.html"
+fi
+test -z "$bad" || fail_dump "wrong link" "$tmp/server.log"
