@@ -18,21 +18,29 @@ crawl_deadline() { printf '%s\n' "${CRAWL_DEADLINE:-180}"; }
 # not be disarmed, and 240 stops its server mid-test on purpose.
 SRV_PIDS=()
 
-# plant_unwritable PATH: put at PATH a name no save can write to. root writes
-# through a read-only file, so POSIX gets a link to itself. Windows gets the
-# read-only attribute, which a wsl2 chmod does not set, from a native python.
+# plant_unwritable PATH: put at PATH a name no save can write to or move away.
+# root writes through a read-only file, so POSIX gets a link to itself. Windows
+# gets an ACL denying write and delete, undone before the tmpdir is removed.
+acl_reset() { icacls.exe "$1" /reset >/dev/null 2>&1; }
 plant_unwritable() {
-    local py
+    local py file dir
     if target_is_windows; then
         py=$(find_python) || return 1
-        echo "unwritable" >"$1" &&
-            "$py" -c 'import os, stat, sys
-os.chmod(sys.argv[1], stat.S_IREAD)
-try:
-    open(sys.argv[1], "ab")
-except PermissionError:
-    sys.exit(0)
-sys.exit("still writable: " + sys.argv[1])' "$(nativepath "$1")"
+        echo "unwritable" >"$1" || return 1
+        file=$(nativepath "$1") && file=${file//\//\\}
+        dir=${file%\\*}
+        cleanup_push acl_reset "$dir"
+        cleanup_push acl_reset "$file"
+        # the folder's delete-child right would still let a rename through
+        icacls.exe "$file" /deny '*S-1-1-0:(W,D)' >/dev/null &&
+            icacls.exe "$dir" /deny '*S-1-1-0:(DC)' >/dev/null &&
+            "$py" -c 'import os, sys
+for probe in (lambda p: open(p, "ab"), lambda p: os.rename(p, p + "~")):
+    try:
+        probe(sys.argv[1])
+    except PermissionError:
+        continue
+    sys.exit("still writable: " + sys.argv[1])' "$file"
     else
         ln -s "${1##*/}" "$1"
     fi
