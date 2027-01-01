@@ -1,6 +1,6 @@
 #!/bin/bash
 # An absolute save name in a ProxyTrack store must not reach the archive.
-# Nor must any save name, when the store is not in a mirror's hts-cache.
+# A store outside a mirror's hts-cache must read no file at all.
 
 set -euo pipefail
 
@@ -187,8 +187,7 @@ convert "$dir/old" a/hts-cache/hostile.ndx
 grep -qaF -- "$inside" "$dir/old/out.arc" ||
     fail "a root-prefixed save name lost its body: $(cat "$dir/log")"
 
-# The same kind of entry in a zip store: the body lies on disk, where the save
-# name says.
+# A zip store whose body lies on disk.
 make_zip() { # $1 = zip, $2 = save, $3 = body file, native
     "$python" - "$(nativepath "$1")" "$2" "$3" <<'EOF'
 import os
@@ -240,7 +239,15 @@ for folder in hts-cache HTS-Cache Downloads not-hts-cache hts-cache.bak; do
     done
 done
 
-# With no folder in its name, a store used to resolve under the working
-# directory.
+# A bare store name does not read the working directory.
 make_zip "$dir/stray/hostile.zip" example.com/p.html "$body"
 stray hostile.zip no
+
+# On POSIX a '\' belongs to the file name, so no hts-cache folder holds it.
+if ! target_is_windows; then
+    make_zip "$dir/stray/hts-cache\\hostile.zip" example.com/p.html "$body"
+    stray 'hts-cache\hostile.zip' no
+    mkdir -p "$dir/stray/sub/..\\hts-cache"
+    make_zip "$dir/stray/sub/..\\hts-cache/hostile.zip" example.com/p.html "$body"
+    stray 'sub/..\hts-cache/hostile.zip' no
+fi

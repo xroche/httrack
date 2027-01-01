@@ -928,21 +928,28 @@ static PT_Element PT_ReadCache(PT_Index index, const char *url, int flags) {
 /* New HTTrack cache (new.zip) format                           */
 /* ------------------------------------------------------------ */
 
-/* Set path to the mirror around the cache filename, separator included: the
-   parent of its hts-cache folder. Empty when filename lies in any other
-   folder, because nothing says a mirror is around it, or when the root would
-   not fit: a truncated prefix names a different directory. */
+/* Does c separate folders here? A POSIX name can hold a '\\'. */
+static hts_boolean is_native_sep(char c) {
+#ifdef _WIN32
+  return HTS_IS_PATH_SEP(c);
+#else
+  return c == '/';
+#endif
+}
+
+/* Set path to the parent of filename's hts-cache folder, separator included.
+   Empty for any other folder, or when the root would not fit. */
 static void index_base_path(hts_buf path, const char *filename) {
   const char *name, *dir, *end;
 
   path.p[0] = '\0';
   for (name = filename + strlen(filename);
-       name > filename && !HTS_IS_PATH_SEP(name[-1]); name--)
+       name > filename && !is_native_sep(name[-1]); name--)
     ;
   if (name == filename) {
     return;
   }
-  for (dir = name - 1; dir > filename && !HTS_IS_PATH_SEP(dir[-1]); dir--)
+  for (dir = name - 1; dir > filename && !is_native_sep(dir[-1]); dir--)
     ;
   end = dir;
   if (!hts_skip_prefix_ci(&end, "hts-cache") || end != name - 1) {
@@ -951,6 +958,7 @@ static void index_base_path(hts_buf path, const char *filename) {
   if (dir == filename) { /* run from the mirror: "" would mean no root */
     hts_buf_cpy(path, "./");
   } else if (hts_buf_put_span(path, hts_span_between(filename, dir))) {
+#ifdef _WIN32
     char *c;
 
     for (c = path.p; *c != '\0'; c++) {
@@ -958,6 +966,7 @@ static void index_base_path(hts_buf path, const char *filename) {
         *c = '/';
       }
     }
+#endif
   }
 }
 
@@ -1039,7 +1048,7 @@ static void PT_Element_refuse_save(PT_Element r, const char *save) {
 }
 
 /* Resolve save under root into dst, refusing a name that leaves it. An empty
-   root leaves dst empty: a body kept in the archive never needs the name.
+   root leaves dst empty.
    relativeNames is set for new.zip, whose names are relative to root. */
 static void PT_resolve_previous_save(hts_buf dst, const char *root,
                                      hts_boolean relativeNames,
