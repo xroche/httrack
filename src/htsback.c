@@ -778,6 +778,12 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
   return -1;
 }
 
+/* Is sav the name of a HEAD or GET type-test slot? url_savename() holds such
+   a slot's index until it deletes the slot itself. */
+static hts_boolean back_is_type_test_sav(const char *sav) {
+  return strcmp(sav, BACK_ADD_TEST) == 0 || strcmp(sav, BACK_ADD_TEST2) == 0;
+}
+
 hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
   /* status first, because an FTP worker still writes tmpfile in its slot */
   if (hts_load_acquire_int(&back->status) != STATUS_READY)
@@ -788,7 +794,7 @@ hts_boolean slot_can_be_cached_on_disk(const lien_back *back) {
     return HTS_FALSE;
   /* locked == 0: neither locked nor pinned */
   return (back->locked == 0 && back->url_sav[0] != '\0' &&
-          strcmp(back->url_sav, BACK_ADD_TEST) != 0);
+          !back_is_type_test_sav(back->url_sav));
   /* Note: not checking !IS_DELAYED_EXT(back->url_sav) or it will quickly cause the slots to be filled! */
 }
 
@@ -1401,13 +1407,21 @@ static int back_unpack_layers(httrackp *opt, lien_back *const back,
                               hts_codec codec, const char *unpacked,
                               const char **layer, LLint cap) {
   const LLint coded = fsize_utf8(back->tmpfile);
+  /* the content decoder's work follows its input: tie that to coded too */
+  const LLint inner =
+      codec != HTS_CODEC_IDENTITY ? hts_codec_layer_budget(coded, cap) : cap;
   int size;
 
   *layer = back->r.contentencoding;
   if (back->r.transfer_coding == HTS_TE_NONE)
     return hts_codec_unpack_max(codec, back->tmpfile, unpacked, cap);
   *layer = "Transfer-Encoding";
-  size = hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, cap);
+  size =
+      hts_codec_unpack_max(HTS_CODEC_DEFLATE, back->tmpfile, unpacked, inner);
+  if (size == HTS_CODEC_TOOBIG && inner != cap) {
+    errno = 0; /* the layer budget stopped it, not -m: a bomb */
+    return -1;
+  }
   if (size < 0 || codec == HTS_CODEC_IDENTITY)
     return size;
   if (!hts_rename_over(opt, unpacked, back->tmpfile)) {
@@ -3595,6 +3609,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
               // so the bounded macro picks up its capacity.
               strcpybuff(back[p].location_buffer, lf + 1);
             }
+            /* stored when first received; a probe or a .delayed redirect is
+               dropped unnamed, so it must not be stored and logged again */
+            if (test || (HTTP_IS_REDIRECT(code) && IS_DELAYED_EXT(save)))
+              back[p].finalized = BACK_FINALIZED;
             return 0;
           }
         }
