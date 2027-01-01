@@ -1,0 +1,103 @@
+#!/bin/bash
+#
+# A page that ProxyTrack serves from an .arc carries the charset of its record.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+BODY=BODYMARKER
+printf '%s' "$BODY" >"$dir/body"
+
+# record NAME TYPE: emit one fixture record whose Content-Type is TYPE verbatim
+record() {
+    printf 'HTTP/1.1 200 OK\r\nContent-Type: %s\r\nLast-Modified: Wed, 01 Jan 2025 00:00:00 GMT\r\nContent-Length: %d\r\n\r\n' "$2" "${#BODY}" >"$dir/hdr-$1"
+    arc_record "http://site.example/$1" text/html 200 "$dir/hdr-$1" "$dir/body"
+}
+
+# In "late" the charset starts past the end of the type field, and in "long"
+# it is one byte more than the charset field takes. The charset is sent in
+# quotes, so "token" may only give what stands before its escaped quote.
+{
+    arc_filedesc
+    record bare 'text/html; charset=Shift_JIS'
+    printf '\n'
+    record quoted 'text/html; charset="Shift_JIS"'
+    printf '\n'
+    record late "text/html; boundary=$(repeat_chars 80 b); charset=Shift_JIS"
+    printf '\n'
+    record long "text/html; charset=$(repeat_chars 64 c)"
+    printf '\n'
+    record token 'text/html; charset=" Shift_JIS\"; x"'
+    printf '\n'
+    record none 'text/html'
+} >"$dir/in.arc"
+
+want='bare text/html; charset="Shift_JIS"
+quoted text/html; charset="Shift_JIS"
+late text/html; charset="Shift_JIS"
+long text/html
+token text/html; charset="Shift_JIS"
+none text/html'
+
+# Print "NAME Content-Type" for every page, as the proxy answers it.
+replies() {
+    "$python" - "$proxyport" "$BODY" bare quoted late long token none <<'PY' | tr -d '\r'
+import http.client
+import sys
+
+for name in sys.argv[3:]:
+    c = http.client.HTTPConnection("127.0.0.1", int(sys.argv[1]), timeout=10)
+    c.request("GET", "http://site.example/" + name)
+    r = c.getresponse()
+    if r.status != 200 or r.read() != sys.argv[2].encode():
+        sys.exit("%s: not served whole, status %d" % (name, r.status))
+    print(name, r.getheader("Content-Type", "none"))
+    c.close()
+PY
+}
+
+launch_proxytrack() {
+    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" "$dir/$cache" \
+        >"$ptlog" 2>&1 &
+    ptpid=$!
+}
+
+# served CACHE: every page of CACHE is answered with the charset it declared
+served() {
+    local got
+    cache=$1
+    start_proxytrack "$dir/pt-$1" launch_proxytrack
+    got=$(replies) || fail_dump "$1: a page was not served" "$ptlog"
+    stop_server "$ptpid"
+    ptpid=
+    test "$got" = "$want" ||
+        fail "$1: the pages are declared as: $got"
+}
+
+served in.arc
+ok "a page out of an .arc keeps its charset"
+
+# A conversion takes the charset from that field too: it ends up in X-Charset
+# of the zip cache, and in the Content-type line of a new .arc.
+for out in out.zip out.arc; do
+    proxytrack --convert "$dir/$out" "$dir/in.arc" >"$dir/convert.log" 2>&1 ||
+        fail_dump "proxytrack --convert to $out failed" "$dir/convert.log"
+    served "$out"
+done
+test "$(grep -ac '^Content-type: text/html; charset="Shift_JIS"' "$dir/out.arc")" = 4 ||
+    fail_dump "want four records declaring their charset" "$dir/out.arc"
+ok "and through the zip and the .arc it is converted to"

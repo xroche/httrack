@@ -2494,10 +2494,12 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
         const long int fposEnd = dataLength >= 0 ? fposMeta + dataLength : -1;
         const char *pos;
         LLint declaredLength = 0;
+        /* a full line: the charset may lie beyond r->contenttype's size */
+        char contentType[sizeof(index->line)] = "";
         const hts_cache_field fields[] = {
             {"Content-Length", HTS_CACHE_FIELD_LLINT, &declaredLength, 0},
-            {"Content-Type", HTS_CACHE_FIELD_STRING, r->contenttype,
-             sizeof(r->contenttype)},
+            {"Content-Type", HTS_CACHE_FIELD_STRING, contentType,
+             sizeof(contentType)},
             {"Last-Modified", HTS_CACHE_FIELD_STRING, r->lastmodified,
              sizeof(r->lastmodified)},
             {"Etag", HTS_CACHE_FIELD_STRING, r->etag, sizeof(r->etag)},
@@ -2545,16 +2547,27 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
                         ? (size_t) declaredLength
                         : 0;
 
-          /* FIXME charset */
-          if (r->contenttype[0] != '\0') {
-            char *pos = strchr(r->contenttype, ';');
+          /* keep the record's charset, as X-Charset does in a zip cache */
+          if (contentType[0] != '\0') {
+            char *pos = strchr(contentType, ';');
+            char charset[sizeof(r->charset)];
 
+            /* one token, because replies quote it; too long leaves it empty */
+            if (hts_header_param(contentType, ";", "charset",
+                                 HTS_SIZED(charset))) {
+              const char *const c = charset + strspn(charset, HTS_SPACES);
+
+              (void) strclipbuff(r->charset, sizeof(r->charset), c);
+              r->charset[strcspn(r->charset, HTS_SPACES)] = '\0';
+            }
             if (pos != NULL) {
               *pos = 0;
-              if ((pos = strchr(r->contenttype, ' ')) != NULL) {
+              if ((pos = strchr(contentType, ' ')) != NULL) {
                 *pos = 0;
               }
             }
+            (void) strclipbuff(r->contenttype, sizeof(r->contenttype),
+                               contentType);
           }
 
           /* Read data */
