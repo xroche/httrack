@@ -3760,7 +3760,7 @@ static int scan_file(FILE *f, size_t left, const char *const *needles,
       size_t len = strlen(needles[k]);
 
       for (i = 0; len > 0 && i + len <= n; i++)
-        if (memcmp(buf + i, needles[k], len) == 0) {
+        if (buf[i] == needles[k][0] && memcmp(buf + i, needles[k], len) == 0) {
           snprintf(hit, hit_size, "%s in %s", needles[k], path);
           found = 1;
           break;

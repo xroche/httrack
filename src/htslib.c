@@ -256,6 +256,13 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
         hts_local_file_path(unescape_http(tempo_fil, sizeof(tempo_fil), fil));
 
     retour->is_file = 1;
+    // %00 decodes to a NUL, opening a shorter name than the copy is saved under
+    if (strstr(fil, "%00") != NULL) {
+      hts_log_print(opt, LOG_ERROR, "Refused file: URL %s: it holds %%00", fil);
+      strcpybuff(retour->msg, "Refused file: URL holding %00");
+      retour->soc = INVALID_SOCKET;
+      return INVALID_SOCKET;
+    }
     if (local == NULL) {
       hts_log_print(opt, LOG_ERROR,
                     "Refused file: URL %s: it names another host", fil);
