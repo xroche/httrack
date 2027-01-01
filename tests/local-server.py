@@ -4613,6 +4613,37 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    # Same-host links that -K3 would write as a path a browser reads as the
+    # host away.invalid. The redirects add a backslash and a raw TAB, and the
+    # last links are controls.
+    ROOTURI_PAGE = r"""<script src="SITE//away.invalid/widget.js"></script>
+<script src="SITE/\away.invalid/backslash.js"></script>
+<a href="SITE///away.invalid/page.html">page</a>
+<a href="rooturi-go.php">moved</a>
+<a href="rooturi-tab.php">tabbed</a>
+<style>
+body { background: url(SITE//away.invalid/back.gif); }
+div { background: url(SITE/\\away.invalid/escaped.gif); }
+</style>
+<script>
+var escaped = "SITE/\x2faway.invalid/escaped.js";
+document.write("<a href=\"SITE/\">home</a>");
+document.write('<a href=\'SITE/\'>q</a>');
+</script>
+<script src="/rooturi-clock.js"></script>
+<a href="SITE/">home</a>
+"""
+
+    def route_rooturi_index(self):
+        site = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_html(self.ROOTURI_PAGE.replace("SITE", site))
+
+    def route_rooturi_go(self):
+        self.send_redirect("/\\away.invalid/moved.html")
+
+    def route_rooturi_tab(self):
+        self.send_redirect("/\t/away.invalid/tabbed.html")
+
     # A Location past the header-line read buffer (#1291): the engine only ever
     # sees a cut value, so it must drop the header rather than follow a target
     # this server never named.
@@ -7369,6 +7400,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall5/wall.php": route_cookiewall5_wall,
         "/manycookies/index.html": route_manycookies_index,
         "/manycookies/gate.html": route_manycookies_gate,
+        "/rooturi.html": route_rooturi_index,
+        "/rooturi-go.php": route_rooturi_go,
+        "/rooturi-tab.php": route_rooturi_tab,
         "/redir/index.html": route_redir_index,
         "/redir/amp.html": route_redir_amp,
         "/redir/amptarget.php": route_redir_amptarget,
