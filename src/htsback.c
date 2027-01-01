@@ -3139,6 +3139,27 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
          b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
 }
 
+/* Does b's cached redirect lead to a 200 saved under b's name? */
+static hts_boolean back_redirect_target_copy(httrackp *opt, cache_back *cache,
+                                             const lien_back *b) {
+  char BIGSTK location[HTS_LOCATION_SIZE];
+  char BIGSTK save[HTS_URLMAXSIZE * 2];
+  lien_adrfil BIGSTK target;
+  htsblk r;
+
+  if (b->testmode || b->range_req_size != 0 || b->url_sav[0] == '\0' ||
+      !fexist_utf8(b->url_sav))
+    return HTS_FALSE;
+  r = cache_read_including_broken(opt, cache, b->url_adr, b->url_fil,
+                                  hts_buf_none(), HTS_BUF(location));
+  if (!HTTP_IS_REDIRECT(r.statuscode) ||
+      !back_location_resolve(b->url_adr, b->url_fil, location, &target))
+    return HTS_FALSE;
+  r = cache_read_including_broken(opt, cache, target.adr, target.fil,
+                                  HTS_BUF(save), hts_buf_none());
+  return r.statuscode == HTTP_OK && strcmp(save, b->url_sav) == 0;
+}
+
 /* Is there a previous copy? A -%D0 placeholder asks the cache. */
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
@@ -3152,6 +3173,8 @@ static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
     if (r.statuscode == -1 || !fexist_utf8(where.p))
       hts_buf_cpy(where, "");
   } else if (back_has_previous_copy(b)) {
+    hts_buf_cpy(where, b->url_sav);
+  } else if (back_redirect_target_copy(opt, cache, b)) {
     hts_buf_cpy(where, b->url_sav);
   }
   return where.p[0] != '\0';

@@ -92,6 +92,30 @@ cmp -s "${out}/${theirs}/gone.png" "$gone" ||
     fail "gone.png lost its copy to a refused connection"
 ok "gone.png: kept when its redirect target refuses the connection"
 
+# Each update error meets a redirect target's copy under the source's name.
+upd="${tmpdir}/upd"
+crawl upd "$upd" "${BASEURL}/leftover/upd.html" "+localhost*" "+127.0.0.1*"
+for name in upd upd404 updctl; do
+    cmp -s "${upd}/${theirs}/${name}.png" "$want" ||
+        fail "${name}.png: no copy after the first mirror"
+done
+assert_file "${upd}/${theirs}/updmov.png" "updmov.png"
+for retries in 0 1; do
+    crawl "upd-R${retries}" "$upd" "${BASEURL}/leftover/upd.html" \
+        "+localhost*" "+127.0.0.1*" --update "-R${retries}"
+    for name in upd upd404 updctl; do
+        cmp -s "${upd}/${theirs}/${name}.png" "$want" ||
+            fail "${name}.png lost its copy to an error on update -R${retries}"
+        ok "${name}.png: kept after an error on update -R${retries}"
+    done
+    grep -q "Kept existing file.*after error 404.*upd404" "${upd}/hts-log.txt" ||
+        fail "upd404.png: no kept 404 logged -R${retries}"
+    if grep -q "Kept existing file.*updmov" "${upd}/hts-log.txt"; then
+        fail "updmov.png: old bytes kept for a failed target -R${retries}"
+    fi
+    ok "updmov.png: old bytes not kept for a failed target -R${retries}"
+done
+
 # With no cache there is no temp-ref, so a link cut short resumes from the
 # file on disk.
 : >"$reqlog"
