@@ -969,12 +969,30 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
   return n;
 }
 
-/* Is SAVE a folder of a saved link, or on disk? A file there would fail. */
+/* Does the directory PATH hold any entry? An unreadable one counts as full. */
+static hts_boolean dir_has_entries(const char *path) {
+  DIR *const d = opendir(path);
+  const struct dirent *entry;
+  hts_boolean found = HTS_FALSE;
+
+  if (d == NULL)
+    return HTS_TRUE;
+  while (!found && (entry = readdir(d)) != NULL)
+    found = strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0
+                ? HTS_TRUE
+                : HTS_FALSE;
+  closedir(d);
+  return found;
+}
+
+/* Is SAVE a folder of a saved link, or a non-empty one on disk? A file there
+   would fail, but filecreate() removes an empty directory. */
 static hts_boolean savename_is_dir(const hash_struct *hash, const char *save) {
   STRUCT_STAT st;
 
   return hash_savename_is_folder(hash, save) ||
-                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode))
+                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode) &&
+                  dir_has_entries(save))
              ? HTS_TRUE
              : HTS_FALSE;
 }

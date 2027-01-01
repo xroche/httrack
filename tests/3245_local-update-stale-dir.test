@@ -44,7 +44,8 @@ crawl up --update
 grep -q PAGE-D "${dir}/d.html" 2>/dev/null || fail "the second update did not save d.html"
 ok "an update saves the page beside the stale directory, and the next one under its name"
 
-# A directory at a save name moves the page to the next free name and stays.
+# An empty directory at a save name gives way. One holding a file stays, so
+# the page takes the next free name.
 dir="${tmpdir}/pre/127.0.0.1_${SRV_PORT}"
 mkdir -p "${dir}/e.html" "${dir}/f.html"
 echo keep >"${dir}/f.html/user.txt"
@@ -52,7 +53,7 @@ echo '<html><body>PAGE-E</body></html>' >"${root}/e.html"
 echo '<html><body>PAGE-F</body></html>' >"${root}/f.html"
 echo '<html><body><a href="/e.html">e</a><a href="/f.html">f</a></body></html>' >"${root}/index.html"
 crawl pre
-grep -q PAGE-E "${dir}/e-2.html" 2>/dev/null || fail "an empty directory kept e.html out"
+grep -q PAGE-E "${dir}/e.html" 2>/dev/null || fail "an empty directory kept e.html out"
 grep -q PAGE-F "${dir}/f-2.html" 2>/dev/null || fail "a directory kept f.html out"
 test "$(cat "${dir}/f.html/user.txt")" = keep || fail "the crawl touched a user's file"
-ok "a directory at a save name moves the page aside, and a user's file is kept"
+ok "an empty directory gives way to a page, and a non-empty one is kept"
