@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 #include <stdint.h> /* SIZE_MAX */
 
 #include "htsselftest_int.h"
+#include "htsckd.h"
 #include "htsstats.h"
 #include "htsrun.h"
 #include "htsbundle.h"
@@ -4861,7 +4862,8 @@ static SSL *st_tls_pair(SSL_CTX *cctx, SSL_CTX *sctx, const T_SOC sv[2],
   SSL *const s = SSL_new(sctx);
   BIO *const in = BIO_new(BIO_s_mem());
   char buf[4096];
-  int n, k;
+  ssize_t k;
+  int n;
 
   *out = BIO_new(BIO_s_mem());
   assertf(cli != NULL && s != NULL && in != NULL && *out != NULL);
@@ -4876,7 +4878,7 @@ static SSL *st_tls_pair(SSL_CTX *cctx, SSL_CTX *sctx, const T_SOC sv[2],
     (void) SSL_do_handshake(cli);
     if (check_readinput_t(sv[1], 1))
       while ((k = recv(sv[1], buf, sizeof(buf), 0)) > 0)
-        assertf(BIO_write(in, buf, k) == k);
+        assertf(BIO_write(in, buf, hts_sat_int((size_t) k)) == k);
     (void) SSL_do_handshake(s);
     st_tls_send(*out, sv[1], -1);
     (void) !check_readinput_t(sv[0], 1);
