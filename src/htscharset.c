@@ -1496,16 +1496,41 @@ static const char *fsfold_ascii(hts_UCS4 uc) {
   return NULL;
 }
 
+/* Return a Latin-1 letter decomposed and lowercased (NFD), or NULL. */
+static const char *fsfold_latin1(hts_UCS4 uc) {
+  /* U+00C0..U+00FF; grave, acute, circumflex, tilde, diaeresis, ring and
+     cedilla are U+0300, 0301, 0302, 0303, 0308, 030A and 0327 */
+  static const char *const nfd[64] = {
+      "a\xcc\x80", "a\xcc\x81", "a\xcc\x82", "a\xcc\x83", "a\xcc\x88",
+      "a\xcc\x8a", "\xc3\xa6",  "c\xcc\xa7", "e\xcc\x80", "e\xcc\x81",
+      "e\xcc\x82", "e\xcc\x88", "i\xcc\x80", "i\xcc\x81", "i\xcc\x82",
+      "i\xcc\x88", "\xc3\xb0",  "n\xcc\x83", "o\xcc\x80", "o\xcc\x81",
+      "o\xcc\x82", "o\xcc\x83", "o\xcc\x88", NULL,        "\xc3\xb8",
+      "u\xcc\x80", "u\xcc\x81", "u\xcc\x82", "u\xcc\x88", "y\xcc\x81",
+      "\xc3\xbe",  NULL,        "a\xcc\x80", "a\xcc\x81", "a\xcc\x82",
+      "a\xcc\x83", "a\xcc\x88", "a\xcc\x8a", NULL,        "c\xcc\xa7",
+      "e\xcc\x80", "e\xcc\x81", "e\xcc\x82", "e\xcc\x88", "i\xcc\x80",
+      "i\xcc\x81", "i\xcc\x82", "i\xcc\x88", NULL,        "n\xcc\x83",
+      "o\xcc\x80", "o\xcc\x81", "o\xcc\x82", "o\xcc\x83", "o\xcc\x88",
+      NULL,        NULL,        "u\xcc\x80", "u\xcc\x81", "u\xcc\x82",
+      "u\xcc\x88", "y\xcc\x81", NULL,        "y\xcc\x88"};
+
+  return uc >= 0xC0 && uc <= 0xFF ? nfd[uc - 0xC0] : NULL;
+}
+
 hts_span hts_fsfold_next(hts_span *rest) {
   hts_UCS4 uc = 0;
   const char *fold = NULL;
   size_t n = utf8_decode(*rest, &uc);
   hts_span own;
 
-  if (n != 0)
+  if (n != 0) {
     fold = fsfold_ascii(uc);
-  else
+    if (fold == NULL)
+      fold = fsfold_latin1(uc);
+  } else {
     n = 1;
+  }
   own = hts_span_at(rest->p, n);
   *rest = hts_span_skip(*rest, n);
   return fold != NULL ? hts_span_of(fold) : own;

@@ -500,7 +500,7 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
     else if (strncmp(a, "userdef=", 8) == 0) { /* -N, which selects type -1 */
       StringCopy(opt->savename_userdef, a + 8);
       opt->savename_type = -1;
-    } else if (strncmp(a, "prior=", 6) != 0) {
+    } else if (strncmp(a, "prior=", 6) != 0 && strncmp(a, "miss=", 5) != 0) {
       fprintf(stderr, "savename: unknown arg '%s'\n", a);
       return 1;
     }
@@ -640,6 +640,26 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
         rc = 1;
         goto cleanup;
       }
+      freet(dup);
+    } else if (strncmp(argv[i], "miss=", 5) == 0) { /* a failed script guess */
+      hts_guess_miss BIGSTK miss;
+      char *dup = strdupt(argv[i] + 5);
+      char *const p1 = strchr(dup, '|');
+      char *const p2 = p1 != NULL ? strchr(p1 + 1, '|') : NULL;
+
+      if (p2 == NULL) {
+        fprintf(stderr, "savename: miss needs adr|fil|sav\n");
+        freet(dup);
+        rc = 1;
+        goto cleanup;
+      }
+      *p1 = *p2 = '\0';
+      memset(&miss, 0, sizeof(miss));
+      strcpybuff(miss.guess.adr, dup);
+      strcpybuff(miss.guess.fil, p1 + 1);
+      miss.afs.af = miss.guess;
+      strcpybuff(miss.afs.save, p2 + 1);
+      hash_guess_miss_add(&hash, &miss);
       freet(dup);
     }
   }

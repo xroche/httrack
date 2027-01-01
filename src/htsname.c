@@ -1165,30 +1165,31 @@ static hts_boolean savename_dir_is_file(const hash_struct *hash, hts_buf save,
    so structcheck() never moves that file aside to make room. */
 static void savename_escape_file_dirs(hts_buf save, const hash_struct *hash,
                                       size_t from) {
-  uint64_t h =
+  uint64_t hstart =
       hash_savename_fold(HASH_SAVENAME_SEED, hts_span_at(save.p, from));
-  uint64_t hstart = h;
+  uint64_t h;
   size_t start = from, i;
 
   for (i = from; save.p[i] != '\0'; i++) {
-    if (save.p[i] == '/' && i > start) {
-      int tries;
+    int tries;
 
-      for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
-        /* a name no '_' frees joins the next part */
-        if (tries == 8) {
-          save.p[i] = '_';
-          break;
-        }
-        escapeNameAt(save, save.p + start, i - start);
-        i = (size_t) (strchr(save.p + start, '/') - save.p);
-        h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
+    if (save.p[i] != '/')
+      continue;
+    /* fold whole parts, as a code point never holds a '/' */
+    h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
+    for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
+      /* a name no '_' frees joins the next part */
+      if (tries == 8) {
+        save.p[i] = '_';
+        break;
       }
+      escapeNameAt(save, save.p + start, i - start);
+      i = (size_t) (strchr(save.p + start, '/') - save.p);
+      h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
     }
-    h = hash_savename_fold(h, hts_span_at(save.p + i, 1));
     if (save.p[i] == '/') {
       start = i + 1;
-      hstart = h;
+      hstart = hash_savename_fold(h, hts_span_of("/"));
     }
   }
 }
