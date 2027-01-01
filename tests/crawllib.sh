@@ -18,6 +18,16 @@ crawl_deadline() { printf '%s\n' "${CRAWL_DEADLINE:-180}"; }
 # not be disarmed, and 240 stops its server mid-test on purpose.
 SRV_PIDS=()
 
+# plant_unwritable PATH: put at PATH a name no save can write to. root writes
+# through a read-only file, so POSIX gets a link to itself.
+plant_unwritable() {
+    if target_is_windows; then
+        echo "unwritable" >"$1" && chmod a-w "$1"
+    else
+        ln -s "${1##*/}" "$1"
+    fi
+}
+
 # Teardown for the server in slot $1. Signalling a pid the system has since
 # recycled would kill an unrelated process and then stall reap_bounded for its
 # whole grace period, so a slot is read, not a pid.

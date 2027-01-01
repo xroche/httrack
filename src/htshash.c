@@ -459,7 +459,7 @@ hts_boolean hash_savename_taken(const hash_struct *hash, const char *save) {
 }
 
 /* see htshash.h */
-uint64_t hash_savename_fold(uint64_t h, hts_span s) {
+HTS_WRAPS uint64_t hash_savename_fold(uint64_t h, hts_span s) {
   size_t i;
 
   /* FNV-1a */
