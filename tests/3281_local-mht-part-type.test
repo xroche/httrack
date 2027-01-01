@@ -1,0 +1,43 @@
+#!/bin/bash
+# An unlisted extension names a part's Content-Type, so it must stay one token.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_mhtype.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+mkdir -p "${tmpdir}/root"
+printf 'x' >"${tmpdir}/root/a.x;charset=utf-7"
+printf 'x' >"${tmpdir}/root/b.x y(1)@,"
+cat >"${tmpdir}/root/index.html" <<'EOF'
+<html><body>
+<img src="a.x%3Bcharset=utf-7">
+<img src="b.x%20y(1)@,">
+</body></html>
+EOF
+
+require_httrack
+local_server_start --root "${tmpdir}/root" --log "${tmpdir}/server.log"
+local_crawl --log "${tmpdir}/crawl.log" "http://127.0.0.1:${SRV_PORT}/index.html" \
+    -O "${tmpdir}/out" --quiet --timeout=30 --robots=0 '-%M' ||
+    fail "crawl failed"
+
+mht="${tmpdir}/out/index.mht"
+test -s "$mht" || fail "no .mht archive was written"
+types=$(command grep -a '^Content-Type: ' "$mht" | tr -d '\r' | command grep -v '^Content-Type: multipart/related;$') ||
+    fail "the archive holds no part Content-Type"
+# both hostile parts, or the token check below is vacuous
+command grep -qxF 'Content-Type: application/x%3Bcharset%3Dutf-7' <<<"$types" ||
+    fail "no escaped part for a.x;charset=utf-7 in
+${types}"
+command grep -qxF 'Content-Type: application/x%20y%281%29%40%2C' <<<"$types" ||
+    fail "no escaped part for b.x y(1)@, in
+${types}"
+bad=$(command grep -vE '^Content-Type: [A-Za-z0-9.+_~%-]+/[A-Za-z0-9.+_~%-]+$' <<<"$types") || true
+test -z "$bad" || fail "a part type is not one token:
+${bad}"
