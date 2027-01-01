@@ -973,6 +973,49 @@ static int st_unescape_plus(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* ASCII between two high bytes, escaped or a lone '%', ends the sequence. */
+static int st_unescape_ascii(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *src;
+    int flags;
+    const char *want;
+  } cases[] = {
+      /* Big5 C5 40 B2 7A: C5 B2 alone would read as U+0172 */
+      {"/%C5%40%B2z/", UNESCAPE_URL_NO_ASCII, "/%C5%40%B2z/"},
+      {"/%C5%40%B2z/", 0, "/%C5@%B2z/"},
+      {"%C5%0A%B2", 0, "%C5%0A%B2"},
+      {"%C5%2F%B2", UNESCAPE_URL_NO_ASCII, "%C5%2F%B2"},
+      {"%E8%AD%40%B7", UNESCAPE_URL_NO_ASCII, "%E8%AD%40%B7"},
+      {"%C5%\xB2", UNESCAPE_URL_NO_ASCII, "%C5%\xB2"},
+      {"%C5%z%B2", UNESCAPE_URL_NO_ASCII, "%C5%z%B2"},
+      {"%C5%4%B2", UNESCAPE_URL_NO_ASCII, "%C5%4%B2"},
+      {"%4\xC5\xB2", UNESCAPE_URL_NO_ASCII, "%4\xC5\xB2"},
+      {"/100%x\xC3\xA9.txt", UNESCAPE_URL_NO_ASCII, "/100%x\xC3\xA9.txt"},
+      {"100%?a+b", 0, "100%?a b"},
+      /* a real sequence still decodes */
+      {"/%C5%B2z/", UNESCAPE_URL_NO_ASCII, "/\xC5\xB2z/"},
+      {"/\xC5%B2z/", UNESCAPE_URL_NO_ASCII, "/\xC5\xB2z/"},
+      {"%25%C5%B2", UNESCAPE_URL_NO_ASCII, "%25\xC5\xB2"},
+      {"%25%C5%B2", 0, "%\xC5\xB2"},
+  };
+
+  size_t i;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char dst[64];
+
+    if (hts_unescapeUrlSpecial(cases[i].src, HTS_BUF(dst), cases[i].flags) !=
+            0 ||
+        strcmp(dst, cases[i].want) != 0) {
+      fprintf(stderr, "unescape-ascii: case %d gave '%s', expected '%s'\n",
+              (int) i, dst, cases[i].want);
+      return 1;
+    }
+  }
+  printf("unescape-ascii self-test OK\n");
+  return 0;
+}
+
 /* ------------------------------------------------------------ */
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
@@ -1062,6 +1105,9 @@ const struct selftest_entry selftests_charset[] = {
      st_unescape_plus},
     {"unescape-form", "", "form/ini percent-decoding keeps a malformed escape",
      st_unescape_form},
+    {"unescape-ascii", "",
+     "an escaped ASCII byte or a lone '%' ends a UTF-8 sequence",
+     st_unescape_ascii},
     {"escape-append-room", "",
      "append_escape_*() tolerates a pointer-sized remainder",
      st_escape_append_room},

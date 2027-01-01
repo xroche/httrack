@@ -3488,6 +3488,7 @@ class Handler(SimpleHTTPRequestHandler):
         ),
         "headprobe": ("probe.php",),
         "zstd": ("zstdgzip.html", "zstdsniff.jpg"),
+        "layer": ("padded.bin", "lone.bin"),
     }
     # 8 MB of zeros coded twice is about 100 bytes: one layer's ratio passes it.
     TECODE_BOMB = gzip.compress(gzip.compress(b"\0" * (8 << 20), mtime=0), mtime=0)
@@ -3571,6 +3572,19 @@ class Handler(SimpleHTTPRequestHandler):
         elif name == "bomb":
             self.send_te("gzip", "gzip", self.TECODE_BOMB, ctype)
             return
+        elif name == "padded":
+            # a gzip member opening with 200 KB of empty stored blocks, which the
+            # transfer coding folds away: little sent, little saved, much between
+            body = b"TECODE-padded-BODY\n" * 40
+            raw = zlib.compressobj(wbits=-15)
+            member = b"\x1f\x8b\x08\0\0\0\0\0\0\xff" + b"\0\0\0\xff\xff" * 40000
+            member += raw.compress(body) + raw.flush()
+            member += struct.pack("<II", zlib.crc32(body), len(body))
+            self.send_te("gzip", "gzip", gzip.compress(member, mtime=0), ctype)
+            return
+        elif name == "lone":
+            # as large as padded between its layers, but with no content coding
+            coding, body = "gzip", b"\0" * 200000
         elif name == "probe":
             # the HEAD -%N0 sends finds the move: it has no body to decode
             body = b"5\r\nmoved\r\n0\r\n\r\n"
