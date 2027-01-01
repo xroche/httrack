@@ -49,7 +49,8 @@ crawl() {
     local_crawl --log "${tmpdir}/${name}.log" -O "${tmpdir}/${name}" --quiet \
         --robots=0 --timeout=30 --retries=0 "$@" ||
         fail_dump "$name crawl failed" "${tmpdir}/${name}.log"
-    tail -n "+$((from + 1))" "$SRV_LOG" >"${tmpdir}/${name}.srv"
+    # the server runs Windows Python on WSL2, which ends its lines with CRLF
+    tail -n "+$((from + 1))" "$SRV_LOG" | tr -d '\r' >"${tmpdir}/${name}.srv"
 }
 # gets NAME PATH: how many requests reached PATH
 gets() { count_matching_lines "^LOGINSCOPE-GET $2\$" "${tmpdir}/$1.srv"; }
