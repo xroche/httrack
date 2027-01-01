@@ -5158,10 +5158,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
   return eadr;
 }
 
-/* Add the captured link to the crawl's link table, robots.txt first when
-   the host needs one. Blanks afs->af.adr when the link is too long, and
-   stops the crawl when the table is full. Returns HTS_FALSE when recording
-   fails, and the parse must then end. */
+/* Add the captured link to the crawl's link table at -r depth DEPTH,
+   robots.txt first when the host needs one. Blanks afs->af.adr when the link
+   is too long, and stops the crawl when the table is full. Returns HTS_FALSE
+   when recording fails, and the parse must then end. */
 static hts_boolean
 capture_record(parse_state *const ps, httrackp *const opt,
                htsmoduleStructExtended *const stre, hash_struct *const hash,
@@ -5170,7 +5170,7 @@ capture_record(parse_state *const ps, httrackp *const opt,
                lien_adrfilsave *const afs, const lien_adrfil *const former,
                const hts_fetch_meta *const link_fetch, const int forbidden_url,
                const int just_test_it, const int set_prio_to,
-               const int meme_adresse) {
+               const int meme_adresse, const int depth) {
   /* Security check */
   if (strlen(afs->save) >= HTS_URLMAXSIZE) {
     /* a refused link is already reported */
@@ -5222,8 +5222,7 @@ capture_record(parse_state *const ps, httrackp *const opt,
                   adr_nologin(opt, heap_at(opt, i)->adr), heap_at(opt, i)->fil);
             }
           }
-          heap_at(opt, i)->depth =
-              hts_max_int(heap_at(opt, i)->depth, heap_at(opt, ptr)->depth - 1);
+          heap_at(opt, i)->depth = hts_max_int(heap_at(opt, i)->depth, depth);
           dejafait = 1;
         }
       }
@@ -5258,11 +5257,11 @@ capture_record(parse_state *const ps, httrackp *const opt,
 
         heap_top(opt)->precedent = ptr;
         if (!set_prio_to)
-          heap_top(opt)->depth = heap_at(opt, ptr)->depth - 1;
+          heap_top(opt)->depth = depth;
         else
           /* lowest priority (catch page) */
-          heap_top(opt)->depth = hts_max_int(
-              0, hts_min_int(heap_at(opt, ptr)->depth - 1, set_prio_to - 1));
+          heap_top(opt)->depth =
+              hts_max_int(0, hts_min_int(depth, set_prio_to - 1));
         heap_top(opt)->pass2 = pass_fix;
         heap_top(opt)->retry = opt->retry;
 
@@ -5865,6 +5864,7 @@ static capture_link_status capture_link(parse_state *const ps,
 
         reply.statuscode = 0;
         reply.contenttype[0] = '\0';
+        reply.levels = 0;
         if (new_guess) {
           strcpybuff(guess.adr, afs.af.adr);
           strcpybuff(guess.fil, afs.af.fil);
@@ -6048,7 +6048,8 @@ static capture_link_status capture_link(parse_state *const ps,
           if (!capture_record(ps, opt, pg->stre, pg->hash, pg->numero_passe,
                               ptr, pg->codebase, lk, &afs, &former,
                               ln->link_fetch, forbidden_url, just_test_it,
-                              set_prio_to, meme_adresse)) {
+                              set_prio_to, meme_adresse,
+                              heap_at(opt, ptr)->depth - 1 - reply.levels)) {
             return CAPTURE_LINK_FAIL;
           }
 

@@ -137,8 +137,9 @@ events z3 1 {'filter': 1}
 log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
 
 # A redirect source counts as fetched, pic.gif, probed as an image, included.
+# -r4 because the chain r1 -> r2 -> final.html costs two levels.
 out="${tmpdir}/hops"
-local_crawl --log "${tmpdir}/log3" --stats-patterns -O "$out" --quiet -c1 -r3 \
+local_crawl --log "${tmpdir}/log3" --stats-patterns -O "$out" --quiet -c1 -r4 \
     "${BASEURL}/hops.html"
 log="${out}/hts-log.txt"
 grep -q 'URL patterns: 7 for 7 URLs, the largest first' "$log" ||

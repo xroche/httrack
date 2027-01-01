@@ -156,10 +156,11 @@ struct lien_adrfilsave {
 };
 
 /** hts_wait_delayed() stores here the last reply it read, which may be an
-    unfollowed 3xx. */
+    unfollowed 3xx. Given one, it counts followed redirects against -r. */
 typedef struct hts_delayed_reply {
   int statuscode;                      /**< 0 when no reply was read */
   char contenttype[HTS_MIMETYPE_SIZE]; /**< its MIME type, or empty */
+  int levels; /**< -r levels the followed redirects used */
 } hts_delayed_reply;
 
 /** A script string guess whose fetch proved it wrong, and where it landed. */

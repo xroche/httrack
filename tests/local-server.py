@@ -1393,6 +1393,31 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
+    # 3351: endless redirect chains, untyped k0 -> k1 -> ... and typed
+    # t0.html -> t1.html -> ..., and one hop onto a page for each
+    def route_waitdepth(self):
+        rest = urlsplit(self.path).path[len("/waitdepth/") :]
+        sys.stderr.write("WAITDEPTH-GET %s\n" % rest)
+        sys.stderr.flush()
+        m = re.match(r"^([kt])([0-9]+)(\.html)?$", rest)
+        if rest in ("", "index.html"):
+            self.send_html(
+                '<a href="k0">k0</a><a href="t0.html">t0</a>'
+                '<a href="m0">m0</a><a href="n0.html">n0</a>'
+            )
+        # one hop onto a page: m0 -> m1, n0.html -> n1.html
+        elif rest in ("m0", "n0.html"):
+            self.send_redirect("/waitdepth/" + rest.replace("0", "1"))
+        elif rest in ("m1", "n1.html"):
+            self.send_html('<a href="leaf-%s.html">leaf</a>' % rest[0])
+        elif m is not None:
+            self.send_redirect(
+                "/waitdepth/%s%d%s"
+                % (m.group(1), int(m.group(2)) + 1, m.group(3) or "")
+            )
+        else:
+            self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
     # 3166: a trailing-slash script guess waits for its reply, keeping its name
     def route_jsslash(self):
         rest = urlsplit(self.path).path[len("/jsslash/") :]
@@ -7564,6 +7589,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/jsslash/"):
             self.route_jsslash()
+            return True
+        if path.startswith("/waitdepth/"):
+            self.route_waitdepth()
             return True
         if path.startswith("/feedmime/"):
             self.route_feedmime()

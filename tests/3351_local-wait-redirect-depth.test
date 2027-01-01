@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# A link whose name waits for its type counts each redirect it follows against
+# -r, as a link named by its extension does.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" "$@"
+}
+
+for depth in 2 3 4; do
+    # -rN reaches N-1 hops of each chain: k0 -> k1 waits, t0.html -> t1.html not
+    hops=$((depth - 1))
+    # the page one hop away sits a level deeper, so only -r4 reaches its link
+    leaf=$((depth >= 4 ? 1 : 0))
+    crawl --server-log-count 'WAITDEPTH-GET k[0-9]+$' "$hops" \
+        --server-log-count 'WAITDEPTH-GET t[0-9]+\.html$' "$hops" \
+        --server-log-count 'WAITDEPTH-GET leaf-m\.html$' "$leaf" \
+        --server-log-count 'WAITDEPTH-GET leaf-n\.html$' "$leaf" \
+        --log-found 'Redirect while resolving type: .*/waitdepth/k0 -> .*/waitdepth/k1$' \
+        httrack 'BASEURL/waitdepth/index.html' "-r$depth" -Z
+done

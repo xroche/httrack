@@ -256,6 +256,17 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
+/* Does the redirect from cur to moved leave a "moved" page, as
+   hts_mirror_check_moved() does, so the target sits one -r level deeper? */
+static hts_boolean redirect_leaves_moved_page(httrackp *opt, hash_struct *hash,
+                                              const char *mov_url,
+                                              const lien_adrfilsave *cur,
+                                              const lien_adrfil *moved) {
+  return ishtml(opt, mov_url) != 0 &&
+         !hts_redirect_same_file(opt, hash, cur->af.adr, cur->af.fil, cur->save,
+                                 moved->adr, moved->fil);
+}
+
 /*
 Check 301, 302, .. statuscodes (moved)
 */
@@ -1442,6 +1453,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   if (reply != NULL) {
     reply->statuscode = 0;
     reply->contenttype[0] = '\0';
+    reply->levels = 0;
   }
   // resolve unresolved type
   if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
@@ -1732,9 +1744,28 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                               "Redirect while resolving type: %s%s -> %s%s",
                               adr_nologin(opt, afs->af.adr), afs->af.fil,
                               adr_nologin(opt, moved.adr), moved.fil);
-                // si non bouclage sur soi même, ou si test avec GET non testé
-                if (strcmp(moved.adr, afs->af.adr) != 0 ||
-                    strcmp(moved.fil, afs->af.fil) != 0) {
+                const hts_boolean moves = strcmp(moved.adr, afs->af.adr) != 0 ||
+                                          strcmp(moved.fil, afs->af.fil) != 0;
+                const hts_boolean costs_level =
+                    moves && reply != NULL &&
+                    redirect_leaves_moved_page(opt, hash, mov_url, afs, &moved);
+
+                // a moved page's link is refused at depth 1 (hts_acceptlink)
+                if (costs_level &&
+                    heap_at(opt, ptr)->depth - 1 - reply->levels <= 1) {
+                  *forbidden_url = 1;
+                  hts_log_print(opt, LOG_DEBUG,
+                                "link forbidden because of redirect beyond -r "
+                                "at %s%s -> %s%s",
+                                adr_nologin(opt, afs->af.adr), afs->af.fil,
+                                adr_nologin(opt, moved.adr), moved.fil);
+                  strcpybuff(afs->af.adr, moved.adr);
+                  strcpybuff(afs->af.fil, moved.fil);
+                  break;
+                }
+                if (costs_level)
+                  reply->levels++;
+                if (moves) {
                   hts_manifest_hop(opt, ptr, afs->af.adr, afs->af.fil,
                                    &delayed_back.r, moved.adr, moved.fil);
 
