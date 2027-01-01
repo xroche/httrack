@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LE = b"<script>alert(1)</script> ".decode("utf-16-le")
 BE = b"<script>alert(1)</script> ".decode("utf-16-be")
 LINKS = ("le", "be", "bare", "ucs2", "fffe", "feff", "csu", "iso", "css-page", "u32", "nonul", "js-page", "bom", "u8bom",
-         "latin", "meta16", "meta8", "missing", "media.ram", "bombe", "l1", "u32l1", "meta32")
+         "latin", "meta16", "meta8", "missing", "media.ram", "bombe", "l1", "u32l1", "meta32", "unicode", "u32le")
 
 
 def page(text, name, head=""):
@@ -38,6 +38,7 @@ ROUTES = {
     "/ucs2": (200, "text/html; charset=\"ucs-2\"", page(LE, "ucs2").encode("utf-16-le")),
     "/fffe": (200, "text/html; charset=unicodeFFFE", page(BE, "fffe").encode("utf-16-be")),
     "/feff": (200, "text/html; charset=unicodefeff", page(LE, "feff").encode("utf-16-le")),
+    "/unicode": (200, "text/html; charset=unicode", page(LE, "unicode").encode("utf-16-le")),
     "/csu": (200, "text/html; charset=csUnicode", page(LE, "csu").encode("utf-16-le")),
     "/iso": (200, "text/html; charset=iso-10646-ucs-2", page(LE, "iso").encode("utf-16-le")),
     "/css-page": (200, "text/html", b'<html><head><link rel="stylesheet" href="s.css"></head></html>'),
@@ -60,6 +61,7 @@ ROUTES = {
     # browsers know no UTF-32, so the meta or the default decodes the links
     "/l1": (200, "text/html; charset=iso-8859-1", page("l", "l1x\xe9\xe9").encode("latin-1")),
     "/u32l1": (200, "text/html; charset=utf-32", page("m", "u32l1x\xe9\xe9", '<meta charset="iso-8859-1">').encode("latin-1")),
+    "/u32le": (200, "text/html; charset=utf-32le", page("m", "u32lex\xe9\xe9", '<meta charset="iso-8859-1">').encode("latin-1")),
     "/meta32": (200, "text/html", page("m", "meta32x\xe9\xe9", '<meta charset="utf-32">').encode("latin-1")),
     "/missing": (404, "text/html; charset=utf-16le", page(LE, "missing").encode("utf-16-le")),
     "/media.ram": (200, "audio/x-pn-realaudio; charset=utf-16le", bytes(range(256)) * 4),
@@ -116,12 +118,12 @@ def rd(name):
         return f.read()
 
 
-for name, text in (("le", LE), ("be", BE), ("bare", LE), ("ucs2", LE), ("fffe", BE), ("feff", LE), ("csu", LE),
+for name, text in (("le", LE), ("be", BE), ("bare", LE), ("ucs2", LE), ("fffe", BE), ("feff", LE), ("unicode", LE), ("csu", LE),
                    ("iso", LE), ("nonul", LE), ("missing", LE)):
     got = rd(name + ".html")
     check(name + ": UTF-8 behind a mark", got.startswith(b"\xef\xbb\xbf") and text.encode() in got)
     check(name + ": no script", b"<script>" not in got)
-for name in ("le", "be", "bare", "ucs2", "fffe", "feff", "csu", "iso"):
+for name in ("le", "be", "bare", "ucs2", "fffe", "feff", "unicode", "csu", "iso"):
     check(name + ": link followed", os.path.exists(os.path.join(mirror, name + "-next.html")))
     check(name + ": labelled UTF-8", b"charset=utf-8" in rd(name + ".html"))
 js = rd("s.js")
@@ -149,6 +151,7 @@ check("meta utf-16 reads as utf-8", len(m8) == 1 and m16 == m8)
 l1 = [r[len("/l1x"):] for r in reqs if r.startswith("/l1x")]
 check("l1: link converted", len(l1) == 1 and l1 != m8)
 check("u32: header ignored for links", [r[len("/u32l1x"):] for r in reqs if r.startswith("/u32l1x")] == l1)
+check("u32le: header ignored for links", [r[len("/u32lex"):] for r in reqs if r.startswith("/u32lex")] == l1)
 check("u32: meta ignored for links", [r[len("/meta32x"):] for r in reqs if r.startswith("/meta32x")] == l1)
 # a UTF-8 mark wins, so the header's UTF-16 label must not decode its links
 check("u8bom: link read as utf-8", u8 == m8)
