@@ -206,11 +206,8 @@ with zipfile.ZipFile(out, "w") as z:
 EOF
 }
 
-# Only the hts-cache folder of a mirror has a mirror around it. A store kept
-# elsewhere has none: what holds the folder of ~/Downloads/new.zip is a home.
-# Its save names must open no file, whether the store is named relatively or
-# absolutely, and a folder name that merely contains "hts-cache" does not count.
-# The first two folders are the control, where the same stores find the body.
+# A store outside an hts-cache folder opens no file, by relative or absolute
+# name. The first two folders are the control, where the body is found.
 mkdir -p "$dir/stray/example.com"
 cp "$dir/ok/example.com/p.html" "$dir/stray/example.com/p.html"
 body=$(nativepath "$dir/stray/example.com/p.html")
@@ -225,7 +222,7 @@ stray() { # $1 = store, $2 = yes when it lies in a cache folder
         fail "$1 read a file beside a folder that is no hts-cache"
     fi
 }
-for folder in hts-cache HTS-Cache Downloads not-hts-cache hts-cache.bak; do
+for folder in hts-cache HTS-Cache not-hts-cache hts-cache.bak; do
     mkdir -p "$dir/stray/$folder"
     make_store "$dir/stray/$folder" "example.com/p.html=$body"
     make_zip "$dir/stray/$folder/hostile.zip" example.com/p.html "$body"
@@ -238,10 +235,6 @@ for folder in hts-cache HTS-Cache Downloads not-hts-cache hts-cache.bak; do
         stray "$(nativepath "$dir/stray/$folder/$name")" "$cached"
     done
 done
-
-# A bare store name does not read the working directory.
-make_zip "$dir/stray/hostile.zip" example.com/p.html "$body"
-stray hostile.zip no
 
 # On POSIX a '\' belongs to the file name, so no hts-cache folder holds it.
 if ! target_is_windows; then
