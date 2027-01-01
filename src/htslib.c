@@ -5397,6 +5397,36 @@ HTSEXT_API size_t escape_check_url(const char *const src, char *const dest,
   return x_escape_http(src, hts_buf_at(dest, size), HTS_ESC_CHECK_URL);
 }
 
+static hts_boolean pct_inert_keeps(unsigned char c) {
+  return hts_isalnum(c) || c == '/' || c == '-' || c == '.' || c == '_' ||
+         c == '~' || c == '+';
+}
+
+void hts_append_pct_inert(String *out, hts_span s) {
+  static const char hex[] = "0123456789ABCDEF";
+  size_t i;
+
+  for (i = 0; i < s.len; i++) {
+    const unsigned char c = (unsigned char) s.p[i];
+
+    if (pct_inert_keeps(c)) {
+      StringAddchar(*out, (char) c);
+    } else {
+      StringAddchar(*out, '%');
+      StringAddchar(*out, hex[c >> 4]);
+      StringAddchar(*out, hex[c & 15]);
+    }
+  }
+}
+
+size_t hts_pct_inert_len(hts_span s) {
+  size_t i, n = 0;
+
+  for (i = 0; i < s.len; i++)
+    n += pct_inert_keeps((unsigned char) s.p[i]) ? 1 : 3;
+  return n;
+}
+
 size_t escape_control_url(const char *const src, hts_buf dest) {
   return x_escape_http(src, dest, HTS_ESC_CONTROL_URL);
 }

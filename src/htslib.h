@@ -195,6 +195,13 @@ size_t escape_uri_utf(const char *const src, char *const dest,
     other byte verbatim, so bytes >= 0x7f keep the UTF-8 they carry. */
 size_t escape_control_url(const char *const src, hts_buf dest);
 
+/* Append s to out percent-encoded but for letters, digits and "/-._~+". The
+   result is inert in an HTML attribute of any quoting, an unquoted CSS url(),
+   a JavaScript string or template literal, and a MIME header token. */
+void hts_append_pct_inert(String *out, hts_span s);
+/* The length hts_append_pct_inert() appends for s. */
+size_t hts_pct_inert_len(hts_span s);
+
 /** Append-variant of escape_spc_url(): escapes @p src after the existing
     NUL-terminated content of @p dest. Returns the bytes appended (excluding the
     NUL). */
