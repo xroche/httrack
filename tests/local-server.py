@@ -4554,10 +4554,9 @@ class Handler(SimpleHTTPRequestHandler):
         body = b"\n" * 9000 + b"song.mp3\n"
         self.send_raw(body, "audio/x-pn-realaudio")
 
-    # The same list with a NUL in its head, so htsback leaves it on disk. It
-    # sits in a comment line, because a NUL alone would be read as a link.
+    # The same list with a NUL in its head, so htsback leaves it on disk.
     def route_bigm3u_zero(self):
-        body = b"#\0" + b"\n" * 9000 + b"song.mp3\n"
+        body = b"\0" + b"\n" * 9000 + b"song.mp3\n"
         self.send_raw(body, "audio/x-pn-realaudio")
 
     def route_bigm3u_song(self):

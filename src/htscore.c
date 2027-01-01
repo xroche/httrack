@@ -1336,43 +1336,16 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
   }
 }
 
-void hts_blk_replace_nuls(htsblk *r) {
-  static const char fffd[] = "\xEF\xBF\xBD";
-  const size_t extra = sizeof(fffd) - 2;
-  size_t size, count = 0, i, j;
-  char *grown;
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list) {
+  const char with = media_list ? ' ' : '\x7f';
+  LLint i;
 
-  if (r->adr == NULL || r->size <= 0)
+  if (r->adr == NULL)
     return;
-  size = (size_t) r->size;
-  for (i = 0; i < size; i++)
-    count += r->adr[i] == '\0';
-  if (count == 0)
-    return;
-  grown = count <= (SIZE_MAX - 1 - size) / extra
-              ? realloct(r->adr, size + extra * count + 1)
-              : NULL;
-  if (grown == NULL) {
-    /* DEL keeps the size and, like U+FFFD, ends no token */
-    for (i = 0; i < size; i++) {
-      if (r->adr[i] == '\0')
-        r->adr[i] = '\x7f';
-    }
-    return;
+  for (i = 0; i < r->size; i++) {
+    if (r->adr[i] == '\0')
+      r->adr[i] = with;
   }
-  /* widen in place from the end */
-  j = size + extra * count;
-  grown[j] = '\0';
-  for (i = size; i > 0; i--) {
-    if (grown[i - 1] == '\0') {
-      j -= sizeof(fffd) - 1;
-      memcpy(&grown[j], fffd, sizeof(fffd) - 1);
-    } else {
-      grown[--j] = grown[i - 1];
-    }
-  }
-  r->adr = grown;
-  r->size = (LLint) (size + extra * count);
 }
 
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
@@ -1435,7 +1408,8 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
 
       /* the parser reads C strings */
       if (!is_binary && !*error) {
-        hts_blk_replace_nuls(r);
+        hts_blk_replace_nuls(
+            r, may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       }
     }
   }

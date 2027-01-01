@@ -1391,9 +1391,10 @@ static int ucs2_check(const unsigned short *units, size_t count,
   return err;
 }
 
-/* Does replacing the NULs of in[0..len) give out, terminated? */
+/* Does replacing the NULs of in[0..len) give out, size and the byte past it
+   kept? */
 static int nul_replace_check(const char *in, size_t len, const char *out,
-                             size_t outlen, int fault) {
+                             hts_boolean media_list) {
   htsblk r;
   int err = 0;
 
@@ -1402,13 +1403,11 @@ static int nul_replace_check(const char *in, size_t len, const char *out,
   if (r.adr == NULL)
     return 1;
   memcpy(r.adr, in, len);
-  r.adr[len] = 'X'; /* poisoned: the helper must write its own terminator */
+  r.adr[len] = 'X'; /* poisoned: only the body may change */
   r.size = (LLint) len;
-  hts_realloct_fault_selftest = fault;
-  hts_blk_replace_nuls(&r);
-  hts_realloct_fault_selftest = 0;
-  ST_FAIL_IF(err, r.size != (LLint) outlen || memcmp(r.adr, out, outlen) != 0);
-  ST_FAIL_IF(err, outlen != len && r.adr[outlen] != '\0');
+  hts_blk_replace_nuls(&r, media_list);
+  ST_FAIL_IF(err, r.size != (LLint) len || memcmp(r.adr, out, len) != 0 ||
+                      r.adr[len] != 'X');
   freet(r.adr);
   return err;
 }
@@ -1421,20 +1420,15 @@ static int st_nul_replace(httrackp *opt, int argc, char **argv) {
   (void) argc;
   (void) argv;
   ST_FAIL_IF(err, nul_replace_check("a\0b", 3,
-                                    "a\xEF\xBF\xBD"
-                                    "b",
-                                    5, 0));
-  ST_FAIL_IF(err,
-             nul_replace_check("\0=\0", 3, "\xEF\xBF\xBD=\xEF\xBF\xBD", 7, 0));
-  ST_FAIL_IF(err, nul_replace_check("\0", 1, "\xEF\xBF\xBD", 3, 0));
-  ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", 3, 0));
-  /* a body that cannot grow keeps its size */
-  ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4,
                                     "a\x7f"
-                                    "b\x7f",
-                                    4, 1));
+                                    "b",
+                                    HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("\0=\0", 3, "\x7f=\x7f", HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", HTS_FALSE));
+  /* a .ram or .m3u line is a link, so its NUL ends it */
+  ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4, "a b ", HTS_TRUE));
   memset(&empty, 0, sizeof(empty));
-  hts_blk_replace_nuls(&empty);
+  hts_blk_replace_nuls(&empty, HTS_FALSE);
   ST_FAIL_IF(err, empty.adr != NULL || empty.size != 0);
   printf("nul-replace: %s\n", err ? "FAIL" : "OK");
   return err;
@@ -7013,8 +7007,7 @@ const struct selftest_entry selftests_lib[] = {
      st_arrays},
     {"ucs4-oom", "", "a UCS4 re-encode the allocator refuses aborts",
      st_ucs4_oom},
-    {"nul-replace", "",
-     "a page's NUL bytes become U+FFFD, never a byte that ends a token",
+    {"nul-replace", "", "a page's NUL bytes become DEL, a media list's a space",
      st_nul_replace},
     {"ucs2", "[oom]", "UCS2 to UTF-8 re-encoding, and its failure return",
      st_ucs2},

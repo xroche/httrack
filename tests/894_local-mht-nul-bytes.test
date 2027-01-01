@@ -1,6 +1,6 @@
 #!/bin/bash
 # A page holding a NUL byte must reach the .mht archive whole, not cut at the NUL.
-# The parser turns a NUL into U+FFFD, so the page is served as a PDF and only
+# The parser turns a NUL into DEL, so the page is served as a PDF and only
 # --assume makes it a page.
 set -eu
 
