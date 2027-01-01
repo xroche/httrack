@@ -32,7 +32,8 @@ has 'url(/./\\away.invalid/escaped.gif)'
 has 'escaped = "/./\x2faway.invalid/escaped.js"'
 # a redirect to /\away.invalid goes to that host, as in a browser
 has 'href="http://away.invalid/moved.html"'
-has "href=\"/./$(printf '\t')/away.invalid/tabbed.html\""
+# a raw tab is percent-encoded, which a browser keeps in the path
+has 'href="/./%09/away.invalid/tabbed.html"'
 # controls: an ordinary path stays as it was, and so does a bare / before \" or \'
 has 'src="/rooturi-clock.js"'
 has 'href="/">home'

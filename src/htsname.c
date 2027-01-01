@@ -512,6 +512,13 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Does the path, query aside, end with a slash? */
+static hts_boolean url_path_is_dir(const char *file) {
+  const size_t len = strcspn(file, "?");
+
+  return len != 0 && file[len - 1] == '/';
+}
+
 /* Is this XML or a playlist at a page name? A browser opens it as a page only
    when its body starts like HTML. */
 static hts_boolean xml_at_page_name(const char *mime, const char *file) {
@@ -523,21 +530,27 @@ static hts_boolean xml_at_page_name(const char *mime, const char *file) {
 }
 
 /* Does a type servers send when unsure (may_unknown2) keep the URL's
-   extension? Not XML or a playlist at a page name. */
+   extension? Not at a slash URL, nor XML or a playlist at a page name. */
 static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
                                        const char *file) {
-  return may_unknown2(opt, mime, file) && !xml_at_page_name(mime, file);
+  return may_unknown2(opt, mime, file) && !url_path_is_dir(file) &&
+         !xml_at_page_name(mime, file);
 }
 
 /* Write to ext the extension a browser gives this type. Does it replace the
    URL's? The type's own does. A subtype replaces only none or a page's, and
    a generic one (bin, or a +xml/+json syntax) only a name that opens as a
-   page, and xml not an XML one. */
+   page, and xml not an XML one. A slash URL's index.html takes any type's
+   extension. */
 static hts_boolean browser_ext_replaces(hts_buf ext, const char *mime,
                                         const char *file) {
   const hts_span old = hts_fil_ext(file);
+  const hts_ext_kind kind =
+      hts_mime_browser_ext(ext, mime, hts_span_at(NULL, 0));
 
-  switch (hts_mime_browser_ext(ext, mime, hts_span_at(NULL, 0))) {
+  if (url_path_is_dir(file))
+    return HTS_TRUE;
+  switch (kind) {
   case HTS_EXT_TYPE:
     return HTS_TRUE;
   case HTS_EXT_SUBTYPE:
@@ -1670,9 +1683,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
                 mime_from_file[0] = 0;
                 get_httptype_sized(opt, mime_from_file, sizeof(mime_from_file),
                                    fil, 1);
-                if (!strnotempty(mime_from_file) ||
-                    hts_strcasecmp(mime_type, mime_from_file) !=
-                        0) { /* different mime for this type */
+                if (url_path_is_dir(fil)) { /* index.html is no type's */
+                  ext_chg = 1;
+                } else if (!strnotempty(mime_from_file) ||
+                           hts_strcasecmp(mime_type, mime_from_file) !=
+                               0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
                   if (!may_unknown2(opt, mime_type, fil)) {
                     ext_chg = 1;
