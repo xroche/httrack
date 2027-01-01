@@ -1100,6 +1100,26 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    # A sitemap moved onto another host's file, which a page there links.
+    def sitemapmove_file(self):
+        port = self.server.server_address[1]
+        return "http://localhost:%d/sitemapmove/kept.zip" % port
+
+    def route_sitemapmove_offhost(self):
+        self.send_response(302)
+        self.send_header("Location", self.sitemapmove_file())
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_start(self):
+        self.send_html('\t<a href="link.html">next</a>')
+
+    def route_sitemapmove_link(self):
+        self.send_html('\t<a href="%s">kept</a>' % self.sitemapmove_file())
+
+    def route_sitemapmove_kept(self):
+        self.send_raw(b"PK kept", "application/zip")
+
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
     # against the parent page, so every target lands directly under /jsmime/.
@@ -6901,6 +6921,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapdir/filtered.xml": route_sitemap_filtered,
         "/sitemapdir/gated.html": route_sitemap_gated,
         "/sitemapdir/moved.xml": route_sitemap_moved,
+        "/sitemapmove/offhost.xml": route_sitemapmove_offhost,
+        "/sitemapmove/start.html": route_sitemapmove_start,
+        "/sitemapmove/link.html": route_sitemapmove_link,
+        "/sitemapmove/kept.zip": route_sitemapmove_kept,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,

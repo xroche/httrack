@@ -324,7 +324,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             }
           } else { // different address
             // not the same address BUT a non-html file (no moved page possible)
-            if (ishtml(opt, mov_url) == 0) {
+            // An unsaved link (sitemap) would lend its empty name to another
+            // host's file, which then is never written.
+            if (ishtml(opt, mov_url) == 0 &&
+                (strnotempty(heap_sav(opt, ptr)) ||
+                 hts_adr_same_host(moved->adr, heap_adr(opt, ptr)))) {
               // -> take it at this address, the link is recorded with
               // lien_record() (hash)
               hts_log_print(opt, LOG_DEBUG,
