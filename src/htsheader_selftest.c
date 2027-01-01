@@ -335,6 +335,101 @@ static int st_header(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Content-Encoding lists, on one line or several: one coding decodes, two
+   fail the fetch rather than leave a layer on the saved page. */
+static int st_celist(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *line[2];
+    const char *want;
+  } cases[] = {
+      {{"gzip", NULL}, "deflate"},
+      {{"gzip, gzip", NULL}, "unsupported"},
+      {{"gzip,gzip", NULL}, "unsupported"},
+      {{"gzip ,gzip", NULL}, "unsupported"},
+      {{"deflate, GZIP", NULL}, "unsupported"},
+      {{"x-gzip, compress", NULL}, "unsupported"},
+      {{"compress, gzip", NULL}, "unsupported"},
+      {{"gzip;q=1, x-deflate", NULL}, "unsupported"},
+      {{"gzip,\tgzip", NULL}, "unsupported"},
+      {{"gzip", "gzip"}, "unsupported"},
+      {{"gzip", "deflate, identity"}, "unsupported"},
+      {{"compress", "gzip"}, "unsupported"},
+      {{"gzip, deflate", "identity"}, "unsupported"},
+      {{"gzip, identity", NULL}, "deflate"},
+      {{"identity, gzip", NULL}, "deflate"},
+      {{"gzip,", NULL}, "deflate"},
+      {{", gzip", NULL}, "deflate"},
+      {{"gzip;q=1", NULL}, "deflate"},
+      {{"utf-8", "gzip"}, "deflate"},
+      {{"gzip", "identity"}, "deflate"},
+      {{"gzip", ""}, "deflate"},
+      {{"utf-8", NULL}, "identity"},
+      {{"identity, identity", NULL}, "identity"},
+      {{"", NULL}, "identity"},
+  };
+
+  int err = 0;
+  size_t i, j;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    htsblk r;
+    const char *got = "?";
+
+    memset(&r, 0, sizeof(r));
+    for (j = 0; j < 2 && cases[i].line[j] != NULL; j++) {
+      char line[256]; /* treathead NUL-cuts the header in place */
+
+      strcpybuff(line, "Content-Encoding: ");
+      strcatbuff(line, cases[i].line[j]);
+      treathead(NULL, "www.example.com", "/", &r, line);
+    }
+    switch (hts_codec_parse(r.contentencoding)) {
+    case HTS_CODEC_IDENTITY:
+      got = "identity";
+      break;
+    case HTS_CODEC_DEFLATE:
+      got = "deflate";
+      break;
+    case HTS_CODEC_BROTLI:
+      got = "br";
+      break;
+    case HTS_CODEC_ZSTD:
+      got = "zstd";
+      break;
+    case HTS_CODEC_UNSUPPORTED:
+      got = "unsupported";
+      break;
+    }
+    /* any coding, refused ones included, must route the body to the decoder */
+    if (strcmp(got, cases[i].want) != 0 ||
+        (r.compressed != 0) != (strcmp(got, "identity") != 0)) {
+      printf("celist: \"%s\" then \"%s\" gave %s (stored \"%s\", "
+             "compressed=%d), expected %s\n",
+             cases[i].line[0], cases[i].line[1] ? cases[i].line[1] : "(none)",
+             got, r.contentencoding, (int) r.compressed, cases[i].want);
+      err = 1;
+    }
+  }
+  /* a long list must neither overflow the field nor push a coding out */
+  {
+    htsblk r;
+    char line[1024];
+
+    memset(&r, 0, sizeof(r));
+    strcpybuff(line, "Content-Encoding: gzip");
+    while (strlen(line) < sizeof(line) - 16)
+      strcatbuff(line, ", utf-8");
+    strcatbuff(line, ", br");
+    treathead(NULL, "www.example.com", "/", &r, line);
+    if (hts_codec_parse(r.contentencoding) != HTS_CODEC_UNSUPPORTED) {
+      printf("celist: a long list lost its second coding (stored \"%s\")\n",
+             r.contentencoding);
+      err = 1;
+    }
+  }
+  return st_verdict("celist", err);
+}
+
 /* Prints the code hts_status_line_code() reads from argv[0]. */
 static int st_statusline(httrackp *opt, int argc, char **argv) {
   if (argc != 1) {
@@ -1207,6 +1302,13 @@ static int st_contentcodings(httrackp *opt, int argc, char **argv) {
   assertf(hts_codec_maxout(1) == 1024 * 1024);
   assertf(hts_codec_maxout(1024) == 4096 * 1024);
   assertf(hts_codec_maxout(1024 * 1024) == INT_MAX);
+  assertf(hts_codec_layer_budget(1, 0) == 64 * 1024);
+  assertf(hts_codec_layer_budget(-1, 0) == 64 * 1024);
+  assertf(hts_codec_layer_budget(16 * 1024 + 1, 0) == 64 * 1024 + 4);
+  assertf(hts_codec_layer_budget(1024 * 1024, 0) == 4096 * 1024);
+  assertf(hts_codec_layer_budget(1024 * 1024, 5000) == 5000);
+  assertf(hts_codec_layer_budget(1, 1 << 30) == 64 * 1024);
+  assertf(hts_codec_layer_budget((LLint) 1 << 40, 0) == INT_MAX);
   {
     static const char ztext[] = "only the head of this stream is inflated";
     const size_t tlen = sizeof(ztext) - 1;
@@ -2814,6 +2916,8 @@ const struct selftest_entry selftests_header[] = {
      st_contentlength},
     {"header", "<raw-header-line> ...", "response header-line parsing",
      st_header},
+    {"celist", "", "Content-Encoding lists decode one coding or fail",
+     st_celist},
     {"statusline", "<status-line>", "status code of an HTTP status line",
      st_statusline},
     {"headerfield", "<headers> <field>",

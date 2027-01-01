@@ -59,6 +59,7 @@ typedef struct sitemap_doc {
 
 struct hts_sitemap_state {
   sitemap_doc *docs;
+  coucal by_url; /* docs again, looked up by sitemap_key() */
   int ndocs; /* documents queued, capped by HTS_SITEMAP_MAX_DOCS */
   int nurls; /* URLs seeded, capped by HTS_SITEMAP_MAX_URLS_TOTAL */
   hts_boolean probe_done;    /* the robots.txt probe has been answered */
@@ -251,23 +252,48 @@ int hts_sitemap_scan(hts_span body, int maxurls, hts_boolean *is_index,
 /* --------------------------------------------------------------------- */
 
 static hts_sitemap_state *sitemap_get_state(httrackp *opt) {
-  if (opt->sitemap_state == NULL)
-    opt->sitemap_state = calloct(1, sizeof(hts_sitemap_state));
+  if (opt->sitemap_state == NULL) {
+    hts_sitemap_state *st = calloct(1, sizeof(hts_sitemap_state));
+
+    if (st == NULL)
+      return NULL;
+    st->by_url = coucal_new(0);
+    if (st->by_url == NULL) {
+      freet(st);
+      return NULL;
+    }
+    hts_set_hash_handler(st->by_url, opt);
+    coucal_set_name(st->by_url, "sitemap->by_url");
+    opt->sitemap_state = st;
+  }
   return (hts_sitemap_state *) opt->sitemap_state;
 }
 
+/* Large enough for the key of every document the queue accepts. */
+#define SITEMAP_KEY_SIZE (HTS_URLMAXSIZE * 2)
+
+/* Key a document as its lowercased host, a line feed, then its path. Fails on
+   a host holding a line feed or a pair too long to be queued. */
+static hts_boolean sitemap_key(hts_buf key, const char *adr, const char *fil) {
+  if (strchr(adr, '\n') != NULL || !hts_buf_try_cpy(key, adr))
+    return HTS_FALSE;
+  hts_lowcase(key.p);
+  return hts_buf_try_cat(key, "\n") && hts_buf_try_cat(key, fil);
+}
+
+/* A hash lookup, because an index may repeat a queued child 50000 times. */
 static sitemap_doc *sitemap_find(httrackp *opt, const char *adr,
                                  const char *fil) {
   hts_sitemap_state *const st = (hts_sitemap_state *) opt->sitemap_state;
-  sitemap_doc *d;
+  char BIGSTK key[SITEMAP_KEY_SIZE];
+  void *d = NULL;
 
-  if (st == NULL)
+  if (st == NULL || st->docs == NULL)
     return NULL;
-  for (d = st->docs; d != NULL; d = d->next) {
-    if (hts_streq_ci(d->adr, adr) && strcmp(d->fil, fil) == 0)
-      return d;
-  }
-  return NULL;
+  if (!sitemap_key(HTS_BUF(key), adr, fil) ||
+      !coucal_read_pvoid(st->by_url, key, &d))
+    return NULL;
+  return (sitemap_doc *) d;
 }
 
 /* The caller decides how far the fetch is gated. The wizard cannot judge a
@@ -319,6 +345,7 @@ static hts_boolean sitemap_queue_(httrackp *opt, const char *adr,
                                   const char *fil, int level,
                                   hts_sitemap_source src, hts_boolean link_it) {
   hts_sitemap_state *const st = sitemap_get_state(opt);
+  char BIGSTK key[SITEMAP_KEY_SIZE];
   sitemap_doc *d;
 
   if (st == NULL)
@@ -330,7 +357,7 @@ static hts_boolean sitemap_queue_(httrackp *opt, const char *adr,
   }
   if (strlen(adr) >= sizeof(d->adr) || strlen(fil) >= sizeof(d->fil))
     return HTS_FALSE;
-  if (sitemap_find(opt, adr, fil) != NULL)
+  if (!sitemap_key(HTS_BUF(key), adr, fil) || coucal_exists(st->by_url, key))
     return HTS_FALSE;
   if (!sitemap_fetch_allowed(opt, adr, fil, src))
     return HTS_FALSE;
@@ -344,6 +371,7 @@ static hts_boolean sitemap_queue_(httrackp *opt, const char *adr,
   d->next = st->docs;
   st->docs = d;
   st->ndocs++;
+  coucal_add_pvoid(st->by_url, key, d);
 
   if (!link_it)
     return HTS_TRUE;
@@ -387,8 +415,11 @@ void hts_sitemap_seed(httrackp *opt, const char *starturl) {
       if (strstr(url, ":/") == NULL)
         hts_log_print(opt, LOG_ERROR, "Sitemap URL must be absolute: %s",
                       url_nologin(opt, url));
-      else if (ident_url_absolute(url, &af) >= 0)
+      else if (ident_url_absolute(url, &af) >= 0) {
+        /* the user typed it, as a start URL: its login is kept */
+        hts_keep_typed_login(opt, af.adr, af.fil);
         (void) sitemap_queue(opt, af.adr, af.fil, 0, HTS_SITEMAP_SRC_USER);
+      }
     }
   }
   if (starturl == NULL || starturl[0] == '\0' ||
@@ -408,20 +439,35 @@ void hts_sitemap_seed(httrackp *opt, const char *starturl) {
   if (!opt->sitemap)
     return;
   /* Answered in hts_sitemap_robots, once the parsed rules are installed. */
-  if (hts_record_link(opt, af.adr, "/robots.txt", "", "", "", NULL)) {
+  if (adr_login_for_path(HTS_BUF(url), af.adr, af.fil, "/robots.txt") &&
+      hts_record_link(opt, url, "/robots.txt", "", "", "", NULL)) {
     hts_link_set_self_parented(opt, 0, 0);
     /* Claim the host so the parser does not queue robots.txt a second time. */
     if (opt->robotsptr != NULL)
-      robots_claim(opt, (robots_wizard *) opt->robotsptr, af.adr);
+      robots_claim(opt, (robots_wizard *) opt->robotsptr, url);
   }
 }
 
 void hts_sitemap_robots(httrackp *opt, const char *adr, const char *sitemaps) {
   hts_sitemap_state *const st = (hts_sitemap_state *) opt->sitemap_state;
+  char BIGSTK probe[HTS_URLMAXSIZE * 2];
   int queued = 0;
+  const char *current = NULL;
 
-  if (st == NULL || !opt->sitemap || st->probe_done ||
-      !hts_streq_ci(st->anchor_adr, adr))
+  if (st == NULL || !opt->sitemap || st->probe_done)
+    return;
+  /* Count only the answer to the host's current probe, because a typed root
+     login may have upgraded it since. */
+  if (opt->robotsptr != NULL)
+    current =
+        robots_probe((const robots_wizard *) opt->robotsptr, st->anchor_adr);
+  if (current == NULL) {
+    if (!adr_login_for_path(HTS_BUF(probe), st->anchor_adr, st->anchor_fil,
+                            "/robots.txt"))
+      return;
+    current = probe;
+  }
+  if (!hts_streq_ci(current, adr))
     return;
   st->probe_done = HTS_TRUE;
   if (sitemaps != NULL) {
@@ -586,6 +632,7 @@ void hts_sitemap_free(httrackp *opt) {
     freet(st->docs);
     st->docs = next;
   }
+  coucal_delete(&st->by_url);
   freet(opt->sitemap_state);
   opt->sitemap_state = NULL;
 }
