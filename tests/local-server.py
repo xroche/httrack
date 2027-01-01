@@ -1182,6 +1182,14 @@ class Handler(SimpleHTTPRequestHandler):
     def route_sitemapmove_png(self):
         self.send_raw(b"\x89PNG map", "image/png")
 
+    # A page slow to answer, so the moved sitemap is fetched while it is awaited.
+    def route_sitemapmove_start4(self):
+        self.send_html('\t<a href="slowpage.html">next</a>')
+
+    def route_sitemapmove_slowpage(self):
+        time.sleep(1)
+        self.send_html("\t<p>slow</p>")
+
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
     # against the parent page, so every target lands directly under /jsmime/.
@@ -6997,6 +7005,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapmove/slow.html": route_sitemapmove_slow,
         "/sitemapmove/start3.html": route_sitemapmove_start3,
         "/sitemapmove/direct.zip": route_sitemapmove_direct,
+        "/sitemapmove/start4.html": route_sitemapmove_start4,
+        "/sitemapmove/slowpage.html": route_sitemapmove_slowpage,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,

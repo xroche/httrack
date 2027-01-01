@@ -25,6 +25,13 @@ crawl --errors 0 \
     '+localhost*/sitemapmove/*' \
     --sitemap-url 'BASEURL/sitemapmove/www.xml'
 
+# The same, with the moved sitemap fetched while a slow page is awaited.
+crawl --errors 0 \
+    --cache-found '/sitemapmove/x.png' \
+    httrack 'BASEURL/sitemapmove/start4.html' -r3 \
+    '+localhost*/sitemapmove/*' \
+    --sitemap-url 'BASEURL/sitemapmove/www.xml'
+
 # A retry of the moved file keeps that mark, for a page linking it later.
 crawl --file-matches 'sitemapmove/slow.html' \
     'href="\.\./\.\./localhost_[0-9]+/sitemapmove/dropped\.zip"' \
