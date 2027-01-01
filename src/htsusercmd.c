@@ -306,6 +306,12 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
 
         if (reread != NULL)
           return usercommand_refuse(why, reread);
+        /* $1 holds the save name, so only the $0 we quote may read it */
+        if (c == '$' && cmd[i + 1] != '\0' &&
+            strchr("123456789*@", cmd[i + 1]) != NULL)
+          return usercommand_refuse(why, "a template using $0 must not use "
+                                         "$1 to $9, $* or $@, which hold "
+                                         "the save name");
       }
       if (c == '\"')
         ctx = ctx == SHELL_CTX_DOUBLE ? SHELL_CTX_PLAIN : SHELL_CTX_DOUBLE;

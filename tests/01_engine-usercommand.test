@@ -215,6 +215,12 @@ for t in 'echo x >&$0' 'echo x >& $0' 'echo x >&"$0"' "echo x >&'\$0'" \
     'echo x >&x$0' 'echo x 1>&$0' 'echo x <&$0'; do
     refused_for "$t" 'target of >&'
 done
+# $1 carries the save name, so the template may reach it only through $0.
+for t in 'echo $0 >&"$@"' 'echo $0 >&$1' 'printf %s $0 $*' 'printf %s "$0$9"'; do
+    refused_for "$t" 'hold the save name'
+done
+roundtrip 'printf %s '\''$1'\'' "$0"' "$split" "\$1$split"
+roundtrip 'printf %s \$1 "$0"' "$split" "\$1$split"
 roundtrip 'printf %s \$$0' "$split" "\$$split"
 roundtrip 'printf %s "$"$0' "$split" "\$$split"
 roundtrip 'printf %s $0 2>&1' "$split"
