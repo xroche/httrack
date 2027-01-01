@@ -20,21 +20,22 @@ require_httrack
 host="127.0.0.1:${SRV_PORT}"
 typed="http://user:secret@${host}/basicauth/index.html"
 
-# crawl NAME LINK [options and start URLs]: mal.html, linking LINK, is parsed first.
+# crawl NAME LINK [options and start URLs]: mal.html, linking LINK, is parsed
+# first, from $start if set.
 crawl() {
     local name=$1 link=$2
     shift 2
     printf '<a href="%s">c</a>\n' "$link" >"${doc}/mal.html"
     mkdir "${tmpdir}/${name}"
     local_crawl --log "${tmpdir}/log-${name}" -O "${tmpdir}/${name}" --quiet \
-        --robots=0 --timeout=30 --retries=0 "${BASEURL}/mal.html" "$@" ||
+        --robots=0 --timeout=30 --retries=0 "${start:-$BASEURL}/mal.html" "$@" ||
         fail "${name} crawl failed: $(cat "${tmpdir}/log-${name}")"
 }
 
-# expect NAME FILE MARKER LABEL: the mirror of NAME holds MARKER in FILE.
+# expect NAME FILE MARKER LABEL: FILE of $site in the mirror of NAME holds MARKER.
 expect() {
     printf '[%s] ..\t' "$4"
-    grep -q "$3" "${tmpdir}/$1/127.0.0.1_${SRV_PORT}/$2" 2>/dev/null ||
+    grep -q "$3" "${tmpdir}/$1/${site:-127.0.0.1_${SRV_PORT}}/$2" 2>/dev/null ||
         fail_dump "$4: no $3 in $2" "${tmpdir}/$1/hts-log.txt"
     echo OK
 }
@@ -60,23 +61,26 @@ crawl slash "http://x:y@${host}//basicauth/child.html" "$typed"
 expect slash basicauth/child.html AUTHED-CHILD \
     "a doubled slash does not hide the typed folder"
 
-# urlhack merges www.example.com with example.com, through the test server as a
-# proxy: the page's x:y (eDp5) must not reach the slot of the typed login.
-printf '<a href="http://x:y@www.example.com/basicauth/child.html">c</a>\n' \
-    >"${doc}/mal.html"
-mkdir "${tmpdir}/www"
-local_crawl --log "${tmpdir}/log-www" -O "${tmpdir}/www" --quiet --robots=0 \
-    --timeout=30 --retries=0 -P "127.0.0.1:${SRV_PORT}" \
-    "http://example.com/mal.html" \
-    "http://user:secret@example.com/basicauth/index.html" '+*' ||
-    fail "www crawl failed: $(cat "${tmpdir}/log-www")"
-printf '[%s] ..\t' "a www spelling does not carry a page login"
-www_child=$(find "${tmpdir}/www" -path '*/basicauth/child.html' -print -quit)
-test -n "$www_child" || fail_dump "no child.html saved" "${tmpdir}/www/hts-log.txt"
-if grep -q eDp5 "$www_child"; then
-    fail_dump "the page login reached $www_child" "${tmpdir}/www/hts-log.txt"
-fi
-echo OK
+# urlhack merges www.example.com with example.com (the test server is the
+# proxy), so the page login is not sent there, and 401 says "REFUSED None".
+ex=(-P "127.0.0.1:${SRV_PORT}" '+*')
+start=http://example.com crawl www \
+    "http://x:y@www.example.com/basicauth/child.html" "${ex[@]}" \
+    "http://user:secret@example.com/basicauth/index.html"
+site=www.example.com expect www basicauth/child.html 'REFUSED None' \
+    "a www spelling does not carry a page login"
+
+start=http://example.com crawl wwwtyped \
+    "http://x:y@example.com/basicauth/child.html" "${ex[@]}" \
+    "http://user:secret@www.example.com/basicauth/index.html"
+site=example.com expect wwwtyped basicauth/child.html 'REFUSED None' \
+    "nor does the bare host when the login was typed on www"
+
+start=http://example.com crawl keepwww \
+    "http://x:y@www.example.com/basicauth/child.html" "${ex[@]}" \
+    --keep-www-prefix "http://user:secret@example.com/basicauth/index.html"
+site=www.example.com expect keepwww basicauth/child.html 'REFUSED Basic eDp5' \
+    "with --keep-www-prefix the www host keeps its page login"
 
 crawl case "http://x:y@${host}/basicauth/child.html" \
     "http://user:secret@${host}/Basicauth/index.html"
