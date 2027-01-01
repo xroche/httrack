@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 HTTrack no puede volcar esta dirección. Compruébela o elimine la línea:\n%1
 Enter a number from %1 to %2.
 Escriba un número de %1 a %2.
+Report a bug
+Informar de un error

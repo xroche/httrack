@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 HTTrack 無法鏡像此網址。請檢查該網址，或刪除這一行：\n%1
 Enter a number from %1 to %2.
 請輸入 %1 到 %2 之間的數字。
+Report a bug
+回報錯誤

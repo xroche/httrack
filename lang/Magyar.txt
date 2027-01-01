@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 A HTTrack nem tudja tükrözni ezt a címet. Ellenőrizze, vagy távolítsa el a sort:\n%1
 Enter a number from %1 to %2.
 Írjon be egy számot %1 és %2 között.
+Report a bug
+Hiba bejelentése

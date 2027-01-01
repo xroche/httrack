@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 HTTrack nemôže skopírovať túto adresu. Skontrolujte ju alebo odstráňte riadok:\n%1
 Enter a number from %1 to %2.
 Zadajte číslo od %1 do %2.
+Report a bug
+Nahlásiť chybu

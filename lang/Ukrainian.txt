@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 HTTrack не може створити дзеркало для цієї адреси. Перевірте її або вилучіть рядок:\n%1
 Enter a number from %1 to %2.
 Введіть число від %1 до %2.
+Report a bug
+Повідомити про помилку

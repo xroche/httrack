@@ -1632,3 +1632,5 @@ HTTrack cannot copy this address. Check it, or remove the line:\n%1
 HTTrack 无法镜像此地址。请检查该地址，或删除这一行：\n%1
 Enter a number from %1 to %2.
 请输入 %1 到 %2 之间的数字。
+Report a bug
+报告错误
