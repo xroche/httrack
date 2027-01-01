@@ -71,6 +71,7 @@ static int st_mirrorcompleted(httrackp *opt, int argc, char **argv) {
 static int st_copycheckcert(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
+  hash_struct live;
   int err = 0;
 
   from->check_cert = HTS_TRUE;
@@ -79,7 +80,7 @@ static int st_copycheckcert(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err, to->check_cert != HTS_TRUE);
   /* a running mirror has a table, and copy_htsopt() only tests the pointer */
   to->check_cert = HTS_DEFAULT;
-  to->hash = (hash_struct *) to;
+  to->hash = &live;
   copy_htsopt(from, to);
   ST_FAIL_IF(err, to->check_cert != HTS_DEFAULT);
   to->hash = NULL;
