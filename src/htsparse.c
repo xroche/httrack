@@ -4899,6 +4899,26 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
+/* Does rel, a relative link to save, also name save from holder's folder? */
+static hts_boolean relative_link_reads_from(const char *const rel,
+                                            const char *const save,
+                                            const char *const holder) {
+  const char *const slash = strrchr(holder, '/');
+  char BIGSTK full[HTS_URLMAXSIZE * 4];
+  char BIGSTK want[HTS_URLMAXSIZE * 2];
+
+  if (!hts_buf_put_span(HTS_BUF(full),
+                        hts_span_at(holder, slash != NULL
+                                                ? (size_t) (slash - holder) + 1
+                                                : 0)) ||
+      !hts_buf_try_cat(HTS_BUF(full), rel) ||
+      !hts_buf_try_cpy(HTS_BUF(want), save))
+    return HTS_FALSE;
+  fil_simplifie(full);
+  fil_simplifie(want); /* drops a leading "./", as full lost its own */
+  return strcmp(full, want) == 0;
+}
+
 /* Should a root-relative link in an external .js file stay root-relative? It
    does when the link, the script and the page that loaded it share a host and
    the link is saved at its URL path, so it works from pages at any depth. */
@@ -5159,6 +5179,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                   : lienrelatif(HTS_BUF(tempo), afs->save,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
+    /* --single-file expands a script from its own folder, so a link written
+       for the parent page is marked only when it reads the same from there. */
+    const hts_boolean sf_reads_here =
+        !opt->single_file || !built || keep_root || !from_parent ||
+        relative_link_reads_from(tempo, afs->save, heap_sav(opt, ptr));
+
     if (built) {
       sri_drop_if_copied(ps);
       if (keep_root)
@@ -5197,9 +5223,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         /* A NULL tag reads as "a CSS or JS body", so a tag
            we cannot name must not reach the classifier. */
         const char sf_class =
-            (opt->single_file && ps->doc.sf_may_mark && !ps->page.in_media &&
-             lk->p_type == HTS_LINK_PLAIN && !lk->p_searchMETAURL &&
-             (sf_tag != NULL || sf_tagless_body))
+            (opt->single_file && sf_reads_here && ps->doc.sf_may_mark &&
+             !ps->page.in_media && lk->p_type == HTS_LINK_PLAIN &&
+             !lk->p_searchMETAURL && (sf_tag != NULL || sf_tagless_body))
                 ? singlefile_ref_class(sf_tag, tag_attr_start, r->adr)
                 : 0;
         const size_t sf_start = TypedArraySize(ps->sink.buf);
