@@ -364,6 +364,7 @@ static int st_socks5(httrackp *opt, int argc, char **argv) {
         "evil.test .origin.test:80", /* space, port after it */
         "ori\x7fgin.test",           /* DEL */
         "ori\xa0gin.test",           /* high byte */
+        "origin.test\x7f",           /* bad byte last */
     };
     size_t k;
 
