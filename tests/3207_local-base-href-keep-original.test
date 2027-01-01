@@ -10,7 +10,7 @@ set -euo pipefail
 work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 root="$work/root"
-mkdir -p "$root/sub" "$root/static"
+mkdir -p "$root/sub/j" "$root/static"
 
 cat >"$root/index.html" <<'HTML'
 <!DOCTYPE html><html><body><a href="sub/page.html">p</a></body></html>
@@ -18,10 +18,12 @@ HTML
 cat >"$root/sub/page.html" <<'HTML'
 <!DOCTYPE html><html><head><base href="/static/"><title>t</title>
 <script src="app.js"></script></head>
-<body><svg xml:base="/static/"><a href="x.html">x</a></svg></body></html>
+<body><svg xml:base="/static/"><a href="x.html">x</a></svg>
+<applet codebase="j/" code="A.class" width="1" height="1"></applet></body></html>
 HTML
 echo '/* app */' >"$root/static/app.js"
 echo '<html>x</html>' >"$root/static/x.html"
+echo stub >"$root/sub/j/A.class"
 
 for mode in -K4 -%p; do
     bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
@@ -31,5 +33,6 @@ for mode in -K4 -%p; do
         --file-matches sub/page.html '<base href="/static/">' \
         --file-matches sub/page.html 'xml:base="/static/"' \
         --file-matches sub/page.html '<script src="app\.js">' \
+        --file-matches sub/page.html '<applet codebase="j/" code=' \
         httrack BASEURL/index.html -q -%v0 -r3 "$mode"
 done
