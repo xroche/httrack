@@ -945,6 +945,9 @@ struct lien_url {
   hts_boolean disk_copy_foreign; /**< the file at sav holds another URL's bytes:
                                       never resume from it. Copy it wherever
                                       retry is copied. Tail: ABI */
+  hts_boolean unnamed_move;      /**< a redirect gave it an unsaved link's empty
+                                      name, so a page linking it names it anew.
+                                      Copy it wherever retry is copied. Tail: ABI */
 };
 
 /** A file being fetched in the background. */

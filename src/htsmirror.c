@@ -190,6 +190,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
   heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
+  heap_top(opt)->unnamed_move = heap_at(opt, ptr)->unnamed_move;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -324,11 +325,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             }
           } else { // different address
             // not the same address BUT a non-html file (no moved page possible)
-            // An unsaved link (sitemap) would lend its empty name to another
-            // host's file, which then is never written.
-            if (ishtml(opt, mov_url) == 0 &&
-                (strnotempty(heap_sav(opt, ptr)) ||
-                 hts_adr_same_host(moved->adr, heap_adr(opt, ptr)))) {
+            if (ishtml(opt, mov_url) == 0) {
               // -> take it at this address, the link is recorded with
               // lien_record() (hash)
               hts_log_print(opt, LOG_DEBUG,
@@ -428,6 +425,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // the source's bytes under this name are not the target's
                     if (!same_savefile)
                       heap_top(opt)->disk_copy_foreign = HTS_TRUE;
+                    // so a page linking the target still names and saves it
+                    if (!strnotempty(heap_sav(opt, ptr)))
+                      heap_top(opt)->unnamed_move = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }

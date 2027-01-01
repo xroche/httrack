@@ -1120,6 +1120,31 @@ class Handler(SimpleHTTPRequestHandler):
     def route_sitemapmove_kept(self):
         self.send_raw(b"PK kept", "application/zip")
 
+    # A sitemap moved to its www twin, whose pages the filters accept.
+    def route_sitemapmove_www(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header("Location", "http://localhost:%d/sitemapmove/real.xml" % port)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_real(self):
+        port = self.server.server_address[1]
+        self.send_raw(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?><urlset>'
+                "<url><loc>http://localhost:%d/sitemapmove/frommap.html</loc>"
+                "</url></urlset>\n" % port
+            ).encode(),
+            "application/xml",
+        )
+
+    def route_sitemapmove_frommap(self):
+        self.send_html('\t<img src="x.png">')
+
+    def route_sitemapmove_png(self):
+        self.send_raw(b"\x89PNG map", "image/png")
+
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
     # against the parent page, so every target lands directly under /jsmime/.
@@ -6925,6 +6950,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapmove/start.html": route_sitemapmove_start,
         "/sitemapmove/link.html": route_sitemapmove_link,
         "/sitemapmove/kept.zip": route_sitemapmove_kept,
+        "/sitemapmove/www.xml": route_sitemapmove_www,
+        "/sitemapmove/real.xml": route_sitemapmove_real,
+        "/sitemapmove/frommap.html": route_sitemapmove_frommap,
+        "/sitemapmove/x.png": route_sitemapmove_png,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,

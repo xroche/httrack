@@ -1253,7 +1253,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     /* The hash strips the login itself, and a second strip can change the
        host ("x@https:abc"), so pass the address as it was stored. */
     i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ADR_PATH);
-    if (i >= 0) {               // ok, trouvé
+    if (i >= 0 && !heap_at(opt, i)->unnamed_move) { // ok, trouvé
       strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }

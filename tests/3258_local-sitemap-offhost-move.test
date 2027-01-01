@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A sitemap is never saved, so a redirect taking it to another host's file must
-# not give that file the sitemap's empty name: the file is saved and linked.
+# A sitemap is never saved, so a redirect taking it to a file that a page links
+# must not give that file the sitemap's empty name: the file is saved and linked.
 
 set -eu
 
@@ -12,8 +12,15 @@ crawl() { bash "$top_srcdir/tests/local-crawl.sh" "$@"; }
 crawl --errors 0 \
     --file-matches 'sitemapmove/link.html' \
     'href="\.\./\.\./localhost_[0-9]+/sitemapmove/kept\.zip"' \
-    --log-found 'File has moved from 127\.0\.0\.1:[0-9]+/sitemapmove/offhost\.xml' \
-    --log-not-found 'offhost\.xml redirects to' \
+    --cache-found '/sitemapmove/kept.zip' \
     httrack 'BASEURL/sitemapmove/start.html' -r3 \
     '+localhost*/sitemapmove/kept.zip' \
     --sitemap-url 'BASEURL/sitemapmove/offhost.xml'
+
+# A sitemap moved to another accepted host is still read there.
+crawl --errors 0 \
+    --log-found 'Sitemap: 127\.0\.0\.1:[0-9]+/sitemapmove/www\.xml redirects to' \
+    --cache-found '/sitemapmove/x.png' \
+    httrack 'BASEURL/sitemapmove/start.html' -r3 \
+    '+localhost*/sitemapmove/*' \
+    --sitemap-url 'BASEURL/sitemapmove/www.xml'
