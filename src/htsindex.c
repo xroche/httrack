@@ -379,8 +379,15 @@ static void index_write(FILE *fp, hts_kindex mode, char **tab, int index) {
     total_line++;
     if (mode == HTS_KINDEX_TEXT)
       fprintf(fp, "\t%d %s\r\n", hit, a);
-    else // HTML
-      fprintf(fp, "<a href=\"%s\">%s</a> [%d hits]<br>\r\n", a, a, hit);
+    else { // HTML
+      /* a saved name keeps '&', ';', '%' and '#', so "&colon;" would be ':' */
+      char BIGSTK href[HTS_URLMAXSIZE * 2 * 3]; /* "%xx" */
+      char BIGSTK text[HTS_URLMAXSIZE * 2 * 5]; /* "&amp;" */
+
+      escape_uri_utf(a, HTS_SIZED(href));
+      escape_for_html_print(a, HTS_SIZED(text));
+      fprintf(fp, "<a href=\"%s\">%s</a> [%d hits]<br>\r\n", href, text, hit);
+    }
   }
   if (total_hit)
     index_close_word(fp, mode, total_hit, total_line, index, last_pos);
