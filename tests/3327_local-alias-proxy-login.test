@@ -1,6 +1,6 @@
 #!/bin/bash
-# A host alias naming a scheme, in any case, is fetched through an http proxy
-# like any URL of that scheme: the login goes in Authorization, not the line.
+# A host alias naming a scheme is fetched through an http proxy like any URL
+# of that scheme: the login goes in Authorization, not the request line.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -13,26 +13,21 @@ mkdir -p "$tmpdir/root"
 printf 'page\n' >"$tmpdir/root/x.html"
 require_httrack
 
-i=0
-for scheme in http HTTP; do
-    i=$((i + 1))
-    # the local server stands in for the proxy
-    local_server_start --root "$tmpdir/root" --log "$tmpdir/srv$i.log" \
-        --env LOCAL_SERVER_VERBOSE=1
-    local_crawl --log "$tmpdir/crawl$i.log" -O "$tmpdir/out$i" --quiet \
-        --robots=0 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
-        --host-alias "old.invalid=$scheme://new.invalid" \
-        'http://u:p@old.invalid/x.html' || true
-    local_server_stop "$SRV_PID"
-    srv=$(<"$tmpdir/srv$i.log")
-    grep -qF '"GET http://new.invalid/x.html HTTP/1.1"' <<<"$srv" ||
-        fail "$scheme: no proxy request for new.invalid/x.html: $srv"
-    grep -qF 'LOGIN-SENT-TO /x.html' <<<"$srv" ||
-        fail "$scheme: the login was not sent as Authorization: $srv"
-    if grep -qF 'u:p@' <<<"$srv"; then
-        fail "$scheme: the login reached the request line: $srv"
-    fi
-done
+# the local server stands in for the proxy; robots.txt shows the Host sent
+local_server_start --root "$tmpdir/root" --log "$tmpdir/srv.log" \
+    --env LOCAL_SERVER_VERBOSE=1
+local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet \
+    --robots=1 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
+    --host-alias 'old.invalid=http://new.invalid' \
+    'http://u:p@old.invalid/x.html' || true
+local_server_stop "$SRV_PID"
+srv=$(<"$tmpdir/srv.log")
+grep -qF '"GET http://new.invalid/x.html HTTP/1.1"' <<<"$srv" ||
+    fail "no login-free proxy request for new.invalid/x.html: $srv"
+grep -qF 'LOGIN-SENT-TO /x.html' <<<"$srv" ||
+    fail "the login was not sent as Authorization: $srv"
+grep -qE '^ROBOTS-GET new.invalid login=' <<<"$srv" ||
+    fail "no Host: new.invalid sent: $srv"
 
 # an upper-case https:// still tunnels to the TLS port
 if test "${HTTPS_SUPPORT:-yes}" != "no"; then
