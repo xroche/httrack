@@ -354,6 +354,29 @@ onpage=$(wc -c <"$chgpage")
 test "$reported" -eq "$onpage" || fail "the report sizes the page at $reported, on disk it is $onpage"
 echo OK
 
+printf '[a mirror in the current folder, then --update inside it] ..\t'
+here="${tmpdir}/here"
+mkdir "$here"
+PATH="$(dirname "$(httrack_path)"):$PATH"
+(cd "$here" && local_crawl --log "${tmpdir}/log9" "${opts[@]}" --single-file "${BASEURL}/index.html")
+subshell_ok $? "the crawl in the current folder failed, see ${tmpdir}/log9"
+herepage="${here}/127.0.0.1_${SRV_PORT}/index.html"
+for run in crawl update; do
+    test -f "$herepage" || fail "$run: no mirrored page at $herepage"
+    grep -q 'base64,' "$herepage" || fail "$run: nothing inlined in the current folder"
+    own=$(grep -oaE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' "$herepage" | grep -vF '#!0011223344556677.') || true
+    test -z "$own" || fail "$run: this run's marks stayed in the page: $own"
+    test "$run" = update && break
+    # a changed page, so the update rewrites a fresh copy
+    cp "${doc}/index.html" "${tmpdir}/index.orig"
+    echo '<!-- v2 -->' >>"${doc}/index.html"
+    (cd "$here" && local_crawl --log "${tmpdir}/log10" --quiet --update)
+    subshell_ok $? "--update in the mirror failed, see ${tmpdir}/log10"
+    mv "${tmpdir}/index.orig" "${doc}/index.html"
+    grep -q 'v2' "$herepage" || fail "--update did not refetch the page"
+done
+echo OK
+
 printf '[the rewritten page keeps the mirror file mode] ..\t'
 # The rewrite spools to a temp and renames, bypassing the engine's chmod.
 if target_is_windows; then

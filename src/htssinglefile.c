@@ -68,7 +68,7 @@ Please visit our Website: http://www.httrack.com
 
 typedef struct sf_ctx {
   httrackp *opt;
-  const char *root; /* mirror root, '/'-separated, no trailing separator */
+  const char *root; /* mirror root, '/'-separated, no trailing '/', "" = cwd */
   size_t root_len;
   const char *page_dir; /* directory holding the page being rewritten */
   const char *page_adr; /* address that served the page, NULL if not known */
@@ -321,6 +321,18 @@ static void sf_dirname(const char *path, String *out) {
     StringMemcat(*out, path, (size_t) (last - path));
 }
 
+/* Is path the root or under it? An empty root is the current folder, so any
+   relative path is under it. */
+static hts_boolean sf_under_root(const sf_ctx *ctx, const char *path) {
+  if (ctx->root_len == 0)
+    return !sf_is_sep((unsigned char) path[0]) ? HTS_TRUE : HTS_FALSE;
+  return strncmp(path, ctx->root, ctx->root_len) == 0 &&
+                 (path[ctx->root_len] == '\0' ||
+                  sf_is_sep((unsigned char) path[ctx->root_len]))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Append to_path as seen from from_dir, both '/'-separated under one root. */
 static void sf_relative_from(const char *from_dir, const char *to_path,
                              String *out) {
@@ -391,9 +403,7 @@ static hts_boolean sf_resolve(const sf_ctx *ctx, const char *base_dir,
     return HTS_FALSE;
   /* base_dir must be the root or a directory under it, matched on a component
      boundary: a bare prefix test would also accept a sibling <root>foo. */
-  if (strncmp(base_dir, ctx->root, ctx->root_len) != 0 ||
-      (base_dir[ctx->root_len] != '\0' &&
-       !sf_is_sep((unsigned char) base_dir[ctx->root_len])))
+  if (!sf_under_root(ctx, base_dir))
     return HTS_FALSE;
 
   /* Walk the page's directory relative to the root, then the reference. */
@@ -434,7 +444,8 @@ static hts_boolean sf_resolve(const sf_ctx *ctx, const char *base_dir,
   }
   if (ok && StringLength(acc) > 0) {
     StringCopy(*out, ctx->root);
-    StringCat(*out, "/");
+    if (ctx->root_len > 0)
+      StringCat(*out, "/");
     StringCat(*out, StringBuff(acc));
     /* The mark predates the transfer, so a failed one leaves its name to
        whatever file was already there. */
@@ -608,12 +619,12 @@ static hts_boolean sf_same_origin(const sf_ctx *ctx, const char *path) {
   String sav = STRING_EMPTY;
   const char *adr;
 
-  if (ctx->page_adr == NULL || strncmp(path, ctx->root, ctx->root_len) != 0 ||
-      path[ctx->root_len] != '/')
+  if (ctx->page_adr == NULL || !sf_under_root(ctx, path) ||
+      path[ctx->root_len] == '\0')
     return HTS_FALSE;
   /* the table keys on the output path as typed, not the normalized root */
   StringCopy(sav, StringBuff(ctx->opt->path_html_utf8));
-  StringCat(sav, path + ctx->root_len + 1);
+  StringCat(sav, path + ctx->root_len + (ctx->root_len > 0 ? 1 : 0));
   adr = sf_adr_of(ctx->opt, StringBuff(sav));
   StringFree(sav);
   if (adr == NULL)
@@ -1016,8 +1027,8 @@ void singlefile_process_mirror(httrackp *opt) {
   if (opt == NULL || !opt->single_file)
     return;
   root = StringBuff(opt->path_html_utf8);
-  if (root == NULL || root[0] == '\0')
-    return;
+  if (root == NULL)
+    root = "";
   seen = coucal_new(0);
   if (seen != NULL)
     hts_set_hash_handler(seen, opt);
