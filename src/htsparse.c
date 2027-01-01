@@ -6123,17 +6123,9 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
                   heap_sav(opt, ptr));
 
-    /* Hack to avoid NULL char problems with C syntax */
-    /* Yes, some bogus HTML pages can embed null chars
-    and therefore can not be properly handled if this hack is not done
-    */
+    /* the parser reads C strings, and a preprocess hook may add NULs */
     if (r->adr != NULL) {
-      size_t i;
-      for(i = 0 ; i < (size_t) r->size ; i++) {
-        if (r->adr[i] == '\0') {
-          r->adr[i] = ' ';
-        }
-      }
+      hts_blk_replace_nuls(r);
       /* Only chance can put this run's secret in a fetched document. */
       if (opt->single_file) {
         sf_may_mark = singlefile_may_mark(opt, hts_blk_body(r));

@@ -1,0 +1,23 @@
+#!/bin/bash
+# A page's NUL byte is saved as U+FFFD, as a browser reads it, never as a space
+# that would end an unquoted attribute value.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+assert_selftest "nul-replace: OK" nul-replace
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_nulfffd.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+printf '<html><body><img src=pic.png alt=me\0title=x></body></html>\n' >"$tmp/index.html"
+printf 'PNG' >"$tmp/pic.png"
+test "$(tr -cd '\000' <"$tmp/index.html" | wc -c)" -eq 1
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 \
+    --found pic.png \
+    --file-matches index.html $'alt=me\xEF\xBF\xBDtitle=x>' \
+    --file-not-matches index.html 'alt=me[[:space:]]' \
+    httrack 'BASEURL/index.html'
