@@ -564,53 +564,6 @@ static int st_addrport(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Connected stream pair over loopback; Windows has no socketpair(). A
-   non-zero bufsize pins both buffers, the receive one before connect() so the
-   window starts small. */
-static int st_socketpair_sized(T_SOC sv[2], int bufsize) {
-  struct sockaddr_in sa;
-  socklen_t len = sizeof(sa);
-  T_SOC srv, cli, acc;
-
-  memset(&sa, 0, sizeof(sa));
-  sa.sin_family = AF_INET;
-  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  if ((srv = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
-    return -1;
-  if (bind(srv, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
-      listen(srv, 1) != 0 ||
-      getsockname(srv, (struct sockaddr *) &sa, &len) != 0) {
-    deletesoc(srv);
-    return -1;
-  }
-  if ((cli = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET) {
-    deletesoc(srv);
-    return -1;
-  }
-  if ((bufsize != 0 &&
-       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
-                  sizeof(bufsize)) != 0) ||
-      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
-      (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
-    deletesoc(cli);
-    deletesoc(srv);
-    return -1;
-  }
-  deletesoc(srv);
-  if (bufsize != 0 &&
-      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
-                 sizeof(bufsize)) != 0) {
-    deletesoc(acc);
-    deletesoc(cli);
-    return -1;
-  }
-  sv[0] = acc;
-  sv[1] = cli;
-  return 0;
-}
-
-static int st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }
-
 static uint64_t st_fnv(uint64_t h, const void *p, size_t n) {
   size_t i;
 
@@ -675,7 +628,7 @@ static int st_xfread_lines(httrackp *opt, int argc, char **argv) {
   (void) argc;
   (void) argv;
   assertf(stream != NULL);
-  assertf(st_socketpair(peek) == 0 && st_socketpair(bytewise) == 0);
+  assertf(st_socketpair(peek) && st_socketpair(bytewise));
   for (c = 0; c <= 2000; c++) {
     /* one stream in eight runs past the 8 KB line buffer */
     int len = c % 8 == 7 ? 8100 + c % 300 : c % 500;
@@ -746,7 +699,7 @@ static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
     const time_t deadline = time(NULL) + 10;
     const int sent = known ? BODY + TAIL : BODY;
 
-    assertf(st_socketpair(sv) == 0);
+    assertf(st_socketpair(sv));
     assertf(send(sv[0], body, sent, 0) == sent);
     /* macOS loopback delivers asynchronously */
     while ((n = (int) recv(sv[1], body, sent, MSG_PEEK)) < sent)
@@ -777,12 +730,14 @@ static void socwait_delayed_send(void *arg) {
   (void) send(*(T_SOC *) arg, "x", 1, 0);
 }
 
-/* sharedline CAP TEXT: each line hts_shared_linputsoc() gives into an exact
-   CAP-byte heap buffer, "!" before a cut one, then the last return. */
+/* sharedline CAP TEXT [open]: each line hts_shared_linputsoc() gives into an
+   exact CAP-byte heap buffer, "!" before a cut one, then the last return.
+   "open" keeps the writer open, so only a 1 s deadline ends the read. */
 static int st_sharedline(httrackp *opt, int argc, char **argv) {
   char data[4096];
   const int cap = argc >= 2 ? atoi(argv[0]) : 0;
   const size_t len = argc >= 2 ? st_decode_body(argv[1], HTS_BUF(data)) : 0;
+  const hts_boolean keep_open = argc >= 3 && strcmp(argv[2], "open") == 0;
   char *line;
   T_SOC sv[2];
   hts_boolean cut;
@@ -793,15 +748,19 @@ static int st_sharedline(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   line = malloct((size_t) cap);
-  assertf(line != NULL && st_socketpair(sv) == 0);
+  assertf(line != NULL && st_socketpair(sv));
   assertf(send(sv[0], data, (int) len, 0) == (int) len);
-  deletesoc(sv[0]);
+  if (!keep_open)
+    deletesoc(sv[0]);
   while ((n = hts_shared_linputsoc(sv[1], hts_buf_at(line, (size_t) cap),
-                                   time(NULL) + 10, &cut)) > 0) {
+                                   time(NULL) + (keep_open ? 1 : 10), &cut)) >
+         0) {
     assertf(line[n] == '\0');
     printf("%s[%s]", cut ? "!" : "", line);
   }
   printf("(%d)\n", n);
+  if (keep_open)
+    deletesoc(sv[0]);
   deletesoc(sv[1]);
   freet(line);
   return 0;
@@ -855,7 +814,7 @@ static int st_socwait(httrackp *opt, int argc, char **argv) {
   htsblk r;
   TStamp t0, dt;
 
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   memset(&r, 0, sizeof(r));
   r.soc = sv[1];
   assertf(check_readinput_t(sv[1], 0) == 0);
@@ -913,7 +872,7 @@ static int st_sigpipe(httrackp *opt, int argc, char **argv) {
 
   /* The write path: sendc() to a peer that is gone must report the failure
      rather than end the process. */
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   st_kill_peer(sv[0]);
   memset(&r, 0, sizeof(r));
   r.soc = sv[1];
@@ -992,7 +951,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   char flood[4096];
 
   memset(flood, 'x', sizeof(flood));
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   // the 4136-byte replies fit the loopback send buffer, so no reader is needed
   assertf(send(sv[1], "220-", 4, 0) == 4); // a continuation line is discarded
   assertf(send(sv[1], flood, (int) sizeof(flood), 0) == (int) sizeof(flood));
@@ -1015,7 +974,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // an over-long final line, a long path echoed in a 150, is clipped and read
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1], "150 ", 4, 0) == 4);
   assertf(send(sv[1], flood, (int) sizeof(flood), 0) == (int) sizeof(flood));
   assertf(send(sv[1], "\r\n\0\0\0\r\n", 7, 0) == 7);
@@ -1031,7 +990,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // RFC 959 framing: a multiline reply ends on its opener's code
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   {
     static const char replies[] = "123-x\r\n456 not the end\r\n123-more\r\n"
                                   "123done\r\n1234\r\n123 done\r\n"
@@ -1055,7 +1014,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
     size_t k;
 
     for (k = 0; k < sizeof(bad) / sizeof(bad[0]); k++) {
-      assertf(st_socketpair(sv) == 0);
+      assertf(st_socketpair(sv));
       assertf(send(sv[1], bad[k], (int) strlen(bad[k]), 0) ==
               (int) strlen(bad[k]));
       assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 5, NULL) ==
@@ -1066,7 +1025,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   }
 
   // control bytes past the code never reach the log the reply text goes to
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1],
                "530 a\x1b[2Kb\tc\x07"
                "d\r\n",
@@ -1077,7 +1036,7 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[0]);
 
   // a silent peer times out; sv[1] stays open, so this is not a close
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(send(sv[1], "220 par", 7, 0) == 7);
   memset(line, '#', sizeof(line));
   assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 1, NULL) ==
@@ -1159,6 +1118,52 @@ static int st_ftp_datasocket(httrackp *opt, int argc, char **argv) {
   deletesoc(cli);
   deletesoc(srv);
   printf("ftp-datasocket self-test OK (%.4s names the listening port)\n", want);
+  return 0;
+}
+
+/* ftp_decode_path: the path sent is the one the saved name was built from. */
+static int st_ftppath(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *in, *out; /* out NULL: refused */
+  } rows[] = {
+      {"/pub/a.txt", "/pub/a.txt"},
+      {"/pub/report.html?.txt", "/pub/report.html"}, /* no query in FTP */
+      {"/pub/page.html?/../note.txt", "/pub/page.html"},
+      {"/pub/?x/", "/pub/"},
+      {"/pub/what%3F.txt", "/pub/what?.txt"}, /* a '?' of the name */
+      {"/pub/x?%00", "/pub/x"},               /* the query is never sent */
+      {"/pub/a%4?b", "/pub/a%4"},             /* an escape cut by the '?' */
+      {"/pub/u%25%34%31", "/pub/u%41"},       /* decoded once */
+      {"/pub/h%E9", "/pub/h\xE9"},
+      {"/pub/comments.txt%00.html", NULL}, /* would fetch comments.txt */
+      {"/pub/dir/%00z.html", NULL},
+      {"/f%0d%0aDELE%20x", NULL},
+  };
+
+  char path[32], poison[sizeof(path)];
+  size_t r;
+
+  memset(poison, '#', sizeof(poison));
+  for (r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
+    const hts_boolean ok = ftp_decode_path(rows[r].in, HTS_BUF(path));
+
+    assertf(ok == (rows[r].out != NULL ? HTS_TRUE : HTS_FALSE));
+    assertf(ok ? strcmp(path, rows[r].out) == 0 : path[0] == '\0');
+  }
+  /* 15 bytes fit 16, 16 do not, and nothing is written past the 16 */
+  for (r = 15; r <= 16; r++) {
+    char in[3 * 16 + 1];
+    size_t i;
+
+    for (i = 0; i < r; i++)
+      memcpy(in + 3 * i, "%61", 4);
+    memcpy(path, poison, sizeof(path));
+    assertf(ftp_decode_path(in, HTS_BUF_N(path, 16)) ==
+            (r < 16 ? HTS_TRUE : HTS_FALSE));
+    assertf(r == 16 ? path[0] == '\0' : strlen(path) == r);
+    assertf(memcmp(path + 16, poison, sizeof(path) - 16) == 0);
+  }
+  printf("ftp-path self-test OK\n");
   return 0;
 }
 
@@ -1336,7 +1341,7 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
      line. */
   memset(path, 'q', FTP_LINE_SIZE);
   path[FTP_LINE_SIZE] = '\0';
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   /* one byte too long, so never sent */
   assertf(!send_line(NULL, sv[0], path, 5, NULL));
   path[FTP_LINE_SIZE - 1] = '\0';
@@ -1440,7 +1445,7 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   size_t filled;
 
   assertf(back != NULL);
-  assertf(st_socketpair_sized(sv, 8192) == 0);
+  assertf(st_socketpair_sized(sv, 8192));
   filled = 0;
 
   /* a blocking send() would sleep here for as long as the peer wants */
@@ -1558,7 +1563,7 @@ static int st_ftpctrl(httrackp *opt, int argc, char **argv) {
   size_t got = 0, dropped = 1, i;
 
   expect[0] = '\0';
-  assertf(st_socketpair(sv) == 0);
+  assertf(st_socketpair(sv));
   assertf(!send_line(NULL, sv[0], "USER bob\001", 5,
                      NULL)); // any field, not just a path
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -2853,7 +2858,7 @@ const struct selftest_entry selftests_net[] = {
      st_socwait},
     {"urlabsolute", "", "an absolute URL gets its default scheme and slash",
      st_urlabsolute},
-    {"sharedline", "<cap> <text|hex:..>",
+    {"sharedline", "<cap> <text|hex:..> [open]",
      "the htsserver and proxytrack socket line reader at its buffer's edge",
      st_sharedline},
     {"xfread-lines", "",
@@ -2890,6 +2895,8 @@ const struct selftest_entry selftests_net[] = {
      st_ftp_datasocket},
     {"ftp-userpass", "", "ftp_split_userpass decodes and bounds URL userinfo",
      st_ftpuser},
+    {"ftp-path", "", "ftp_decode_path sends the path the saved name names",
+     st_ftppath},
     {"ftp-ctrlchars", "", "send_line rejects a control byte in an FTP command",
      st_ftpctrl},
     {"ftp-cmdlen", "",

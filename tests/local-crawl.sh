@@ -63,7 +63,8 @@
 # producing the segments it means to check.
 # --plant-file/--plant-dir drop a regular file (holding $plant_poison) or a
 # directory at PATH under the host root between the passes, to hand the second
-# pass leftovers a killed run would have left (#758).
+# pass leftovers a killed run would have left (#758). --plant-unwritable puts a
+# name there that no save can write to.
 # --no-host-root asserts the crawl created no host root directory.
 
 set -u
@@ -225,7 +226,7 @@ while test "$pos" -lt "$nargs"; do
         pos=$((pos + 1))
         cookies+=("${args[$pos]}")
         ;;
-    --plant-file | --plant-dir)
+    --plant-file | --plant-dir | --plant-unwritable)
         plants+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
@@ -413,6 +414,9 @@ if test "${#plants[@]}" -gt 0; then
         info "planting ${plants[$i]} ${plants[$((i + 1))]}"
         if test "${plants[$i]}" = "--plant-dir"; then
             mkdir -p "$path" || die "could not create $path"
+        elif test "${plants[$i]}" = "--plant-unwritable"; then
+            mkdir -p "$(dirname "$path")" || die "could not create ${path%/*}"
+            plant_unwritable "$path" || die "could not plant $path"
         else
             mkdir -p "$(dirname "$path")" || die "could not create ${path%/*}"
             echo "$plant_poison" >"$path" || die "could not write $path"

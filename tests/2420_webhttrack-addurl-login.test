@@ -48,15 +48,16 @@ htsserver_client --path /step4.html --field "sid=${sid}" \
     >/dev/null
 
 echo_txt="${out}/127.0.0.1_${cport}/reqheaders/echo.txt"
+want="Authorization: Basic $("${HTS_PYTHON}" -c 'import base64, sys
+print(base64.b64encode(sys.argv[1].encode()).decode())' "${cred}")"
+# The file exists before its body is written, so wait for the body's end.
 start=$SECONDS
-while test ! -f "${echo_txt}"; do
+while ! grep -q '^[[:space:]]*$' "${echo_txt}" 2>/dev/null; do
     htsserver_alive || fail "htsserver died: $(tail -n 20 "${log}" 2>/dev/null)"
     test "$((SECONDS - start))" -lt 90 ||
         fail "the added URL was not fetched: $(tail -n 20 "${log}")"
     poll_wait 0.2
 done
-want="Authorization: Basic $("${HTS_PYTHON}" -c 'import base64, sys
-print(base64.b64encode(sys.argv[1].encode()).decode())' "${cred}")"
 headers=$(<"${echo_txt}")
 grep -qF "${want}" <<<"${headers}" || fail "wrong login sent: ${headers}"
 

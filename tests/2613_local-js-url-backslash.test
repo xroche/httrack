@@ -4,6 +4,9 @@
 # start an escape in it, so a backslash there is percent-encoded like a quote.
 # The b links point off-site and are not fetched. The l links are saved, and
 # their query must be encoded the same way.
+# A string in an attribute value whose last byte decodes to a backslash is left
+# alone, because the rewrite would lose the escape of its closing quote. The c
+# links end with another entity, and are still rewritten.
 
 set -euo pipefail
 
@@ -28,24 +31,43 @@ cat >"$root/index.html" <<'EOF'
 <script>document.write('<img src=l.html?w=&#92;&#39;>');</script>
 <a onclick="document.write('<img src=l.html?h=&#92;&quot; alt=a')">a</a>
 <a href="l.html?a=&quot;x&#39;y&#92;z&lt;">m</a>
+<div onmouseenter="p('http://ext.invalid/b8\');alert(1)//')">a</div>
+<div data-x="http://ext.invalid/b11&bsol;">a</div>
+<a onclick="x.src=&#39;http://ext.invalid/b13&#92;&#39;;alert(1)//&#39;">a</a>
+<a onclick="p('http://ext.invalid/b14&#92');alert(1)//')">a</a>
+<div ontouchstart="p('http://ext.invalid/b15&#X0005c');alert(1)//')">a</div>
+<a onclick="x.src='//ext.invalid/c1.html?a=&#38;'">a</a>
+<a onclick="x.src='//ext.invalid/c2.html?x=&amp;'">a</a>
+<a onclick="x.src='//ext.invalid/c3.html?q=&#92;z'">a</a>
+<a onclick="x.src='//ext.invalid/c4.html?q=&yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'">a</a>
 </body></html>
 EOF
 
 # A backslash in a script string is encoded, but not in an attribute (b6 and
-# the last l link). Each l link is saved under a hashed name, folded back to
-# l.html before the compare.
+# the last l link). Plain script text has no entity, so b1, a and b keep
+# theirs. Each l link is saved under a hashed name, folded back to l.html
+# before the compare.
 cat >"$tmp/expect-default" <<'EOF'
 <html><body>
-<script>var s="http://ext.invalid/b1.php?x=%5c";</script>
+<script>var s="http://ext.invalid/b1.php?x=&#92;";</script>
 <script>document.write("<img src=http://ext.invalid/b2.php?x=%5c");var ok=1;</script>
 <a onclick="document.write('<img src=http://ext.invalid/b5.php?x=%5c alt=a')">a</a>
 <a href="http://ext.invalid/b6.php?x=\">m</a>
 <script>var u="http://ext.invalid/b7.php?x=1";</script>
-<script>var a='l.html?m=%27;alert(1)//';</script>
-<script>var b="l.html?m=%5c";</script>
+<script>var a='l.html?m=&#39;;alert(1)//';</script>
+<script>var b="l.html?m=&#92;";</script>
 <script>document.write('<img src=l.html?w=%5c%27>');</script>
 <a onclick="document.write('<img src=l.html?h=%5c%22 alt=a')">a</a>
 <a href="l.html?a=%22x%27y\z%3c">m</a>
+<div onmouseenter="p('http://ext.invalid/b8\');alert(1)//')">a</div>
+<div data-x="http://ext.invalid/b11&bsol;">a</div>
+<a onclick="x.src=&#39;http://ext.invalid/b13&#92;&#39;;alert(1)//&#39;">a</a>
+<a onclick="p('http://ext.invalid/b14&#92');alert(1)//')">a</a>
+<div ontouchstart="p('http://ext.invalid/b15&#X0005c');alert(1)//')">a</div>
+<a onclick="x.src='http://ext.invalid/c1.html?a=&amp;'">a</a>
+<a onclick="x.src='http://ext.invalid/c2.html?x=&amp;'">a</a>
+<a onclick="x.src='http://ext.invalid/c3.html?q=%5cz'">a</a>
+<a onclick="x.src='http://ext.invalid/c4.html?q=&amp;yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'">a</a>
 </body></html>
 EOF
 
