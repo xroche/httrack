@@ -14,10 +14,14 @@ cleanup_push cleanup
 mkdir -p "${tmpdir}/root"
 printf 'x' >"${tmpdir}/root/a.x;charset=utf-7"
 printf 'x' >"${tmpdir}/root/b.x y(1)@,"
+printf 'x' >"${tmpdir}/root/c.x%41"
+printf 'x' >"${tmpdir}/root/d.x$(printf '\303\251')"
 cat >"${tmpdir}/root/index.html" <<'EOF'
 <html><body>
 <img src="a.x%3Bcharset=utf-7">
 <img src="b.x%20y(1)@,">
+<img src="c.x%2541">
+<img src="d.x%C3%A9">
 </body></html>
 EOF
 
@@ -37,6 +41,13 @@ command grep -qxF 'Content-Type: application/x%3Bcharset%3Dutf-7' <<<"$types" ||
 ${types}"
 command grep -qxF 'Content-Type: application/x%20y%281%29%40%2C' <<<"$types" ||
     fail "no escaped part for b.x y(1)@, in
+${types}"
+# a kept '%' or high byte would decode to another type
+command grep -qxF 'Content-Type: application/x%2541' <<<"$types" ||
+    fail "no escaped part for c.x%41 in
+${types}"
+command grep -qxF 'Content-Type: application/x%C3%A9' <<<"$types" ||
+    fail "no escaped part for a high-byte extension in
 ${types}"
 bad=$(command grep -vE '^Content-Type: [A-Za-z0-9.+_~%-]+/[A-Za-z0-9.+_~%-]+$' <<<"$types") || true
 test -z "$bad" || fail "a part type is not one token:
