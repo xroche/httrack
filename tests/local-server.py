@@ -791,6 +791,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
+    # ... and one whose robots.txt needs the basicauth login.
+    AUTH_ROBOTS_UA = "authrobots"
     # A crawl whose User-Agent holds this gets sitemapdir/pages.xml.gz cut short.
     CUT_SITEMAP_UA = "cutsitemap"
     # ... and "robotsblobNNNN", which sizes the Disallow list so the engine's
@@ -877,6 +879,16 @@ class Handler(SimpleHTTPRequestHandler):
         host = self.headers.get("Host") or ""
         if self.SLOW_LOCAL_ROBOTS_UA in ua and host.startswith("localhost"):
             time.sleep(2)
+        if (
+            self.AUTH_ROBOTS_UA in ua
+            and self.headers.get("Authorization")
+            != "Basic " + base64.b64encode(b"user:secret").decode()
+        ):
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
@@ -4508,6 +4520,8 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
+        # out of its folder, for a login typed for /hops/ (test 3200)
+        "up.html": (302, "/top.html"),
         # localhost is a second host name of this server. Extensionless names
         # make an add_url probe their type, and so follow the redirect.
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
@@ -7495,6 +7509,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
+        "/hops/up.html": route_hops,
         "/hops/self.html": route_hops,
         "/hops/tolocalok.html": route_hops,
         "/hops/tolocal.php": route_hops,
@@ -7914,6 +7929,19 @@ document.write('<a href=\'SITE/\'>q</a>');
 
     def do_GET(self):
         self.origin_form()
+        # On arrival, so a test can tell which paths a login reached.
+        if self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO %s\n" % urlsplit(self.path).path)
+            sys.stderr.flush()
+        if urlsplit(self.path).path == "/robots.txt":
+            sys.stderr.write(
+                "ROBOTS-GET %s login=%s\n"
+                % (
+                    self.headers.get("Host"),
+                    "yes" if self.headers.get("Authorization") else "no",
+                )
+            )
+            sys.stderr.flush()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()
