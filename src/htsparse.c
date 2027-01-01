@@ -2299,6 +2299,19 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                 url_nologin(opt, lien));
 
   if (link_role_is_base(p_type)) {
+    if (p_type == HTS_LINK_BASE &&
+        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
+      *stre->error_ = 1;
+      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
+                    url_nologin(opt, lien));
+      return HTS_FALSE;
+    }
+
+    // only the path names the directory: a '/' in the query closes none
+    lien[strcspn(lien, "?#")] = '\0';
+    if (!strnotempty(lien))
+      hts_buf_cpy(link, "./"); // the page's own directory
+
     // a codebase names a directory
     if (p_type == HTS_LINK_CODEBASE) {
       if (strnotempty(lien)) {
@@ -2306,14 +2319,6 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
           hts_buf_cat(link, "/");
         }
       }
-    }
-
-    if (p_type == HTS_LINK_BASE &&
-        !base_check_host(link, heap_adr(opt, ptr), &scheme_dropped)) {
-      *stre->error_ = 1;
-      hts_log_print(opt, LOG_DEBUG, "base ignored as browsers do: %s",
-                    url_nologin(opt, lien));
-      return HTS_FALSE;
     }
 
     /* A base with no authority is relative per RFC 3986 5.2,
@@ -3074,11 +3079,9 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
     }
     // the charset meta goes with the first emission only
     if (ps->page.emited_footer == 1 && strnotempty(r->charset)) {
-      sink_add(&ps->sink,
-               "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "
-               "content=\"text/html;charset=");
+      sink_add(&ps->sink, HTS_CHARSET_META_OPEN);
       sink_add(&ps->sink, r->charset);
-      sink_add(&ps->sink, "\" /><!-- /Added by HTTrack -->");
+      sink_add(&ps->sink, HTS_CHARSET_META_CLOSE);
       sink_add(&ps->sink, eol);
     }
   }
@@ -5988,17 +5991,7 @@ static capture_link_status capture_link(parse_state *const ps,
                                raw_text))
         report_too_long(opt, ps, lk, ptr, written);
 
-      // convertir les éventuels \ en des / pour éviter des problèmes de
-      // reconnaissance!
-      {
-        char *a;
-
-        for (a = jump_identification(lien); *a != '\0' && *a != '?'; a++) {
-          if (*a == '\\') {
-            *a = '/';
-          }
-        }
-      }
+      hts_link_backslash_to_slash(lien);
 
       // drop each redundant "./"
       while (link_dot_slash_is_redundant(lien, lk->p_type)) {

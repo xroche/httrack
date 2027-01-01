@@ -29,6 +29,12 @@ name '/photo.jpg' 'image/jpeg' 'photo.jpg' 'cached=image/jpeg|www.example.com/ph
 name '/style.css' 'image/png' 'style.css' 'cached=image/png|www.example.com/style.css'
 # agreement keeps the URL ext verbatim (.jpeg), never canonicalized to .jpg
 name '/photo.jpeg' 'image/jpeg' 'photo.jpeg' 'cached=image/jpeg|www.example.com/photo.jpeg'
+# XML at a page name: the previous run's name decides, as no body is read.
+name '/a/x.html' 'text/xml' 'x.xml' 'cached=text/xml|www.example.com/a/x.xml'
+# -%N1 keeps a cached bare name's type extension.
+name '/a/README' 'text/plain' 'README.txt' 'delayed=1' \
+    'cached=text/plain|www.example.com/a/README.txt'
+name '/a/x.html' 'text/xml' 'x.html' 'cached=text/xml|www.example.com/a/x.html'
 
 # The lookup uses the link's own key, so another URL's entry is never read.
 page='cached=text/html|www.example.com/a.html'

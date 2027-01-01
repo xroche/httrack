@@ -1,0 +1,62 @@
+#!/bin/bash
+#
+# A failed FTP transfer must not restore another link's file under its name.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+find_python >/dev/null || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3273.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+
+root="${tmpdir}/root"
+out="${tmpdir}/crawl"
+mode="${tmpdir}/mode"
+mkdir -p "${root}/a" "${root}/b" "$out"
+printf 'MALLORY\n' >"${root}/a/data.bin"
+printf 'OWN-%04096d\n' 0 >"${root}/b/data.bin"
+: >"$mode"
+
+ftp_server_start --root "$root" --mode-file "$(nativepath "$mode")"
+base="ftp://127.0.0.1:${FTP_PORT}"
+common=(--quiet --robots=0 --timeout=20 --max-time=120 --retries=0 -c1
+    -N '%n.%t')
+
+run_with_timeout 300 httrack "${base}/a/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log1" 2>&1
+cmp -s "${out}/data.bin" "${root}/a/data.bin" ||
+    fail "the first run did not save /a/data.bin"
+
+# /b/data.bin takes the same name and is cut: norest keeps it off the append
+# path, which needs no backup.
+echo '/b/data.bin truncate norest' >"$mode"
+run_with_timeout 300 httrack "${base}/b/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log2" 2>&1 || true
+grep -aqE 'Error:.*"FTP file incomplete".*b/data\.bin' "${out}/hts-log.txt" ||
+    fail "/b/data.bin did not fail during the transfer"
+if cmp -s "${out}/data.bin" "${root}/a/data.bin"; then
+    fail "a failed FTP transfer restored another link's file"
+fi
+test "$(head -c 4 "${out}/data.bin")" = "OWN-" ||
+    fail "data.bin does not hold the cut /b/data.bin"
+ok "a failed FTP transfer left no other link's file behind"
+
+# With REST on and equal dates, /b/data.bin is still fetched whole over the
+# file /a/data.bin left under its name.
+out="${tmpdir}/crawl-rest"
+mkdir -p "$out"
+: >"$mode"
+touch -r "${root}/a/data.bin" "${root}/b/data.bin"
+run_with_timeout 300 httrack "${base}/a/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log3" 2>&1
+cmp -s "${out}/data.bin" "${root}/a/data.bin" ||
+    fail "the third run did not save /a/data.bin"
+run_with_timeout 300 httrack "${base}/b/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log4" 2>&1
+cmp -s "${out}/data.bin" "${root}/b/data.bin" ||
+    fail "/b/data.bin resumed another link's file"
+ok "/b/data.bin was fetched whole over another link's file"

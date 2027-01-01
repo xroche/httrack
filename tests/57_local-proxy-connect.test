@@ -153,6 +153,19 @@ for login in "alice:ftppw@" ""; do
     echo "OK: ftp://${login} link refused over a CONNECT proxy"
 done
 
+# 7. a host with a space (%20) never reaches the CONNECT line, where a proxy
+# cutting at the space would dial another host than the cookies were sent for
+sp="$tmpdir/space"
+start_server "$sp" ok
+run_crawl "$sp/out" "connect://127.0.0.1:${proxy_port}" "" \
+    "http://127.0.0.1%20.example.invalid:${origin_port}/" || true
+if grep -q '^CONNECT ' "$sp/proxy.log"; then
+    fail_dump "a host with a space in it reached the proxy" "$sp/proxy.log"
+fi
+grep -q "proxy CONNECT: invalid host" "$sp/out/hts-log.txt" ||
+    fail_dump "the host with a space in it was not reported" "$sp/out/hts-log.txt"
+echo "OK: origin host with a space in it refused"
+
 # --- hostile proxy ----------------------------------------------------------
 # A CONNECT status of 2^32+200 must refuse the tunnel, not wrap to 200.
 wrap="$tmpdir/wrap"

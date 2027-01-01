@@ -404,11 +404,8 @@ char *hts_convertStringCPFromUTF8(hts_span s, UINT cp) {
   return hts_convertStringCPFromUTF8Ex(s, cp, NULL);
 }
 
-HTSEXT_API char *hts_convertStringToUTF8(const char *s, size_t size,
-                                         const char *charset) {
-  const UINT cp = hts_getCodepage(charset);
-
-  return hts_convertStringCPToUTF8(hts_span_at(s, size), cp);
+static char *convert_span_to_utf8(hts_span s, const char *charset) {
+  return hts_convertStringCPToUTF8(s, hts_getCodepage(charset));
 }
 
 char *hts_convertStringFromUTF8(hts_span s, const char *charset) {
@@ -668,10 +665,7 @@ static char *hts_convertStringCharset(hts_span s, const char *to,
   return NULL;
 }
 
-HTSEXT_API char *hts_convertStringToUTF8(const char *s, size_t size,
-                                         const char *charset) {
-  const hts_span in = hts_span_at(s, size);
-
+static char *convert_span_to_utf8(hts_span in, const char *charset) {
   /* Empty string ? */
   if (in.len == 0) {
     return strdupt("");
@@ -708,6 +702,11 @@ char *hts_convertStringFromUTF8Strict(hts_span s, const char *charset) {
 }
 
 #endif
+
+HTSEXT_API char *hts_convertStringToUTF8(const char *s, size_t size,
+                                         const char *charset) {
+  return convert_span_to_utf8(hts_span_at(s, size), charset);
+}
 
 static int is_html_space_or_equal(char c) {
   return hts_is_html_space(c) || c == '=';
@@ -854,6 +853,235 @@ char *hts_getCharsetFromMeta(hts_span page) {
     }
   }
   return NULL;
+}
+
+/* Could a browser that guesses the charset of s get it wrong? Not when it is
+   7-bit with no ESC, which ISO-2022 shifts begin with. */
+static hts_boolean charset_guess_matters(hts_span s) {
+  size_t i;
+
+  for (i = 0; i < s.len; i++) {
+    const unsigned char c = (const unsigned char) s.p[i];
+
+    if (c >= 0x80 || c == 0x1b)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Is the label made only of the characters encoding names use? */
+static hts_boolean charset_label_plain(const char *label) {
+  const char *p;
+
+  for (p = label; *p != '\0'; p++) {
+    if (!hts_isalnum((unsigned char) *p) && strchr("-_.:+", *p) == NULL)
+      return HTS_FALSE;
+  }
+  return p != label;
+}
+
+/* Return where the comment or declaration at i ends, as a tokenizer reads it,
+   or 0 when i starts something else or one that never ends. */
+static size_t html_skip_inert(hts_span s, size_t i) {
+  const char *const p = s.p;
+  size_t j;
+
+  if (s.len - i >= 4 && memcmp(&p[i], "<!--", 4) == 0) {
+    j = i + 4;
+    /* "<!-->" and "<!--->" end at once */
+    if (j < s.len && p[j] == '>')
+      return j + 1;
+    if (s.len - j >= 2 && p[j] == '-' && p[j + 1] == '>')
+      return j + 2;
+    for (; s.len - j >= 3; j++) {
+      if (p[j] == '-' && p[j + 1] == '-') {
+        if (p[j + 2] == '>')
+          return j + 3;
+        if (s.len - j >= 4 && p[j + 2] == '!' && p[j + 3] == '>')
+          return j + 4;
+      }
+    }
+    return 0;
+  }
+  /* a doctype, or a bogus comment such as <?xml ...?>: the first '>' ends it */
+  if (s.len - i >= 2 && p[i] == '<' && (p[i + 1] == '!' || p[i + 1] == '?')) {
+    for (j = i + 2; j < s.len; j++) {
+      if (p[j] == '>')
+        return j + 1;
+    }
+  }
+  return 0;
+}
+
+/* A browser looks for a meta charset in the first bytes of a page only. */
+#define HTML_PRESCAN_SIZE 1024
+
+/* Store in *at where a meta of size room goes in an HTML page: where its
+   content starts, past white space, comments and declarations, so that the
+   doctype stays first. When that is past the prescan window, the meta goes
+   right after the last declaration instead, before the comments. FALSE when
+   the page has no content. */
+static hts_boolean html_mark_position(hts_span s, size_t room, size_t *at) {
+  size_t i = 0, decl_end = 0;
+
+  for (;;) {
+    size_t next;
+
+    while (i < s.len && hts_is_html_space(s.p[i]))
+      i++;
+    if (i == s.len)
+      return HTS_FALSE;
+    next = html_skip_inert(s, i);
+    if (next == 0)
+      break;
+    if (!hts_span_starts_with(hts_span_skip(s, i), hts_span_of("<!--")))
+      decl_end = next;
+    i = next;
+  }
+  *at =
+      room <= HTML_PRESCAN_SIZE && i <= HTML_PRESCAN_SIZE - room ? i : decl_end;
+  return HTS_TRUE;
+}
+
+hts_wide_label hts_charset_wide_label(const char *charset) {
+  /* the two big-endian UTF-16 labels, the other UTF-16 ones, then UTF-32 */
+  static const char *const labels[] = {
+      "utf-16be",        "unicodefffe", "utf-16le", "utf-16",
+      "unicode",         "unicodefeff", "ucs-2",    "csunicode",
+      "iso-10646-ucs-2", "utf-32",      "utf-32be", "utf-32le",
+      "ucs-4",           NULL};
+  const int i =
+      charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
+
+  return i < 0   ? HTS_WIDE_NONE
+         : i < 2 ? HTS_WIDE_UTF16_BE
+         : i < 9 ? HTS_WIDE_UTF16_LE
+                 : HTS_WIDE_UTF32;
+}
+
+/* Would a copy of body, served in charset, need a mark? Not when the label
+   cannot be written safely, nothing can be misread, the label is UTF-16 or
+   UTF-32, or a byte order mark already decides the encoding. */
+static hts_boolean charset_mark_applies(const char *charset, hts_span body) {
+  return charset_label_plain(charset) &&
+         hts_charset_wide_label(charset) == HTS_WIDE_NONE &&
+         charset_guess_matters(body) &&
+         !hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")) &&
+         !hts_span_starts_with(body, hts_span_of("\xfe\xff")) &&
+         !hts_span_starts_with(body, hts_span_of("\xff\xfe")) &&
+         !hts_span_starts_with(body, hts_span_at("\0\0\xfe\xff", 4));
+}
+
+/* Does the style sheet begin with an @charset rule naming charset? */
+static hts_boolean css_declares(hts_span body, const char *charset) {
+  static const char rule[] = "@charset \"";
+  const hts_span rest = hts_span_skip(body, sizeof(rule) - 1);
+  const size_t end = hts_span_find(rest, '"');
+  char label[64];
+
+  if (!hts_span_starts_with(body, hts_span_of(rule)) || end == rest.len ||
+      end >= sizeof(label))
+    return HTS_FALSE;
+  memcpy(label, rest.p, end);
+  label[end] = '\0';
+  return hts_equalsAlphanum(label, charset);
+}
+
+hts_boolean hts_charset_mark(hts_mark_kind kind, const char *charset,
+                             hts_span body, size_t *at, hts_buf mark) {
+  hts_boolean ok = HTS_FALSE;
+
+  hts_buf_cpy(mark, "");
+  *at = 0;
+  if (!charset_mark_applies(charset, body))
+    return HTS_FALSE;
+  /* HTTP wins over the file's own declaration, so a different one is
+     overridden by ours, placed first */
+  switch (kind) {
+  case HTS_MARK_HTML: {
+    char *declared = hts_getCharsetFromMeta(
+        hts_span_at(body.p, hts_min_size(body.len, HTML_PRESCAN_SIZE)));
+    const hts_boolean same =
+        declared != NULL && hts_equalsAlphanum(declared, charset);
+
+    freet(declared);
+    ok = !same && hts_buf_try_cpy(mark, HTS_CHARSET_META_OPEN) &&
+         hts_buf_try_cat(mark, charset) &&
+         hts_buf_try_cat(mark, HTS_CHARSET_META_CLOSE) &&
+         html_mark_position(body, strlen(mark.p), at);
+    break;
+  }
+  case HTS_MARK_SCRIPT:
+    /* a script can only say UTF-8, with a byte order mark */
+    ok = hts_isCharsetUTF8(charset) && hts_buf_try_cpy(mark, "\xef\xbb\xbf");
+    break;
+  case HTS_MARK_STYLE:
+    ok = !css_declares(body, charset) && hts_buf_try_cpy(mark, "@charset \"") &&
+         hts_buf_try_cat(mark, charset) && hts_buf_try_cat(mark, "\";");
+    break;
+  }
+  if (!ok) {
+    mark.p[0] = '\0';
+    *at = 0;
+  }
+  return ok;
+}
+
+/* Return the decoder a browser uses for label, where iconv's differs: WHATWG
+   reads Shift_JIS as CP932 (0x5C is a backslash, not a yen sign), Latin-1 as
+   windows-1252, EUC-KR as CP949 and GB2312 as GB18030. */
+static const char *charset_browser_decoder(const char *label) {
+  static const struct {
+    const char *label;
+    const char *decoder;
+  } aliases[] = {
+#ifdef _WIN32
+      {"shiftjis", "shift_jis"},    {"sjis", "shift_jis"},
+      {"windows31j", "shift_jis"},  {"euckr", "ks_c_5601-1987"},
+#else
+      {"shiftjis", "CP932"},        {"sjis", "CP932"},
+      {"windows31j", "CP932"},      {"mskanji", "CP932"},
+      {"euckr", "CP949"},
+#endif
+      {"iso88591", "windows-1252"}, {"latin1", "windows-1252"},
+      {"usascii", "windows-1252"},  {"ascii", "windows-1252"},
+      {"gb2312", "gb18030"},        {"gbk", "gb18030"},
+  };
+  size_t i;
+
+  for (i = 0; i < sizeof(aliases) / sizeof(aliases[0]); i++) {
+    if (hts_equalsAlphanum(label, aliases[i].label))
+      return aliases[i].decoder;
+  }
+  return label;
+}
+
+char *hts_charset_script_to_utf8(const char *charset, hts_span body,
+                                 hts_boolean *failed) {
+  static const char bom[] = "\xef\xbb\xbf";
+  char *utf8, *out;
+  size_t len;
+
+  *failed = HTS_FALSE;
+  /* the converters pass 7-bit text through, ISO-2022 shifts included */
+  if (hts_isCharsetUTF8(charset) || !charset_mark_applies(charset, body) ||
+      hts_isStringAscii(body))
+    return NULL;
+  /* the converted copy is a C string */
+  if (memchr(body.p, '\0', body.len) != NULL) {
+    *failed = HTS_TRUE;
+    return NULL;
+  }
+  utf8 = convert_span_to_utf8(body, charset_browser_decoder(charset));
+  len = utf8 != NULL ? strlen(utf8) : 0;
+  out = utf8 != NULL ? malloct(sizeof(bom) + len) : NULL;
+  if (out != NULL) {
+    memcpy(out, bom, sizeof(bom) - 1);
+    memcpy(out + sizeof(bom) - 1, utf8, len + 1);
+  }
+  freet(utf8);
+  *failed = out == NULL;
+  return out;
 }
 
 /* UTF-8 helpers */

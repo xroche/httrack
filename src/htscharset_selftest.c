@@ -1069,6 +1069,178 @@ static int st_append_utf8_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("append-utf8-sized", fail);
 }
 
+/* A Shift_JIS kanji whose second byte is '\', and the meta for Shift_JIS. */
+#define SJ "\x95\x5c"
+#define SJMETA HTS_CHARSET_META_OPEN "Shift_JIS" HTS_CHARSET_META_CLOSE
+#define BOM8 "\xef\xbb\xbf"
+/* A comment that ends past the 1024 bytes a browser prescans. */
+#define C64 "<!-- 0123456789012345678901234567890123456789012345678901234 -->"
+#define C1088                                                                  \
+  C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64
+/* C896 "<!-->" is 901 bytes, so SJMETA, 123 bytes, still ends at byte 1024 */
+#define C896 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64
+
+/* hts_charset_script_to_utf8() decodes as a browser does, and gives up on
+   bytes or charsets it cannot decode. Return the number of failures. */
+static int st_script_utf8(void) {
+#if (defined(HTS_USEICONV) && (HTS_USEICONV == 0))
+  const hts_boolean multibyte = HTS_FALSE; /* the tables are single-byte */
+#else
+  const hts_boolean multibyte = HTS_TRUE;
+#endif
+  static const struct {
+    const char *charset;
+    const char *body;
+    hts_boolean needs_multibyte;
+    const char *want; /* NULL: no copy */
+    hts_boolean failed;
+  } cases[] = {
+      /* 0x5C stays a backslash, so the escaped quote stays in the string */
+      {"Shift_JIS", "var q = \"" SJ "\\\";x\";", HTS_TRUE,
+       BOM8 "var q = \"\xe8\xa1\xa8\\\";x\";", HTS_FALSE},
+      {"sjis", "\x82\xa0", HTS_TRUE, BOM8 "\xe3\x81\x82", HTS_FALSE},
+      {"ISO-8859-1", "\x80\xe9", HTS_FALSE, BOM8 "\xe2\x82\xac\xc3\xa9",
+       HTS_FALSE},
+      /* browsers decode these labels as their supersets */
+      {"gb2312", "\x81\x40", HTS_TRUE, BOM8 "\xe4\xb8\x82", HTS_FALSE},
+      {"euc-kr", "\x81\x41", HTS_TRUE, BOM8 "\xea\xb0\x82", HTS_FALSE},
+      {"us-ascii", "\x80", HTS_FALSE, BOM8 "\xe2\x82\xac", HTS_FALSE},
+      {"Shift_JIS", "var s = \"a\";", HTS_FALSE, NULL, HTS_FALSE},
+      {"Shift_JIS", BOM8 "var s = \"" SJ "\";", HTS_FALSE, NULL, HTS_FALSE},
+      {"utf-8", "var s = \"\xe4\xb8\xad\";", HTS_FALSE, NULL, HTS_FALSE},
+      {"x-no-such-charset", "\xe9", HTS_FALSE, NULL, HTS_TRUE},
+  };
+
+  size_t i;
+  int fail = 0;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *want = cases[i].want;
+    hts_boolean failed = HTS_FALSE;
+    hts_boolean want_failed = cases[i].failed;
+    char *got;
+
+    if (cases[i].needs_multibyte && !multibyte) {
+      want = NULL;
+      want_failed = HTS_TRUE;
+    }
+    got = hts_charset_script_to_utf8(cases[i].charset,
+                                     hts_span_of(cases[i].body), &failed);
+    if ((got == NULL) != (want == NULL) || failed != want_failed ||
+        (got != NULL && strcmp(got, want) != 0)) {
+      fprintf(stderr, "script case %d: got '%s', failed %d\n", (int) i,
+              got != NULL ? got : "(null)", failed);
+      fail++;
+    }
+    freet(got);
+  }
+  return fail;
+}
+
+static int st_charset_mark(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    hts_mark_kind kind;
+    const char *charset;
+    const char *body;
+    size_t len;       /* 0 for strlen(body) */
+    const char *want; /* the saved copy, NULL for the body unchanged */
+  } cases[] = {
+      {HTS_MARK_HTML, "Shift_JIS", "<p>" SJ "</p>", 0, SJMETA "<p>" SJ "</p>"},
+      /* the doctype stays first, else the page renders in quirks mode */
+      {HTS_MARK_HTML, "Shift_JIS", "<!DOCTYPE html>\n<html>" SJ, 0,
+       "<!DOCTYPE html>\n" SJMETA "<html>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS",
+       " <?xml v?>\t<!-- a > b --!><!doctype x><p>" SJ, 0,
+       " <?xml v?>\t<!-- a > b --!><!doctype x>" SJMETA "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- a -- b --->x" SJ, 0,
+       "<!-- a -- b --->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-->x" SJ, 0, "<!-->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!--->x" SJ, 0, "<!--->" SJMETA "x" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- open " SJ, 0, SJMETA "<!-- open " SJ},
+      /* a 7-bit ISO-2022-JP shift can be guessed too */
+      {HTS_MARK_HTML, "Shift_JIS", "<p>\x1b(J</p>", 0, SJMETA "<p>\x1b(J</p>"},
+      /* the page says its own charset, or nothing can be misread */
+      /* HTTP wins over the page's own meta, unless both say the same */
+      {HTS_MARK_HTML, "Shift_JIS", "<meta charset=utf-8><p>" SJ, 0,
+       SJMETA "<meta charset=utf-8><p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<meta charset=shift-jis><p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", "<!-- x --><p>plain</p>", 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", " <!-- " SJ " --> ", 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", BOM8 "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "UTF-16LE", "<\0p\0" SJ, 6, NULL},
+      {HTS_MARK_HTML, "utf-16", "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", "\xfe\xff\0<" SJ, 6, NULL},
+      /* a NUL is content, not a sign of UTF-16 */
+      {HTS_MARK_HTML, "Shift_JIS", "<p>\0" SJ, 6, SJMETA "<p>\0" SJ},
+      /* the meta stays in the prescan window, after the doctype */
+      {HTS_MARK_HTML, "Shift_JIS", C1088 "<p>" SJ, 0, SJMETA C1088 "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!doctype html>" C1088 "<p>" SJ, 0,
+       "<!doctype html>" SJMETA C1088 "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", C896 "<!--><p>" SJ, 0,
+       C896 "<!-->" SJMETA "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", C896 "<!---><p>" SJ, 0,
+       SJMETA C896 "<!---><p>" SJ},
+      /* a meta past the window is not read */
+      {HTS_MARK_HTML, "Shift_JIS", C1088 "<meta charset=shift-jis><p>" SJ, 0,
+       SJMETA C1088 "<meta charset=shift-jis><p>" SJ},
+      {HTS_MARK_HTML, "x\"><b>", "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "", "<p>" SJ, 0, NULL},
+      /* a script can only say UTF-8 */
+      {HTS_MARK_SCRIPT, "utf-8", "var s = \"\xe4\xb8\xad\\\"\";", 0,
+       BOM8 "var s = \"\xe4\xb8\xad\\\"\";"},
+      {HTS_MARK_SCRIPT, "Shift_JIS", "var s = \"" SJ "\";", 0, NULL},
+      {HTS_MARK_SCRIPT, "utf-8", "var s = \"a\";", 0, NULL},
+      {HTS_MARK_SCRIPT, "utf-8", BOM8 "var s = \"\xe4\xb8\xad\";", 0, NULL},
+      {HTS_MARK_STYLE, "Shift_JIS", "a { content: \"" SJ "\" }", 0,
+       "@charset \"Shift_JIS\";a { content: \"" SJ "\" }"},
+      {HTS_MARK_STYLE, "Shift_JIS", "@charset \"utf-8\";a{content:\"" SJ "\"}",
+       0, "@charset \"Shift_JIS\";@charset \"utf-8\";a{content:\"" SJ "\"}"},
+      {HTS_MARK_STYLE, "Shift_JIS",
+       "@charset \"shift_jis\";a{content:\"" SJ "\"}", 0, NULL},
+  };
+
+  size_t i;
+  int fail = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const size_t len = cases[i].len != 0 ? cases[i].len : strlen(cases[i].body);
+    const hts_span body = hts_span_at(cases[i].body, len);
+    const char *const want = cases[i].want;
+    /* a NUL in body also cuts want, after the mark */
+    const size_t want_len =
+        want != NULL ? len + strlen(want) - strlen(cases[i].body) : len;
+    char mark[256];
+    char out[2048];
+    size_t at = 7;
+    hts_boolean got;
+
+    memset(mark, 'X', sizeof(mark));
+    got = hts_charset_mark(cases[i].kind, cases[i].charset, body, &at,
+                           HTS_BUF(mark));
+    if (got != (want != NULL) || at > len || len + strlen(mark) > sizeof(out) ||
+        (!got && (at != 0 || mark[0] != '\0'))) {
+      fprintf(stderr, "case %d: got %d, at %d, mark '%s'\n", (int) i, got,
+              (int) at, mark);
+      fail++;
+      continue;
+    }
+    memcpy(out, body.p, at);
+    memcpy(out + at, mark, strlen(mark));
+    memcpy(out + at + strlen(mark), body.p + at, len - at);
+    if (len + strlen(mark) != want_len ||
+        memcmp(out, want != NULL ? want : body.p, want_len) != 0) {
+      fprintf(stderr, "case %d: wrong copy, mark '%s' at %d\n", (int) i, mark,
+              (int) at);
+      fail++;
+    }
+  }
+  fail += st_script_utf8();
+  return st_verdict("charset-mark", fail);
+}
+
 /* hts_fsfold_next() reads every mapped code point, and leaves its neighbours.
  */
 static int st_fsfold(httrackp *opt, int argc, char **argv) {
@@ -1157,6 +1329,9 @@ static int st_fsfold(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_charset[] = {
+    {"charset-mark", "",
+     "hts_charset_mark() keeps a saved copy's HTTP charset, or leaves it alone",
+     st_charset_mark},
     {"append-utf8-sized", "",
      "hts_appendStringUTF8() clips to the room its buffer has left",
      st_append_utf8_sized},

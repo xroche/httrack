@@ -1411,7 +1411,8 @@ static hts_boolean cookie_sent(const char *hdr, const char *pair) {
 }
 
 /* RFC 6265 5.3: a Domain= the request host may not claim drops the cookie,
-   and an expired Max-Age or Expires erases the stored one. */
+   and an expired Max-Age or Expires erases the stored one. RFC 6265bis 5.7:
+   a "__Host-" or "__Secure-" cookie breaking its prefix rules is dropped. */
 static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
   static const char LABEL[] = "cookie-setscope";
 #define PAST "Expires=Thu, 01 Jan 1970 00:00:00 GMT"
@@ -1605,6 +1606,74 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        "sid=NEW", HTS_TRUE},
       {"https://sec.test", "Set-Cookie: sid=; Max-Age=0", "https://sec.test",
        "sid=NEW", HTS_FALSE},
+      // a sibling host cannot replace a __Host- cookie through Domain=
+      {"https://bank.test", "Set-Cookie: __Host-sid=GOOD; Secure; Path=/",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test",
+       "Set-Cookie: __Host-sid=EVIL; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test", NULL, "https://bank.test", "__Host-sid=EVIL",
+       HTS_FALSE},
+      // nor erase it, and the prefix matches whatever its case
+      {"https://evil.bank.test",
+       "Set-Cookie: __Host-sid=; Secure; Path=/; Domain=bank.test; Max-Age=0",
+       "https://bank.test", "__Host-sid=GOOD", HTS_TRUE},
+      {"https://evil.bank.test",
+       "Set-Cookie: __HOST-uc=1; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "__HOST-uc=1", HTS_FALSE},
+      // plain http sets neither prefix, even with no Secure record to hide
+      {"http://bank.test", "Set-Cookie: __Host-pl=1; Path=/",
+       "https://bank.test", "__Host-pl=1", HTS_FALSE},
+      {"http://bank.test", "Set-Cookie: __Secure-pl=1", "https://bank.test",
+       "__Secure-pl=1", HTS_FALSE},
+      // __Host- needs an explicit Path attribute, even when the default is "/"
+      {"https://np.test", "Set-Cookie: __Host-np=1; Secure", "https://np.test",
+       "__Host-np=1", HTS_FALSE},
+      {"https://np.test", "Set-Cookie: __Host-pp=1; Secure; Path=x",
+       "https://np.test", "__Host-pp=1", HTS_TRUE},
+      // __Host- needs the path "/" (checked in the jar after the loop)
+      {"https://bank.test", "Set-Cookie: __Host-pa=1; Secure; Path=/app",
+       "https://bank.test", "__Host-pa=1", HTS_FALSE},
+      {"https://bank.test", "Set-Cookie: pa=1; Secure; Path=/app",
+       "https://bank.test", "pa=1", HTS_FALSE},
+      // __Secure- needs Secure, and with it may name a parent domain
+      {"https://bank.test", "Set-Cookie: __Secure-ns=1", "https://bank.test",
+       "__Secure-ns=1", HTS_FALSE},
+      {"https://www.bank.test",
+       "Set-Cookie: __Secure-dom=1; Secure; Domain=bank.test",
+       "https://bank.test", "__Secure-dom=1", HTS_TRUE},
+      // a prefix counts only at the start of the name
+      {"https://evil.bank.test",
+       "Set-Cookie: x__Host-in=1; Secure; Path=/; Domain=bank.test",
+       "https://bank.test", "x__Host-in=1", HTS_TRUE},
+  };
+
+  /* RFC 6265bis 4.1.3: what each name prefix requires of its cookie */
+  static const struct {
+    const char *name, *path;
+    hts_boolean secure, host_only, http_only, https;
+    hts_boolean want;
+  } prefixes[] = {
+      {"sid", "/app", HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_TRUE},
+      {"__Secure-a", "/app", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE,
+       HTS_TRUE},
+      {"__Secure-a", "/", HTS_FALSE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Secure-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_FALSE},
+      {"__Host-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE},
+      {"__Host-a", "/", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/app", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/", HTS_FALSE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_FALSE},
+      {"__hOST-a", "/", HTS_TRUE, HTS_FALSE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Host", "/app", HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_FALSE, HTS_TRUE},
+      {"__Http-a", "/app", HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE, HTS_TRUE},
+      {"__Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_FALSE},
+      {"__Http-a", "/", HTS_FALSE, HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_FALSE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_TRUE, HTS_TRUE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_TRUE,
+       HTS_FALSE},
+      {"__Host-Http-a", "/", HTS_TRUE, HTS_FALSE, HTS_TRUE, HTS_TRUE,
+       HTS_FALSE},
   };
 
   /* a cookie path matches on a "/" boundary (RFC 6265 5.1.4) */
@@ -1641,6 +1710,24 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
              steps[i].header != NULL ? steps[i].header : "(query)",
              steps[i].host, steps[i].pair, steps[i].want ? "not" : "wrongly",
              steps[i].query);
+      err = 1;
+    }
+  }
+  if (cookie_find(jar.data, "__Host-pa", "bank.test", "/app") != NULL ||
+      cookie_find(jar.data, "pa", "bank.test", "/app") == NULL) {
+    printf("%s: __Host- stored at a path other than /\n", LABEL);
+    err = 1;
+  }
+  for (i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
+    const cookie_attr attr = {.host_only = prefixes[i].host_only,
+                              .secure = prefixes[i].secure,
+                              .http_only = prefixes[i].http_only,
+                              .expires = 0};
+
+    if (cookie_prefix_allowed(prefixes[i].name, &attr, prefixes[i].path,
+                              prefixes[i].https) != prefixes[i].want) {
+      printf("%s: prefix row %d: %s is %s\n", LABEL, (int) i, prefixes[i].name,
+             prefixes[i].want ? "refused" : "wrongly allowed");
       err = 1;
     }
   }
@@ -3642,23 +3729,15 @@ static double cookie_cpu_seconds(void) {
 #endif
 }
 
-/* Least CPU time over three loads of path into a copy of base. */
+/* CPU time of one load of dir/cookies.txt into a copy of base. */
 static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
                               const char *dir, int *ret) {
-  double best = -1;
-  int i;
+  double dt;
 
-  for (i = 0; i < 3; i++) {
-    double dt;
-
-    *jar = *base;
-    dt = cookie_cpu_seconds();
-    *ret = cookie_load(NULL, jar, dir, "cookies.txt");
-    dt = cookie_cpu_seconds() - dt;
-    if (best < 0 || dt < best)
-      best = dt;
-  }
-  return best;
+  *jar = *base;
+  dt = cookie_cpu_seconds();
+  *ret = cookie_load(NULL, jar, dir, "cookies.txt");
+  return cookie_cpu_seconds() - dt;
 }
 
 /* A long cookies.txt loads in time linear in its lines, whatever the jar
@@ -3686,18 +3765,23 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
 
   cookie_write_long(file, 2000000,
                     "example.org\tFALSE\t/\tFALSE\t0\tlast\tz\n");
-  t_empty = cookie_load_cpu(&jar, &empty, dir, &ret);
-  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
-                                  jar.data + strlen(jar.data) - 8);
-  one = strlen(jar.data);
-  t_full = cookie_load_cpu(&jar, &full, dir, &ret);
-  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
-                      strlen(jar.data) != strlen(full.data) + one);
-  // a quadratic load is about 10 times slower; the slack covers Windows ticks
-  if (t_full > 4 * t_empty + 0.05) {
+  // one load can take less than a clock tick, so sum many
+  t_empty = t_full = 0;
+  for (i = 0; i < 64 && t_empty < 0.25 && !err; i++) {
+    t_empty += cookie_load_cpu(&jar, &empty, dir, &ret);
+    ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
+                                    jar.data + strlen(jar.data) - 8);
+    one = strlen(jar.data);
+    t_full += cookie_load_cpu(&jar, &full, dir, &ret);
+    ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
+                        strlen(jar.data) != strlen(full.data) + one);
+  }
+  // quadratic is ~14x slower, and the slack absorbs a capped loop's few ticks
+  if (t_full > 3 * t_empty + 0.1) {
     fprintf(stderr,
-            "cookielong: %.3fs with a full jar, %.3fs with an empty one\n",
-            t_full, t_empty);
+            "cookielong: %.3fs with a full jar, %.3fs with an empty one, "
+            "%d loads each\n",
+            t_full, t_empty, i);
     err = 1;
   }
 

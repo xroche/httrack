@@ -1,0 +1,53 @@
+#!/bin/bash
+# A saved copy keeps a charset that only its HTTP header named: an unparsed
+# error page gets a meta, a UTF-8 script a byte order mark, another script is
+# converted to UTF-8, a style sheet gets an @charset rule. Each *.bin is the
+# copy we expect, each *.served the bytes as served.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+# shellcheck source=tests/testlib.sh
+. "$top_srcdir/tests/testlib.sh"
+
+httrack -#test=charset-mark
+
+# without iconv, only the single-byte tables decode
+sj=sj.js.served
+have_feature iconv && sj=sj.js.bin
+
+same=(
+    --files-identical 'charsetmark/missing.html' 'charsetmark/missing.html.bin'
+    --files-identical 'charsetmark/own.html' 'charsetmark/own.html.bin'
+    --files-identical 'charsetmark/other.html' 'charsetmark/other.html.bin'
+    --files-identical 'charsetmark/s.css' 'charsetmark/s.css.bin'
+    --files-identical 'charsetmark/other.css' 'charsetmark/other.css.bin'
+)
+
+# scanned files, and an update pass that must not mark twice
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 --rerun "${same[@]}" \
+    --files-identical 'charsetmark/s.js' 'charsetmark/s.js.bin' \
+    --files-identical 'charsetmark/plain.js' 'charsetmark/plain.js.bin' \
+    --files-identical 'charsetmark/sj.js' "charsetmark/$sj" \
+    --files-identical 'charsetmark/l1.js' 'charsetmark/l1.js.bin' \
+    --files-identical 'charsetmark/zero.js' 'charsetmark/zero.js.served' \
+    --not-found 'charsetmark/s.css.readme' \
+    httrack 'BASEURL/charsetmark/index.html'
+
+# past the depth limit the style sheet is saved unscanned
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 "${same[@]}" \
+    --found 'charsetmark/s.css.readme' \
+    httrack 'BASEURL/charsetmark/index.html' '-r2' '-n'
+
+# a page kept under a name a browser opens as text gets no meta
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 \
+    --files-identical 'charsetmark/err.txt' 'charsetmark/err.txt.served' \
+    httrack 'BASEURL/charsetmark/index.html' '-u0'
+
+# -%p keeps every file as served
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 \
+    --files-identical 'charsetmark/missing.html' 'charsetmark/missing.html.served' \
+    --files-identical 'charsetmark/s.js' 'charsetmark/s.js.served' \
+    --files-identical 'charsetmark/sj.js' 'charsetmark/sj.js.served' \
+    --files-identical 'charsetmark/s.css' 'charsetmark/s.css.served' \
+    httrack 'BASEURL/charsetmark/index.html' '-%p'

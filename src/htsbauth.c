@@ -728,6 +728,21 @@ hts_boolean cookie_domain_allowed(const char *domain, const char *host) {
   return cookie_domain_same_site(dom, host);
 }
 
+/* See htsbauth.h. */
+hts_boolean cookie_prefix_allowed(const char *cook_name,
+                                  const cookie_attr *attr, const char *path,
+                                  hts_boolean https) {
+  const hts_boolean host = hts_starts_with_ci(cook_name, "__Host-");
+  const hts_boolean http = hts_starts_with_ci(cook_name, "__Http-") ||
+                           hts_starts_with_ci(cook_name, "__Host-Http-");
+
+  if (!host && !http && !hts_starts_with_ci(cook_name, "__Secure-"))
+    return HTS_TRUE;
+  if (!https || !attr->secure || (http && !attr->http_only))
+    return HTS_FALSE;
+  return !host || (attr->host_only && strcmp(path, "/") == 0);
+}
+
 /* RFC 6265bis 5.6.1 caps a cookie's life at 400 days, which also keeps the
    sum below from overflowing. */
 #define COOKIE_MAX_LIFE ((int64_t) 400 * 24 * 3600)

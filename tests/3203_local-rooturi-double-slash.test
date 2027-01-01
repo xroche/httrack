@@ -30,8 +30,8 @@ has 'url(/.//away.invalid/back.gif)'
 # in CSS and in a script the link stops at the escape, so the path is a bare /
 has 'url(/./\\away.invalid/escaped.gif)'
 has 'escaped = "/./\x2faway.invalid/escaped.js"'
-# a link to a redirect is saved with the path of its target
-has 'href="/./\away.invalid/moved.html"'
+# a redirect to /\away.invalid goes to that host, as in a browser
+has 'href="http://away.invalid/moved.html"'
 # a raw tab is percent-encoded, which a browser keeps in the path
 has 'href="/./%09/away.invalid/tabbed.html"'
 # controls: an ordinary path stays as it was, and so does a bare / before \" or \'

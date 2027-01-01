@@ -103,6 +103,10 @@ hts_span fil_without_post(const char *fil);
    included. */
 HTS_CHECK_RESULT hts_boolean hts_location_is_safe(const char *location);
 
+/* Turn each '\' before the query of a link into '/', as a browser reads it.
+   Call it on every link a server sends. */
+void hts_link_backslash_to_slash(char *link);
+
 #include "htsopt.h"
 
 /* Engine helpers libhttrack does not export. */
@@ -815,6 +819,25 @@ int ishtml_ext(hts_span ext);
 HTS_CHECK_RESULT hts_boolean get_userhttptype(httrackp *opt, hts_buf s,
                                               const char *fil);
 int give_mimext(hts_buf s, const char *st);
+
+/* Would a browser open a file named *.EXT as a page or an XML document? */
+hts_boolean hts_ext_opens_as_page(hts_span ext);
+
+/* Where an extension from hts_mime_browser_ext() came from. */
+typedef enum hts_ext_kind {
+  HTS_EXT_TYPE,    /* the type's own, from the table or a known type list */
+  HTS_EXT_SUBTYPE, /* a short plain subtype, lower-cased */
+  HTS_EXT_GENERIC  /* the syntax of a +xml or +json suffix, or bin */
+} hts_ext_kind;
+
+/* Write to ext, with no dot, the extension a browser would open a file of
+   this type with: the table's, else a short plain subtype that is not a
+   page's or a server-run page's, else the syntax of a +xml or +json suffix,
+   else "bin". A missing or HTS_UNKNOWN_MIME type sniffs body the WHATWG way,
+   or is HTML when body is empty. Internal, any thread. */
+HTS_CHECK_RESULT hts_ext_kind hts_mime_browser_ext(hts_buf ext,
+                                                   const char *mime,
+                                                   hts_span body);
 
 int may_unknown2(httrackp * opt, const char *mime, const char *filename);
 

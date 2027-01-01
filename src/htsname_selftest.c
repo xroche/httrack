@@ -2374,22 +2374,23 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
 enum { RS_ROOM = 64, RS_GUARD = 8 };
 
 /* Does escaping in, in a size-byte buffer poisoned past its end, give want? */
-static hts_boolean rs_check(const char *in, size_t size, const char *want) {
+static hts_boolean rs_check(const char *in, size_t size, const char *want,
+                            hts_boolean host_first) {
   char buf[RS_ROOM + RS_GUARD];
   size_t i;
   hts_boolean ok;
 
   memset(buf, '#', sizeof(buf));
   strlcpybuff(buf, in, sizeof(buf));
-  url_savename_escape_reserved(hts_buf_at(buf, size));
+  url_savename_escape_reserved(hts_buf_at(buf, size), host_first);
   ok = strcmp(buf, want) == 0 ? HTS_TRUE : HTS_FALSE;
   for (i = size > strlen(in) ? size : strlen(in) + 1; i < sizeof(buf); i++) {
     if (buf[i] != '#')
       ok = HTS_FALSE;
   }
   if (!ok)
-    printf("reserved: '%s' size %lu gave '%s', want '%s'\n", in,
-           (unsigned long) size, buf, want);
+    printf("reserved: '%s' size %lu%s gave '%s', want '%s'\n", in,
+           (unsigned long) size, host_first ? "" : " no host", buf, want);
   return ok;
 }
 
@@ -2399,13 +2400,16 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
     "prn", "con", "aux", "nul",
     "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
     "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+    "com0", "lpt0",
+    "com\xc2\xb9", "com\xc2\xb2", "com\xc2\xb3",
+    "lpt\xc2\xb9", "lpt\xc2\xb2", "lpt\xc2\xb3",
     "conin$", "conout$", "clock$",
     "emmxxxx0", "xmsxxxx0", "setverxx",
     "hts-cache", "hts-tmp", "hts-bundles"
   };
   /* clang-format on */
 
-  /* A size of 0 means room to spare. */
+  /* A size of 0 means room to spare. These names open with the host. */
   static const struct {
     size_t size;
     const char *in, *want;
@@ -2416,8 +2420,15 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/con/", "d/con_/"},
       {0, "a//con", "a//con_"},
       {0, "con", "con_"},
+      {0, "d/lpt0.txt", "d/lpt0_.txt"},
+      {0, "com\xc2\xb2/d", "com\xc2\xb2_/d"},
+      {0, "d/com\xc2\xb9\xc2\xb9", "d/com\xc2\xb9\xc2\xb9"},
+      {9, "d/com\xc2\xb9.", "d/com_."},
       {0, "con/d", "con_/d"},
-      {0, "aux.example.com", "aux.example.com"},
+      {0, "aux.example.com/d", "aux.example.com/d"},
+      {0, "/aux.example.com/d", "/aux.example.com/d"},
+      {0, "aux.example.com", "aux_.example.com"},
+      {0, "/aux.example.com", "/aux_.example.com"},
       {0, "con.", "con_."},
       {0, "con ", "con_ "},
       {0, "con .x/d", "con_ .x/d"},
@@ -2432,8 +2443,6 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/con  .x", "d/con_  .x"},
       {0, "d/cons", "d/cons"},
       {0, "d/com10", "d/com10"},
-      {0, "d/com0", "d/com0"},
-      {0, "d/com\xc2\xb9", "d/com\xc2\xb9"},
       {0, "d/xcon", "d/xcon"},
       {0, "d/lpt", "d/lpt"},
       {0, "d/auxx", "d/auxx"},
@@ -2504,7 +2513,31 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {9, "d/con . ", "d/co_ . "},
   };
 
+  /* With no host in front (-N100, --get, a template without %h), the first
+     component is the site's own, so a '.' ends a device name there too. */
+  static const struct {
+    const char *in, *want;
+  } nohost[] = {
+      {"com1", "com1_"},
+      {"COM1.bin", "COM1_.bin"},
+      {"nul.txt", "nul_.txt"},
+      {"lpt9", "lpt9_"},
+      {"conin$.x", "conin$_.x"},
+      {"\302\255com1.bin", "\302\255com1_.bin"},
+      {"com1\xe2\x80\x8c.bin", "com1_\xe2\x80\x8c.bin"},
+      {"con\xc4\xb1n$.txt", "con\xc4\xb1n$_.txt"},
+      {"com1.bin/x.bin", "com1_.bin/x.bin"},
+      {"/com1.bin", "/com1_.bin"},
+      {"aux.example.com/d", "aux_.example.com/d"},
+      {"com10.bin", "com10.bin"},
+      {"cons.html", "cons.html"},
+      {"com0.txt", "com0_.txt"},
+      {"lpt\xc2\xb9.x", "lpt\xc2\xb9_.x"},
+      {"COM\xc2\xb3", "COM\xc2\xb3_"},
+  };
+
   char in[RS_ROOM], want[RS_ROOM];
+  char *last;
   unsigned long cases = 0, failures = 0;
   size_t i;
 
@@ -2514,21 +2547,31 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
     snprintf(in, sizeof(in), "d/%s", names[i]);
     snprintf(want, sizeof(want), "d/%s_", names[i]);
-    failures += rs_check(in, RS_ROOM, want) ? 0 : 1;
+    failures += rs_check(in, RS_ROOM, want, HTS_TRUE) ? 0 : 1;
+    /* a full buffer swaps the last character, all its bytes, for '_' */
     strcpybuff(want, in);
-    *hts_lastcharptr(want) = '_';
-    failures += rs_check(in, strlen(in) + 1, want) ? 0 : 1;
+    last = hts_lastcharptr(want);
+    while (((unsigned char) *last & 0xC0) == 0x80)
+      last--;
+    last[0] = '_';
+    last[1] = '\0';
+    failures += rs_check(in, strlen(in) + 1, want, HTS_TRUE) ? 0 : 1;
     cases += 2;
   }
   for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
     failures += rs_check(rows[i].in, rows[i].size != 0 ? rows[i].size : RS_ROOM,
-                         rows[i].want)
+                         rows[i].want, HTS_TRUE)
                     ? 0
                     : 1;
     cases++;
   }
+  for (i = 0; i < sizeof(nohost) / sizeof(nohost[0]); i++) {
+    failures +=
+        rs_check(nohost[i].in, RS_ROOM, nohost[i].want, HTS_FALSE) ? 0 : 1;
+    cases++;
+  }
   /* The caller may pass size 0, and nothing is written then. */
-  failures += rs_check("con", 0, "con") ? 0 : 1;
+  failures += rs_check("con", 0, "con", HTS_TRUE) ? 0 : 1;
   cases++;
   printf("reserved: %lu cases, %lu failures\n", cases, failures);
   if (failures != 0)

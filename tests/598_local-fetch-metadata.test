@@ -182,8 +182,8 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --file-matches "$d/landed-moved.html" '^Sec-Fetch-Site: cross-site$' \
     --file-matches "$d/landed-moved.html" '^Sec-Fetch-User: [?]1$' \
     --file-matches "$d/index.html" '^Sec-Fetch-Site: none$' \
-    --file-matches "$d/landed-noext.html" '^PATH ' \
-    --file-not-matches "$d/landed-noext.html" '^Sec-Fetch' \
+    --file-matches "$d/landed-noext.txt" '^PATH ' \
+    --file-not-matches "$d/landed-noext.txt" '^Sec-Fetch' \
     httrack "BASEURL/$d/start.html" -F "$chrome" '+localhost*' -%N0
 
 # A link read after the parser rewrites its tag sees the rewritten tag.

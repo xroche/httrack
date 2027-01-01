@@ -38,6 +38,44 @@ tail_is '/con%20.html' 'www.example.com/con_ .html'
 tail_is '/d/con%20ference.txt' 'www.example.com/d/con ference.txt'
 tail_is '/nul%20.txt' 'nul_ .txt' type=100
 
+# With no host directory first, a '.' ends a device name at the root too.
+for type in 100 1000 1003; do
+    tail_is '/com1.bin' 'com1_.bin' type=$type
+    tail_is '/com1' 'com1_' type=$type
+done
+tail_is '/a/b/lpt1.prn' 'lpt1_.prn' type=1003
+tail_is '/COM1.bin' 'COM1_.bin' type=100
+tail_is '/nul.txt' 'nul_.txt' type=100
+tail_is '/lpt9' 'lpt9_' type=100
+tail_is "/conin\$.x" "conin\$_.x" type=100
+tail_is '/com1.bin' 'COM1_.BIN' type=100 n83=1
+tail_is '/%C2%ADcom1.bin' $'\xc2\xadcom1_.bin' type=100
+tail_is '/com1%E2%80%8C.bin' $'com1_\xe2\x80\x8c.bin' type=100
+tail_is '/com1.bin/x.bin' 'com1_.bin/x.bin' type=100
+# Windows also lists COM0, LPT0 and superscript 1 to 3.
+tail_is '/com0.bin' 'com0_.bin' type=100
+tail_is '/com%C2%B9.bin' $'com\xc2\xb9_.bin' type=100
+tail_is '/d/lpt0' 'www.example.com/d/lpt0_'
+tail_is '/d/LPT%C2%B3.txt' $'www.example.com/d/LPT\xc2\xb3_.txt'
+tail_is '/x.com1' 'com1_/x.com1' type=1004
+tail_is '/com1.bin' 'images/com1_.bin' type=1001
+tail_is '/com1.bin' 'com1_.bin' 'userdef=%n.%t'
+tail_is '/com1.bin' 'com1_.bin' 'userdef=%p/%n.%t'
+tail_is '/com1.bin/x' 'com1_.bin/x.html' 'userdef=%p/%n.%t'
+tail_is '/com1.bin/x' 'com1_.bin/x' type=1000
+tail_is '/x.bin' 'aux_.example.com.bin' 'userdef=%h.%t' adr=aux.example.com
+# A host directory keeps its name.
+tail_is '/com1.bin' 'aux.example.com/com1_.bin' adr=aux.example.com
+tail_is '/com1.bin' 'aux.example.com/com1_.bin' 'userdef=/%h%p/%n.%t' \
+    adr=aux.example.com
+tail_is '/d/a.bin' 'aux.example.com/bin/a.bin' type=104 adr=aux.example.com
+tail_is '/com1.bin' 'aux.example.com/com1_.bin' type=2000 adr=aux.example.com
+tail_is '/com1.bin' 'aux.example.com/com1_.bin' 'userdef=%sh%p/%n.%t' \
+    adr=aux.example.com
+tail_is '/x.bin' 'aux.example.com/x.bin' 'userdef=%H/%n.%t' adr=aux.example.com
+tail_is '/x.bin' 'aux.example.com/x.bin' 'userdef=//%h/%n.%t' \
+    adr=aux.example.com
+
 selftest_run_queued
 
 # A placeholder must not resolve to the project's own file on disk.
