@@ -691,6 +691,7 @@ class Handler(SimpleHTTPRequestHandler):
         ".cp1255": "text/html; charset=windows-1255",
         # FreeBSD and Fedora's build root have no system MIME table
         ".xhtml": "application/xhtml+xml",
+        ".svgxml": "image/svg-xml",  # the older spelling of the svg type
     }
 
     # A docroot file NAME.ctype gives the type of NAME, changeable between crawls.
@@ -6774,10 +6775,10 @@ document.write('<a href=\'SITE/\'>q</a>');
             nuls, pad = self.CTPURGE_NULLS[name]
             child = "c%s.html" % name.split(".")[0]
             body = (
-                b'<html><body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
+                b'<body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
                 + b" " * pad
                 + b"\x00" * nuls
-                + b"</body></html>"
+                + b"</body>"
             )
             return self.send_raw(body, "text/html" if name.endswith(".html") else None)
         if name.startswith("c") and name.endswith(".html"):
