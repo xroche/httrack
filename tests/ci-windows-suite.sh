@@ -411,7 +411,7 @@ expected_skips_msys="01_engine-usercommand.test
 2831_local-robots-wait-callbacks.test
 2844_local-challenge-target.test
 3193_local-quit-in-probe-wait.test
-3108_local-update-purge-device-names.test
+3220_local-update-purge-device-names.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -544,7 +544,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2831_local-robots-wait-callbacks.test
 2844_local-challenge-target.test
 3193_local-quit-in-probe-wait.test
-3108_local-update-purge-device-names.test
+3220_local-update-purge-device-names.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test
