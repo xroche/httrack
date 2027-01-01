@@ -90,6 +90,9 @@ HTS_CHECK_RESULT int lienrelatif(hts_buf s, const char *link, const char *curr);
 HTS_CHECK_RESULT int lienrelatif_ci(hts_buf s, const char *link,
                                     const char *curr);
 HTS_CHECK_RESULT int link_has_authority(const char *lien);
+/* Do the addresses a and b name the same host and port, whatever their scheme
+   and login? An empty host matches nothing. */
+HTS_CHECK_RESULT hts_boolean hts_adr_same_host(const char *a, const char *b);
 /* Does a base href with no authority name a host rather than the relative
    reference RFC 3986 5.2 makes it? True only when its first segment holds a
    dot or a colon, so a dotless "sub/" stays relative. */
@@ -104,6 +107,13 @@ hts_boolean link_dir_is_multisegment(const char *lien);
    the source bytes, because unescape_amp forges a '#' out of "&#35;". */
 HTS_CHECK_RESULT hts_boolean link_dir_has_fragment_or_query(const char *lien);
 int link_has_authorization(const char *lien);
+/* Writes adr into out, keeping its login only when to_fil is in the folder of
+   from_fil, as bauth_prefix() scopes it. HTS_FALSE if out is short. */
+HTS_CHECK_RESULT hts_boolean adr_login_for_path(hts_buf out, const char *adr,
+                                                const char *from_fil,
+                                                const char *to_fil);
+/* Writes adr without its login into out. HTS_FALSE if out is short. */
+HTS_CHECK_RESULT hts_boolean adr_drop_login(hts_buf out, const char *adr);
 void long_to_83(int mode, hts_buf n83, char *save);
 void longfile_to_83(int mode, hts_buf n83, char *save);
 /* Byte before adr, or a space where adr[-1] would underflow, because the tag

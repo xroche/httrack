@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# A link whose login starts with '!' (http://!@host/page) is an ordinary link:
+# its page is mirrored, its own links carry a Referer, and --update keeps it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_banglogin.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "$doc"
+local_server_start --root "$doc"
+
+# comments.html comes first, so its link records the page before archive.html's.
+page() { printf '<html><body>%s</body></html>\n' "$2" >"${doc}/$1"; }
+page index.html '<a href="comments.html">c</a> <a href="archive.html">a</a>'
+page archive.html '<a href="important.html">i</a>'
+page important.html 'BANG-IMPORTANT <a href="appendix.html">x</a>'
+page appendix.html 'BANG-APPENDIX'
+
+common=(--quiet --robots=0 --retries=0 --timeout=20)
+
+# The login 'x' is the control.
+n=0
+for login in 'x' '!' '!:!' '!x'; do
+    page comments.html "<a href=\"http://${login}@127.0.0.1:${SRV_PORT}/important.html\">see</a>"
+    n=$((n + 1))
+    out="${tmpdir}/out${n}"
+    mkdir -p "$out"
+    site="${out}/127.0.0.1_${SRV_PORT}"
+
+    local_crawl --log "${tmpdir}/log" "${common[@]}" -%H -O "$out" \
+        "${BASEURL}/index.html" || fail "crawl failed: $(<"${tmpdir}/log")"
+    assert_alive "${site}/important.html" BANG-IMPORTANT
+    assert_alive "${site}/appendix.html" BANG-APPENDIX
+    # An empty Referer would mark the link as typed by the user.
+    ioinfo=$(<"${out}/hts-ioinfo.txt")
+    grep -q "^<<< Referer: http://127.0.0.1:${SRV_PORT}/important\.html" \
+        <<<"$ioinfo" || fail "login ${login}: appendix.html sent no Referer"
+    ok "login ${login}: the page and the one it links are mirrored"
+done
+
+# The link appears only after a first mirror: --update must keep the page.
+# An old date on the first comments.html avoids a 304 on the update.
+page comments.html 'no comment yet'
+touch -t 202001010000 "${doc}/comments.html"
+out="${tmpdir}/update"
+mkdir -p "$out"
+site="${out}/127.0.0.1_${SRV_PORT}"
+local_crawl --log "${tmpdir}/log" "${common[@]}" -O "$out" \
+    "${BASEURL}/index.html" || fail "crawl failed: $(<"${tmpdir}/log")"
+assert_alive "${site}/important.html" BANG-IMPORTANT
+assert_alive "${site}/appendix.html" BANG-APPENDIX
+
+page comments.html "<a href=\"http://!@127.0.0.1:${SRV_PORT}/important.html\">see</a>"
+local_crawl --log "${tmpdir}/log" "${common[@]}" -O "$out" --update \
+    "${BASEURL}/index.html" || fail "update failed: $(<"${tmpdir}/log")"
+assert_alive "${site}/comments.html" important.html
+assert_alive "${site}/important.html" BANG-IMPORTANT
+assert_alive "${site}/appendix.html" BANG-APPENDIX
+ok "--update keeps the page such a link names"

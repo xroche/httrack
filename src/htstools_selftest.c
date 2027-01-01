@@ -134,6 +134,39 @@ static int st_getcategory(httrackp *opt, int argc, char **argv) {
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
 
+/* samehost: hts_adr_same_host() over a fixed table; prints "samehost OK". */
+static int st_samehost(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *a, *b;
+    hts_boolean same;
+  } cases[] = {
+      {"127.0.0.1:8081", "127.0.0.1:8081", HTS_TRUE},
+      {"127.0.0.1:8081", "127.0.0.1:8082", HTS_FALSE},
+      {"127.0.0.1:8081", "127.0.0.1", HTS_FALSE},
+      {"WWW.Example.COM", "www.example.com", HTS_TRUE},
+      {"https://u:p@www.example.com", "www.example.com", HTS_TRUE},
+      {"www.example.com", "http://www.example.com", HTS_TRUE},
+      {"www.example.com", "www.example.org", HTS_FALSE},
+      {"www.example.com", "example.com", HTS_FALSE},
+      {"", "", HTS_FALSE},
+      {"u:p@", "", HTS_FALSE},
+      {"file://", "file://", HTS_TRUE},
+  };
+
+  size_t i;
+  int bad = 0;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (hts_adr_same_host(cases[i].a, cases[i].b) != cases[i].same) {
+      printf("FAIL [%s] [%s]\n", cases[i].a, cases[i].b);
+      bad = 1;
+    }
+  }
+  if (!bad)
+    printf("samehost OK\n");
+  return bad;
+}
+
 const struct selftest_entry selftests_tools[] = {
     {"endtoken", "[tag bytes after attr=]", "value rech_endtoken() reads",
      st_endtoken},
@@ -143,5 +176,6 @@ const struct selftest_entry selftests_tools[] = {
      "which winprofile.ini files declare Charset=UTF-8", st_profilecharset},
     {"getcategory", "<file>", "the category hts_getcategory() reads",
      st_getcategory},
+    {"samehost", "", "hts_adr_same_host() over its table", st_samehost},
     {NULL, NULL, NULL, NULL},
 };
