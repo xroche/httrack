@@ -730,12 +730,14 @@ static void socwait_delayed_send(void *arg) {
   (void) send(*(T_SOC *) arg, "x", 1, 0);
 }
 
-/* sharedline CAP TEXT: each line hts_shared_linputsoc() gives into an exact
-   CAP-byte heap buffer, "!" before a cut one, then the last return. */
+/* sharedline CAP TEXT [open]: each line hts_shared_linputsoc() gives into an
+   exact CAP-byte heap buffer, "!" before a cut one, then the last return.
+   "open" keeps the writer open, so only a 1 s deadline ends the read. */
 static int st_sharedline(httrackp *opt, int argc, char **argv) {
   char data[4096];
   const int cap = argc >= 2 ? atoi(argv[0]) : 0;
   const size_t len = argc >= 2 ? st_decode_body(argv[1], HTS_BUF(data)) : 0;
+  const hts_boolean keep_open = argc >= 3 && strcmp(argv[2], "open") == 0;
   char *line;
   T_SOC sv[2];
   hts_boolean cut;
@@ -748,13 +750,17 @@ static int st_sharedline(httrackp *opt, int argc, char **argv) {
   line = malloct((size_t) cap);
   assertf(line != NULL && st_socketpair(sv));
   assertf(send(sv[0], data, (int) len, 0) == (int) len);
-  deletesoc(sv[0]);
+  if (!keep_open)
+    deletesoc(sv[0]);
   while ((n = hts_shared_linputsoc(sv[1], hts_buf_at(line, (size_t) cap),
-                                   time(NULL) + 10, &cut)) > 0) {
+                                   time(NULL) + (keep_open ? 1 : 10), &cut)) >
+         0) {
     assertf(line[n] == '\0');
     printf("%s[%s]", cut ? "!" : "", line);
   }
   printf("(%d)\n", n);
+  if (keep_open)
+    deletesoc(sv[0]);
   deletesoc(sv[1]);
   freet(line);
   return 0;
@@ -1112,6 +1118,52 @@ static int st_ftp_datasocket(httrackp *opt, int argc, char **argv) {
   deletesoc(cli);
   deletesoc(srv);
   printf("ftp-datasocket self-test OK (%.4s names the listening port)\n", want);
+  return 0;
+}
+
+/* ftp_decode_path: the path sent is the one the saved name was built from. */
+static int st_ftppath(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *in, *out; /* out NULL: refused */
+  } rows[] = {
+      {"/pub/a.txt", "/pub/a.txt"},
+      {"/pub/report.html?.txt", "/pub/report.html"}, /* no query in FTP */
+      {"/pub/page.html?/../note.txt", "/pub/page.html"},
+      {"/pub/?x/", "/pub/"},
+      {"/pub/what%3F.txt", "/pub/what?.txt"}, /* a '?' of the name */
+      {"/pub/x?%00", "/pub/x"},               /* the query is never sent */
+      {"/pub/a%4?b", "/pub/a%4"},             /* an escape cut by the '?' */
+      {"/pub/u%25%34%31", "/pub/u%41"},       /* decoded once */
+      {"/pub/h%E9", "/pub/h\xE9"},
+      {"/pub/comments.txt%00.html", NULL}, /* would fetch comments.txt */
+      {"/pub/dir/%00z.html", NULL},
+      {"/f%0d%0aDELE%20x", NULL},
+  };
+
+  char path[32], poison[sizeof(path)];
+  size_t r;
+
+  memset(poison, '#', sizeof(poison));
+  for (r = 0; r < sizeof(rows) / sizeof(rows[0]); r++) {
+    const hts_boolean ok = ftp_decode_path(rows[r].in, HTS_BUF(path));
+
+    assertf(ok == (rows[r].out != NULL ? HTS_TRUE : HTS_FALSE));
+    assertf(ok ? strcmp(path, rows[r].out) == 0 : path[0] == '\0');
+  }
+  /* 15 bytes fit 16, 16 do not, and nothing is written past the 16 */
+  for (r = 15; r <= 16; r++) {
+    char in[3 * 16 + 1];
+    size_t i;
+
+    for (i = 0; i < r; i++)
+      memcpy(in + 3 * i, "%61", 4);
+    memcpy(path, poison, sizeof(path));
+    assertf(ftp_decode_path(in, HTS_BUF_N(path, 16)) ==
+            (r < 16 ? HTS_TRUE : HTS_FALSE));
+    assertf(r == 16 ? path[0] == '\0' : strlen(path) == r);
+    assertf(memcmp(path + 16, poison, sizeof(path) - 16) == 0);
+  }
+  printf("ftp-path self-test OK\n");
   return 0;
 }
 
@@ -2806,7 +2858,7 @@ const struct selftest_entry selftests_net[] = {
      st_socwait},
     {"urlabsolute", "", "an absolute URL gets its default scheme and slash",
      st_urlabsolute},
-    {"sharedline", "<cap> <text|hex:..>",
+    {"sharedline", "<cap> <text|hex:..> [open]",
      "the htsserver and proxytrack socket line reader at its buffer's edge",
      st_sharedline},
     {"xfread-lines", "",
@@ -2843,6 +2895,8 @@ const struct selftest_entry selftests_net[] = {
      st_ftp_datasocket},
     {"ftp-userpass", "", "ftp_split_userpass decodes and bounds URL userinfo",
      st_ftpuser},
+    {"ftp-path", "", "ftp_decode_path sends the path the saved name names",
+     st_ftppath},
     {"ftp-ctrlchars", "", "send_line rejects a control byte in an FTP command",
      st_ftpctrl},
     {"ftp-cmdlen", "",

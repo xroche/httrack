@@ -147,6 +147,10 @@ HTS_CHECK_RESULT hts_boolean ftp_split_hostport(const char *adr, hts_buf host,
    nonzero. */
 HTS_CHECK_RESULT hts_boolean ftp_split_userpass(hts_span info, hts_buf user,
                                                 hts_buf pass);
+/* Percent-decode the path of URL file part fil into path, stopping at its
+   first '?' as the saved name does. Returns HTS_FALSE with path emptied when
+   it does not fit or decodes to a control byte, NUL included. */
+HTS_CHECK_RESULT hts_boolean ftp_decode_path(const char *fil, hts_buf path);
 /* ftp_split_userpass() into the caller's fixed buffers; a buffer too wide for
    its "USER <user>" line would be clipped again when the command is built. */
 #define ftp_split_userpass_buf(info, user, pass)                               \

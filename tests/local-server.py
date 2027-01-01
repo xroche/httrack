@@ -207,6 +207,16 @@ UT_PAGES = {
     "/parsing/percent.html": ut_page(
         b"utf-8", ut_links(b"caf%C3%A9.html", b"caf\xc3\xa9.html")
     ),
+    # four spellings of U+00A0; the plain-space "foo bar.html" also exists
+    "/parsing/nbsp.html": ut_page(
+        b"utf-8",
+        ut_links(
+            b"foo&nbsp;bar.html",
+            b"foo&NonBreakingSpace;bar.html",
+            b"foo&#160;bar.html",
+            b"foo%C2%A0bar.html",
+        ),
+    ),
     "/parsing/background-image.css": b"#header {\n"
     b"\tbackground-image:url(fade.gif);\n}\n",
     # 0 to 1920 accented characters in the query, so the longer links overflow
@@ -221,6 +231,7 @@ UT_TYPES = {".css": "text/css", ".gif": "image/gif", ".php": "text/html; charset
 UT_LEAVES = {
     b"/unicode-links/caf\xc3\xa9.html",
     b"/parsing/foo bar.html",
+    b"/parsing/foo\xc2\xa0bar.html",
     b"/parsing/foo+bar+plus.html",
     b"/parsing/++foo++bar++plus++.html",
     b"/parsing/foo#bar#.html",
@@ -993,6 +1004,21 @@ class Handler(SimpleHTTPRequestHandler):
                 '<?xml version="1.0" encoding="UTF-8"?>\n<urlset>'
                 f"<url><loc>http://{host}/sitemapdir/cap{level}.html</loc></url>"
                 "</urlset>\n"
+            ).encode(),
+            "application/xml",
+        )
+
+    # A repeat of a queued child is dropped, but a path differing in case is not.
+    def route_sitemap_dupindex(self):
+        host = self.headers.get("Host")
+        self.send_raw(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex>'
+                + "".join(
+                    f"<sitemap><loc>http://{host}/sitemapdir/{n}.xml</loc></sitemap>"
+                    for n in ("cap1", "cap1", "CAP1")
+                )
+                + "</sitemapindex>\n"
             ).encode(),
             "application/xml",
         )
@@ -2197,6 +2223,110 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "100")
         self.end_headers()
         self.wfile.write(self.BADPART_V2)
+
+    # 3240: localhost serves an image cut short, and redirects the retry to a
+    # file of 127.0.0.1, which then takes over the image's name.
+    LEFTOVER_OURS = b"\x89PNG" + bytes((i * 11 + 5) % 256 for i in range(8192))
+    LEFTOVER_THEIRS = bytes(b ^ 0x55 for b in LEFTOVER_OURS)
+
+    def leftover_log(self):
+        log = os.environ.get("LEFTOVER_LOG")
+        if log:
+            name = self.path.rsplit("/", 1)[-1]
+            rng = self.headers.get("Range", "-")
+            ims = "if-modified" if self.headers.get("If-Modified-Since") else "-"
+            self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
+
+    LEFTOVER_ONCE = ("ours-flaky.png", "ours-dropy.png", "ours-cutt.png")
+    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png")
+
+    def leftover_cut(self, sent):
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(self.LEFTOVER_OURS)))
+        self.end_headers()
+        self.wfile.write(self.LEFTOVER_OURS[:sent])
+        self.close_connection = True
+
+    # #581 without a redirect: cut, an unusable 206, a whole GET cut again,
+    # and then the retry resumes from the link's own bytes.
+    def route_leftover_c581(self):
+        self.leftover_log()
+        step = self.refetch_pass()
+        if step == 1:
+            self.leftover_cut(4096)
+        elif step == 2:
+            start = 5000  # past what is on disk
+            body = self.LEFTOVER_OURS[start:]
+            self.send_response(206, "Partial Content")
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Content-Range",
+                "bytes %d-%d/%d"
+                % (start, len(self.LEFTOVER_OURS) - 1, len(self.LEFTOVER_OURS)),
+            )
+            self.end_headers()
+            self.wfile.write(body)
+        elif step == 3:
+            self.leftover_cut(6000)
+        else:
+            self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
+    def route_leftover_index(self):
+        there = "http://localhost:%d/leftover/" % self.server.server_address[1]
+        names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
+        names += ("flaky.png", "dropy.png", "cutt.png", "nocut.png", "c581.png")
+        self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
+
+    # The first reply announces one byte more than it sends: whole.png sends
+    # the target's full length, short.png part of it, none.png fails instead.
+    # done.png and gone.png arrive whole, and redirect only on --update.
+    # gone.png then redirects to a closed port. flaky.png, dropy.png and
+    # cutt.png are whole.png with a target that fails once: a 500, a reply
+    # with no body, and a body cut short. nocut.png is cutt.png with no
+    # leftover, like none.png.
+    def route_leftover_theirs(self):
+        name = self.path.rsplit("/", 1)[-1]
+        self.leftover_log()
+        if self.refetch_pass() > 1:
+            here = "http://127.0.0.1:%d/leftover/" % self.server.server_address[1]
+            if name == "gone.png":
+                here = "http://127.0.0.1:1/leftover/"
+            self.send_redirect(here + "ours-" + name)
+            return
+        if name in ("none.png", "nocut.png"):
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        sent = 4096 if name == "short.png" else len(self.LEFTOVER_THEIRS)
+        extra = 0 if name in ("done.png", "gone.png") else 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(self.LEFTOVER_THEIRS) + extra))
+        self.end_headers()
+        self.wfile.write(self.LEFTOVER_THEIRS[:sent])
+        self.close_connection = True
+
+    def route_leftover_ours(self):
+        self.leftover_log()
+        name = self.path.rsplit("/", 1)[-1]
+        first = name in self.LEFTOVER_ONCE and self.refetch_pass() == 1
+        if first and name == "ours-flaky.png":
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if first:
+            self.leftover_cut(0 if name == "ours-dropy.png" else 4096)
+            return
+        if self.headers.get("If-Modified-Since") and not self.headers.get("Range"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_ranged(self.LEFTOVER_OURS, "image/png")
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
@@ -3489,6 +3619,7 @@ class Handler(SimpleHTTPRequestHandler):
         ),
         "headprobe": ("probe.php",),
         "zstd": ("zstdgzip.html", "zstdsniff.jpg"),
+        "layer": ("padded.bin", "lone.bin"),
     }
     # 8 MB of zeros coded twice is about 100 bytes: one layer's ratio passes it.
     TECODE_BOMB = gzip.compress(gzip.compress(b"\0" * (8 << 20), mtime=0), mtime=0)
@@ -3572,6 +3703,19 @@ class Handler(SimpleHTTPRequestHandler):
         elif name == "bomb":
             self.send_te("gzip", "gzip", self.TECODE_BOMB, ctype)
             return
+        elif name == "padded":
+            # a gzip member opening with 200 KB of empty stored blocks, which the
+            # transfer coding folds away: little sent, little saved, much between
+            body = b"TECODE-padded-BODY\n" * 40
+            raw = zlib.compressobj(wbits=-15)
+            member = b"\x1f\x8b\x08\0\0\0\0\0\0\xff" + b"\0\0\0\xff\xff" * 40000
+            member += raw.compress(body) + raw.flush()
+            member += struct.pack("<II", zlib.crc32(body), len(body))
+            self.send_te("gzip", "gzip", gzip.compress(member, mtime=0), ctype)
+            return
+        elif name == "lone":
+            # as large as padded between its layers, but with no content coding
+            coding, body = "gzip", b"\0" * 200000
         elif name == "probe":
             # the HEAD -%N0 sends finds the move: it has no body to decode
             body = b"5\r\nmoved\r\n0\r\n\r\n"
@@ -6380,7 +6524,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_html(
             "".join(
                 '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
-                for n in ("chunked", "empty", "sized")
+                for n in ("chunked", "empty", "sized", "gzipped")
             )
         )
 
@@ -6388,20 +6532,32 @@ class Handler(SimpleHTTPRequestHandler):
         name = self.path.rsplit("/", 1)[-1][: -len(".html")]
         plain = name.startswith("plain-")
         name = name[len("plain-") :] if plain else name
-        if name != "sized":
+        if name in self.INTERIM_BARE:
             field, body = self.INTERIM_BARE[name]
             self.send_bare_body(body, None if plain else field)
             return
+        # the 100 repeats the final Content-Encoding: still one coding
+        gzipped = name == "gzipped"
         self.close_connection = True
         try:
             if not plain:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n%s\r\n\r\n"
+                    % (
+                        b"Content-Encoding: gzip"
+                        if gzipped
+                        else b"Transfer-Encoding: chunked"
+                    )
                 )
-            body = b"<p>INTERIM-SIZED</p>\n"
+            body = b"<p>INTERIM-%s</p>\n" % name.upper().encode()
+            extra = b""
+            if gzipped:
+                body = gzip.compress(body, mtime=0)
+                extra = b"Content-Encoding: gzip\r\n"
             self.wfile.write(
-                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
-                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n%s"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % (extra, len(body))
+                + body
             )
             self.wfile.flush()
             self.connection.shutdown(socket.SHUT_WR)
@@ -6713,6 +6869,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/interim/plain-empty.html": route_interim_page,
         "/interim/sized.html": route_interim_page,
         "/interim/plain-sized.html": route_interim_page,
+        "/interim/gzipped.html": route_interim_page,
+        "/interim/plain-gzipped.html": route_interim_page,
         "/resumechunked/index.html": route_resume_chunked_index,
         "/resumechunked/file.bin": route_resume_chunked,
         "/resumechunked/whole.bin": route_resume_chunked_whole,
@@ -6733,6 +6891,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/robots.txt": route_robots,
         "/reqheaders/echo.txt": route_reqheaders,
         "/sitemapdir/index.xml": route_sitemap_index,
+        "/sitemapdir/dupindex.xml": route_sitemap_dupindex,
         "/sitemap.xml": route_sitemap_index,
         "/sitemapdir/pages.xml.gz": route_sitemap_pages,
         "/sitemapdir/start.html": route_sitemap_start,
@@ -6892,6 +7051,26 @@ class Handler(SimpleHTTPRequestHandler):
         "/u16resume/u8.css": route_u16resume_u8,
         "/u16resume/zero.css": route_u16resume_zero,
         "/u16resume/bad.css": route_u16resume_bad,
+        "/leftover/index.html": route_leftover_index,
+        "/leftover/whole.png": route_leftover_theirs,
+        "/leftover/short.png": route_leftover_theirs,
+        "/leftover/none.png": route_leftover_theirs,
+        "/leftover/done.png": route_leftover_theirs,
+        "/leftover/gone.png": route_leftover_theirs,
+        "/leftover/flaky.png": route_leftover_theirs,
+        "/leftover/dropy.png": route_leftover_theirs,
+        "/leftover/cutt.png": route_leftover_theirs,
+        "/leftover/nocut.png": route_leftover_theirs,
+        "/leftover/c581.png": route_leftover_c581,
+        "/leftover/ours-whole.png": route_leftover_ours,
+        "/leftover/ours-short.png": route_leftover_ours,
+        "/leftover/ours-none.png": route_leftover_ours,
+        "/leftover/ours-done.png": route_leftover_ours,
+        "/leftover/ours-flaky.png": route_leftover_ours,
+        "/leftover/ours-dropy.png": route_leftover_ours,
+        "/leftover/ours-cutt.png": route_leftover_ours,
+        "/leftover/ours-nocut.png": route_leftover_ours,
+        "/leftover/ours-plain.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,
@@ -7602,7 +7781,7 @@ class Handler(SimpleHTTPRequestHandler):
         if handler is None:
             if re.fullmatch(r"/sitemapdir/chain\d+\.xml", path):
                 handler = type(self).route_sitemap_chain
-            elif re.fullmatch(r"/sitemapdir/cap\d+\.xml", path):
+            elif re.fullmatch(r"/sitemapdir/cap\d+\.xml", path, re.IGNORECASE):
                 handler = type(self).route_sitemap_capset
             elif re.fullmatch(r"/sitemapdir/cap\d+\.html", path):
                 handler = type(self).route_sitemap_cappage

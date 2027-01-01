@@ -303,7 +303,7 @@ static int bundle_version_of(const char *line) {
 /* Does the scope entry cover host? */
 static hts_boolean scope_covers(const char *entry, const char *host) {
   return entry[0] == '=' ? strcmp(entry + 1, host) == 0
-                         : cookie_domain_match(entry, host);
+                         : cookie_domain_same_site(entry, host);
 }
 
 /* The host a scope entry names, without the "=" of a host alone. */

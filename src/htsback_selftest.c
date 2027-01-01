@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsrun.h"
 #include "htsbundle.h"
 #include "htsfetch.h"
+#include "htsmirror.h"
 
 /* The verdict is HTS_DEFAULT until a mirror runs, so a GUI does not read an
    early exit as an abort. copy_htsopt() must not copy it. */
@@ -1934,6 +1935,180 @@ static int st_spoolmem_grown(httrackp *opt, const char *dir, size_t unit) {
 }
 
 // -#test=spoolmem <dir>: spooled slots stay in memory within the budget.
+/* Run hts_mirror_wait_for_next_file() on link ptr. A page it hands over
+   must be sK.html with its body whole. */
+static hts_next_file st_offstack_wait(httrackp *opt, struct_back *sback,
+                                      cache_back *cache, int ptr, int k,
+                                      int *err) {
+  htsmoduleStruct str;
+  htsmoduleStructExtended stre;
+  htsblk r;
+  char loc[HTS_URLMAXSIZE * 2];
+  char body[100];
+  volatile int exit_xh = 0;
+  hts_fetch_end end;
+  LLint frag = 0, total = 0;
+  TStamp stat_time = 0, info_time = 0;
+  int lnk = 0, info = 0;
+  hts_next_file next;
+
+  memset(&str, 0, sizeof(str));
+  memset(&stre, 0, sizeof(stre));
+  memset(&r, 0, sizeof(r));
+  memset(&end, 0, sizeof(end));
+  str.opt = opt;
+  str.sback = sback;
+  str.cache = cache;
+  str.hashptr = opt->hash;
+  str.ptr_ = &ptr;
+  stre.r_ = &r;
+  stre.exit_xh_ = &exit_xh;
+  stre.end_ = &end;
+  stre.loc_ = loc;
+  stre.stat_fragment_ = &frag;
+  stre.makestat_total_ = &total;
+  stre.makestat_time_ = &stat_time;
+  stre.makestat_lnk_ = &lnk;
+  stre.last_info_shell_ = &info_time;
+  stre.info_shell_ = &info;
+  next = hts_mirror_wait_for_next_file(&str, &stre);
+  if (next == HTS_NEXT_FILE_CONTINUE) {
+    memset(body, 'a' + k, sizeof(body));
+    ST_CHECK(*err, r.statuscode == 200 && r.adr != NULL && r.size == 100 &&
+                       memcmp(r.adr, body, sizeof(body)) == 0);
+  }
+  freet(r.adr);
+  return next;
+}
+
+/* Is sK.html still in the ready store? */
+static hts_boolean st_offstack_stored(httrackp *opt, struct_back *sback,
+                                      const char *dir, int k) {
+  char fil[32];
+  char sav[HTS_URLMAXSIZE * 2];
+
+  snprintf(fil, sizeof(fil), "/s%d.html", k);
+  snprintf(sav, sizeof(sav), "%s%s", dir, fil);
+  return back_index_peek(opt, sback, "example.com", fil, sav) >= 0;
+}
+
+/* Take every slot from i on with a finished, locked slot of another link. */
+static void st_offstack_pin(struct_back *sback, int i) {
+  for (; i < sback->count; i++) {
+    back_clear_entry(&sback->lnk[i]);
+    sback->lnk[i].status = STATUS_READY;
+    sback->lnk[i].locked = 1;
+    strcpybuff(sback->lnk[i].url_adr, "other.example.com");
+    snprintf(sback->lnk[i].url_fil, sizeof(sback->lnk[i].url_fil), "/p%d", i);
+  }
+}
+
+/* Store sK.html in the ready store, through slot 0. */
+static void st_offstack_store(httrackp *opt, struct_back *sback,
+                              cache_back *cache, const char *dir, int k,
+                              int *err) {
+  back_clear_entry(&sback->lnk[0]);
+  ST_CHECK(*err, st_spoolmem_slot(&sback->lnk[0], dir, k));
+  ST_CHECK(*err, back_cleanup_background(opt, cache, sback) == 1);
+}
+
+/* hts_mirror_wait_for_next_file() on a stored page that finds no free slot:
+   it waits for one, and only a page it must skip holds the update purge. */
+static int st_offstack(httrackp *opt, int argc, char **argv) {
+  char base[HTS_URLMAXSIZE];
+  struct_back *sback = NULL;
+  struct_back *wired = NULL;
+  hash_struct hash;
+  cache_back cache;
+  int err = 0;
+  int k;
+
+  if (argc < 1) {
+    fprintf(stderr, "usage: -#test=offstack <writable directory>\n");
+    return 1;
+  }
+  snprintf(base, sizeof(base), "%s/", argv[0]);
+  StringCopy(opt->path_html_utf8, base);
+  StringCopy(opt->path_log, base);
+  memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &wired, &hash, HTS_FALSE);
+  if ((sback = back_new(opt, 2)) == NULL)
+    return 1;
+  for (k = 0; k < 6; k++) {
+    char fil[32];
+    char sav[HTS_URLMAXSIZE * 2];
+
+    snprintf(fil, sizeof(fil), "/s%d.html", k);
+    snprintf(sav, sizeof(sav), "%s%s", argv[0], fil);
+    assertf(hts_record_link(opt, "example.com", fil, sav, "", "", NULL));
+  }
+  opt->links_unqueued = HTS_FALSE;
+
+  /* a finished slot the wait stores away makes room: s0 comes back whole */
+  st_offstack_store(opt, sback, &cache, argv[0], 0, &err);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 5));
+  st_offstack_pin(sback, 1);
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 0, 0, &err) ==
+                    HTS_NEXT_FILE_CONTINUE);
+  ST_CHECK(err, !opt->links_unqueued);
+
+  /* no room at all: s1 stays stored, skipped, and holds the purge */
+  st_offstack_store(opt, sback, &cache, argv[0], 1, &err);
+  st_offstack_pin(sback, 0);
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 1, 1, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  ST_CHECK(err, opt->links_unqueued);
+  ST_CHECK(err, st_offstack_stored(opt, sback, argv[0], 1));
+
+  /* s2 is never fetched: no slot to queue it either */
+  opt->links_unqueued = HTS_FALSE;
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 2, 2, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  ST_CHECK(err, opt->links_unqueued);
+
+  /* a probe has no links to lose */
+  opt->links_unqueued = HTS_FALSE;
+  assertf(hts_record_probe(opt, "example.com", "/probe.html"));
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 6, 6, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  {
+    char sav[HTS_URLMAXSIZE * 2];
+
+    snprintf(sav, sizeof(sav), "%s/s1.html", argv[0]);
+    ST_CHECK(err,
+             hts_mirror_link_off_stack(opt, sback, &cache, 0, "example.com",
+                                       "/s1.html", sav, HTS_TRUE) == -1);
+  }
+  ST_CHECK(err, !opt->links_unqueued);
+
+  /* s4's spool file is lost: once the wait makes room, it holds the purge */
+  opt->links_unqueued = HTS_FALSE;
+  sback->ready_mem_max = 0;
+  st_offstack_store(opt, sback, &cache, argv[0], 4, &err);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 7));
+  {
+    char sav[HTS_URLMAXSIZE * 2];
+    void *spooled = NULL;
+
+    snprintf(sav, sizeof(sav), "%s/s4.html", argv[0]);
+    ST_CHECK(err, coucal_read_pvoid(sback->ready, sav, &spooled) &&
+                      spooled != NULL && back_spooled_file(spooled) != NULL);
+    if (spooled != NULL && back_spooled_file(spooled) != NULL)
+      (void) UNLINK(back_spooled_file(spooled));
+  }
+  ST_CHECK(err, st_offstack_wait(opt, sback, &cache, 4, 4, &err) ==
+                    HTS_NEXT_FILE_DONE);
+  ST_CHECK(err, opt->links_unqueued);
+  opt->links_unqueued = HTS_FALSE;
+
+  back_delete_all(opt, &cache, sback);
+  for (k = 0; k < sback->count; k++)
+    back_clear_entry(&sback->lnk[k]);
+  back_free(&sback);
+  st_mirror_wiring_free(opt, &cache, &wired, &hash);
+  return st_verdict("offstack", err);
+}
+
 static int st_spoolmem(httrackp *opt, int argc, char **argv) {
   char base[HTS_URLMAXSIZE];
   struct_back *sback;
@@ -2919,7 +3094,7 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
     sback->lnk[0].ka_time_start = time_local();
     sback->lnk[0].finalized = 1;
     assertf(back_add(sback, opt, &cache, "www.example.com", "/a.html", "a.html",
-                     NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                     NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, "www.example.com", "/a.html", "a.html");
     assertf(b >= 0);
     ST_CHECK(err, strcmp(sback->lnk[b].r.req.user_agent, "Old/1") == 0);
@@ -3020,7 +3195,7 @@ static int st_cachedreplay(httrackp *opt, int argc, char **argv) {
     else
       assertf(hts_path_join(HTS_BUF(save), argv[0], cases[i].save));
     assertf(back_add(sback, opt, &cache, adr, cases[i].fil, save, NULL, NULL,
-                     test, HTS_FALSE, NULL) == 0);
+                     test, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, adr, cases[i].fil, save);
     assertf(b >= 0);
     ST_CHECK_MSG(err,
@@ -3897,10 +4072,12 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
   enum { SLOT_FTP = 0, SLOT_HTTP, SLOTS };
 
   struct_back *sback;
+  cache_back cache;
   char **filters = NULL;
   int filptr = 0;
   int err = 0;
 
+  memset(&cache, 0, sizeof(cache));
   opt->maxfilter = 128;
   if (filters_init(&filters, opt->maxfilter, 0) == 0) {
     fprintf(stderr, "hostban: cannot allocate filters\n");
@@ -3918,9 +4095,9 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
                   "ftp://" ST_HOSTBAN_HOST);
   st_hostban_slot(sback, SLOT_HTTP, STATUS_TRANSFER, ST_HOSTBAN_HOST);
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a '*' of a crawled host name bans that byte, not every host */
-  host_ban(opt, 0, sback, "st*r.example.invalid");
+  host_ban(opt, &cache, 0, sback, "st*r.example.invalid");
   if (filptr != 2 || strcmp(filters[1], "-st*(\\*)r.example.invalid/*") != 0) {
     fprintf(stderr, "hostban: %d rules, the last '%s'\n", filptr,
             filters[filptr - 1]);
@@ -4019,9 +4196,9 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < LINKS; i++)
     assertf(hts_record_link(opt, adr[i], "/a.html", "/p/a.html", "", "", NULL));
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a host of 1020+ bytes, banned by its own name */
-  host_ban(opt, 0, sback, longhost);
+  host_ban(opt, &cache, 0, sback, longhost);
 
   for (i = 0; i < LINKS; i++) {
     if ((opt->liens[i]->pass2 == -1) != banned[i]) {
@@ -4040,6 +4217,94 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   freet(longhost);
   freet(login);
   return st_verdict("hostbanlinks self-test", err);
+}
+
+/* Does a ban of host hold the update purge, with cache as the previous index?
+ */
+static hts_boolean st_hostban_holds_purge(httrackp *opt, cache_back *cache,
+                                          struct_back *sback,
+                                          const char *host) {
+  opt->links_unqueued = HTS_FALSE;
+  host_ban(opt, cache, 0, sback, host);
+  return !hts_purge_deletes(opt);
+}
+
+/* A ban leaves the host's pages out of new.lst, so an update must not purge
+   them when the previous mirror holds that host, and only then. */
+static int st_hostbanpurge(httrackp *opt, int argc, char **argv) {
+  static const char *const keys[] = {
+      "https://user:pass@FTP.example.invalid/a.html",
+      "other.example.invalid/hidden.example.invalid/b.html",
+      "port.example.invalid:8080/c.html",
+      "longer.example.invalid.test/d.html",
+  };
+
+  static const struct {
+    const char *host;
+    hts_boolean held;
+  } cases[] = {
+      {ST_HOSTBAN_HOST, HTS_TRUE},
+      {"other.example.invalid", HTS_TRUE},
+      {"port.example.invalid:8080", HTS_TRUE},
+      {"port.example.invalid", HTS_FALSE},
+      {"hidden.example.invalid", HTS_FALSE},
+      {"longer.example.invalid", HTS_FALSE},
+      {"example.invalid", HTS_FALSE},
+      {"never.example.invalid", HTS_FALSE},
+  };
+
+  FILE *const saved_log = opt->log;
+  struct_back *sback = NULL;
+  hash_struct hash;
+  cache_back cache;
+  char **filters = NULL;
+  int filptr = 0;
+  int err = 0;
+  size_t i;
+
+  opt->log = NULL;
+  memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->maxfilter = 128;
+  assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
+  filters_bind(opt, &filters, &filptr);
+  opt->delete_old = 1;
+  opt->getmode = HTS_GETMODE_HTML | HTS_GETMODE_NONHTML;
+
+  /* control: the purge runs when nothing was banned */
+  opt->links_unqueued = HTS_FALSE;
+  if (!hts_purge_deletes(opt)) {
+    fprintf(stderr, "hostbanpurge: the purge is off before any ban\n");
+    err++;
+  }
+  /* no index to look into, then an empty one: keep the files */
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: no index, yet the purge ran\n");
+    err++;
+  }
+  cache.hashtable = coucal_new(0);
+  assertf(cache.hashtable != NULL);
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: an empty index, yet the purge ran\n");
+    err++;
+  }
+  for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+    coucal_add(cache.hashtable, keys[i], (intptr_t) i);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (st_hostban_holds_purge(opt, &cache, sback, cases[i].host) !=
+        cases[i].held) {
+      fprintf(stderr, "hostbanpurge: a ban of %s %s the purge\n", cases[i].host,
+              cases[i].held ? "let through" : "held");
+      err++;
+    }
+  }
+
+  opt->links_unqueued = HTS_FALSE;
+  opt->log = saved_log;
+  freet(filters[0]);
+  freet(filters);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("hostbanpurge self-test", err);
 }
 
 /* The clock starts just before a wall-clock second ends, so a whole-second
@@ -4618,9 +4883,9 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
   back_slot_attach(sback, LIVE, STATUS_ALIVE, &live, "example.com", "/");
   sback->lnk[LIVE].ka_time_start = time_local();
   sback->lnk[LIVE].finalized = 1;
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/ka.png",
-                    "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ka.png",
+                         "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ka.png", "ka.png.1.delayed");
   ST_CHECK(err, b >= 0 && b != LIVE);
   if (b >= 0) {
@@ -4635,9 +4900,9 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
 
   /* a slot back_add() settled with no reply and no body */
   hts_request_stop(opt, 0);
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/st.png",
-                    "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/st.png",
+                         "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   opt->state.stop = 0;
   b = back_index(opt, sback, "example.com", "/st.png", "st.png.2.delayed");
   ST_CHECK(err, b >= 0);
@@ -4723,7 +4988,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   sback->lnk[2].ka_time_start = time_local();
   sback->lnk[2].finalized = 1;
   ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua.png", "ua.png",
-                         NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                         NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ua.png", "ua.png");
   ST_CHECK(err, b >= 0);
   if (b >= 0) {
@@ -4772,8 +5037,9 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
     back_slot_attach(sback, 3, STATUS_ALIVE, &live, "example.com", "/");
     sback->lnk[3].ka_time_start = time_local();
     sback->lnk[3].finalized = 1;
-    ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua2.png",
-                           "ua2.png", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+    ST_CHECK(err,
+             back_add(sback, opt, &cache, "example.com", "/ua2.png", "ua2.png",
+                      NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b2 = back_index(opt, sback, "example.com", "/ua2.png", "ua2.png");
     ST_CHECK(err, b2 >= 0 && b2 != b);
     if (b2 >= 0) {
@@ -5332,10 +5598,96 @@ static int st_clearentry(httrackp *opt, int argc, char **argv) {
   return st_verdict("clearentry", err);
 }
 
+/* Make slot p a finished, unlocked slot of a link hts_wait_delayed() added,
+   saved as dir/name and holding a pending temporary file. */
+static lien_back *st_refused_slot(struct_back *sback, int p, const char *dir,
+                                  const char *name, int statuscode) {
+  lien_back *const slot = &sback->lnk[p];
+  FILE *fp;
+
+  slot->status = STATUS_READY;
+  slot->early_add = 1;
+  slot->r.statuscode = statuscode;
+  strcpybuff(slot->url_adr, "example.com");
+  snprintf(slot->url_fil, sizeof(slot->url_fil), "/%s", name);
+  snprintf(slot->url_sav, sizeof(slot->url_sav), "%s/%s", dir, name);
+  snprintf(slot->tmpfile_buffer, sizeof(slot->tmpfile_buffer), "%s/%d.z", dir,
+           p);
+  slot->tmpfile = slot->tmpfile_buffer;
+  if ((fp = FOPEN(slot->tmpfile, "wb")) != NULL)
+    fclose(fp);
+  return slot;
+}
+
+/* back_clean() frees the slot of a link refused with its type unknown, and
+   leaves every slot someone may still claim. */
+static int st_refusedslot(httrackp *opt, int argc, char **argv) {
+  struct_back *sback;
+  cache_back cache;
+  hash_struct hash;
+  char cut[HTS_URLMAXSIZE];
+  int err = 0;
+  int i;
+
+  if (argc < 1) {
+    fprintf(stderr, "usage: -#test=refusedslot <writable directory>\n");
+    return 1;
+  }
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->state.stop = 0;
+  memset(&cache, 0, sizeof(cache));
+  cache.hashtable = coucal_new(0);
+
+  /* refused: a whole body, and a cut one also written under its name */
+  st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
+  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)->r.is_write = 1;
+  {
+    FILE *const fp = FOPEN(sback->lnk[1].url_sav, "wb");
+
+    if (fp != NULL)
+      fclose(fp);
+  }
+  /* kept: hts_wait_delayed() holds it, reads the hop, a real name, still
+     running, or a link saved under that very name */
+  st_refused_slot(sback, 2, argv[0], "2.delayed", HTTP_OK)->locked = 1;
+  st_refused_slot(sback, 3, argv[0], "3.delayed", HTTP_FOUND);
+  st_refused_slot(sback, 4, argv[0], "4.html", HTTP_OK);
+  st_refused_slot(sback, 5, argv[0], "5.delayed", HTTP_OK)->early_add = 0;
+  st_refused_slot(sback, 6, argv[0], "6.delayed", HTTP_OK)->testmode = 1;
+  st_refused_slot(sback, 7, argv[0], "7.delayed", HTTP_OK)->status =
+      STATUS_TRANSFER;
+  st_refused_slot(sback, 8, argv[0], "8.delayed", HTTP_OK);
+  assertf(hts_record_link(opt, "example.com", "/8.delayed",
+                          sback->lnk[8].url_sav, "", "", NULL));
+  strcpybuff(cut, sback->lnk[1].url_sav); /* back_clean() clears the slot */
+
+  back_clean(opt, &cache, sback);
+  for (i = 0; i < 2; i++) {
+    char name[HTS_URLMAXSIZE];
+
+    ST_CHECK(err, sback->lnk[i].status == STATUS_FREE);
+    snprintf(name, sizeof(name), "%s/%d.z", argv[0], i);
+    ST_CHECK(err, !fexist(name));
+  }
+  ST_CHECK(err, !fexist(cut));
+  for (i = 2; i <= 8; i++) {
+    ST_CHECK(err,
+             sback->lnk[i].status == (i == 7 ? STATUS_TRANSFER : STATUS_READY));
+    ST_CHECK(err, fexist(sback->lnk[i].tmpfile));
+  }
+  for (i = 0; i < sback->count; i++)
+    back_clear_entry(&sback->lnk[i]);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("refusedslot", err);
+}
+
 const struct selftest_entry selftests_back[] = {
     {"clearentry", "<dir>",
      "clearing a slot releases its socket, buffers and temporary file",
      st_clearentry},
+    {"refusedslot", "<dir>",
+     "a link refused with its type unknown gives its backlog slot back",
+     st_refusedslot},
     {"iofatal", "<logfile>",
      "a disk-full abort logs its line and stops the mirror", st_iofatal},
     {"strerror", "",
@@ -5459,6 +5811,9 @@ const struct selftest_entry selftests_back[] = {
      st_spoolfull},
     {"spoolmem", "<dir>", "spooled slots stay in memory up to a byte cap",
      st_spoolmem},
+    {"offstack", "<dir>",
+     "a stored page waits for a free slot, and one skipped holds the purge",
+     st_offstack},
     {"spoolsweep", "<dir>", "startup removes the spool of a dead process only",
      st_spoolsweep},
     {"backstop", "",
@@ -5471,5 +5826,8 @@ const struct selftest_entry selftests_back[] = {
     {"hostbanlinks", "",
      "a banned host's links are cancelled, even with an address of 1020+ bytes",
      st_hostbanlinks},
+    {"hostbanpurge", "",
+     "a ban of a host the previous mirror holds keeps the update purge off",
+     st_hostbanpurge},
     {NULL, NULL, NULL, NULL},
 };
