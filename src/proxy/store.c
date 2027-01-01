@@ -57,7 +57,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsback.h"
-#include "htslib.h" /* hts_effective_mime */
+#include "htslib.h" /* hts_mime_declared */
 #include "htsio.h"
 #include "htsurlport.h"
 #include "htscachecodec.h"
@@ -2722,6 +2722,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
   char uri[ARC_WRITE_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
   char location[ARC_WRITE_LINE_MAX + 1], line[ARC_WRITE_LINE_MAX + 1];
+  const hts_boolean typed = hts_mime_declared(element->contenttype);
+  const hts_boolean charset = typed && element->charset[0] != '\0';
   hts_boolean fit;
   int size_headers;
 
@@ -2739,22 +2741,21 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     tm = &unknown_date;
   }
 
-  fit = hts_buf_printf(room,
-                       "HTTP/1.0 %d %s"
-                       "\r\n"
-                       "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
-                       "Content-type: %s%s%s%s"
-                       "\r\n"
-                       "Last-modified: %s"
-                       "\r\n"
-                       "Content-length: %d"
-                       "\r\n",
-                       element->statuscode, element->msg,
-                       /**/ hts_effective_mime(element->contenttype),
-                       (element->charset[0] ? "; charset=\"" : ""),
-                       (element->charset[0] ? element->charset : ""),
-                       (element->charset[0] ? "\"" : ""),
-                       /**/ element->lastmodified, (int) body_size);
+  fit = hts_buf_printf(
+      room,
+      "HTTP/1.0 %d %s"
+      "\r\n"
+      "X-Server: ProxyTrack " PROXYTRACK_VERSION "\r\n"
+      "%s%s%s%s%s%s"
+      "Last-modified: %s"
+      "\r\n"
+      "Content-length: %d"
+      "\r\n",
+      element->statuscode, element->msg,
+      /**/ (typed ? "Content-type: " : ""), (typed ? element->contenttype : ""),
+      (charset ? "; charset=\"" : ""), (charset ? element->charset : ""),
+      (charset ? "\"" : ""), (typed ? "\r\n" : ""),
+      /**/ element->lastmodified, (int) body_size);
   if (element->location != NULL && element->location[0] != '\0') {
     if (!arc_headers_cat(room, "Location: ") ||
         !arc_headers_cat(room, element->location) ||
@@ -2789,7 +2790,7 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
     strcpybuff(location, "-");
   }
   fit = arc_field_cpy(HTS_BUF(uri), url) &&
-        arc_field_cpy(HTS_BUF(mime), hts_effective_mime(element->contenttype));
+        arc_field_cpy(HTS_BUF(mime), typed ? element->contenttype : "no-type");
   while (fit &&
          !hts_buf_printf(
              HTS_BUF(line),

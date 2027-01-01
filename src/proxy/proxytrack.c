@@ -483,7 +483,7 @@ static PT_Element proxytrack_process_DAV_Request(PT_Indexes indexes,
                     }
                     timestamp = timestampRep;
                   }
-                  if (file->contenttype[0] != '\0') {
+                  if (hts_mime_declared(file->contenttype)) {
                     mimeType = file->contenttype;
                   }
                 }
@@ -894,6 +894,9 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
           /* lifted out of the format: a directive inside a macro argument list
              is undefined, and MSVC rejects it */
           const char *const davPart = StringBuff(davHeaders);
+          /* send no type, nor charset, where the server sent none */
+          const hts_boolean typed = hts_mime_declared(element->contenttype);
+          const hts_boolean charset = typed && element->charset[0] != '\0';
 
           strip_controls(element->msg);
           strip_controls(element->contenttype);
@@ -907,16 +910,18 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
               headers,
               "HTTP/1.1 %d %s\r\n"
               "%s"
-              "Content-Type: %s%s%s%s\r\n"
+              "%s%s%s%s%s%s"
               "%s%s%s"
               "%s%s%s"
               "%s%s%s",
               /* */
               msgCode, element->msg, davPart,
               /* Content-type: foo; [ charset=bar ] */
-              hts_effective_mime(element->contenttype),
-              ((element->charset[0]) ? "; charset=\"" : ""), element->charset,
-              ((element->charset[0]) ? "\"" : ""),
+              (typed ? "Content-Type: " : ""),
+              (typed ? element->contenttype : ""),
+              (charset ? "; charset=\"" : ""),
+              (charset ? element->charset : ""), (charset ? "\"" : ""),
+              (typed ? "\r\n" : ""),
               /* location */
               ((element->location != NULL && element->location[0])
                    ? "Location: "

@@ -1272,9 +1272,15 @@ static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_retorsep(int c) {
 /* Cached when the server sent no Content-Type. Type tests treat it as html,
    but wire_patches_ext() keeps the URL extension. */
 #define HTS_UNKNOWN_MIME "unknown/unknown"
-/* Map the no-declared-type sentinel back to a real type for any header or
-   record we EMIT or PERSIST, so "unknown/unknown" never reaches a consumer
-   (a served Content-Type, a ProxyTrack .arc record, ...). */
+
+/* Did the server name a type? Emit none when it did not, so the client sniffs
+   the body as it would the origin's. */
+static inline HTS_UNUSED hts_boolean hts_mime_declared(const char *m) {
+  return m[0] != '\0' && !hts_streq_ci(m, HTS_UNKNOWN_MIME);
+}
+
+/* Read the sentinel as html. Use it for naming only, and hts_mime_declared()
+   to decide whether a Content-Type goes out. */
 static inline HTS_UNUSED const char *hts_effective_mime(const char *m) {
   return hts_streq_ci(m, HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : m;
 }
