@@ -173,8 +173,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
       /* patch scheme if necessary */
       if (hts_skip_prefix_ci(&lien, "http:")) {
         strcpybuff(adrfil->adr, cleartext_host); // same host, over http
-        scheme_kept = !adr_scheme_is(origin_adr, "https") &&
-                      !adr_scheme_is(origin_adr, "ftp");
+        scheme_kept = !adr_scheme_is(origin_adr, "ftp");
       } else if (hts_skip_prefix_ci(&lien, "https:")) {
         strcpybuff(adrfil->adr, "https://"); // same host, forced to https
         strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));

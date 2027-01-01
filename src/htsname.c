@@ -1692,8 +1692,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                 }
 
                 /* a 401's type must not name the file: probe with the login */
-                if (hts_file_login_for_401(opt, back[b].r.statuscode,
-                                           current.adr, current.fil)) {
+                if (hts_file_login_for_401(opt, &back[b].r, current.adr,
+                                           current.fil)) {
                   back_maydelete(opt, cache, sback, b);
                   cache_forget_test(cache, current.adr, current.fil);
                   opt->state._hts_in_html_parsing = hihp;

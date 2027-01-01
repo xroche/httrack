@@ -27,6 +27,8 @@ ident 'ftp:/x' 'ftp://u:p@h' '/a/b' 'adr=ftp://u:p@h fil=/x'
 if test "${HTTPS_SUPPORT:-yes}" != "no"; then
     ident 'https:/a/x' 'u:p@h' '/a/b' 'adr=https://h fil=/a/x'
     ident 'https:x' 'https://u:p@h' '/a/b' 'adr=https://u:p@h fil=/a/x'
+    # an https login never goes out in cleartext
+    ident 'http:/a/x' 'https://u:p@h' '/a/b' 'adr=h fil=/a/x'
 fi
 selftest_run_queued
 
@@ -85,6 +87,34 @@ printf '[known: the update kept no copy over a 401] ..\t'
     fail_dump "a 401 kept the old copy" "${tmpdir}/known/hts-log.txt"
 echo OK
 
+# Siblings refused together each get their own retry, not only the first.
+par="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/p/index.html"
+siblings() { # siblings NAME WHAT
+    local i n bare=0
+    printf '[%s: %s] ..\t' "$1" "$2"
+    for i in 1 2 3 4 5 6; do
+        n=$(gets "$1" "s/$i.html")
+        if test "$(logins "$1" "s/$i.html")" != 1 || test "$n" -gt 2; then
+            fail_dump "$1: s/$i.html sent the login other than once" "${tmpdir}/$1.srv"
+        fi
+        authed "$1" "s/$i.html" || fail "$1: s/$i.html was not saved with the login"
+        bare=$((bare + n - 1))
+    done
+    # the case needs two bare requests in flight at once
+    test "$bare" -ge 2 || fail_dump "$1: only $bare page(s) went bare" "${tmpdir}/$1.srv"
+    echo OK
+}
+crawl par -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings par 'a parallel 401 brings the login'
+crawl par --update -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings par 'an update retries each parallel 401'
+printf '[par: the update kept no copy over a 401] ..\t'
+! grep -q "Kept existing file.*after error 401" "${tmpdir}/par/hts-log.txt" ||
+    fail_dump "a 401 kept the old copy" "${tmpdir}/par/hts-log.txt"
+echo OK
+crawl parhead -c8 -%c50 -%N0 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings parhead 'a parallel 401 brings the login with -%N0'
+
 crawl host "$start" "+127.0.0.1:${SRV_PORT}/*" '+localhost:*'
 check host a/sub/in.html 1 1 'the folder gets the login unasked'
 check host pub/hello.html 1 0 'a link by path out of the folder goes bare'
@@ -116,6 +146,12 @@ crawl two "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/x/p1.html" \
     "+127.0.0.1:${SRV_PORT}/*"
 check two z/s.html 1 0 'two typed logins offer none'
 
+# A request that carried the user's own Authorization header gets no retry.
+crawl custom -%X 'Authorization: Basic d3Jvbmc6dw==' \
+    "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/x/p2.html" \
+    "+127.0.0.1:${SRV_PORT}/*"
+check custom z/s.html 1 1 'a 401 to a custom Authorization header is final'
+
 # A type test with HEAD asks again with the login, and names the file from it.
 crawl head -%N0 "$start" "+127.0.0.1:${SRV_PORT}/*"
 printf '[head: n/data tested twice, fetched with the login] ..\t'
@@ -133,6 +169,8 @@ check nojar pub/hello.html 1 0 'a link by path out of the folder goes bare'
 check nojar b/page.html 1 0 'a 401 brings no login'
 check nojar a/sub/q.html 1 1 'a base in the page folder keeps it'
 check nojar a/sub/i.png 1 1 'for every link in that folder'
+check nojar a/sub/r.html 1 1 'a link from the root keeps it in that folder'
+check nojar pub/rooted.html 1 0 'and drops it out of the folder'
 check nojar pub/based.html 1 0 'a link out of it through a base goes bare'
 check nojar a/sub/w.html 1 0 'a base on another host takes none'
 

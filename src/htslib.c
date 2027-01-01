@@ -1461,6 +1461,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             !http_headers_have_field(custom, "Authorization")) {
           print_buffer(&bstr, "Authorization: Basic %s"H_CRLF, autorisation);
         }
+        retour->sent_bare = !strnotempty(autorisation) &&
+                            !http_headers_have_field(custom, "Authorization");
       }
     }
 
@@ -4730,20 +4732,19 @@ void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
 }
 
 /* See htslib.h. */
-const char *hts_login_for_401(httrackp *opt, int statuscode, const char *adr,
+const char *hts_login_for_401(httrackp *opt, const htsblk *r, const char *adr,
                               const char *fil) {
-  /* a request that carried a login gets no second one */
-  if (statuscode != 401 || link_has_authorization(adr) ||
-      strcmp(fil, "/robots.txt") == 0 ||
-      bauth_check(opt->cookie, adr, fil) != NULL)
+  /* the retry's request carries a login, so it gets no second one */
+  if (r->statuscode != 401 || !r->sent_bare || link_has_authorization(adr) ||
+      strcmp(fil, "/robots.txt") == 0)
     return NULL;
   return bauth_site_login(opt->cookie, adr);
 }
 
 /* See htslib.h. */
-hts_boolean hts_file_login_for_401(httrackp *opt, int statuscode,
+hts_boolean hts_file_login_for_401(httrackp *opt, const htsblk *r,
                                    const char *adr, const char *fil) {
-  const char *const auth = hts_login_for_401(opt, statuscode, adr, fil);
+  const char *const auth = hts_login_for_401(opt, r, adr, fil);
 
   return auth != NULL && bauth_add(opt->cookie, adr, fil, auth);
 }

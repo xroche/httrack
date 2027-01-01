@@ -860,6 +860,8 @@ struct htsblk {
   char *location;    /**< resolved Location target, HTS_LOCATION_SIZE bytes */
   LLint totalsize;   /**< total size to download (-1=unknown) */
   short int is_file; /**< 1 if a file descriptor rather than a socket */
+  short int sent_bare; /**< the request went out with no Authorization; fills
+                            a padding hole, ABI kept */
   T_SOC soc;         /**< socket id */
   SOCaddr address;   /**< peer IP address */
   int address_size;  /**< byte length of address, set but unused here */

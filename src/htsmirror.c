@@ -674,7 +674,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           0) { // no primary (internal page 0)
         /* sending the typed login the server asked for is free too */
         const hts_boolean login_retry = hts_file_login_for_401(
-            opt, r->statuscode, heap_adr(opt, ptr), heap_fil(opt, ptr));
+            opt, r, heap_adr(opt, ptr), heap_fil(opt, ptr));
 
         // give up: not free, and no budget (or nothing to retry)
         if (!restart_whole && !hook_paused && !login_retry &&
@@ -1807,10 +1807,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           }
 
           /* a 401's type must not name the file: ask again with the login */
-          if (hts_file_login_for_401(opt, back[b].r.statuscode, afs->af.adr,
+          if (hts_file_login_for_401(opt, &back[b].r, afs->af.adr,
                                      afs->af.fil)) {
-            UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                         back[b].url_sav));
             back_maydelete(opt, cache, sback, b);
             cache_forget_test(cache, afs->af.adr, afs->af.fil);
             b = -1;

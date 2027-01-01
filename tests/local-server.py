@@ -6585,7 +6585,11 @@ document.write('<a href=\'SITE/\'>q</a>');
         "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
         "a/sub/in.html": "IN",
         "a/sub/based.html": '<base href="/loginscope/a/sub/">'
-        '<a href="q.html">q</a><img src="i.png">',
+        '<a href="q.html">q</a><img src="i.png">'
+        '<a href="/loginscope/a/sub/r.html">r</a>'
+        '<a href="/loginscope/pub/rooted.html">p</a>',
+        "a/sub/r.html": "R",
+        "pub/rooted.html": "ROOTED",
         "a/sub/other.html": '<base href="http://localhost:%(port)s/loginscope/a/sub/">'
         '<a href="w.html">w</a>',
         "a/sub/w.html": "W",
@@ -6609,7 +6613,11 @@ document.write('<a href=\'SITE/\'>q</a>');
         "x/p1.html": "P1",
         "x/p2.html": '<a href="../z/s.html">s</a>',
         "z/s.html": "S",
+        "p/index.html": "".join(
+            '<a href="../s/%d.html">%d</a>' % (i, i) for i in range(1, 7)
+        ),
     }
+    LOGINSCOPE_PAGES.update(("s/%d.html" % i, "S%d" % i) for i in range(1, 7))
     # k/flaky.html fails once with the login, so its login retry is not charged
     loginscope_flaky = [True]
 
@@ -6627,6 +6635,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             folder not in ("pub", "c", "x")
             and self.headers.get("Authorization") != want
         ):
+            # s/ refuses slowly, so all its pages are in flight bare together
+            if folder == "s":
+                time.sleep(0.3)
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="t"')
             self.send_header("Content-Type", "text/html")

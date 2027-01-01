@@ -2201,26 +2201,37 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   assertf(bauth_site_login(cookie, "two.example.com") == NULL);
   assertf(st_is(bauth_check(cookie, "two.example.com", "/x/p2"), "QQ=="));
 
-  /* hts_login_for_401(): only a 401 to a request that carried no login */
+  /* hts_login_for_401(): only a 401 to a request that went out bare */
   {
     t_cookie *const kept = opt->cookie;
+    htsblk r401, r403, rsent;
 
+    hts_init_htsblk(&r401);
+    r401.statuscode = 401;
+    r401.sent_bare = 1;
+    r403 = r401;
+    r403.statuscode = 403;
+    rsent = r401;
+    rsent.sent_bare = 0;
     assertf(bauth_add(cookie, "three.example.com", "/a/", "QQ==") == 1);
     opt->cookie = cookie;
-    assertf(st_is(hts_login_for_401(opt, 401, "three.example.com", "/b/x"),
+    assertf(st_is(hts_login_for_401(opt, &r401, "three.example.com", "/b/x"),
                   "QQ=="));
-    assertf(hts_login_for_401(opt, 403, "three.example.com", "/b/x") == NULL);
-    assertf(hts_login_for_401(opt, 401, "u:p@three.example.com", "/b/x") ==
+    assertf(hts_login_for_401(opt, &r403, "three.example.com", "/b/x") == NULL);
+    assertf(hts_login_for_401(opt, &rsent, "three.example.com", "/b/x") ==
             NULL);
-    assertf(hts_login_for_401(opt, 401, "three.example.com", "/robots.txt") ==
+    assertf(hts_login_for_401(opt, &r401, "u:p@three.example.com", "/b/x") ==
             NULL);
-    assertf(hts_login_for_401(opt, 401, "three.example.com", "/a/x") == NULL);
-    assertf(hts_login_for_401(opt, 401, "two.example.com", "/b/x") == NULL);
-    assertf(hts_file_login_for_401(opt, 401, "three.example.com", "/b/x"));
+    assertf(hts_login_for_401(opt, &r401, "three.example.com", "/robots.txt") ==
+            NULL);
+    assertf(hts_login_for_401(opt, &r401, "two.example.com", "/b/x") == NULL);
+    assertf(hts_file_login_for_401(opt, &r401, "three.example.com", "/b/x"));
     assertf(st_is(bauth_check(cookie, "three.example.com", "/b/y"), "QQ=="));
-    assertf(!hts_file_login_for_401(opt, 401, "three.example.com", "/b/x"));
+    /* a sibling sent bare before the folder was filed still gets its retry */
+    assertf(hts_file_login_for_401(opt, &r401, "three.example.com", "/b/y"));
+    assertf(!hts_file_login_for_401(opt, &rsent, "three.example.com", "/b/y"));
     opt->cookie = NULL;
-    assertf(hts_login_for_401(opt, 401, "three.example.com", "/c/x") == NULL);
+    assertf(hts_login_for_401(opt, &r401, "three.example.com", "/c/x") == NULL);
     opt->cookie = kept;
   }
 
