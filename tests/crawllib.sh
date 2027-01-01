@@ -20,30 +20,42 @@ SRV_PIDS=()
 
 # plant_unwritable PATH: put at PATH a name no save can write to or move away.
 # root writes through a read-only file, so POSIX gets a link to itself. Windows
-# gets an ACL denying write and delete, undone before the tmpdir is removed.
-acl_reset() { icacls.exe "$1" /reset >/dev/null 2>&1; }
+# gets a file a native python holds open with no sharing, until cleanup.
 plant_unwritable() {
-    local py file dir
-    if target_is_windows; then
-        py=$(find_python) || return 1
-        echo "unwritable" >"$1" || return 1
-        file=$(nativepath "$1") && file=${file//\//\\}
-        dir=${file%\\*}
-        cleanup_push acl_reset "$dir"
-        cleanup_push acl_reset "$file"
-        # the folder's delete-child right would still let a rename through
-        icacls.exe "$file" /deny '*S-1-1-0:(W,D)' >/dev/null &&
-            icacls.exe "$dir" /deny '*S-1-1-0:(DC)' >/dev/null &&
-            "$py" -c 'import os, sys
+    local py file ready pid i
+    if ! target_is_windows; then
+        ln -s "${1##*/}" "$1"
+        return
+    fi
+    py=$(find_python) || return 1
+    echo "unwritable" >"$1" || return 1
+    file=$(nativepath "$1")
+    ready="${1}.ready"
+    "$py" -c 'import ctypes, sys, time
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.CreateFileW.restype = ctypes.c_void_p
+h = k.CreateFileW(sys.argv[1], 0x80000000, 0, None, 3, 0x80, None)
+if h is None or h == ctypes.c_void_p(-1).value:
+    sys.exit("cannot hold %s: %d" % (sys.argv[1], ctypes.get_last_error()))
+open(sys.argv[2], "w").close()
+while True:
+    time.sleep(60)' "$file" "$(nativepath "$ready")" </dev/null &
+    pid=$!
+    cleanup_push stop_server "$pid"
+    for ((i = 0; i < 300; i++)); do
+        test ! -e "$ready" || break
+        kill -0 "$pid" 2>/dev/null || return 1
+        sleep 0.1
+    done
+    test -e "$ready" || return 1
+    rm -f "$ready"
+    "$py" -c 'import os, sys
 for probe in (lambda p: open(p, "ab"), lambda p: os.rename(p, p + "~")):
     try:
         probe(sys.argv[1])
     except PermissionError:
         continue
     sys.exit("still writable: " + sys.argv[1])' "$file"
-    else
-        ln -s "${1##*/}" "$1"
-    fi
 }
 
 # Teardown for the server in slot $1. Signalling a pid the system has since
