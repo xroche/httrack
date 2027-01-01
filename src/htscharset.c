@@ -961,6 +961,10 @@ static size_t utf8_encode(hts_UCS4 uc, unsigned char *out) {
   } while (0)
 #define ADD_BYTE(D, C) GROWN(TypedArrayPush(D, (C)))
 
+/* A DNS label holds 63 bytes, "xn--" included, and punycode needs a byte or
+   more per code point. */
+#define IDNA_LABEL_MAX (63 - 4)
+
 char *hts_convertStringUTF8ToIDNA(hts_span s) {
   TypedArray(char) dest = EMPTY_TYPED_ARRAY;
   size_t i, startSeg;
@@ -998,7 +1002,7 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
             hts_UCS4 uc;
             const size_t utfSeq = utf8_decode(seg, &uc);
 
-            if (utfSeq == 0) {
+            if (utfSeq == 0 || segOutputSize == IDNA_LABEL_MAX) {
               freet(segInt);
               TypedArrayFree(dest);
               return NULL;

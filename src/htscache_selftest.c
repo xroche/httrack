@@ -4314,6 +4314,52 @@ static int st_zip_repair_size(httrackp *opt, int argc, char **argv) {
       unzClose(zf);
     }
   }
+  /* The longest name and extra field a header can state are repaired too. */
+  {
+    enum { FIELD_MAX = 0xffff };
+
+    unsigned char header[30] = {0x50, 0x4b, 0x03, 0x04, 0x14};
+    char in[HTS_URLMAXSIZE], out[HTS_URLMAXSIZE], tmp[HTS_URLMAXSIZE];
+    char *fields = malloct(2 * FIELD_MAX); /* name first, extra field next */
+    char *back = calloct(2, FIELD_MAX);
+    unz_file_info64 info;
+    uLong nrec = 0, bytes = 0;
+    unzFile zf = NULL;
+    hts_boolean ok = HTS_FALSE;
+
+    header[26] = header[27] = 0xff; /* filename length */
+    header[28] = header[29] = 0xff; /* extra field length */
+    snprintf(in, sizeof(in), "%s/damaged.zip", argv[0]);
+    snprintf(out, sizeof(out), "%s/repair.zip", argv[0]);
+    snprintf(tmp, sizeof(tmp), "%s/repair.tmp", argv[0]);
+    if (fields != NULL && back != NULL && (fp = fopen(in, "wb")) != NULL) {
+      memset(fields, 'n', FIELD_MAX);
+      memset(fields + FIELD_MAX, 'e', FIELD_MAX);
+      ok = hts_fwrite_exact(header, sizeof(header), fp) &&
+           hts_fwrite_exact(fields, 2 * FIELD_MAX, fp);
+      ok = fclose(fp) == 0 && ok;
+    }
+    fp = NULL;
+    if (!ok || unzRepair(in, out, tmp, &nrec, &bytes) != Z_OK || nrec != 1 ||
+        (zf = unzOpen(out)) == NULL || unzGoToFirstFile(zf) != UNZ_OK ||
+        unzGetCurrentFileInfo64(zf, &info, back, FIELD_MAX, back + FIELD_MAX,
+                                FIELD_MAX, NULL, 0) != UNZ_OK ||
+        info.size_filename != FIELD_MAX || info.size_file_extra != FIELD_MAX ||
+        memcmp(back, fields, 2 * FIELD_MAX) != 0 ||
+        /* the local header, which unzip never reads back */
+        (fp = fopen(out, "rb")) == NULL || fseek(fp, 30, SEEK_SET) != 0 ||
+        !hts_fread_exact(back, 2 * FIELD_MAX, fp) ||
+        memcmp(back, fields, 2 * FIELD_MAX) != 0) {
+      printf("zip-repair-size: FAIL a 65535-byte name and extra field\n");
+      fails++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+    if (zf != NULL)
+      unzClose(zf);
+    freet(back);
+    freet(fields);
+  }
   /* A ZIP64 entry still takes its sizes from the central extra field. */
   {
     static const unsigned char z64[] = {

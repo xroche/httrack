@@ -54,6 +54,10 @@ Please visit our Website: http://www.httrack.com
    reach a million to one. */
 #define HTS_CODEC_MAX_RATIO 4096
 #define HTS_CODEC_MIN_MAXOUT (1024 * 1024)
+/* A transfer coding over a content coding: compressed data barely shrinks
+   twice, and the next decoder's work follows this layer's output. */
+#define HTS_CODEC_LAYER_MAX_RATIO 4
+#define HTS_CODEC_LAYER_MIN_MAXOUT (64 * 1024)
 
 LLint hts_codec_maxout(LLint in_size) {
   LLint maxout;
@@ -70,6 +74,18 @@ LLint hts_codec_maxout(LLint in_size) {
 LLint hts_codec_budget(LLint in_size, LLint cap) {
   const LLint maxout = hts_codec_maxout(in_size);
 
+  return (cap > 0 && cap < maxout) ? cap : maxout;
+}
+
+LLint hts_codec_layer_budget(LLint in_size, LLint cap) {
+  LLint maxout;
+
+  if (in_size > INT_MAX / HTS_CODEC_LAYER_MAX_RATIO)
+    maxout = INT_MAX;
+  else
+    maxout = in_size * HTS_CODEC_LAYER_MAX_RATIO;
+  if (maxout < HTS_CODEC_LAYER_MIN_MAXOUT)
+    maxout = HTS_CODEC_LAYER_MIN_MAXOUT;
   return (cap > 0 && cap < maxout) ? cap : maxout;
 }
 
