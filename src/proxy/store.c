@@ -2559,6 +2559,13 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
 
               (void) strclipbuff(r->charset, sizeof(r->charset), c);
               r->charset[strcspn(r->charset, HTS_SPACES)] = '\0';
+              /* a reply prints it in quotes, so only token bytes may stay */
+              if (r->charset[strspn(r->charset, "abcdefghijklmnopqrstuvwxyz"
+                                                "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                                "0123456789!#$%&'*+-.^_`|~")] !=
+                  '\0') {
+                r->charset[0] = '\0';
+              }
             }
             if (pos != NULL) {
               *pos = 0;

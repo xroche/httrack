@@ -30,7 +30,8 @@ record() {
 
 # In "late" the charset starts past the end of the type field, and in "long"
 # it is one byte more than the charset field takes. The charset is sent in
-# quotes, so "token" may only give what stands before its escaped quote.
+# quotes, so "token" may only give what stands before its escaped quote, and
+# "slash" and "ctl" hold bytes that are no token, so they give no charset.
 {
     arc_filedesc
     record bare 'text/html; charset=Shift_JIS'
@@ -44,6 +45,10 @@ record() {
     record token 'text/html; charset=" Shift_JIS\"; x"'
     printf '\n'
     record none 'text/html'
+    printf '\n'
+    record slash "text/html; charset=abc\\"
+    printf '\n'
+    record ctl "text/html; charset=a$(printf '\001')b"
 } >"$dir/in.arc"
 
 want='bare text/html; charset="Shift_JIS"
@@ -51,11 +56,13 @@ quoted text/html; charset="Shift_JIS"
 late text/html; charset="Shift_JIS"
 long text/html
 token text/html; charset="Shift_JIS"
-none text/html'
+none text/html
+slash text/html
+ctl text/html'
 
 # Print "NAME Content-Type" for every page, as the proxy answers it.
 replies() {
-    "$python" - "$proxyport" "$BODY" bare quoted late long token none <<'PY' | tr -d '\r'
+    "$python" - "$proxyport" "$BODY" bare quoted late long token none slash ctl <<'PY' | tr -d '\r'
 import http.client
 import sys
 
