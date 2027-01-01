@@ -1309,20 +1309,19 @@ static hts_boolean reconcile_index_log(httrackp *opt, coucal saves,
     return HTS_FALSE;
   (void) escape_check_url(StringBuff(opt->path_html_utf8), root, sizeof(root));
   while (!feof(fp)) {
-    /* the URL and the local file are the 8th and 9th fields */
-    char *field[9];
+    /* fields 8 and 9 are the URL and file, whole only if a 10th follows */
+    char *field[10];
     char *save;
     size_t n = 0;
     char *p = line;
 
-    if (hts_readline(fp, HTS_BUF(line), 0))
-      continue;
+    (void) hts_readline(fp, HTS_BUF(line), 0);
     while (n < sizeof(field) / sizeof(field[0]) && p != NULL) {
       field[n++] = p;
       if ((p = strchr(p, '\t')) != NULL)
         *p++ = '\0';
     }
-    if (n < 9 || strcmp(field[0], "date") == 0)
+    if (n < 10 || strcmp(field[0], "date") == 0)
       continue;
     save = field[8];
     if (root[0] != '\0' && strncmp(save, root, strlen(root)) == 0)
