@@ -4743,17 +4743,19 @@ class Handler(SimpleHTTPRequestHandler):
         "/jsredir/js/": "JavaScript:alert(1)",
         "/jsredir/vb/": "vbscript:alert(1)",
         "/jsredir/data/": "data:text/html,<script>alert(1)</script>",
-        "/jsredir/mail/": "mailto:alert(1)@example.com",
+        "/jsredir/mail/": "MAILTO:alert(1)@example.com",
         "/jsredir/page/": "../target.html",
         "/jsredir/file/": "file:///etc/passwd",
         "/jsredir/foo/": "foo:bar",
         "/jsredir/empty/": "",
         "/jsredir/long/": "http://example.com/" + "a" * 4096,
+        "/jsredir/login/": "javascript:alert(1)",
     }
 
     def route_jsredir_index(self):
         links = ["js/", "vb/", "data/", "mail/", "page/", "late.html"]
         links += ["file/", "foo/", "empty/", "long/"]
+        links.append("http://u:pw@%s/jsredir/login/" % self.headers["Host"])
         self.send_html("".join('<a href="%s">go</a>\n' % link for link in links))
 
     def route_jsredir_go(self):
@@ -7073,6 +7075,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/jsredir/foo/": route_jsredir_go,
         "/jsredir/empty/": route_jsredir_go,
         "/jsredir/long/": route_jsredir_go,
+        "/jsredir/login/": route_jsredir_go,
         "/jsredir/late.html": route_jsredir_late,
         "/jsredir/target.html": route_jsredir_target,
         "/mimechg/index.html": route_mimechg_index,
