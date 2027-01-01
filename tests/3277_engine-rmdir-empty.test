@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# hts_rmdir_empty() removes only an empty directory, and keeps errno otherwise.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_rmdirempty.XXXXXX")
+cleanup_push rm -rf "$dir"
+
+assert_selftest "rmdirempty OK" rmdirempty "$dir"

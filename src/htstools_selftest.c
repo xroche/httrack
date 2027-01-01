@@ -167,6 +167,46 @@ static int st_samehost(httrackp *opt, int argc, char **argv) {
   return bad;
 }
 
+static hts_boolean st_isdir(const char *path) {
+  STRUCT_STAT st;
+
+  return STAT(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* A call that must fail: TRUE if it did and errno stayed poisoned. */
+static hts_boolean st_rmdir_refused(const char *path) {
+  errno = EXDEV;
+  return !hts_rmdir_empty(path) && errno == EXDEV;
+}
+
+/* rmdirempty DIR: hts_rmdir_empty() removes only an empty directory. */
+static int st_rmdirempty(httrackp *opt, int argc, char **argv) {
+  char empty[HTS_URLMAXSIZE], full[HTS_URLMAXSIZE], file[HTS_URLMAXSIZE],
+      slash[HTS_URLMAXSIZE];
+  FILE *fp;
+
+  assertf(argc >= 1);
+  assertf(hts_path_join(HTS_BUF(empty), argv[0], "empty"));
+  assertf(hts_path_join(HTS_BUF(full), argv[0], "full"));
+  assertf(hts_path_join(HTS_BUF(file), full, "user.txt"));
+  assertf(MKDIR(empty) == 0 && MKDIR(full) == 0);
+  fp = fopen(file, "wb");
+  assertf(fp != NULL && fputs("keep", fp) >= 0 && fclose(fp) == 0);
+
+  assertf(st_rmdir_refused(full));
+  assertf(st_isdir(full) && fexist(file));
+  assertf(st_rmdir_refused(file));
+  assertf(fexist(file));
+  assertf(hts_buf_try_cpy(HTS_BUF(slash), empty) &&
+          hts_buf_try_cat(HTS_BUF(slash), "/"));
+  assertf(st_rmdir_refused(slash));
+  assertf(st_isdir(empty));
+  assertf(hts_rmdir_empty(empty));
+  assertf(!st_isdir(empty));
+  printf("rmdirempty OK\n");
+  return 0;
+}
+
 const struct selftest_entry selftests_tools[] = {
     {"endtoken", "[tag bytes after attr=]", "value rech_endtoken() reads",
      st_endtoken},
@@ -177,5 +217,7 @@ const struct selftest_entry selftests_tools[] = {
     {"getcategory", "<file>", "the category hts_getcategory() reads",
      st_getcategory},
     {"samehost", "", "hts_adr_same_host() over its table", st_samehost},
+    {"rmdirempty", "<dir>", "hts_rmdir_empty() removes only an empty directory",
+     st_rmdirempty},
     {NULL, NULL, NULL, NULL},
 };

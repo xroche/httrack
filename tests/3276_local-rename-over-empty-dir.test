@@ -26,11 +26,20 @@ crawl() {
         "$@" "${BASEURL}${url}"
 }
 
+# no_rename_warning NAME fails when crawl NAME logged a failed move.
+no_rename_warning() {
+    local log="${tmpdir}/${1}/hts-log.txt"
+    test -s "$log" || fail "no hts-log.txt for $1"
+    ! grep -q -e "Unable to rename" -e "could not replace" "$log" ||
+        fail "crawl $1 logged a failed move"
+}
+
 body='verbatim gzip octet-stream body'
 dir="${tmpdir}/gz/127.0.0.1_${SRV_PORT}/warcgz"
 mkdir -p "${dir}/data.bin"
 crawl gz /warcgz/index.html
 grep -q "$body" "${dir}/data.bin" 2>/dev/null || fail "an empty directory kept the decoded data.bin out"
+no_rename_warning gz
 ok "a decoded body replaces an empty directory at its name"
 
 dir="${tmpdir}/gzfull/127.0.0.1_${SRV_PORT}/warcgz"
@@ -53,4 +62,5 @@ for f in file.pdf doc.pdf; do
         fail "an empty directory kept ${f} from moving to x-${f}"
 done
 test "$(cat "${dir}/x-lost.pdf/user.txt")" = keep || fail "the update touched a user's file"
+no_rename_warning keep
 ok "a kept copy moves over an empty directory, and a full one is kept"
