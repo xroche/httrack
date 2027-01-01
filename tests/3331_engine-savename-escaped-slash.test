@@ -43,3 +43,9 @@ sn '/a%252Fb.txt' text/plain "$h/a%2Fb.txt"
 sn '/esc/%C5%B2z.txt' text/plain "$h/esc/Ųz.txt"
 
 selftest_run_queued
+
+# --clean-urls still checks the path a server reads, escaped slash decoded
+out=$("$(httrack_path)" -O /dev/null -#test=savename '/a%2Fb.html' text/html clean=1 2>&1)
+grep -q "savename: /dev/null/$h/a_b.html" <<<"$out" || fail "clean-urls name: $out"
+grep -q 'a%2Fb.html saved as .*, which does not answer at its URL' <<<"$out" ||
+    fail "clean-urls did not warn: $out"

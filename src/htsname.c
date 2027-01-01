@@ -798,13 +798,13 @@ static size_t save_tail_offset(const char *save) {
 }
 
 /* In place, a raw '\' in URL path s becomes the '/' a browser reads, and an
-   escaped '/' a '_', because it is part of the name. */
+   escaped '/' a '\', which names keep as a character like a decoded "%5C". */
 static void path_fold_separators(char *s) {
   char *w = s;
 
   while (*s != '\0') {
     if (*s == '%' && hts_ehex(s + 1) == '/') {
-      *w++ = '_';
+      *w++ = '\\';
       s += 3;
     } else {
       *w++ = *s == '\\' ? '/' : *s;
