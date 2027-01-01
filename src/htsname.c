@@ -77,6 +77,10 @@ static const char *const hts_tbdev[] = {
   "prn", "con", "aux", "nul",
   "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
   "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+  "com0", "lpt0",
+  /* superscript 1, 2 and 3 */
+  "com\xc2\xb9", "com\xc2\xb2", "com\xc2\xb3",
+  "lpt\xc2\xb9", "lpt\xc2\xb2", "lpt\xc2\xb3",
   "conin$", "conout$", "clock$",
   "emmxxxx0", "xmsxxxx0", "setverxx",
   ""
@@ -124,8 +128,8 @@ static size_t foldedNameAt(const char *c, const char *name) {
 }
 
 /* Return the byte length of the names entry at c, or 0. */
-static size_t reservedNameAt(const char *save, const char *c,
-                             const char *const *names) {
+static size_t reservedNameAt(const char *c, const char *const *names,
+                             hts_boolean host) {
   int i;
 
   for (i = 0; names[i][0] != '\0'; i++) {
@@ -135,10 +139,9 @@ static size_t reservedNameAt(const char *save, const char *c,
     if (len == 0)
       continue;
     end = skipDropped(c + len);
-    if (c == save) {
-      /* The first component usually holds the hostname (#842), so only a
-         trailing run ends it, or aux.example.com would be renamed. A hostname
-         holds no space. */
+    if (host) {
+      /* Only a trailing run ends a host directory (#842), or aux.example.com
+         would be renamed. A hostname holds no space. */
       if (strippedToComponentEnd(end) || spacesToExtension(end))
         return len;
     } else {
@@ -161,27 +164,38 @@ static size_t reservedNameAt(const char *save, const char *c,
 static void escapeNameAt(hts_buf save, char *c, size_t len) {
   const size_t total = strlen(save.p);
 
-  /* a full buffer loses the name's last byte, never the path's tail */
+  /* a full buffer loses the name's last character, never the path's tail */
   if (total < save.size - 1) {
     memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
     c[len] = '_';
   } else {
-    c[len - 1] = '_';
+    size_t last = len - 1;
+
+    while (last > 0 && ((unsigned char) c[last] & 0xC0) == 0x80)
+      last--;
+    c[last] = '_';
+    memmove(c + last + 1, c + len, total - (size_t) (c - save.p) - len + 1);
   }
 }
 
 /* Replace foo/<reserved>/bar by foo/<reserved>_/bar, matching a whole path
    component only (as a case-folding file system reads it). */
-static void escapeReservedNames(hts_buf save, const char *const *names) {
+static void escapeReservedNames(hts_buf save, const char *const *names,
+                                hts_boolean host_first) {
   char *c = save.p;
+  hts_boolean host;
 
   if (save.size == 0)
     return;
+  /* a host with no '/' after it opens a file name, as with "%h.%t" */
+  host = host_first && strchr(c + strspn(c, "/"), '/') != NULL;
   for (;;) {
-    const size_t len = reservedNameAt(save.p, c, names);
+    const size_t len = reservedNameAt(c, names, host);
 
     if (len != 0)
       escapeNameAt(save, c, len);
+    if (*c != '/' && *c != '\0')
+      host = HTS_FALSE;
     c = strchr(c, '/');
     if (c == NULL)
       break;
@@ -226,15 +240,45 @@ size_t hts_engine_name_len(const char *c) {
   return 0;
 }
 
-void url_savename_escape_reserved(hts_buf save) {
+/* Does opt's naming put the host directory first in every save name? */
+static hts_boolean url_savename_host_first(const httrackp *opt) {
+  if (opt->savename_type == -1) {
+    const char *a = StringBuff(opt->savename_userdef);
+
+    while (*a == '/') /* stripped from the name later */
+      a++;
+    if (*a++ != '%')
+      return HTS_FALSE;
+    if (*a == 's')
+      a++;
+    return *a == 'h' || *a == 'H';
+  }
+  /* an odd thousands digit drops the top directory */
+  if ((opt->savename_type / 1000) % 2 != 0)
+    return HTS_FALSE;
+  if (opt->savename_type % 100 == 0)
+    return opt->savename_type != 100;
+  /* an even hundreds digit writes "web" there */
+  return (opt->savename_type / 100) % 2 != 0;
+}
+
+static void escapeEngineNames(hts_buf save, hts_boolean host_first) {
   if (save.size != 0) {
     const size_t len = hts_engine_name_len(save.p);
 
     if (len != 0)
       escapeNameAt(save, save.p, len);
   }
-  escapeReservedNames(save, hts_tbreserved);
-  escapeReservedNames(save, hts_tbdev);
+  escapeReservedNames(save, hts_tbreserved, host_first);
+}
+
+void url_savename_escape_engine(hts_buf save) {
+  escapeEngineNames(save, HTS_TRUE);
+}
+
+void url_savename_escape_reserved(hts_buf save, hts_boolean host_first) {
+  escapeEngineNames(save, host_first);
+  escapeReservedNames(save, hts_tbdev, host_first);
 }
 
 /* Strip all // */
@@ -945,7 +989,7 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
 
     if (strncmp(candidate, html, hlen) == 0) {
       strcpybuff(rel, candidate + hlen);
-      url_savename_escape_reserved(HTS_BUF(rel));
+      url_savename_escape_reserved(HTS_BUF(rel), url_savename_host_first(opt));
       escape_kept_chars(opt, rel);
       if (strcmp(rel, candidate + hlen) != 0)
         return HTS_FALSE;
@@ -2368,7 +2412,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   /* Before path_html is prepended, so the user's own output directory keeps
      its name. */
-  url_savename_escape_reserved(HTS_BUF(afs->save));
+  url_savename_escape_reserved(HTS_BUF(afs->save),
+                               url_savename_host_first(opt));
 
   /* The type is settled, so the cleanup and cut passes below must not create a
      page name. */
@@ -2631,7 +2676,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
             : HTS_BUF(afs->save);
 
-    url_savename_escape_reserved(capped);
+    url_savename_escape_reserved(capped, url_savename_host_first(opt));
     save_unmake_page(capped, was_page, opt->savename_83 != 0);
   }
 #undef MAX_UTF8_SEQ_CHARS

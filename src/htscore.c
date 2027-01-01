@@ -1927,12 +1927,12 @@ hts_boolean hts_purge_deletes(const httrackp *opt) {
   return opt->delete_old && !opt->links_unqueued && saves_all_types(opt);
 }
 
-/* Would the engine refuse to save a page as rel, a path under path_html? */
+/* Does rel, a path under path_html, name a file the engine itself writes? */
 static hts_boolean engine_reserved_path(const char *rel) {
   char BIGSTK esc[HTS_URLMAXSIZE * 2 + 2];
 
   strcpybuff(esc, rel);
-  url_savename_escape_reserved(HTS_BUF(esc));
+  url_savename_escape_engine(HTS_BUF(esc));
   return strcmp(esc, rel) != 0 ? HTS_TRUE : HTS_FALSE;
 }
 
