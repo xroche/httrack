@@ -1980,6 +1980,7 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
       char name[256];
       char BIGSTK value[8192];
       hts_boolean has_domain = HTS_FALSE;
+      hts_boolean has_path = HTS_FALSE;
       hts_boolean has_max_age = HTS_FALSE;
       hts_boolean has_expires = HTS_FALSE;
       int64_t max_age_when = 0, expires_when = 0;
@@ -2037,6 +2038,7 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
                 break;
               }
             } else if (hts_streq_ci(name, "path")) {
+              has_path = HTS_TRUE;
               if (value[0] != '/') {
                 strcpybuff(path, defpath); // RFC 6265 5.2.4
               } else if (v.len < sizeof(path) - 1) {
@@ -2084,9 +2086,14 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
             has_max_age ? max_age_when : (has_expires ? expires_when : 0);
         attr.host_only = !has_domain;
 
-        // a Domain= the host may not claim drops the cookie (5.3 step 6)
-        if (!has_domain ||
-            (adr != NULL && cookie_domain_allowed(domain, scoped))) {
+        // drop a Domain= the host may not claim (5.3 step 6) or a broken name
+        // prefix (6265bis 5.7)
+        if ((!has_domain ||
+             (adr != NULL && cookie_domain_allowed(domain, scoped))) &&
+            // __Host- needs an explicit Path attribute (6265bis 5.7)
+            cookie_prefix_allowed(cook_name, &attr, has_path ? path : "",
+                                  adr != NULL &&
+                                      hts_starts_with_ci(adr, "https://"))) {
           /* RFC 6265bis 5.6: plain http may neither set a Secure cookie nor
              shadow, replace or erase one */
           if (adr != NULL && !hts_starts_with_ci(adr, "https://") &&
