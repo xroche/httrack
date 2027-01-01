@@ -37,6 +37,11 @@ page titlebody '<html><title>t</title><body>x</body></html>\n'
 page sjis.gbk '<!DOCTYPE html>\n<script>var u = {n: "\x83\x5c", b: "-alert(1)};//"};</script>\n' \
     'text/html; charset=GBK'
 page nocs '<html><title>t</title></html>\n' text/html
+page header '<html><header>x</header><head-x></head-x></html>\n'
+page bom '\xef\xbb\xbf<p>x</p>\n'
+page cut '<a href="x'
+page twohtml '<html><html><p>x</p>\n'
+page endfirst '</br><p>x</p>\n'
 page root.xhtml '<html><title>t</title></html>\n' \
     'application/xhtml+xml; charset=utf-8'
 fixture_index "${pages[@]}" >"$root/cs/index.html"
@@ -56,7 +61,10 @@ expect doctype "<!DOCTYPE html>\n<html lang=\"ja\">\n$m<title>t</title>\n<p>x</p
 expect nodoctype "$m<title>t</title><script>var a = 1;</script>\n"
 expect comment "<!-- c -->\n<!DOCTYPE html><html>$m<script>var a = 1;</script>$f</html>\n"
 expect onlydoctype "<!DOCTYPE html>\n$m<p>x</p>\n"
-fixture_unchanged "$root/cs" "$mir" notags textfirst json
+fixture_unchanged "$root/cs" "$mir" notags textfirst json cut twohtml endfirst
+# <header> and <head-x> are other elements
+expect header "<html>$m<header>x</header><head-x></head-x>$f</html>\n"
+expect bom "\xef\xbb\xbf$m<p>x</p>\n"
 # the page's own meta takes ours, as on master
 expect declares "<html><title>t</title>$m<meta charset=\"utf-8\">$f</html>\n"
 expect head "<!DOCTYPE html>\n<html>$m<head><title>t</title></head><p>x</p>$f</html>\n"

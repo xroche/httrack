@@ -3343,15 +3343,16 @@ static hts_boolean page_names_head_tag(hts_span s) {
       const size_t len = strlen(names[i]);
 
       if (hts_span_starts_with_ci(s, hts_span_of(names[i])) &&
-          (s.len == len || !hts_isalnum((unsigned char) s.p[len])))
+          (s.len == len || hts_is_html_space((unsigned char) s.p[len]) ||
+           s.p[len] == '/' || s.p[len] == '>'))
         return HTS_TRUE;
     }
   }
   return HTS_FALSE;
 }
 
-/* Return the first start tag of the page when only blanks, comments,
-   declarations and one <html> precede it, else NULL. */
+/* First start tag, if only a BOM, blanks, comments, declarations and one
+   <html> precede it. */
 static const char *first_content_tag(hts_span in) {
   hts_tag_page page = hts_tag_page_of(in);
   const char *p = in.p;
@@ -3380,11 +3381,11 @@ static const char *first_content_tag(hts_span in) {
 
 /* Return the tag a page with no <head>, <body> or <meta> takes its HTTP
    charset meta before, or NULL when the page gets it as before. */
-static const char *headless_meta_at(const htsblk *const r, const int ptr) {
+static const char *headless_meta_at(const htsblk *const r) {
   const hts_span body = hts_span_at(r->adr, (size_t) r->size);
 
-  if (ptr <= 0 || !strnotempty(r->charset) ||
-      !hts_streq_ci(r->contenttype, "text/html") || page_names_head_tag(body))
+  if (!strnotempty(r->charset) || !hts_streq_ci(r->contenttype, "text/html") ||
+      page_names_head_tag(body))
     return NULL;
   return first_content_tag(body);
 }
@@ -3422,7 +3423,6 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
 
   // called outside the getmode test, as it keeps rcdata_close current
   const hts_boolean rcdata = in_rcdata_element(ps, r);
-  // a page with no <head>, <body> or <meta> takes the meta at its first tag
   const hts_boolean headless = ps->page.headless_meta_at != NULL &&
                                ps->tag.cur.all.p == ps->page.headless_meta_at;
 
@@ -3433,7 +3433,8 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
     int p = 0;
     switch (ps->page.emited_footer) {
     case 0:
-      // emit footer and charset early, at the first <head>, <body> or <meta>
+      // emit footer and charset early, at the first <head>, <body> or <meta>,
+      // or at headless_meta_at
       // FIXME: this emits before <head> rather than inside it
       if (headless || tag_read_is(ps, HTS_TAG_START, "head") ||
           tag_read_is(ps, HTS_TAG_START, "body") ||
@@ -6641,7 +6642,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
       base[0] = '\0'; // clear base href
       ps->tag.page = hts_tag_page_of(hts_span_at(r->adr, (size_t) r->size));
-      ps->page.headless_meta_at = headless_meta_at(r, ptr);
+      ps->page.headless_meta_at = headless_meta_at(r);
       // at a srcdoc's end, the loop goes on in the document around it
       while (ps->html - r->adr < r->size ||
              srcdoc_leave(ps, r, hts_buf_at(base, HTS_URLMAXSIZE * 2))) {
