@@ -29,3 +29,25 @@ name '/photo.jpg' 'image/jpeg' 'photo.jpg' 'cached=image/jpeg|www.example.com/ph
 name '/style.css' 'image/png' 'style.css' 'cached=image/png|www.example.com/style.css'
 # agreement keeps the URL ext verbatim (.jpeg), never canonicalized to .jpg
 name '/photo.jpeg' 'image/jpeg' 'photo.jpeg' 'cached=image/jpeg|www.example.com/photo.jpeg'
+
+# The lookup uses the link's own key, so another URL's entry is never read.
+page='cached=text/html|www.example.com/a.html'
+for hack in 0 1; do
+    name '/a.php?id=7' 'image/gif' 'a8803.gif' "$page" cachedfil=/a.php urlhack=$hack
+    name '/a.php?id=7' 'image/gif' 'a8803.html' "$page" urlhack=$hack
+done
+name '/x%2fa' 'image/gif' 'x_a.gif' "$page" 'cachedfil=/x\a'
+name '/a' 'image/gif' 'a.gif' "$page" adr=https://www.example.com cachedadr=www.example.com
+name '/a' 'image/gif' 'a.gif' "$page" adr=u:p@www.example.com cachedadr=www.example.com
+name '/a' 'image/gif' 'a.html' "$page" adr=https://u:p@www.example.com
+# The type sniff reads this link's transfer, not one of the bare path.
+name '/a.html?id=7' 'image/gif' 'a8803.gif' 'slot=/a.html|<html>x</html>'
+name '/a.html?id=7' 'image/gif' 'a8803.gif' 'cached=image/gif|www.example.com/a8803.gif' 'slot=/a.html|<html>x</html>'
+name '/a.html?id=7' 'image/gif' 'a8803.html' 'slot=/a.html?id=7|<html>x</html>'
+
+# An error page's type is not the file's, unless -C1 keeps that page.
+# cachemode=1 is HTS_CACHE_PRIORITY (-C1), cachemode=2 is HTS_CACHE_TEST_UPDATE.
+notes='cached=text/html|www.example.com/notes.html'
+name '/notes.txt' 'text/plain' 'notes.txt' "$notes" cachedcode=404 cachemode=2
+name '/notes.txt' 'text/plain' 'notes.html' "$notes" cachedcode=404 cachemode=1
+name '/notes.txt' 'text/plain' 'notes.html' "$notes" cachemode=2

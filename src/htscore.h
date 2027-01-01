@@ -287,12 +287,17 @@ struct hash_struct {
   coucal guess_misses;
   /* save names of failed guesses, which the collision walk treats as taken */
   coucal guess_miss_saves;
+  /* hash_savename_fold() of every name in sav and guess_miss_saves, and of
+     each of their folders with its trailing '/' */
+  coucal sav_folded;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;
   /* effective urlhack sub-flags: www.==host / // collapse / query-arg sort */
   hts_boolean norm_host;
   hts_boolean norm_slash;
   hts_boolean norm_query;
+  /* --check-cert: keep https links apart from their http twins */
+  hts_boolean split_tls;
   /* query-strip keys (owned); copied from opt->strip_query at hash_init */
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */
@@ -440,11 +445,14 @@ HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
                                               const char *address,
                                               const char *file);
 
-/* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
-   numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
-HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
-                                                   const char *adr, int ptr,
-                                                   int numero_passe);
+/* Queue the robots.txt of host adr once per host, as a link of ptr in pass
+   numero_passe. typed_adr/typed_fil is the start URL as the user typed it,
+   or NULL for any other link. robots.txt carries its login only when it is
+   on the host of adr and its folder is the root. HTS_FALSE when
+   hts_record_link() failed. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(
+    httrackp *opt, const char *adr, const char *fil, int ptr, int numero_passe,
+    const char *typed_adr, const char *typed_fil);
 
 /* Make the most recently recorded link its own parent: a normal fetch (no
    test, no import) at the given depth and pass, with the full retry budget. */
@@ -546,7 +554,10 @@ void hts_io_fatal_abort(httrackp *opt);
    HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean engine_stats_tick(unsigned int *calls);
 
-void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
+/* Ban host (-H): cancel its queued links and refuse the later ones. When the
+   previous mirror may hold files of host, the update purge is held back. */
+void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
+              const char *host);
 
 /* Is `rule` a filter rule host_ban inserted? */
 hts_boolean hts_is_ban_rule(const httrackp *opt, const char *rule);
@@ -649,6 +660,17 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 /* Is src UTF-16 text with a byte order mark? map counts its bytes. */
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
+
+/* Would normalize_body_chars() skip a hypertext body typed contenttype as
+   binary? map counts its bytes. */
+HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
+                                                     const unsigned int *map,
+                                                     const char *contenttype);
+
+/* Replace each NUL of r's body in place: with DEL, which like a browser's
+   U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u
+   or .aam list, where a DEL would become part of a link. */
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list);
 
 // Flush html to save on disk; *fp closed+NULLed on write.
 // Precondition: html.len>0.

@@ -618,10 +618,11 @@ struct httrackp {
   int wizard_filters; /**< count of filters the wizard has inserted, held at the
                            low indices of the array. Live state, so copy_htsopt
                            must leave it alone. Tail: ABI */
-  hts_boolean links_unqueued; /**< a page gave up before parsing, so its links
-                                   were never queued and the update purge would
-                                   treat them as gone. Live state, so
-                                   copy_htsopt must leave it alone. Tail: ABI */
+  hts_boolean links_unqueued; /**< a page gave up before parsing, or -H banned
+                                   a host, so some links were never queued and
+                                   the update purge would treat them as gone.
+                                   Live state, so copy_htsopt must leave it
+                                   alone. Tail: ABI */
   hts_boolean abort_left_partial; /**< a teardown cut a body mid-transfer, so
                                        the partial it left needs its
                                        hts-cache/ref kept. Live state, so
@@ -941,6 +942,12 @@ struct lien_url {
                              is copied. Tail: ABI */
   int alias_hops; /**< same-file alias redirects this link's chain has taken;
                        copy it wherever retry is copied. Tail: ABI */
+  hts_boolean disk_copy_foreign; /**< the file at sav holds another URL's bytes:
+                                      never resume from it. Copy it wherever
+                                      retry is copied. Tail: ABI */
+  hts_boolean unnamed_move;      /**< its empty name is a sitemap's, not the
+                                      file's, so a page linking it names it anew.
+                                      Copy it wherever retry is copied. Tail: ABI */
 };
 
 /** A file being fetched in the background. */

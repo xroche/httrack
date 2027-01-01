@@ -188,10 +188,14 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
           /* whole base64 lines, so none straddles two code64() calls */
           char buff[HTS_BASE64_LINE_BYTES * 100];
           char mimebuff[256];
+          String type = STRING_EMPTY;
           size_t len;
 
           mimebuff[0] = '\0';
           guess_httptype_sized(opt, mimebuff, sizeof(mimebuff), save);
+          /* an unlisted extension reaches the type as the site spelled it */
+          StringClear(type);
+          hts_append_pct_inert(&type, hts_span_of(mimebuff));
           fprintf(opt->state.mimefp, "--%s\r\n",
                   StringBuff(opt->state.mimemid));
           fprintf(opt->state.mimefp,
@@ -202,7 +206,8 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
                   "Content-Transfer-Encoding: %s\r\n"
                   "Content-ID: <%s>\r\n"
                   "\r\n",
-                  mimebuff, isHtml ? "8bit" : "base64", cid);
+                  StringBuff(type), isHtml ? "8bit" : "base64", cid);
+          StringFree(type);
           while ((len = fread(buff, 1, sizeof(buff), fp)) > 0) {
             if (!isHtml) {
               char base64buff[HTS_BASE64_LINE_BYTES * 100 * 2];

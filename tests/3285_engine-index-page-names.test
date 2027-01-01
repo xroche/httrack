@@ -1,0 +1,41 @@
+#!/bin/bash
+#
+# The keyword index stores a page's saved name once, not once per word, and
+# still lists pages under a word by hits and then by name.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+HTTRACK_PATH=$(httrack_path)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_indexpg.XXXXXX")
+cleanup_push rm -rf "$tmp"
+cd "$tmp"
+
+got=$("$HTTRACK_PATH" -O /dev/null -#test=indexrecord) ||
+    fail "indexrecord failed: $got"
+[ "$got" = "indexrecord OK" ] || fail "indexrecord: [$got]"
+
+nl=$'\n'
+tab=$'\t'
+
+# abc has 4 hits: 900 hits of other words keep it below the "too common"
+# share, and all of those words sort after it. One argument takes at most 1023
+# bytes, so the 900 are spread as 225 words over four pages.
+fill=$(printf ' %s' {b..j}{a..e}{a..e})
+
+# The last page indexed has the name that sorts first, and one name has a space.
+got=$("$HTTRACK_PATH" -O /dev/null -#test=indexpages \
+    'b c.html' 'abc' z.html 'abc abc' a.html 'abc' \
+    f1.html "$fill" f2.html "$fill" f3.html "$fill" f4.html "$fill") ||
+    fail "indexpages failed: $got"
+got=${got//$'\r'/}
+want="abc${nl}${tab}2 z.html${nl}${tab}1 a.html${nl}${tab}1 b c.html${nl}"
+want="${want}${tab}=4${nl}${tab}(4)${nl}baa${nl}${tab}1 f1.html${nl}"
+case $got in
+"$want"*) ;;
+*) fail "expected an index starting [$want], got [${got:0:200}]" ;;
+esac

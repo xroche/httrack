@@ -437,7 +437,9 @@ execute system command after each files ($0 is the filename: \-V "rm \\$0") (\-\
 .br
 $0 reaches the shell as a parameter, so a command that evaluates its
 .br
-argument as an expression (let, declare \-i, eval) reads it as code
+argument (let, declare \-i, eval, test \-v, read, printf \-v, trap, sh \-c)
+.br
+reads it as code
 .IP \-%W
 use an external library function as a wrapper (\-%W myfoo.so[,myparameters]) (\-\-callback <param>)
 .IP \-y
@@ -652,7 +654,10 @@ as a browser console prints it, or a pasted
 .I Cookie:
 request header. Those cookies are sent to the registrable domain of the first
 start URL and its subdomains, or to that host alone when it is an address or a
-public suffix. They are Secure when that URL is https. HTTrack never rewrites
+public suffix. They are Secure when that URL is https. A cookie whose name
+starts with
+.I __Host\-
+goes to the host of that URL alone, as in a browser. HTTrack never rewrites
 such a file. HttpOnly cookies are not in it. A cookies.txt export has them,
 and so does the Cookie header from DevTools "Copy as cURL", pasted here.
 .TP

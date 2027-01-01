@@ -2253,6 +2253,73 @@ static int st_robots(httrackp *opt, int argc, char **argv) {
     freet(path);
   }
 
+  /* One record per host, whatever login asks; another scheme is another host */
+  {
+    robots_wizard rb;
+
+    memset(&rb, 0, sizeof(rb));
+    assertf(checkrobots_set(&rb, "a:b@H.test:8080", "D/x\n"));
+    assertf(checkrobots(&rb, "h.test:8080", "/x") == -1);
+    assertf(checkrobots(&rb, "c@h.test:8080", "/x") == -1);
+    assertf(checkrobots(&rb, "https://c@h.test:8080", "") == 0);
+    assertf(checkrobots_set(&rb, "c@h.test:8080", "D/y\n"));
+    assertf(checkrobots(&rb, "a:b@h.test:8080", "/x") == 0);
+    assertf(checkrobots(&rb, "h.test:8080", "/y") == -1);
+    assertf(rb.next != NULL && rb.next->next == NULL);
+    assertf(strchr(rb.next->adr, '@') == NULL);
+    checkrobots_free(&rb);
+  }
+
+  /* A login goes only below the folder it was typed for */
+  {
+    char adr[64], small[6];
+
+    assertf(adr_login_for_path(HTS_BUF(adr), "u:p@h.test", "/x/p.html",
+                               "/robots.txt"));
+    assertf(strcmp(adr, "h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "u:p@h.test", "/", "/robots.txt"));
+    assertf(strcmp(adr, "u:p@h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "u:p@h.test", "/p.html?q=/x/y",
+                               "/robots.txt"));
+    assertf(strcmp(adr, "u:p@h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "u:p@h.test", "/x/", "/x/y.html"));
+    assertf(strcmp(adr, "u:p@h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "u:p@h.test", "/x/", "/xy"));
+    assertf(strcmp(adr, "h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "https://u@h.test:8", "/x/",
+                               "/robots.txt"));
+    assertf(strcmp(adr, "https://h.test:8") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "h.test", "/x/", "/robots.txt"));
+    assertf(strcmp(adr, "h.test") == 0);
+    assertf(!adr_login_for_path(HTS_BUF(small), "u:p@h.test", "/x/",
+                                "/robots.txt"));
+    assertf(
+        !adr_login_for_path(HTS_BUF(small), "u:p@h.test", "/", "/robots.txt"));
+  }
+
+  /* A root login asks again, once, for a host asked without one */
+  {
+    robots_wizard rb;
+
+    memset(&rb, 0, sizeof(rb));
+    assertf(!robots_upgrade_probe(&rb, "u@h.test"));
+    robots_claim(opt, &rb, "h.test");
+    /* answered with no rules, as a 401 is */
+    robots_mark_loaded(opt, &rb, "h.test");
+    robots_answered(&rb, "h.test");
+    assertf(!robots_upgrade_probe(&rb, "h.test"));
+    assertf(robots_upgrade_probe(&rb, "u:p@h.test"));
+    assertf(strcmp(robots_probe(&rb, "h.test"), "u:p@h.test") == 0);
+    assertf(robots_awaitable(&rb, "h.test"));
+    assertf(!robots_upgrade_probe(&rb, "v:q@h.test"));
+    robots_claim(opt, &rb, "h2.test");
+    assertf(checkrobots_set(&rb, "h2.test", "D/x\n"));
+    robots_mark_loaded(opt, &rb, "h2.test");
+    assertf(!robots_upgrade_probe(&rb, "u@h2.test"));
+    assertf(strcmp(robots_probe(&rb, "h2.test"), "h2.test") == 0);
+    checkrobots_free(&rb);
+  }
+
   checkrobots_free(&robots);
   printf("robots self-test OK\n");
   return 0;

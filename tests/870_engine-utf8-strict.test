@@ -10,6 +10,9 @@ set -euo pipefail
 # surrogates, code points above U+10FFFF, and 5- or 6-byte forms.
 assert_selftest "utf8-strict self-test OK" utf8-strict
 
+# each code point a case-folding file system maps or drops, and its neighbours
+assert_selftest "fsfold: OK" fsfold
+
 # a surrogate entity stays verbatim rather than becoming CESU bytes
 selftest_queue '&#xD800;' entities '&#xD800;'
 selftest_queue 'a&#xDBFF;&#xDC00;b' entities 'a&#xDBFF;&#xDC00;b'

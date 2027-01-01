@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# A link refused with its type unknown gives its backlog slot and temporary file back.
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_refusedslot.XXXXXX") || exit 1
+trap 'set +e; rm -rf "$tmpdir"' EXIT
+
+out=$(httrack -O /dev/null -#test=refusedslot "$tmpdir")
+grep -q "^refusedslot: OK$" <<<"$out" || fail "refusedslot: $out"
