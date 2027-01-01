@@ -29,7 +29,8 @@ HTML
 page rel 'x?d=/deep/'
 page qonly '?d=/deep/'
 page abspath '/abspath/x?d=/deep/'
-page entity 'x?d=1&#35;/deep/'
+page entity 'x&#35;/deep/'
+page scheme 'http:?d=/deep/'
 
 crawl() {
     bash "$top_srcdir/tests/local-crawl.sh" --root "$root" --errors 0 "$@" \
@@ -51,3 +52,8 @@ crawl --found abspath/page.html --log-not-found 'deep/page' \
 # An entity can bring a "#" in, and the fragment closes no directory either.
 crawl --found entity/page.html --log-not-found 'deep/page' \
     httrack BASEURL/entity/index.html -q -%v0 -r3
+
+# The page's own scheme with only a query names the page's directory too.
+crawl --found scheme/page.html --log-not-found 'deep/page' \
+    --file-matches scheme/index.html '<base href="">' \
+    httrack BASEURL/scheme/index.html -q -%v0 -r3
