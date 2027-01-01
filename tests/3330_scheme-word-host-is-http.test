@@ -9,6 +9,7 @@ set -euo pipefail
 sn() { selftest_queue "savename: /dev/null/$2" savename /a text/html "adr=$1" 'userdef=%R/%h%p/%n.%t'; }
 typed() { selftest_queue "savename: /dev/null/$2" savename /a.html application/json "adr=$1"; }
 
+# setup: the link table already splits "ftp:h" as an http host
 selftest_queue 'adr=ftp:h fil=/a.html' identurl 'http://ftp:h/a.html'
 selftest_queue 'adr=file:h fil=/a.html' identurl 'http://file:h/a.html'
 sn 'ftp:h' 'http/h/a.html'
@@ -24,6 +25,7 @@ selftest_queue 'http://h' fetchorigin 'https:h'
 
 # controls: a stored "scheme://" keeps its scheme, and plain http is typed
 sn 'ftp://h' 'ftp/h/a.html'
+sn 'FTP://h' 'ftp/h/a.html'
 sn 'https://h' 'https/h/a.html'
 typed 'h' 'h/a.json'
 typed 'ftp://h' 'h/a.html'

@@ -4990,7 +4990,7 @@ hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
   hts_url_view v;
 
   (void) adr_view_parse(s, &v);
-  // back_add() fetches "ftp:host" over http: only "scheme://" leaves http
+  /* back_add() fetches "ftp:host" over http, so only "scheme://" counts. */
   return hts_span_eq_ci(v.scheme, hts_span_of(scheme)) &&
                  hts_span_starts_with(hts_span_skip(s, v.scheme.len),
                                       hts_span_of("://"))
