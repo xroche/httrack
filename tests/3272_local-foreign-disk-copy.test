@@ -1,0 +1,116 @@
+#!/bin/bash
+#
+# With a previous cache, a file under a link's save name that the cache does
+# not give to that link is neither resumed nor restored on failure.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3272.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+root="${tmpdir}/root"
+mkdir -p "${root}/diskcopy/short" "${root}/diskcopy/same" "${root}/diskcopy/m"
+reqlog="${tmpdir}/requests"
+local_server_start --root "$root" --env RANGED_LOG="$(nativepath "$reqlog")"
+host="127.0.0.1_${SRV_PORT}"
+# /a/x.bin and /b/x.bin share a save name
+flat=(-N '%h/%n.%t')
+
+crawl() { # crawl <label> <outdir> [args...]
+    local label=$1 out=$2
+    shift 2
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "$out" --quiet \
+        --robots=0 --timeout=30 "${flat[@]}" "$@" || fail "${label}: crawl failed"
+}
+
+page() { # page <name> <link>...: a page linking each file
+    local name=$1 link
+    shift
+    {
+        echo '<html><body>'
+        for link in "$@"; do
+            echo "<a href=\"/diskcopy/${link}\">${link}</a>"
+        done
+        echo '</body></html>'
+    } >"${root}/${name}.html"
+}
+
+crawl ref "${tmpdir}/ref" "${BASEURL}/ranged/asset.bin"
+want="${tmpdir}/ref/${host}/asset.bin"
+assert_file "$want" "reference copy"
+size=$(wc -c <"$want")
+
+# Another link's file, shorter than the ranged one (206) or as long (416).
+head -c $((size / 2)) /dev/zero | tr '\0' 'S' >"${root}/diskcopy/short/asset.bin"
+head -c "$size" /dev/zero | tr '\0' 'E' >"${root}/diskcopy/same/asset.bin"
+for kind in short same; do
+    out="${tmpdir}/${kind}"
+    crawl "${kind}-1" "$out" "${BASEURL}/diskcopy/${kind}/asset.bin"
+    cmp -s "${out}/${host}/asset.bin" "${root}/diskcopy/${kind}/asset.bin" ||
+        fail "${kind}: the first run did not save asset.bin"
+    : >"$reqlog"
+    crawl "${kind}-2" "$out" "${BASEURL}/ranged/asset.bin"
+    cmp -s "${out}/${host}/asset.bin" "$want" ||
+        fail "${kind}: another link's file was resumed as /ranged/asset.bin"
+    assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+        "${kind}: Range requests"
+    ok "${kind}: another link's file was fetched over whole"
+done
+
+# A link's own partial, left by a server that cut it, still resumes. The page
+# makes the first run save a file, or it counts as failed and keeps its refs.
+out="${tmpdir}/own"
+page own cutonce.bin
+crawl own-1 "$out" "${BASEURL}/own.html" -R0
+: >"$reqlog"
+crawl own-2 "$out" "${BASEURL}/own.html" -R0 --update
+assert_eq "1" "$(count_matching_lines -F 'bytes=' "$reqlog")" "own: Range requests"
+cmp -s "${out}/${host}/cutonce.bin" "$want" || fail "own: cutonce.bin is not whole"
+ok "own: a partial cut by the server resumed on the next run"
+
+# On an update, a link that fails takes the name of another link's file. A
+# failed transfer must not restore that file.
+mallory="${root}/diskcopy/m/data.bin"
+printf 'MALLORY\n' >"$mallory"
+# A .php link takes its name, get.zip, only once its type is known.
+for links in cut/data.bin:m/data.bin cut/get.php:m/get.php; do
+    link=${links%%:*} other=${links#*:}
+    kind=${link%%/*} name=${link##*/}
+    case $name in
+    *.php) kind=typed name=get.zip ;;
+    esac
+    moved=${name%.*}-2.${name##*.}
+    out="${tmpdir}/${kind}"
+    page "$kind" "$other"
+    crawl "${kind}-1" "$out" "${BASEURL}/${kind}.html"
+    cmp -s "${out}/${host}/${name}" "$mallory" ||
+        fail "${kind}: the first run did not save ${name}"
+    # a new page, as a rewrite within the second would answer 304, and no
+    # --update, which would crawl the first page again
+    page "${kind}-2" "$link" "$other"
+    # -R0: a retry knows the type, so it would hide the first attempt
+    crawl "${kind}-2" "$out" "${BASEURL}/${kind}-2.html" -R0
+    grep -q "$moved" "${out}/${host}/${kind}-2.html" ||
+        fail "${kind}: /diskcopy/${other} did not move to ${moved}"
+    if cmp -s "${out}/${host}/${name}" "$mallory"; then
+        fail "${kind}: ${name} holds another link's file after a failed transfer"
+    fi
+    ok "${kind}: a failed transfer left no other link's file behind"
+done
+
+# A gzip-coded body goes to a spool, so the file its name holds gets no resume
+# reference when -M stops the transfer.
+out="${tmpdir}/gzip"
+crawl gzip "$out" "${BASEURL}/diskcopy/gzip/data" -M200000
+assert_logged "$out" 'giving up' "gzip: -M did not stop the transfer"
+refs=$(find "${out}/hts-cache" -path '*/ref/*' -type f | wc -l)
+assert_eq "0" "$refs" "gzip: resume references"
+ok "gzip: a coded transfer left no resume reference"

@@ -1541,7 +1541,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
   /* #774: pin the name, so moving the temporary back into the mirror namespace
      cannot pass unnoticed. */
   ro_put(back->url_sav, "old");
-  back_refetch_backup(opt, back);
+  back_refetch_backup(opt, back, HTS_FALSE);
   if (back->tmpfile == NULL || fexist_utf8(back->url_sav)) {
     fprintf(stderr, "refetchbackup: the previous copy was not moved aside\n");
     err++;
@@ -1564,7 +1564,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   ro_put(want, "leftover");
-  back_refetch_backup(opt, back);
+  back_refetch_backup(opt, back, HTS_FALSE);
   if (back->tmpfile == NULL || !ro_is(want, "new")) {
     fprintf(stderr, "refetchbackup: a leftover temporary blocked the backup\n");
     err++;
@@ -1594,7 +1594,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     StringCat(opt->path_log, "/");
     strcpybuff(back->url_adr, "127.0.0.1");
     strcpybuff(back->url_fil, "/refetch.bin");
-    back_refetch_backup(opt, back);
+    back_refetch_backup(opt, back, HTS_FALSE);
     ro_put(back->url_sav, "partial");
     /* a real mirror already has hts-cache/, and the writer only mkdirs ref/ */
     (void) structcheck(

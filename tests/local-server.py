@@ -2141,6 +2141,43 @@ class Handler(SimpleHTTPRequestHandler):
     def route_ranged_gif(self):
         self.send_ranged(self.RANGED_GIF, "image/gif")
 
+    # 3272: a file always cut short, under a name another link's file held on
+    # the last run.
+    def route_diskcopy_cut(self):
+        self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # The same under a name whose type only the reply gives.
+    def route_diskcopy_cutzip(self):
+        self.send_truncated(self.RANGED_BIN, "application/zip")
+
+    def route_diskcopy_otherzip(self):
+        self.send_raw(b"MALLORY\n", "application/zip")
+
+    # Cut short when asked whole, ranged after, so a partial left by a cut
+    # server resumes on the next run.
+    def route_diskcopy_cutonce(self):
+        if re.match(r"bytes=[1-9]", self.headers.get("Range", "") or ""):
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+        else:
+            self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
+    # stops it midway.
+    def route_diskcopy_gzip(self):
+        body = gzip.compress(os.urandom(1 << 20))  # random, so gzip keeps it large
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body), 65536):
+                self.wfile.write(body[i : i + 65536])
+                self.wfile.flush()
+                time.sleep(0.05)
+        except OSError:
+            pass
+
     # A type no extension maps to, so the mirror names this one from the URL
     # alone and the saved name carries no extension at all (#1926).
     def route_ranged_bare(self):
@@ -7044,6 +7081,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/dynfail/dynchild.html": route_dynfail_child,
         "/dynfail/dyngone.html": route_dynfail_gone,
         "/ranged/asset.bin": route_ranged_asset,
+        "/diskcopy/cut/data.bin": route_diskcopy_cut,
+        "/diskcopy/cut/get.php": route_diskcopy_cutzip,
+        "/diskcopy/m/get.php": route_diskcopy_otherzip,
+        "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
+        "/diskcopy/gzip/data": route_diskcopy_gzip,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,

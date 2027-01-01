@@ -1084,9 +1084,14 @@ static int create_back_tmpfile(httrackp *opt, lien_back *const back,
 }
 
 /* Note: utf-8 */
-void back_refetch_backup(httrackp *opt, lien_back *const back) {
+void back_refetch_backup(httrackp *opt, lien_back *const back,
+                         hts_boolean foreign) {
   back->tmpfile = NULL;
-  if (fexist_utf8(back->url_sav)) {
+  /* a failure must not put another URL's bytes back under this name */
+  if (foreign) {
+    hts_log_print(opt, LOG_DEBUG, "no backup of %s, which is not this link's",
+                  back->url_sav);
+  } else if (fexist_utf8(back->url_sav)) {
     hts_boolean saved = HTS_FALSE;
 
     if (create_back_tmpfile(opt, back, "bak") == 0) {
@@ -1240,6 +1245,22 @@ hts_boolean back_keeps_previous_copy(httrackp *opt, cache_back *cache,
                        : r->contenttype);
 }
 
+/* Is the file at save this URL's own? Only its previous cache entry can say
+   so, because a save name can pass to another URL from one run to the next.
+   With no previous cache there is nothing to check against. */
+static hts_boolean back_disk_copy_owned(httrackp *opt, cache_back *cache,
+                                        const char *adr, const char *fil,
+                                        const char *save) {
+  char BIGSTK prev_save[HTS_URLMAXSIZE * 2];
+  htsblk prev;
+
+  if (cache->zipInput == NULL)
+    return HTS_TRUE;
+  prev = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
+                                     hts_buf_none());
+  return statuscode_is_http(prev.statuscode) && strcmp(prev_save, save) == 0;
+}
+
 /* Close the output file of b, if open. */
 static void back_close_out(lien_back *b) {
   if (b->r.out != NULL) {
@@ -1306,6 +1327,14 @@ static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
     back_unlink_partial(opt, back, end);
 }
 
+/* Call after back_drop_cut_spill(). A cut body left at its name resumes on the
+   next run from its ref alone, so hts-cache/ref must outlive this run. */
+static void back_keep_cut_ref(httrackp *opt, const lien_back *back,
+                              const hts_fetch_end *end) {
+  if (end->wrote && back->r.is_write && !IS_DELAYED_EXT(back->url_sav))
+    opt->abort_left_partial = HTS_TRUE;
+}
+
 /* Note the copy that stands at a transfer's name in place of its answer, so
    the update purge keeps it and --changes lists it. Return whether one
    stands. */
@@ -1344,6 +1373,7 @@ static void back_finalize_unstored(httrackp *opt, cache_back *cache,
   (void) !back_finalize_backup(opt, back, HTS_FALSE, end);
   if (!back->testmode && back_transfer_failed(back->r.statuscode)) {
     back_drop_cut_spill(opt, back, end); // stopped, as by -M
+    back_keep_cut_ref(opt, back, end);
     hts_changes_unfinished(opt, back->url_sav);
   }
   /* Note the surviving copy, or the end-of-update purge drops what this run
@@ -1616,6 +1646,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
       /* first, or the check below lists the cut page in new.lst */
       back_drop_cut_spill(opt, &back[p], &sback->end[p]);
+      back_keep_cut_ref(opt, &back[p], &sback->end[p]);
       hts_changes_unfinished(opt, back[p].url_sav);
       /* the restore failed, so the cut file stands */
       if (sback->end[p].wrote)
@@ -2891,6 +2922,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].cut_short = HTS_FALSE;
   sback->end[i].spilled = HTS_FALSE;
   sback->end[i].connect_failed = HTS_FALSE;
+  sback->end[i].foreign_copy = HTS_FALSE;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
@@ -3584,6 +3616,15 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       (void) !url_savename_refname_remove(opt, adr, fil);
     }
 
+    /* a foreign file is neither resumed nor restored on failure */
+    if (!test && strnotempty(save) && fexist_utf8(save) &&
+        (disk_copy_foreign ||
+         !back_disk_copy_owned(opt, cache, adr, fil, save))) {
+      sback->end[p].foreign_copy = HTS_TRUE;
+      hts_log_print(opt, LOG_DEBUG, "%s may hold another URL's file: %s%s",
+                    save, adr_nologin(opt, adr), fil);
+    }
+
     /* Stop requested - abort backing */
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
     if (hts_load_acquire_int(&opt->state.stop) && !opt->is_update) {
@@ -3787,6 +3828,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           back[p].is_update = 1; /* this is an update of a file */
           /* the resume record says an earlier run wrote this partial */
           hts_owned_note(opt, itemback->url_sav, HTS_OWNED_EARLIER);
+          sback->end[p].foreign_copy = HTS_FALSE;
         } else {
           /* broken ; remove */
           (void) !url_savename_refname_remove(opt, adr, fil);
@@ -3798,9 +3840,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       }
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
-         numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !disk_copy_foreign && !IS_DELAYED_EXT(save) &&
-               fexist_utf8(save)) {
+         numbered per run, so a file under it is another run's; ftp checks
+         the dates of a file the cache gives to no URL) */
+      else if (!refetch_whole && !disk_copy_foreign &&
+               (!sback->end[p].foreign_copy || adr_scheme_is(adr, "ftp")) &&
+               !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré
@@ -4947,8 +4991,8 @@ static hts_boolean back_decodes_body(const lien_back *back) {
 /* Open the slot's body output on disk: url_sav, or a temporary file when the
    body comes coded. On failure, log, end the slot as a write error and return
    HTS_FALSE. */
-static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
-                                         int i) {
+static hts_boolean back_open_disk_output(httrackp *opt, cache_back *cache,
+                                         struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
   int fcheck = 0;
   int last_errno = 0;
@@ -4981,7 +5025,12 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
     file_notify(opt, back[i].url_adr, back[i].url_fil, back[i].url_sav, 1, 1,
                 back[i].r.notmodified);
     back[i].r.compressed = 0;
-    back_refetch_backup(opt, &back[i]);
+    /* judged again: a placeholder got its name after back_add() */
+    if (!sback->end[i].foreign_copy && fexist_utf8(back[i].url_sav) &&
+        !back_disk_copy_owned(opt, cache, back[i].url_adr, back[i].url_fil,
+                              back[i].url_sav))
+      sback->end[i].foreign_copy = HTS_TRUE;
+    back_refetch_backup(opt, &back[i], sback->end[i].foreign_copy);
     if ((back[i].r.out = filecreate(&opt->state.strc, back[i].url_sav)) ==
         NULL) {
       last_errno = errno;
@@ -5014,8 +5063,9 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
     }
   } else {
     /* filecreate() set the mode, and a coded body is spooled elsewhere */
-    /* create a temporary reference file in case of broken mirror */
-    if (opt->cache != 0) {
+    /* create a temporary reference file in case of broken mirror, only when
+       the bytes go to the file it names */
+    if (opt->cache != 0 && !back[i].r.compressed) {
       if (back_serialize_ref(opt, &back[i]) != 0) {
         hts_log_print(opt, LOG_WARNING,
                       "Could not create temporary "
@@ -5028,14 +5078,15 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
 }
 
 /* Store a non-HTML body straight on disk, sparing memory. */
-static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
+static void back_wait_direct_disk(httrackp *opt, cache_back *cache,
+                                  struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
 
   if (back_status(&back[i]) && back_is_savable_200(&back[i]) &&
       back_unlocked_for_disk(&back[i]) && back[i].r.adr == NULL &&
       !is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_fil)) {
     if (opt->getmode & HTS_GETMODE_NONHTML) {
-      back_open_disk_output(opt, sback, i);
+      back_open_disk_output(opt, cache, sback, i);
     } else { // drop it
       hts_log_print(opt, LOG_DEBUG, "File cancelled (non HTML): %s%s",
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil);
@@ -5049,8 +5100,8 @@ static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
 
 /* Move a page too large to hold in memory to disk, to be saved unparsed,
    before the next read of up to bufl bytes would refuse it. */
-static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
-                                     int bufl) {
+static void back_wait_spill_oversize(httrackp *opt, cache_back *cache,
+                                     struct_back *sback, int i, int bufl) {
   lien_back *const back = sback->lnk;
   char *adr = back[i].r.adr;
   const LLint held = adr != NULL ? back[i].r.size : 0;
@@ -5058,7 +5109,7 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
   if (!back_may_spill(opt, &back[i]) || !back_unlocked_for_disk(&back[i]) ||
       hts_inmem_read_fits(&back[i].r, bufl))
     return;
-  if (!back_open_disk_output(opt, sback, i))
+  if (!back_open_disk_output(opt, cache, sback, i))
     return;
   sback->end[i].spilled = HTS_TRUE;
   back_log_spill(opt, &back[i]);
@@ -6209,8 +6260,8 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
     // range size hack old location
 
 #if HTS_DIRECTDISK
-    back_wait_direct_disk(opt, sback, i);
-    back_wait_spill_oversize(opt, sback, i, (int) w->max_read_bytes);
+    back_wait_direct_disk(opt, cache, sback, i);
+    back_wait_spill_oversize(opt, cache, sback, i, (int) w->max_read_bytes);
 #endif
 
     // read from the socket or the file

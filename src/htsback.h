@@ -73,14 +73,15 @@ typedef struct htsblk htsblk;
 typedef struct hts_fetch_end hts_fetch_end;
 #endif
 
-/* How a transfer ended, kept beside its slot because htsblk and lien_back are
-   installed and must not grow. */
+/* How a transfer started and ended, kept beside its slot because htsblk and
+   lien_back are installed and must not grow. */
 struct hts_fetch_end {
   hts_boolean wrote;     /* Do its own bytes stand at its save name? */
   int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
   hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
   hts_boolean connect_failed; /* Did the TCP connect fail or time out? */
+  hts_boolean foreign_copy;   /* May its save name hold another URL's file? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 
@@ -285,8 +286,9 @@ void back_challenge_target(const char *adr, const char *fil,
    refuses. A refusal drops the coded body and returns HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);
 /* Back up url_sav to tmpfile for back_finalize() to restore on failure. Call
-   right before truncating url_sav. */
-void back_refetch_backup(httrackp *opt, lien_back *const back);
+   right before truncating url_sav. A foreign copy is not backed up. */
+void back_refetch_backup(httrackp *opt, lien_back *const back,
+                         hts_boolean foreign);
 /* Put back the copy that the failed transfer of slot i replaced, and note the
    copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
    only. */
