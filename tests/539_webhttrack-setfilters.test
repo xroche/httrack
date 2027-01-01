@@ -77,7 +77,6 @@ done
 # j2 to j5 and z.bin drop, while j1 and keep/k1.html stay.
 grep -q "3 scan rule(s) set and 0 added by user, 5 queued link(s) dropped" "${log}" ||
     fail_dump "the queued links were not dropped as the list says" "${log}"
-: >"${release}" # short.bin ends only now
 
 # A list holding a rule with no sign is refused whole, and the log says so.
 ! grep -qF "Scan rules refused" "${log}" || fail_dump "an accepted list was logged as refused" "${log}"
@@ -89,6 +88,7 @@ while ! grep -qF "Scan rules refused: +* junk" "${log}"; do
         fail_dump "a refused list left no log line" "${log}"
     poll_wait 0.2
 done
+: >"${release}" # short.bin ends only now
 
 start=$SECONDS
 while ! grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}"; do
