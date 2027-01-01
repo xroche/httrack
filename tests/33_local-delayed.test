@@ -2,6 +2,7 @@
 #
 # A redirect that never resolves a name must leave no .delayed file and no
 # "not cached" warning (#5, #107), and resolvable links must still land.
+# An untyped reply is named after its body, even a late one, on --update too.
 
 set -euo pipefail
 
@@ -13,6 +14,10 @@ bash "$top_srcdir/tests/local-crawl.sh" --rerun --errors 0 \
     --found 'delayed/notype.bin.pdf' \
     --not-found 'delayed/notype.bin.html' \
     --found 'delayed/empty.html' \
+    --found 'delayed/slow.txt' \
+    --not-found 'delayed/slow.html' \
+    --found 'delayed/blob' \
+    --not-found 'delayed/blob.html' \
     --not-found 'delayed/noloc.html' \
     --not-found 'delayed/selfloop.html' \
     --not-found 'delayed/chain9.pdf' \

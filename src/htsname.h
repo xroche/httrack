@@ -144,8 +144,9 @@ size_t hts_read_file_head(const char *path, void *buf, size_t len);
 
 /* Is the wire-vs-ext verdict contested and settleable by a body sniff, or the
    reply untyped and named by one? */
-HTS_CHECK_RESULT int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
-                                          const char *file);
+HTS_CHECK_RESULT hts_boolean hts_ext_sniff_wanted(httrackp *opt,
+                                                  const char *wiremime,
+                                                  const char *file);
 /* Write the hex MD5 of the query after '?' into digest, clipped. A URL with no
    query gets "". */
 char *url_md5(hts_buf digest, const char *fil_complete);

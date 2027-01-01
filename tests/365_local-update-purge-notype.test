@@ -39,7 +39,7 @@ blob_copy() {
 }
 
 # holds_nuls FILE: every NUL the blob is made of survived, so nothing parsed
-# the copy as a page and blanked them. The blob is a PNG magic then NULs.
+# the copy as a page and blanked them. The blob is an 8-byte head then NULs.
 holds_nuls() {
     local want got
     want=$(($(wc -c <"$1") - 8))
@@ -86,15 +86,15 @@ ok "an explicitly typed blob behaves as it did before"
 # --- a blob that fails two updates in a row --------------------------------
 # The third crawl has no cache entry left and falls to the copy #746 kept, the
 # one arm that types the file by the name it was saved under. Serving the blob
-# at blob.html is what reaches it: a savename recomputed on a failed pass has
-# no body to sniff, and has to name the file pass 1 wrote.
+# at blob.html is what reaches it, and its body sniffs as a page so the name
+# stays blob.html: only its NULs can tell the guard it is no page.
 out="${tmpdir}/twice"
 mkdir -p "$out"
 site="${out}/127.0.0.1_${SRV_PORT}/ctpurge/twice"
 
 local_crawl --log "${tmpdir}/twice1" "${common[@]}" -O "$out" \
     "${BASEURL}/ctpurge/twice/index.html"
-holds_nuls "${site}/blob.png"
+holds_nuls "${site}/blob.html"
 test -s "${site}/gone.html" || fail "pass 1 did not mirror gone.html"
 
 for crawl in 2 3; do
@@ -104,7 +104,7 @@ for crawl in 2 3; do
         "${out}/hts-log.txt" ||
         fail "crawl ${crawl}: the blob re-fetch did not fail, so nothing was tested"
 done
-test -s "${site}/blob.png" || fail "the twice-failed blob lost its copy (#746)"
+test -s "${site}/blob.html" || fail "the twice-failed blob lost its copy (#746)"
 test ! -e "${site}/gone.html" ||
     fail "gone.html left the site and a blob that failed twice kept it"
 purge_says true "$out"

@@ -108,6 +108,17 @@ name '/a/p.php' 'unknown/unknown' 'p.txt' 'body=plain'
 name '/a/x.html' 'unknown/unknown' 'x.bin' 'body=hex:00010203'
 name '/a/x.png' 'unknown/unknown' 'x.png' 'body=plain'
 name '/a/report' 'unknown/unknown' 'report.pdf' 'body=%PDF-1.4'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' 'body=<x>Names'
+# Only -%N2 drops .html for a binary: -%N1 and %t keep it, as with no body.
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203' 'delayed=1'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203' \
+    'userdef=%h%p/%n%q.%t'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html'
+# With no body, the previous run's name keeps the type it sniffed.
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' \
+    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS.txt'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS' \
+    'cached=unknown/unknown|www.example.com/a/CONTRIBUTORS'
 # XML or a playlist at a page name is renamed unless a browser would sniff its
 # body as HTML. With no body, the page name stays.
 name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'

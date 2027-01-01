@@ -596,18 +596,21 @@ static hts_boolean mime_untyped(const char *mime) {
   return !strnotempty(mime) || hts_streq_ci(mime, HTS_UNKNOWN_MIME);
 }
 
-int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
-                         const char *file) {
+hts_boolean hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
+                                 const char *file) {
   char urlmime[256];
   wire_verdict verdict;
 
   if (wiremime == NULL)
-    return 0;
+    return HTS_FALSE;
   if (mime_untyped(wiremime)) /* named as its body sniffs */
     return wire_ext_verdict(opt, HTS_UNKNOWN_MIME, file, HTS_BUF(urlmime)) !=
-           WIRE_KEEPS_EXT;
+                   WIRE_KEEPS_EXT
+               ? HTS_TRUE
+               : HTS_FALSE;
   verdict = wire_ext_verdict(opt, wiremime, file, HTS_BUF(urlmime));
-  return verdict == WIRE_CONTESTED && hts_sniff_mime_known(urlmime);
+  return verdict == WIRE_CONTESTED && hts_sniff_mime_known(urlmime) ? HTS_TRUE
+                                                                    : HTS_FALSE;
 }
 
 /* Wire-metadata name change: a Content-Disposition filename wins (returns 2),

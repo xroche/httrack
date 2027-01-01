@@ -5070,6 +5070,8 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="redir.php">redir</a>\n'
             '\t<a href="notype.bin">notype</a>\n'
             '\t<a href="empty.php">empty</a>\n'
+            '\t<a href="slow">slow</a>\n'
+            '\t<a href="blob">blob</a>\n'
         )
 
     def send_redirect(self, location):
@@ -5129,6 +5131,22 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_delayed_empty(self):
         self.send_raw(b"", "text/html")  # 200 + Content-Length: 0
+
+    # Untyped text whose body comes after its headers: the name must wait for it.
+    def route_delayed_slow(self):
+        body = b"Names of the contributors\n"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        self.wfile.flush()
+        time.sleep(1)
+        self.wfile.write(body)
+
+    # Untyped, no magic, at a bare name: it must keep that name on --update.
+    def route_delayed_blob(self):
+        self.send_raw(b"\x01\x02\x03" + b"\x00" * 64, None)
 
     # --- /cookiewall/ (#15): a self-redirect that only sets a cookie is a
     # consent wall; httrack must replay the cookie and fetch the real page.
@@ -6334,6 +6352,8 @@ class Handler(SimpleHTTPRequestHandler):
         "page": "text/html",
     }
     CTPURGE_BLOB = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    # sniffs as a page, so its name stays one, yet its NULs make it binary
+    CTPURGE_PAGEBLOB = b"<html>\n\n" + b"\x00" * 64
     CTPURGE_HUB = (
         b'<html><body><p>CTPURGE-HUB</p><a href="child.html">c</a></body></html>'
     )
@@ -6410,7 +6430,7 @@ class Handler(SimpleHTTPRequestHandler):
         if name == "blob.html":
             if self.refetch_pass() >= 2:
                 return self.send_cut_headers()
-            return self.send_raw(self.CTPURGE_BLOB, None)
+            return self.send_raw(self.CTPURGE_PAGEBLOB, None)
         if name == "gone.html":
             return self.send_raw(
                 b"<html><body><p>CTPURGE-GONE</p></body></html>", "text/html"
@@ -7346,6 +7366,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/delayed/real.pdf": route_delayed_realpdf,
         "/delayed/notype.bin": route_delayed_notype,
         "/delayed/empty.php": route_delayed_empty,
+        "/delayed/slow": route_delayed_slow,
+        "/delayed/blob": route_delayed_blob,
         "/delayed/chain1.php": route_delayed_chain,
         "/delayed/chain2.php": route_delayed_chain,
         "/delayed/chain3.php": route_delayed_chain,
