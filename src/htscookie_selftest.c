@@ -2748,6 +2748,21 @@ static int st_cookiejar(httrackp *opt, int argc, char **argv) {
                LABEL, k, (int) strlen(jar.data), (int) strlen(back.data));
         err = 1;
       }
+      // the jar stays below max_len: one byte more loads it all, none does not
+      back.data[0] = '\0';
+      back.max_len = strlen(jar.data) + 1;
+      if (cookie_load(NULL, &back, fpath, "cookies.txt") != 0 ||
+          strcmp(back.data, jar.data) != 0) {
+        printf("%s: a jar one byte under max_len (row %d) was cut\n", LABEL, k);
+        err = 1;
+      }
+      back.data[0] = '\0';
+      back.max_len = strlen(jar.data);
+      (void) cookie_load(NULL, &back, fpath, "cookies.txt");
+      if (strlen(back.data) >= back.max_len) {
+        printf("%s: a jar reached max_len on load (row %d)\n", LABEL, k);
+        err = 1;
+      }
       (void) UNLINK(file);
     }
     jar.max_len = sizeof(jar.data);
