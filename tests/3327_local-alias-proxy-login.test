@@ -35,12 +35,14 @@ for scheme in http HTTP; do
 done
 
 # an upper-case https:// still tunnels to the TLS port
-local_server_start --root "$tmpdir/root" --log "$tmpdir/srv-tls.log" \
-    --env LOCAL_SERVER_VERBOSE=1
-local_crawl --log "$tmpdir/crawl-tls.log" -O "$tmpdir/out-tls" --quiet \
-    --robots=0 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
-    --host-alias 'old.invalid=HTTPS://new.invalid' \
-    'http://old.invalid/x.html' || true
-local_server_stop "$SRV_PID"
-grep -qF '"CONNECT new.invalid:443 ' "$tmpdir/srv-tls.log" ||
-    fail "HTTPS: no CONNECT to port 443: $(<"$tmpdir/srv-tls.log")"
+if test "${HTTPS_SUPPORT:-yes}" != "no"; then
+    local_server_start --root "$tmpdir/root" --log "$tmpdir/srv-tls.log" \
+        --env LOCAL_SERVER_VERBOSE=1
+    local_crawl --log "$tmpdir/crawl-tls.log" -O "$tmpdir/out-tls" --quiet \
+        --robots=0 --timeout=30 --retries=0 -r1 -P "127.0.0.1:$SRV_PORT" \
+        --host-alias 'old.invalid=HTTPS://new.invalid' \
+        'http://old.invalid/x.html' || true
+    local_server_stop "$SRV_PID"
+    grep -qF '"CONNECT new.invalid:443 ' "$tmpdir/srv-tls.log" ||
+        fail "HTTPS: no CONNECT to port 443: $(<"$tmpdir/srv-tls.log")"
+fi
