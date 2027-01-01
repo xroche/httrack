@@ -23,6 +23,7 @@ printf '<html><head><script src="/js/main.js"></script></head><body>sub</body></
     >"${tmpdir}/shop/sub/dir/page.html"
 printf '/* shop widget */\n' >"${tmpdir}/shop/static/widget.js"
 printf '/* shop icon */\n' >"${tmpdir}/shop/img/icon.js"
+printf 'not a page\n' >"${tmpdir}/shop/seed.txt"
 local_server_start --root "${tmpdir}/shop" --log "${tmpdir}/shop.log"
 shop=$SRV_PORT
 
@@ -30,6 +31,8 @@ shop=$SRV_PORT
 mkdir -p "${tmpdir}/blog/static" "${tmpdir}/blog/img"
 printf '<html><head><script src="http://127.0.0.1:%s/js/main.js"></script></head><body>blog</body></html>\n' \
     "$shop" >"${tmpdir}/blog/index.html"
+printf '<html><head><script src="http://127.0.0.1:%s/js/main.js"></script></head><body><a href="http://127.0.0.1:%s/index.html">shop</a></body></html>\n' \
+    "$shop" "$shop" >"${tmpdir}/blog/later.html"
 printf '/* blog widget */\n' >"${tmpdir}/blog/static/widget.js"
 printf '/* blog icon */\n' >"${tmpdir}/blog/img/icon.js"
 local_server_start --root "${tmpdir}/blog" --log "${tmpdir}/blog.log"
@@ -89,6 +92,13 @@ foreign() { # foreign LABEL URL...
         fail_dump "${label}: the shop's script names the blog" "$js"
     grep -q '"/static/widget.js"' "$js" ||
         fail_dump "${label}: the root-relative link is not kept as in alone" "$js"
+    grep -q 'shop icon' "${tmpdir}/${label}/127.0.0.1_${shop}/img/icon.js" ||
+        fail_dump "${label}: img/icon.js was not fetched from the shop" \
+            "${tmpdir}/${label}/hts-log.txt"
     ok "${label}: the blog's page is not the base of the shop's scripts"
 }
 foreign blogfirst "http://127.0.0.1:${blog}/index.html" "http://127.0.0.1:${shop}/index.html"
+# With -p7 the script waits for the second pass, so the shop's page, recorded
+# after it, still takes over.
+foreign htmlfirst -p7 "http://127.0.0.1:${blog}/later.html" \
+    "http://127.0.0.1:${shop}/seed.txt"

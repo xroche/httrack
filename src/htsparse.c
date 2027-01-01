@@ -5158,6 +5158,20 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
   return eadr;
 }
 
+/* Is link i parsed after the link at ptr? With -p7, a file that is not html
+   waits for the second pass. */
+static hts_boolean link_parsed_later(httrackp *opt, int i, int ptr,
+                                     int numero_passe) {
+  const int pass2 = heap_at(opt, i)->pass2;
+
+  if (pass2 < 0) // cancelled or done
+    return HTS_FALSE;
+  if ((opt->getmode & HTS_GETMODE_HTML_FIRST) != 0 && numero_passe == 0 &&
+      pass2 > 0)
+    return HTS_TRUE;
+  return i > ptr;
+}
+
 /* Add the captured link to the crawl's link table, robots.txt first when
    the host needs one. Blanks afs->af.adr when the link is too long, and
    stops the crawl when the table is full. Returns HTS_FALSE when recording
@@ -5226,7 +5240,8 @@ capture_record(parse_state *const ps, httrackp *const opt,
               hts_max_int(heap_at(opt, i)->depth, heap_at(opt, ptr)->depth - 1);
           /* A script's links resolve against its parent page, so a page of
              its own host takes over from another host's while it waits. */
-          if (!just_test_it && i > ptr && heap_at(opt, i)->precedent > 0 &&
+          if (!just_test_it && link_parsed_later(opt, i, ptr, numero_passe) &&
+              heap_at(opt, i)->precedent > 0 &&
               ishtml(opt, heap_at(opt, i)->fil) == 0 &&
               hts_adr_same_host(heap_at(opt, i)->adr, heap_adr(opt, ptr)) &&
               !hts_adr_same_host(heap_at(opt, i)->adr,
