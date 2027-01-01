@@ -17,7 +17,7 @@ cleanup_push htsserver_reap_vars csrv
 
 export HOME="${work}" # no ~/.httrack.ini of the developer's in the store
 
-# short.bin trickles for eight seconds and holds the only socket (-c1). The pages
+# short.bin trickles until ${release} exists and holds the only socket (-c1). The pages
 # are fetched first and wait unsaved, and z.bin waits unfetched behind it.
 # keep/k1.html is parsed only after the change, so more/m.html is found then.
 mkdir -p "${work}/docroot/junk" "${work}/docroot/keep" "${work}/docroot/more"
@@ -36,7 +36,8 @@ printf '<html><body>more</body></html>\n' >"${work}/docroot/more/m.html"
 printf 'z' >"${work}/docroot/junk/z.bin"
 
 clog="${work}/content.log"
-LOCAL_SERVER_VERBOSE=1 "${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
+release="${work}/release"
+SHORT_TRICKLE_RELEASE="${release}" LOCAL_SERVER_VERBOSE=1 "${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
     >"${clog}" 2>&1 &
 csrv=$!
 cport=$(discover_server_port "${clog}" "${csrv}") || fail "no content server"
@@ -76,6 +77,7 @@ done
 # j2 to j5 and z.bin drop, while j1 and keep/k1.html stay.
 grep -q "3 scan rule(s) set and 0 added by user, 5 queued link(s) dropped" "${log}" ||
     fail_dump "the queued links were not dropped as the list says" "${log}"
+: >"${release}" # short.bin ends only now
 
 # A list holding a rule with no sign is refused whole, and the log says so.
 ! grep -qF "Scan rules refused" "${log}" || fail_dump "an accepted list was logged as refused" "${log}"
