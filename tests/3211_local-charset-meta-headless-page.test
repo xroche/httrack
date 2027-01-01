@@ -1,0 +1,76 @@
+#!/bin/bash
+#
+# A page with no <head>, <body> or <meta> gets the charset meta of its HTTP
+# header before its first tag, after any doctype and <html>. Pages that start
+# with text, or that name one of those tags, are saved as before.
+
+set -e
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3211.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+root="$tmpdir/docroot"
+mkdir -p "$root/cs"
+local_server_start --root "$root"
+require_httrack
+
+pages=()
+page() { # page NAME BODY [TYPE]: served as UTF-8 HTML unless TYPE says
+    local file
+    file=$(fixture_file "$1")
+    printf '%b' "$2" >"$root/cs/$file"
+    printf '%s\n' "${3:-text/html; charset=utf-8}" >"$root/cs/$file.ctype"
+    pages+=("$1")
+}
+page doctype '<!DOCTYPE html>\n<html lang="ja">\n<title>t</title>\n<p>x</p>\n</html>\n'
+page nodoctype '<title>t</title><script>var a = 1;</script>\n'
+page comment '<!-- c -->\n<!DOCTYPE html><html><script>var a = 1;</script></html>\n'
+page onlydoctype '<!DOCTYPE html>\n<p>x</p>\n'
+page notags 'just text\n'
+page textfirst 'x <p>y</p>\n'
+page json '{"h":"<p>a</p>"}\n'
+page declares '<html><title>t</title><meta charset="utf-8"></html>\n'
+page head '<!DOCTYPE html>\n<html><head><title>t</title></head><p>x</p></html>\n'
+page titlebody '<html><title>t</title><body>x</body></html>\n'
+page sjis.gbk '<!DOCTYPE html>\n<script>var u = {n: "\x83\x5c", b: "-alert(1)};//"};</script>\n' \
+    'text/html; charset=GBK'
+page nocs '<html><title>t</title></html>\n' text/html
+page root.xhtml '<html><title>t</title></html>\n' \
+    'application/xhtml+xml; charset=utf-8'
+fixture_index "${pages[@]}" >"$root/cs/index.html"
+
+mir="$tmpdir/m/127.0.0.1_$SRV_PORT/cs"
+local_crawl --log "$tmpdir/log" -O "$tmpdir/m" --quiet --robots=0 \
+    --timeout=30 --retries=0 -%F '<!-- F -->' "$BASEURL/cs/index.html" ||
+    fail "crawl failed"
+
+f='\n<!-- F -->\n'
+meta() {
+    printf '<!-- Added by HTTrack --><meta http-equiv="content-type" content="text/html;charset=%s" /><!-- /Added by HTTrack -->\\n' "$1"
+}
+m="$f$(meta utf-8)"
+expect() { fixture_expect "$mir" "$@"; }
+expect doctype "<!DOCTYPE html>\n<html lang=\"ja\">\n$m<title>t</title>\n<p>x</p>\n$f</html>\n"
+expect nodoctype "$m<title>t</title><script>var a = 1;</script>\n"
+expect comment "<!-- c -->\n<!DOCTYPE html><html>$m<script>var a = 1;</script>$f</html>\n"
+expect onlydoctype "<!DOCTYPE html>\n$m<p>x</p>\n"
+fixture_unchanged "$root/cs" "$mir" notags textfirst json
+# the page's own meta takes ours, as on master
+expect declares "<html><title>t</title>$m<meta charset=\"utf-8\">$f</html>\n"
+expect head "<!DOCTYPE html>\n<html>$m<head><title>t</title></head><p>x</p>$f</html>\n"
+expect titlebody "<html><title>t</title>$m<body>x</body>$f</html>\n"
+# no charset, or XHTML: only the footer at the end
+expect nocs "<html><title>t</title></html>\n$f"
+expect root.xhtml "<html><title>t</title></html>\n$f"
+fixture_check "wrong charset meta"
+
+# the GBK page, whatever name it was saved under
+sj=
+for sj in "$mir"/sjis*; do break; done
+test -f "$sj" || fail "GBK page not saved"
+printf '<!DOCTYPE html>\n%b%b<script>var u = {n: "\x83\x5c", b: "-alert(1)};//"};</script>\n' \
+    "$f" "$(meta GBK)" >"$tmpdir/sjis.want"
+fixture_cmp "$sj" "$tmpdir/sjis.want" "$sj"
+fixture_check "GBK page without its charset meta"
