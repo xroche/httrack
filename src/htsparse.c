@@ -1942,13 +1942,13 @@ void hts_strip_default_port(hts_buf link, const char *origin_adr) {
     a = lien;
   a = jump_toport(a);
   if (a) { // port present
-    char *b = a + 1;
+    // the port runs to the end of the authority, so "h:80.evil.test" keeps
+    // its ":80" rather than become the host "h.evil.test"
+    char *const b = a + (hts_authority_end(a) - a);
     char saved;
     int port;
     hts_boolean is_default;
 
-    while (hts_isdigit((unsigned char) *b))
-      b++;
     saved = *b;
     *b = '\0';
     is_default = hts_parse_url_port(a + 1, &port) &&
