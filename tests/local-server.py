@@ -2340,6 +2340,20 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_truncated(self.RANGED_BIN, "application/octet-stream")
 
+    # The second half of the file, as a 206 nobody asked for.
+    def route_diskcopy_u206(self):
+        body = self.RANGED_BIN
+        start = len(body) // 2
+        self.send_response(206, "Partial Content")
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header(
+            "Content-Range", "bytes %d-%d/%d" % (start, len(body) - 1, len(body))
+        )
+        self.send_header("Content-Length", str(len(body) - start))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body[start:])
+
     # 3275: a redirect to a file that does not fit its name, so the moved page
     # takes that name.
     def route_diskcopy_moved(self):
@@ -7518,6 +7532,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/cut/get.php": route_diskcopy_cutzip,
         "/diskcopy/m/get.php": route_diskcopy_otherzip,
         "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
+        "/diskcopy/u206/asset.bin": route_diskcopy_u206,
         "/diskcopy/owncut.bin": route_uptrunc_file,
         "/diskcopy/gzip/data": route_diskcopy_gzip,
         "/diskcopy/r/cutonce.bin": route_diskcopy_moved,

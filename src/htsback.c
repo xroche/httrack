@@ -1345,6 +1345,19 @@ void back_claims_snapshot(httrackp *opt, cache_back *cache) {
   back_claims_from_refs(opt, cache->prev_saves);
 }
 
+/* The status of the broken or kept zip entry of adr fil, which names save.
+   STATUSCODE_INVALID when only its resume record gives one. */
+static int back_zip_claim_status(httrackp *opt, cache_back *cache,
+                                 const char *adr, const char *fil,
+                                 const char *save) {
+  char BIGSTK named[HTS_URLMAXSIZE * 2];
+  const int status = cache_read_including_broken(opt, cache, adr, fil,
+                                                 HTS_BUF(named), hts_buf_none())
+                         .statuscode;
+
+  return strcmp(named, save) == 0 ? status : STATUSCODE_INVALID;
+}
+
 /* Add the previous zip's claims to the index. The zip does not change during
    the run, so this waits for the first lookup. A redirect claims its name only
    when no other entry does: a target that does not fit that name leaves the
@@ -1378,9 +1391,14 @@ static void back_claims_from_zip(httrackp *opt, cache_back *cache) {
     if (*fil == '\0' ||
         !hts_buf_put_span(HTS_BUF(adr), hts_span_at(key, (size_t) (fil - key))))
       continue;
-    status = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(save),
-                                         hts_buf_none())
+    save[0] = '\0';
+    /* not cache_read_including_broken(): for a broken entry, it gives the save
+       name of the URL's resume record, a claim the snapshot already holds */
+    status = cache_readex(opt, cache, adr, fil, NULL, hts_buf_none(),
+                          HTS_BUF(save), 1)
                  .statuscode;
+    if (!statuscode_is_http(status))
+      status = back_zip_claim_status(opt, cache, adr, fil, save);
     back_claim_note(HTTP_IS_REDIRECT(status) ? moved : files, save, adr, fil);
   }
   back_claims_merge(cache->prev_saves, files, NULL);
@@ -3846,6 +3864,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* a foreign file is neither resumed nor restored on failure; a
        placeholder is judged once it has its name */
     sback->end[p].copy_judged = !IS_DELAYED_EXT(save);
+    /* defensive: no crawl gives a placeholder this hint today */
     sback->end[p].disk_copy_foreign = disk_copy_foreign;
     claim = !test && strnotempty(save) && sback->end[p].copy_judged &&
                     fexist_utf8(save)
@@ -4075,8 +4094,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !disk_copy_foreign &&
-               !sback->end[p].foreign_copy && !IS_DELAYED_EXT(save) &&
+      else if (!refetch_whole && !sback->end[p].foreign_copy &&
+               !IS_DELAYED_EXT(save) &&
                fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
@@ -4707,15 +4726,36 @@ static hts_boolean back_reply_parsed(httrackp *opt, const lien_back *b,
          may_be_hypertext_mime(opt, saved, b->url_fil);
 }
 
-/* May the reply reuse the file at the save name? With no cache record that
-   file may be another URL's, so a parsed type never does. A kept copy that
-   cannot move to the save name leaves another link's file there (#2809). */
+/* Judge foreign_copy of slot i at its save name, if not done yet. */
+static void back_judge_copy(httrackp *opt, cache_back *cache,
+                            struct_back *sback, int i) {
+  const lien_back *const b = &sback->lnk[i];
+  hts_fetch_end *const end = &sback->end[i];
+
+  if (end->copy_judged)
+    return;
+  end->copy_judged = HTS_TRUE;
+  /* for a placeholder, disk_copy_foreign is defensive: no crawl sets it */
+  end->foreign_copy = back_claim_foreign(
+      fexist_utf8(b->url_sav) ? back_disk_copy_claim(opt, cache, b->url_adr,
+                                                     b->url_fil, b->url_sav)
+                              : BACK_COPY_NONE,
+      end->disk_copy_foreign);
+}
+
+/* May the reply reuse the file at the save name? Not when it may be another
+   URL's file. With no cache record that file may be another URL's, so a parsed
+   type never does. A kept copy that cannot move to the save name leaves
+   another link's file there (#2809). */
 static hts_boolean back_may_reuse_disk(httrackp *opt, cache_back *cache,
-                                       const struct_back *sback, int i,
+                                       struct_back *sback, int i,
                                        hts_boolean with_reply) {
   const lien_back *const b = &sback->lnk[i];
 
-  return (!sback->uncached[i] || !back_reply_parsed(opt, b, with_reply)) &&
+  if (!IS_DELAYED_EXT(b->url_sav))
+    back_judge_copy(opt, cache, sback, i);
+  return !sback->end[i].foreign_copy &&
+         (!sback->uncached[i] || !back_reply_parsed(opt, b, with_reply)) &&
          !back_kept_copy_blocked(opt, cache, b->url_adr, b->url_fil,
                                  b->url_sav);
 }
@@ -5248,16 +5288,7 @@ static hts_boolean back_open_disk_output(httrackp *opt, cache_back *cache,
     back_set_too_big(opt, sback, i);
     return HTS_FALSE;
   }
-  /* a placeholder got its name after back_add() */
-  if (!sback->end[i].copy_judged) {
-    sback->end[i].copy_judged = HTS_TRUE;
-    sback->end[i].foreign_copy = back_claim_foreign(
-        fexist_utf8(back[i].url_sav)
-            ? back_disk_copy_claim(opt, cache, back[i].url_adr, back[i].url_fil,
-                                   back[i].url_sav)
-            : BACK_COPY_NONE,
-        sback->end[i].disk_copy_foreign);
-  }
+  back_judge_copy(opt, cache, sback, i);
   back[i].r.is_write = 1; // to disk
   /* leave the .gz packed: back_finalize undoes only the transfer layer */
   if (packed && te)
@@ -6105,7 +6136,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
         (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
          back_saved_looks_text(back[i].url_sav));
-    /* an uncached file may be another URL's */
+    /* the file may be another URL's */
     const hts_boolean foreign =
         !back_may_reuse_disk(opt, cache, sback, i, HTS_TRUE);
 

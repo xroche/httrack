@@ -76,6 +76,19 @@ for kind in short same broken; do
     ok "${kind}: another link's file was fetched over whole"
 done
 
+# Nor does a 206 that no request asked for extend another link's file.
+out="${tmpdir}/u206"
+crawl u206-1 "$out" "${BASEURL}/diskcopy/short/asset.bin"
+cp "${root}/diskcopy/short/asset.bin" "${tmpdir}/spliced"
+tail -c +$((size / 2 + 1)) "$want" >>"${tmpdir}/spliced"
+crawl u206-2 "$out" "${BASEURL}/diskcopy/u206/asset.bin" -R0
+assert_logged "$out" 'with no cached copy, restarting' \
+    "u206: the 206 was not refused"
+if cmp -s "${out}/${host}/asset.bin" "${tmpdir}/spliced"; then
+    fail "u206: a 206 extended another link's file"
+fi
+ok "u206: a 206 nobody asked for did not extend another link's file"
+
 # A link's own partial, left by a server that cut it, still resumes. The page
 # makes the first run save a file, or it counts as failed and keeps its refs.
 # "upgrade" drops the ref, as an older build kept none: no URL claims the file.
@@ -243,12 +256,26 @@ test "$(head -c 7 "${out}/${host}/cutonce.bin")" = "RANGED-" ||
     fail "staleref: cutonce.bin does not hold the link's own cut body"
 ok "staleref: an old resume reference did not resume another link's file"
 
-# http and https of one host share a save name, but not a cache entry.
+# Save names compare case-insensitively, so another link's file stays
+# claimed under another case.
+out="${tmpdir}/case"
+crawl case-1 "$out" "${BASEURL}/diskcopy/short/asset.bin" -N 'Data.bin'
+mv "${out}/Data.bin" "${out}/data.bin"
+: >"$reqlog"
+crawl case-2 "$out" "${BASEURL}/ranged/asset.bin" -N 'data.bin'
+cmp -s "${out}/data.bin" "$want" ||
+    fail "case: another link's file was resumed as /ranged/asset.bin"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" "case: Range requests"
+ok "case: another link's file under another case was fetched over whole"
+
+# http and https of one host share a save name, but not a cache entry. Only
+# the address differs, so the shorter file would resume if the URLs were one.
 if test "${HTTPS_SUPPORT:-}" != "no"; then
     out="${tmpdir}/tls"
-    crawl tls-1 "$out" "${BASEURL}/diskcopy/short/asset.bin" -N '%n.%t'
-    cmp -s "${out}/asset.bin" "${root}/diskcopy/short/asset.bin" ||
+    crawl tls-1 "$out" "${BASEURL}/ranged/asset.bin" -N '%n.%t'
+    cmp -s "${out}/asset.bin" "$want" ||
         fail "tls: the first run did not save asset.bin"
+    head -c $((size / 2)) /dev/zero | tr '\0' 'S' >"${out}/asset.bin"
     local_server_start --root "$root" --log "${tmpdir}/tls-server.log" --tls \
         --env RANGED_LOG="$(nativepath "$reqlog")"
     : >"$reqlog"

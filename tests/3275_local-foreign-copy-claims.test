@@ -75,3 +75,24 @@ fi
 test "$(head -c 15 "${out}/${host}/x.bin")" = "MIRRORED-BIN-V1" ||
     fail "twoclaims: x.bin does not hold the link's cut body"
 ok "twoclaims: a file two links claim was not restored"
+
+# A broken cache entry still claims the file it names, even when the link's
+# older resume reference names another file.
+crawl brokenref-0 "${tmpdir}/brokenref-0" "${BASEURL}/own.html" -R0 \
+    -N '%h/%n-y.%t'
+assert_eq "1" "$(refs "${tmpdir}/brokenref-0")" "brokenref: resume references"
+out="${tmpdir}/brokenref"
+# the retry resumes the cut, so the cache holds the file whole
+crawl brokenref-1 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/x.bin'
+assert_eq "0" "$(refs "$out")" "brokenref: resume references after the retry"
+LC_ALL=C perl -0777 -pi -e \
+    's{X-StatusCode: 200((?:(?!X-StatusCode).)*?X-Fil: /diskcopy/cutonce\.bin)}{X-StatusCode: -99$1}s or die' \
+    "${out}/hts-cache/new.zip"
+mkdir -p "${out}/hts-cache/ref"
+cp "${tmpdir}/brokenref-0/hts-cache/ref/"* "${out}/hts-cache/ref/"
+assert_eq "1" "$(refs "$out")" "brokenref: copied resume references"
+: >"$reqlog"
+crawl brokenref-2 "$out" "${BASEURL}/ranged/asset.bin" -N '%h/x.bin'
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "brokenref: Range requests"
+ok "brokenref: another link's file was fetched over whole"
