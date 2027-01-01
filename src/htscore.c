@@ -1439,11 +1439,33 @@ static void body_utf16_to_utf8(httrackp *opt, int ptr, htsblk *r,
   strcpybuff(r->charset, "utf-8");
 }
 
+/* Does body open with <!doctype html or <html, past a UTF-8 BOM and blanks? */
+static hts_boolean body_opens_as_html(hts_span body) {
+  static const char *const starts[] = {"<!doctype html", "<html"};
+  size_t i;
+
+  if (hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")))
+    body = hts_span_skip(body, 3);
+  body = hts_span_trim(body, HTS_HTML_SPACES, "");
+  for (i = 0; i < sizeof(starts) / sizeof(starts[0]); i++) {
+    const hts_span start = hts_span_of(starts[i]);
+    const hts_span rest = hts_span_skip(body, start.len);
+
+    if (hts_span_starts_with_ci(body, start) && rest.len != 0 &&
+        (rest.p[0] == '>' || hts_is_html_space((unsigned char) rest.p[0])))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 hts_boolean hts_body_guessed_binary(hts_span body, const unsigned int *map,
                                     const char *contenttype) {
   hts_boolean swap;
 
   if (hts_utf16_bom_converts(body, map, &swap))
+    return HTS_FALSE;
+  /* Visitor text can fill a page with control bytes, so its start decides. */
+  if (is_html_mime_type(contenttype) && body_opens_as_html(body))
     return HTS_FALSE;
   /* NULs also count with no server type, or the NUL replacement corrupts an
      untyped binary (#1415). */

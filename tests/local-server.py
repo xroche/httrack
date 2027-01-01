@@ -6751,10 +6751,10 @@ document.write('<a href=\'SITE/\'>q</a>');
             nuls, pad = self.CTPURGE_NULLS[name]
             child = "c%s.html" % name.split(".")[0]
             body = (
-                b'<html><body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
+                b'<body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
                 + b" " * pad
                 + b"\x00" * nuls
-                + b"</body></html>"
+                + b"</body>"
             )
             return self.send_raw(body, "text/html" if name.endswith(".html") else None)
         if name.startswith("c") and name.endswith(".html"):
