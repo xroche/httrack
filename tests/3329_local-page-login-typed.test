@@ -63,28 +63,29 @@ expect slash basicauth/child.html AUTHED-CHILD \
 
 # urlhack merges www.example.com with example.com (the test server is the
 # proxy), so the page login is not sent there, and 401 says "REFUSED None".
+# Every untyped 401 body sniffs as text, so it is saved as child.txt.
 ex=(-P "127.0.0.1:${SRV_PORT}" '+*')
 start=http://example.com crawl www \
     "http://x:y@www.example.com/basicauth/child.html" "${ex[@]}" \
     "http://user:secret@example.com/basicauth/index.html"
-site=www.example.com expect www basicauth/child.html 'REFUSED None' \
+site=www.example.com expect www basicauth/child.txt 'REFUSED None' \
     "a www spelling does not carry a page login"
 
 start=http://example.com crawl wwwtyped \
     "http://x:y@example.com/basicauth/child.html" "${ex[@]}" \
     "http://user:secret@www.example.com/basicauth/index.html"
-site=example.com expect wwwtyped basicauth/child.html 'REFUSED None' \
+site=example.com expect wwwtyped basicauth/child.txt 'REFUSED None' \
     "nor does the bare host when the login was typed on www"
 
 start=http://example.com crawl keepwww \
     "http://x:y@www.example.com/basicauth/child.html" "${ex[@]}" \
     --keep-www-prefix "http://user:secret@example.com/basicauth/index.html"
-site=www.example.com expect keepwww basicauth/child.html 'REFUSED Basic eDp5' \
+site=www.example.com expect keepwww basicauth/child.txt 'REFUSED Basic eDp5' \
     "with --keep-www-prefix the www host keeps its page login"
 
 crawl case "http://x:y@${host}/basicauth/child.html" \
     "http://user:secret@${host}/Basicauth/index.html"
-expect case basicauth/child.html 'REFUSED Basic eDp5' \
+expect case basicauth/child.txt 'REFUSED Basic eDp5' \
     "a login typed for another folder case leaves the page login"
 
 crawl own "http://user:secret@${host}/basicauth/child.html"
