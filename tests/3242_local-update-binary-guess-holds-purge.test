@@ -2,7 +2,8 @@
 #
 # A page the update guesses binary from its control characters goes unparsed,
 # so the purge must keep what it linked. A link that was binary all along must
-# not hold the purge.
+# not hold the purge. An HTML page that opens with <!doctype html or <html is
+# parsed whatever its control characters.
 
 set -euo pipefail
 
@@ -37,11 +38,11 @@ printf '<html><body>GONE</body></html>\n' >"${docroot}/gone.html"
 local_server_start --root "$docroot" --log "${tmpdir}/server.log"
 
 # front NAME PREFIX COMMENT: a page linking each thread seven times, as
-# PREFIXtN.html.
+# PREFIXtN.html. It opens with no <html, which would keep it parsed.
 front() {
     local i
     {
-        printf '<html><body>'
+        printf '<body>'
         for i in 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3 1 2 3; do
             printf '<a href="%st%d.html">%d</a> ' "$2" "$i" "$i"
         done
@@ -132,3 +133,40 @@ test ! -e "${site}/ugone.html" ||
     fail "ugone.html left the site and the update kept it"
 assert_purged true "$out"
 ok "an untyped binary does not hold the purge"
+
+# --- a page opening as HTML is parsed despite its control characters --------
+# ctlpage FILE START CHILD: START, a link to CHILD, then 400 control characters.
+ctlpage() {
+    {
+        printf '%b<body><a href="%s">c</a><p>' "$2" "$3"
+        ctl 400
+        printf '</p></body></html>\n'
+    } >"${docroot}/${1}"
+}
+for i in 1 2 3 4 5; do
+    printf '<html><body>CHILD-%d</body></html>\n' "$i" >"${docroot}/c${i}.html"
+done
+ctlpage doc.html '<!DOCTYPE html>\n<html>' c1.html
+ctlpage up.html '\xef\xbb\xbf \n <HTML lang="en">' c2.html
+ctlpage footer/unt.untyped '<html>' ../c3.html
+ctlpage plain.html '' c4.html
+ctlpage pic.svg '<html>' c5.html
+printf '<html><body><a href="doc.html">1</a> <a href="up.html">2</a> <a href="footer/unt.untyped">3</a> <a href="plain.html">4</a> <a href="pic.svg">5</a></body></html>\n' \
+    >"${docroot}/starts.html"
+out="${tmpdir}/starts"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+local_crawl --log "${tmpdir}/starts1" "${common[@]}" -O "$out" \
+    "${BASEURL}/starts.html"
+for i in 1 2 3; do
+    assert_alive "${site}/c${i}.html" "CHILD-${i}"
+done
+ok "a page opening with <!doctype html or <html is parsed"
+assert_logged "$out" 'looks like binary: .*/plain\.html' \
+    "plain.html was parsed, so the control row tested nothing"
+assert_logged "$out" 'looks like binary: .*/pic\.svg' \
+    "pic.svg was parsed, so the media row tested nothing"
+for i in 4 5; do
+    test ! -e "${site}/c${i}.html" || fail "c${i}.html was followed from a binary"
+done
+ok "no HTML start, or an image type, still reads as binary"
