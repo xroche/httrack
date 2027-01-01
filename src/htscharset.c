@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssafe.h"
 #include "htsckd.h"
 #include "htsurlport.h"
+#include "htstag.h"
 #include "htsarrays.h"
 
 #include <stdint.h>
@@ -785,141 +786,72 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-/* Return the offset in PAGE of the first "</NAME" end tag found at or after
-   FROM, or page.len if PAGE has none. */
-static size_t find_end_tag(hts_span page, size_t from, hts_span name) {
-  const char *const html = page.p;
-  const size_t size = page.len;
-  size_t i;
+/* The charset a <meta> start tag declares, or NULL. The raw value is kept,
+   and an unquoted one loses a trailing '/' as it did before "/>". */
+static char *meta_tag_charset(const hts_tag *tag) {
+  hts_tag_attr attr, content;
 
-  for (i = from; i + 2 + name.len < size; i++) {
-    const char end = html[i + 2 + name.len];
+  if (hts_tag_find(tag, "charset", &attr)) {
+    hts_span v = attr.value;
 
-    if (html[i] == '<' && html[i + 1] == '/' &&
-        hts_span_eq_ci(hts_span_at(&html[i + 2], name.len), name) &&
-        (hts_is_html_space(end) || end == '/' || end == '>')) {
-      return i;
-    }
+    if (attr.quote == HTS_TAG_BARE && v.len != 0 && v.p[v.len - 1] == '/')
+      v.len--;
+    return v.len != 0 ? hts_span_dup(v) : NULL;
   }
-  return size;
+  if (hts_tag_find(tag, "http-equiv", &attr) &&
+      hts_span_eq_ci(attr.value, hts_span_of("content-type")) &&
+      hts_tag_find(tag, "content", &content) && content.value.len != 0) {
+    return charset_from_content(content.value);
+  }
+  return NULL;
 }
 
 char *hts_getCharsetFromMeta(hts_span page) {
-  /* elements whose content is raw text until their end tag, not markup */
-  static const char *const text_elements[] = {
-      HTS_SPAN_WORDS("script", "style", "title", "textarea", "xmp", "iframe",
-                     "noembed", "noframes")};
-  const char *const html = page.p;
-  const size_t size = page.len;
-  size_t i;
+  /* elements whose content is text until their end tag, not markup */
+  static const char *const text_elements[] = {"script",   "style",    "title",
+                                              "textarea", "xmp",      "iframe",
+                                              "noembed",  "noframes", NULL};
+  const char *const end = page.p + page.len;
+  hts_tag_page walk = hts_tag_page_of(page);
+  const char *p = page.p;
 
   /* HTML5 <meta charset=X> or legacy
-     <meta http-equiv="Content-Type" content="text/html; charset=X">,
-     attributes in any order; first resolvable tag wins. It has to be a real
-     tag, as a browser sees it: the bytes "<meta " in a comment, in a quoted
-     attribute of another tag or in the text of a script are content, and
-     content can come from someone other than the page's author. */
-  for (i = 0; i + 6 < size; i++) {
-    size_t j, tag;
-    hts_boolean is_meta;
-    hts_span tag_name, equiv = {NULL, 0}, content = {NULL, 0};
+     <meta http-equiv="Content-Type" content="text/html; charset=X">; first
+     resolvable tag wins. It has to be a real tag, as a browser sees it: the
+     bytes "<meta " in a comment, in a quoted attribute of another tag or in
+     the text of a script are content, and content can come from someone
+     other than the page's author. */
+  while (p < end && (p = memchr(p, '<', (size_t) (end - p))) != NULL) {
+    hts_tag tag;
+    size_t i;
 
-    if (html[i] != '<') {
+    if (!hts_tag_read(&walk, p, &tag)) {
+      p++;
       continue;
     }
-    /* Comment: jump to its "-->", which may share its dashes with "<!--".
-       One that never closes swallows the rest of the page. */
-    if (memcmp(&html[i], "<!--", 4) == 0) {
-      for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
-        ;
-      i = j + 2;
+    /* an unclosed tag or comment swallows the rest of the page */
+    if (tag.cut)
+      break;
+    p = tag.all.p + tag.all.len;
+    if (tag.kind != HTS_TAG_START)
       continue;
-    }
-    tag = html[i + 1] == '/' ? i + 2 : i + 1;
-    if (!hts_isalpha((unsigned char) html[tag])) {
-      /* "<!", "</" and "<?" extend to the next '>'; another '<' is text */
-      if (tag != i + 1 || html[tag] == '!' || html[tag] == '?') {
-        i = tag + hts_span_find(hts_span_skip(page, tag), '>');
-      }
-      continue;
-    }
-    for (j = tag; j < size && html[j] != '/' && html[j] != '>' &&
-                  !hts_is_html_space(html[j]);
-         j++)
-      ;
-    tag_name = hts_span_at(&html[tag], j - tag);
-    is_meta = tag == i + 1 && j < size && hts_is_html_space(html[j]) &&
-              hts_span_eq_ci(tag_name, hts_span_of("meta"));
-    /* Attribute scan, strictly bounded by size. Every tag goes through it, not
-       only <meta>, so that the quoted values of the others are stepped over. */
-    while (j < size && html[j] != '>') {
-      size_t name, name_len, val = 0, val_len = 0;
+    if (hts_tag_is(&tag, "meta")) {
+      char *const s = meta_tag_charset(&tag);
 
-      if (hts_is_html_space(html[j]) || html[j] == '/') {
-        j++;
-        continue;
-      }
-      for (name = j; j < size && html[j] != '=' && html[j] != '>' &&
-                     html[j] != '/' && !hts_is_html_space(html[j]);
-           j++)
-        ;
-      name_len = j - name;
-      for (; j < size && hts_is_html_space(html[j]); j++)
-        ;
-      if (j < size && html[j] == '=') {
-        for (j++; j < size && hts_is_html_space(html[j]); j++)
-          ;
-        if (j < size && (html[j] == '"' || html[j] == '\'')) {
-          const char quote = html[j++];
-
-          for (val = j; j < size && html[j] != quote; j++)
-            ;
-          if (j >= size) /* unterminated quote: drop the tag */
-            break;
-          val_len = j++ - val;
-        } else {
-          /* unquoted: ends at whitespace or '>' only (HTML5 prescan); '/'
-             belongs to the value except as the tail of a self-close */
-          for (val = j;
-               j < size && !hts_is_html_space(html[j]) && html[j] != '>'; j++)
-            ;
-          val_len = j - val;
-          if (val_len != 0 && j < size && html[j] == '>' &&
-              html[val + val_len - 1] == '/') {
-            val_len--;
-          }
-        }
-      }
-      /* first occurrence of each attribute wins, as in browsers */
-      if (is_meta && val_len != 0) {
-        if (name_len == 7 && hts_strncasecmp(&html[name], "charset", 7) == 0) {
-          return hts_span_dup(hts_span_at(&html[val], val_len));
-        } else if (equiv.len == 0 && name_len == 10 &&
-                   hts_strncasecmp(&html[name], "http-equiv", 10) == 0) {
-          equiv = hts_span_at(&html[val], val_len);
-        } else if (content.len == 0 && name_len == 7 &&
-                   hts_strncasecmp(&html[name], "content", 7) == 0) {
-          content = hts_span_at(&html[val], val_len);
-        }
-      }
-    }
-    if (hts_span_eq_ci(equiv, hts_span_of("content-type")) &&
-        content.len != 0) {
-      char *const s = charset_from_content(content);
-
-      if (s != NULL) {
+      if (s != NULL)
         return s;
-      }
+    } else if (hts_tag_is(&tag, "plaintext")) {
+      break; /* the rest of the page is text */
     }
-    /* What follows such a start tag is text, so resume at its end tag. */
-    if (tag == i + 1 && hts_span_index_ci(tag_name, text_elements) >= 0) {
-      j = find_end_tag(page, j, tag_name);
-      if (j >= size) {
+    for (i = 0; text_elements[i] != NULL; i++) {
+      if (hts_tag_is(&tag, text_elements[i])) {
+        const hts_span body = hts_span_between(p, end);
+        const size_t off = hts_tag_body_end(body, text_elements[i]);
+
+        p = off < body.len ? p + off : end;
         break;
       }
-      j--;
     }
-    i = j;
   }
   return NULL;
 }
