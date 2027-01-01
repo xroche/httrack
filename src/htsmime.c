@@ -643,9 +643,9 @@ hts_ext_kind hts_mime_browser_ext(hts_buf ext, const char *mime,
     mime = body.len != 0 ? hts_sniff_unknown_mime(body) : "text/html";
   if (give_mimext(ext, mime))
     return HTS_EXT_TYPE;
-  if (hts_streq_ci(mime, "application/xhtml+xml")) {
+  if (hts_streq_ci(mime, "application/xhtml+xml")) { /* no table row */
     hts_buf_cpy(ext, "xhtml");
-    return HTS_EXT_TYPE;
+    return HTS_EXT_SUBTYPE;
   }
   if (is_javascript_mime_type(mime)) {
     hts_buf_cpy(ext, "js");

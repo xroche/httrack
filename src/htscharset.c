@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssafe.h"
 #include "htsckd.h"
 #include "htsurlport.h"
+#include "htstag.h"
 #include "htsarrays.h"
 
 #include <stdint.h>
@@ -785,102 +786,74 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
-  const char *const html = page.p;
-  const size_t size = page.len;
-  size_t i;
+/* The charset a <meta> start tag declares, or NULL. The raw value is kept,
+   and an unquoted one loses a trailing '/' as it did before "/>". */
+static char *meta_tag_charset(const hts_tag *tag) {
+  hts_tag_attr attr, content;
 
-  /* HTML5 <meta charset=X> or legacy
-     <meta http-equiv="Content-Type" content="text/html; charset=X">,
-     attributes in any order; first resolvable tag wins. */
-  for (i = 0; i + 6 < size; i++) {
-    size_t j;
-    hts_span equiv = {NULL, 0}, content = {NULL, 0};
+  if (hts_tag_find(tag, "charset", &attr)) {
+    hts_span v = attr.value;
 
-    if (skip_comments && memcmp(&html[i], "<!--", 4) == 0) {
-      // the comment ends at the first "-->", which may reuse its "<!--"
-      for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
-        ;
-      if (j + 2 >= size)
-        return NULL;
-      i = j + 2;
-      continue;
-    }
-    if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
-        !hts_is_html_space(html[i + 5])) {
-      continue;
-    }
-    /* Attribute scan, strictly bounded by size. */
-    for (j = i + 6; j < size && html[j] != '>';) {
-      size_t name, name_len, val = 0, val_len = 0;
-
-      if (hts_is_html_space(html[j]) || html[j] == '/') {
-        j++;
-        continue;
-      }
-      for (name = j; j < size && html[j] != '=' && html[j] != '>' &&
-                     html[j] != '/' && !hts_is_html_space(html[j]);
-           j++)
-        ;
-      name_len = j - name;
-      for (; j < size && hts_is_html_space(html[j]); j++)
-        ;
-      if (j < size && html[j] == '=') {
-        for (j++; j < size && hts_is_html_space(html[j]); j++)
-          ;
-        if (j < size && (html[j] == '"' || html[j] == '\'')) {
-          const char quote = html[j++];
-
-          for (val = j; j < size && html[j] != quote; j++)
-            ;
-          if (j >= size) /* unterminated quote: drop the tag */
-            break;
-          val_len = j++ - val;
-        } else {
-          /* unquoted: ends at whitespace or '>' only (HTML5 prescan); '/'
-             belongs to the value except as the tail of a self-close */
-          for (val = j;
-               j < size && !hts_is_html_space(html[j]) && html[j] != '>'; j++)
-            ;
-          val_len = j - val;
-          if (val_len != 0 && j < size && html[j] == '>' &&
-              html[val + val_len - 1] == '/') {
-            val_len--;
-          }
-        }
-      }
-      /* first occurrence of each attribute wins, as in browsers */
-      if (val_len != 0) {
-        if (name_len == 7 && hts_strncasecmp(&html[name], "charset", 7) == 0) {
-          return hts_span_dup(hts_span_at(&html[val], val_len));
-        } else if (equiv.len == 0 && name_len == 10 &&
-                   hts_strncasecmp(&html[name], "http-equiv", 10) == 0) {
-          equiv = hts_span_at(&html[val], val_len);
-        } else if (content.len == 0 && name_len == 7 &&
-                   hts_strncasecmp(&html[name], "content", 7) == 0) {
-          content = hts_span_at(&html[val], val_len);
-        }
-      }
-    }
-    if (hts_span_eq_ci(equiv, hts_span_of("content-type")) &&
-        content.len != 0) {
-      char *const s = charset_from_content(content);
-
-      if (s != NULL) {
-        return s;
-      }
-    }
-    i = j;
+    if (attr.quote == HTS_TAG_BARE && v.len != 0 && v.p[v.len - 1] == '/')
+      v.len--;
+    return v.len != 0 ? hts_span_dup(v) : NULL;
+  }
+  if (hts_tag_find(tag, "http-equiv", &attr) &&
+      hts_span_eq_ci(attr.value, hts_span_of("content-type")) &&
+      hts_tag_find(tag, "content", &content) && content.value.len != 0) {
+    return charset_from_content(content.value);
   }
   return NULL;
 }
 
 char *hts_getCharsetFromMeta(hts_span page) {
-  return charset_from_meta(page, HTS_FALSE);
-}
+  /* elements whose content is text until their end tag, not markup */
+  static const char *const text_elements[] = {"script",   "style",    "title",
+                                              "textarea", "xmp",      "iframe",
+                                              "noembed",  "noframes", NULL};
+  const char *const end = page.p + page.len;
+  hts_tag_page walk = hts_tag_page_of(page);
+  const char *p = page.p;
 
-char *hts_getCharsetFromMetaPrescan(hts_span page) {
-  return charset_from_meta(page, HTS_TRUE);
+  /* HTML5 <meta charset=X> or legacy
+     <meta http-equiv="Content-Type" content="text/html; charset=X">; first
+     resolvable tag wins. It has to be a real tag, as a browser sees it: the
+     bytes "<meta " in a comment, in a quoted attribute of another tag or in
+     the text of a script are content, and content can come from someone
+     other than the page's author. */
+  while (p < end && (p = memchr(p, '<', (size_t) (end - p))) != NULL) {
+    hts_tag tag;
+    size_t i;
+
+    if (!hts_tag_read(&walk, p, &tag)) {
+      p++;
+      continue;
+    }
+    /* an unclosed tag or comment swallows the rest of the page */
+    if (tag.cut)
+      break;
+    p = tag.all.p + tag.all.len;
+    if (tag.kind != HTS_TAG_START)
+      continue;
+    if (hts_tag_is(&tag, "meta")) {
+      char *const s = meta_tag_charset(&tag);
+
+      if (s != NULL)
+        return s;
+    } else if (hts_tag_is(&tag, "plaintext")) {
+      break; /* the rest of the page is text */
+    }
+    for (i = 0; text_elements[i] != NULL; i++) {
+      if (hts_tag_is(&tag, text_elements[i])) {
+        const hts_span body = hts_span_between(p, end);
+        const size_t off = hts_tag_body_end(body, text_elements[i]);
+
+        p = off < body.len ? p + off : end;
+        break;
+      }
+    }
+  }
+  return NULL;
 }
 
 /* UTF-8 helpers */

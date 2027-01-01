@@ -6170,6 +6170,113 @@ static int st_cache_fields(httrackp *opt, int argc, char **argv) {
   return st_verdict("cache-fields", fail);
 }
 
+/* Collects the value of a confining line hts_cache_read_fields passes on. */
+static void confines_other(void *arg, const char *name, const char *value) {
+  if (strcmp(name, "Content-Security-Policy") == 0) {
+    *(size_t *) arg = strlen(value);
+  }
+}
+
+/* Does headers hold "name: value\r\n"? */
+static hts_boolean confines_has(const char *headers, const char *name,
+                                const char *value) {
+  char BIGSTK line[HTS_CACHE_CONFINE_LINE_SIZE];
+
+  snprintf(line, sizeof(line), "%s: %s\r\n", name, value);
+  return strstr(headers, line) != NULL;
+}
+
+/* Confining lines are stored whole, or as their stand-in, at every fill of
+   the block before them, and leave the reserved room free. */
+static int st_cache_confines(httrackp *opt, int argc, char **argv) {
+  static const char trimmed[] = "Content-Security-Policy: a;\r\n b\r\n"
+                                "x-content-type-options: nosniff\r\n";
+  const size_t reserve = 100;
+  const char *const csp_stand_in =
+      hts_cache_confine_find(hts_span_of("content-security-policy"), HTS_FALSE)
+          ->stand_in;
+  char BIGSTK big[HTS_CACHE_CONFINE_LINE_SIZE];
+  char BIGSTK headers[8192];
+  String block = STRING_EMPTY;
+  char *cut;
+  size_t pre, kept = 0;
+  int fail = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  memset(big, 'p', 7000);
+  big[7000] = '\0';
+  StringCat(block, "HTTP/1.1 200 OK\r\nContent-Security-Policy: ");
+  StringCat(block, big);
+  StringCat(block, "\r\ncontent-security-policy: script-src 'none'\r\n"
+                   "X-Content-Type-Options: nosniff\r\n"
+                   "Content-Disposition: attachment; filename=a\r\n\r\n");
+  for (pre = 0; pre < sizeof(headers); pre++) {
+    const hts_boolean roomy = pre + reserve + 160 < sizeof(headers);
+    size_t used = pre;
+    int dropped = 0;
+
+    memset(headers, 'P', pre);
+    headers[pre] = '\0';
+    (void) hts_cache_put_confines(HTS_BUF(headers), &used, &dropped, reserve,
+                                  hts_span_of(StringBuff(block)), HTS_FALSE, 0);
+    if (used != pre && used + reserve >= sizeof(headers)) {
+      fprintf(stderr, "cache-confines: %d bytes used the reserve\n", (int) pre);
+      fail = 1;
+    }
+    if (roomy &&
+        (dropped != 0 ||
+         !(confines_has(headers, "Content-Security-Policy", csp_stand_in) ||
+           (confines_has(headers, "Content-Security-Policy", big) &&
+            confines_has(headers, "Content-Security-Policy",
+                         "script-src 'none'"))) ||
+         !confines_has(headers, "X-Content-Type-Options", "nosniff") ||
+         !(confines_has(headers, "X-Content-Disposition",
+                        "attachment; filename=a") ||
+           confines_has(headers, "X-Content-Disposition", "attachment")))) {
+      fprintf(stderr, "cache-confines: %d bytes before lost a policy\n",
+              (int) pre);
+      fail = 1;
+    }
+  }
+
+  /* only a confining line may be longer than the other fields' cap */
+  StringClear(block);
+  StringCat(block, "Content-Security-Policy: ");
+  StringCat(block, big);
+  StringCat(block, "\r\n");
+  if (!hts_cache_read_fields(hts_span_of(StringBuff(block)), NULL, 0,
+                             confines_other, &kept) ||
+      kept != 7000) {
+    fprintf(stderr, "cache-confines: a long policy read back %d bytes\n",
+            (int) kept);
+    fail = 1;
+  }
+
+  /* a slot keeps the confining lines and their folds, and nothing else */
+  cut = strdupt("HTTP/1.1 200 OK\r\nSet-Cookie: s=1\r\n"
+                "Content-Security-Policy: a;\n b\r\nX-Other: 1\r\n c\r\n"
+                "x-content-type-options: nosniff\r\n\r\nbody: 1\r\n");
+  hts_cache_trim_confines(&cut);
+  if (cut == NULL || strcmp(cut, trimmed) != 0) {
+    fprintf(stderr, "cache-confines: trimmed to \"%s\"\n",
+            cut != NULL ? cut : "(null)");
+    fail = 1;
+  }
+  freet(cut);
+  cut = strdupt("HTTP/1.1 200 OK\r\nSet-Cookie: s=1\r\n\r\n");
+  hts_cache_trim_confines(&cut);
+  if (cut == NULL || cut[0] != '\0') {
+    fprintf(stderr, "cache-confines: a block with no policy kept \"%s\"\n",
+            cut != NULL ? cut : "(null)");
+    fail = 1;
+  }
+  freet(cut);
+  StringFree(block);
+  return st_verdict("cache-confines", fail);
+}
+
 const struct selftest_entry selftests_cache[] = {
     {"changes", "", "--changes bucket accounting and JSON escaping (#714)",
      st_changes},
@@ -6224,6 +6331,9 @@ const struct selftest_entry selftests_cache[] = {
     {"cache-fields", "",
      "cache header lines read back are kept to the line cap or dropped",
      st_cache_fields},
+    {"cache-confines", "",
+     "confining headers are cached whole or as a stricter stand-in",
+     st_cache_confines},
     {"cache-sized", "<dir>",
      "sized cache readers clip Location and refuse a save name that overflows",
      st_cache_sized},

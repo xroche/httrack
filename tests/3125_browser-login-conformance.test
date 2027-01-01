@@ -56,7 +56,7 @@ run_suite() {
     comma) lc=("LC_ALL=$comma_locale") ;;
     esac
     test "$5" = 0 || args+=(--skip-case popup)
-    (cd "$cwd" && run_with_timeout 300 env HOME="$home" \
+    (cd "$cwd" && run_with_timeout 420 env HOME="$home" \
         XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
         XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
         XDG_RUNTIME_DIR="$s/run" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \

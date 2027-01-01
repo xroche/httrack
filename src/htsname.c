@@ -334,6 +334,25 @@ static void clean_ending(const httrackp *opt, char *s) {
     cleanEndingSpaceOrDot(s);
 }
 
+/* Does the last component of save end in a page extension? */
+static hts_boolean save_is_page(const char *save) {
+  const char *const dot = hts_path_ext_dot(save, "/");
+
+  return dot != NULL && ishtml_ext(hts_span_of(dot + 1)) == 1;
+}
+
+/* Break a page extension that a cleanup or cut created: append '_', or
+   overwrite the last byte in 8.3 mode or when save is full (NOTES.HT_). */
+static void save_unmake_page(hts_buf save, hts_boolean was_page,
+                             hts_boolean in_place) {
+  const size_t len = strlen(save.p);
+
+  if (was_page || len == 0 || !save_is_page(save.p))
+    return;
+  if (in_place || !hts_buf_try_cat(save, "_"))
+    save.p[len - 1] = '_';
+}
+
 /* Rename a component named like httrack's temporary folder, whose '~' the
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
@@ -419,17 +438,21 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Is this XML or a playlist at a page name? A browser opens it as a page only
+   when its body starts like HTML. */
+static hts_boolean xml_at_page_name(const char *mime, const char *file) {
+  return ishtml_ext(hts_fil_ext(file)) == 1 &&
+         (hts_streq_ci(mime, "text/xml") ||
+          hts_streq_ci(mime, "application/xml") ||
+          hts_streq_ci(mime, "application/xhtml+xml") ||
+          may_be_hypertext_mime__(mime));
+}
+
 /* Does a type servers send when unsure (may_unknown2) keep the URL's
-   extension? Not XML or a playlist at a page name, which a browser would open
-   as a page. */
+   extension? Not XML or a playlist at a page name. */
 static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
                                        const char *file) {
-  if (!may_unknown2(opt, mime, file))
-    return HTS_FALSE;
-  return ishtml_ext(hts_fil_ext(file)) != 1 ||
-         !(hts_streq_ci(mime, "text/xml") ||
-           hts_streq_ci(mime, "application/xml") ||
-           may_be_hypertext_mime__(mime));
+  return may_unknown2(opt, mime, file) && !xml_at_page_name(mime, file);
 }
 
 /* Write to ext the extension a browser gives this type. Does it replace the
@@ -564,8 +587,8 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   case WIRE_CONTESTED:
     break;
   }
-  /* a kept type contested only for its page name (kept_type_keeps_ext) */
-  const hts_boolean kept = may_unknown2(opt, wiremime, file);
+  /* contested only for its page name: the body decides */
+  const hts_boolean kept = xml_at_page_name(wiremime, file);
 
   if (src != NULL) {
     if (hts_sniff_mime_known(urlmime)) {
@@ -1075,6 +1098,21 @@ static void tmpl_tailc(tmpl_out *t, char c) {
   tmpl_tailn(t, s, 1);
 }
 
+/* Add ext cut to three bytes, ending in '_' when the cut alone made a
+   non-page a page extension ("html5" -> "ht_"). */
+static void tmpl_tail_short_ext(tmpl_out *t, const char *ext,
+                                hts_boolean page_type) {
+  const hts_span full = hts_span_of(ext);
+  const hts_span cut = {ext, full.len < 3 ? full.len : 3};
+
+  if (!page_type && ishtml_ext(cut) == 1 && ishtml_ext(full) != 1) {
+    tmpl_tailn(t, ext, 2);
+    tmpl_tailc(t, '_');
+  } else {
+    tmpl_tailn(t, ext, 3);
+  }
+}
+
 /* Indexes protocol_str[] in url_savename(). */
 typedef enum save_protocol {
   PROTOCOL_HTTP,
@@ -1220,7 +1258,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
   hts_boolean mime_refused = HTS_FALSE;
   /* -%D0 dropped the cache entry to wait for the server's type */
   hts_boolean type_unconfirmed = HTS_FALSE;
+  /* the reply that gave the type declared a page */
+  hts_boolean page_type = HTS_FALSE;
   int is_html = 0;
+  /* the name ended in a page extension before the cleanup and cut passes */
+  hts_boolean was_page;
   char ext[256];
   int max_char = 0;
 
@@ -1287,7 +1329,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
     /* The hash strips the login itself, and a second strip can change the
        host ("x@https:abc"), so pass the address as it was stored. */
     i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ADR_PATH);
-    if (i >= 0) {               // ok, trouvé
+    /* the mark is inherited, so a record that got a name of its own keeps it */
+    if (i >= 0 && (!heap_at(opt, i)->unnamed_move ||
+                   strnotempty(heap_at(opt, i)->sav))) { // ok, trouvé
       strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }
@@ -1441,6 +1485,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
               resolved_status = r.statuscode;
               strcpybuff(named_type, r.contenttype);
+              page_type = is_html_mime_type(r.contenttype);
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
                                           fil, HTS_BUF(ext));
             }
@@ -1465,12 +1510,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
               resolved_status = headers->r.statuscode;
               strcpybuff(named_type, headers->r.contenttype);
+              page_type = is_html_mime_type(headers->r.contenttype);
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
                                           headers->r.contenttype,
                                           headers->url_fil, HTS_BUF(ext));
             } else if (mime_type != NULL) {
               resolved_status = headers->r.statuscode;
               strcpybuff(named_type, mime_type);
+              page_type = is_html_mime_type(mime_type);
               ext[0] = '\0';
               if (*mime_type &&
                   !browser_ext_replaces(HTS_BUF(ext), mime_type,
@@ -1739,6 +1786,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   // no error: change the type?
                   resolved_status = back[b].r.statuscode;
                   strcpybuff(named_type, back[b].r.contenttype);
+                  page_type = is_html_mime_type(back[b].r.contenttype);
                   ext_chg = resolve_extension(opt, NULL, back[b].r.cdispo,
                                               back[b].r.contenttype,
                                               back[b].url_fil, HTS_BUF(ext));
@@ -1953,7 +2001,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             if (!short_ver)
               tmpl_tail(&t, dot_pos + 1);
             else
-              tmpl_tailn(&t, dot_pos + 1, 3);
+              tmpl_tail_short_ext(&t, dot_pos + 1, page_type);
           } else { // the reply's type, html when unknown
             char type_ext[32];
 
@@ -2233,6 +2281,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
      its name. */
   url_savename_escape_reserved(HTS_BUF(afs->save));
 
+  /* The type is settled, so the cleanup and cut passes below must not create a
+     page name. */
+  was_page = page_type || save_is_page(afs->save);
   /* Strip ending . or ' ' forbidden on windoz */
   clean_ending(opt, afs->save);
   /* Blanking a dots-only component leaves '//' behind. */
@@ -2279,6 +2330,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   /* cleanEndingSpaceOrDot() can restore a leading slash. Strip it so the
      reserved-name and 8.3 passes above see the same name. */
   stripLeadingSlashes(afs->save);
+  save_unmake_page(HTS_BUF(afs->save), was_page, opt->savename_83 != 0);
 
   /* callback */
   {
@@ -2304,6 +2356,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   /* Ensure that the MANDATORY "temporary" extension is set */
   if (ext_chg_delayed && !IS_DELAYED_EXT(afs->save))
     save_append_tail(HTS_BUF(afs->save), "." DELAYED_EXT);
+  /* the hook may name a page, but the cuts below may not */
+  was_page = page_type || save_is_page(afs->save);
   // Cap the save path: the final parent+name is copied into a fixed buffer that
   // aborts() on overflow (htssafe.h), so clamp every ceiling to fit it.
 #define HTS_SAVE_BUFSIZE (HTS_URLMAXSIZE * 2) /* sizeof(afs->save) */
@@ -2478,18 +2532,20 @@ static int url_savename_try(lien_adrfilsave *const afs,
      a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
-  {
-    /* bounded so an added '_' keeps parent+name under the cap */
-    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
-
-    url_savename_escape_reserved(
-        parentBytes < HTS_SAVENAME_CAP
-            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
-            : HTS_BUF(afs->save));
-  }
   /* after every cut, which can end a component on "~hts-tmp" */
   if (clean_urls_keeps_chars(opt))
     escapeTmpDir(afs->save);
+  {
+    /* bounded so an added '_' keeps parent+name under the cap */
+    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
+    const hts_buf capped =
+        parentBytes < HTS_SAVENAME_CAP
+            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
+            : HTS_BUF(afs->save);
+
+    url_savename_escape_reserved(capped);
+    save_unmake_page(capped, was_page, opt->savename_83 != 0);
+  }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE

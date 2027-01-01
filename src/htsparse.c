@@ -1785,6 +1785,23 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
   sink_add_url_htmlescaped(sink, fil);
 }
 
+/* Append the path 'fil' with no host, as -K3 writes it. A path a browser
+   would read as "//host" (after dropping TAB, CR, LF, or with a backslash for
+   a slash) gets the URL standard's "/." in front. 'open_ended' is set when
+   page text follows the path directly. */
+static void sink_add_root_path(parse_sink *const sink, const char *const fil,
+                               const hts_boolean open_ended) {
+  if (fil[0] == '/') {
+    const char *a = fil + 1;
+
+    while (is_retorsep(*a))
+      a++;
+    if (*a == '/' || *a == '\\' || (open_ended && *a == '\0'))
+      sink_add(sink, "/.");
+  }
+  sink_add_url_htmlescaped(sink, fil);
+}
+
 const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const hts_boolean url,
                                       const char *const s, hts_buf out) {
@@ -1942,13 +1959,13 @@ void hts_strip_default_port(hts_buf link, const char *origin_adr) {
     a = lien;
   a = jump_toport(a);
   if (a) { // port present
-    char *b = a + 1;
+    // the port runs to the end of the authority, so "h:80.evil.test" keeps
+    // its ":80" rather than become the host "h.evil.test"
+    char *const b = a + (hts_authority_end(a) - a);
     char saved;
     int port;
     hts_boolean is_default;
 
-    while (hts_isdigit((unsigned char) *b))
-      b++;
     saved = *b;
     *b = '\0';
     is_default = hts_parse_url_port(a + 1, &port) &&
@@ -2004,6 +2021,14 @@ static hts_boolean escape_link_controls(httrackp *opt,
   return HTS_TRUE;
 }
 
+/* Does LINK open with letters and a ':', which ident_url_resolve() reads as a
+   scheme? */
+static hts_boolean link_has_scheme(const char *link) {
+  while (hts_isalpha((unsigned char) *link))
+    link++;
+  return *link == ':';
+}
+
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
    re-escape its query. Returns HTS_FALSE, with *stre->error_ set, when the
    link no longer fits. */
@@ -2018,6 +2043,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   const char *const charset = page_charset(str, &declared);
   const int hasCharset = charset != NULL;
   char BIGSTK query[HTS_URLMAXSIZE * 2];
+  hts_boolean had_scheme;
 
   // cut query string
   {
@@ -2029,14 +2055,6 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
       query[0] = '\0';
     }
   }
-
-  // Unescape %XX, but not yet high-chars (supposedly encoded with UTF-8)
-  hts_buf_cpy(link,
-              unescape_http_unharm(catbuff.p, catbuff.size, lien,
-                                   1 | 2)); /* note: '%' is still escaped */
-
-  if (!escape_link_controls(opt, stre, link))
-    return HTS_FALSE;
 
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
@@ -2068,6 +2086,25 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   if (hts_unescapeEntities(lien, link) != 0) {
     hts_log_print(opt, LOG_WARNING, "could not decode URI '%s' as UTF-8",
                   url_nologin(opt, lien));
+  }
+
+  // a browser reads the scheme here, before any %XX is decoded
+  had_scheme = link_has_scheme(lien);
+
+  // Unescape %XX, but not yet high-chars, after the entities as a browser
+  // does: "&%73ol;" is no entity, and must not become "&sol;" then '/'
+  hts_buf_cpy(link,
+              unescape_http_unharm(catbuff.p, catbuff.size, lien,
+                                   1 | 2)); /* note: '%' is still escaped */
+
+  // "%68ttp://host/x" is a path of this site: "./" keeps it one (RFC 3986 4.2)
+  if (!had_scheme && link_has_scheme(lien)) {
+    const size_t len = strlen(lien);
+
+    if (len >= link.size - HTS_LINK_TAIL_ROOM - 2)
+      return link_reject(opt, stre, "path does not fit", lien);
+    memmove(lien + 2, lien, len + 1);
+    memcpy(lien, "./", 2);
   }
 
   // decode query entities with the page charset, out-of-place
@@ -2212,6 +2249,20 @@ static hts_boolean base_check_host(hts_buf link, const char *page_adr,
       !hts_buf_try_cat(HTS_BUF(tmp), rest) || !hts_buf_try_cpy(link, tmp))
     return HTS_FALSE;
   return HTS_TRUE;
+}
+
+/* May the "./" in front of link be dropped? Only before a plain name, because
+   the rest alone could name another host, folder or query (RFC 3986 4.2). */
+static hts_boolean link_dot_slash_is_redundant(const char *link,
+                                               const hts_link_role p_type) {
+  size_t name;
+
+  if (link[0] != '.' || link[1] != '/')
+    return HTS_FALSE;
+  if (p_type == HTS_LINK_BASE && link_base_is_hostname(link + 2))
+    return HTS_FALSE;
+  name = strcspn(link + 2, ":/?");
+  return name != 0 && link[2 + name] != ':';
 }
 
 /* Store a base or codebase link, or prefix another link with the base that
@@ -2413,7 +2464,7 @@ static hts_boolean page_is_iso2022jp(const htsblk *const r) {
     return HTS_FALSE;
 
   char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
-                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
+                   ? hts_getCharsetFromMeta(hts_blk_body(r))
                    : NULL;
   const char *const charset = meta != NULL ? meta : r->charset;
   const hts_span label =
@@ -4848,6 +4899,26 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
+/* Does rel, a relative link to save, also name save from holder's folder? */
+static hts_boolean relative_link_reads_from(const char *const rel,
+                                            const char *const save,
+                                            const char *const holder) {
+  const char *const slash = strrchr(holder, '/');
+  char BIGSTK full[HTS_URLMAXSIZE * 4];
+  char BIGSTK want[HTS_URLMAXSIZE * 2];
+
+  if (!hts_buf_put_span(HTS_BUF(full),
+                        hts_span_at(holder, slash != NULL
+                                                ? (size_t) (slash - holder) + 1
+                                                : 0)) ||
+      !hts_buf_try_cat(HTS_BUF(full), rel) ||
+      !hts_buf_try_cpy(HTS_BUF(want), save))
+    return HTS_FALSE;
+  fil_simplifie(full);
+  fil_simplifie(want); /* drops a leading "./", as full lost its own */
+  return strcmp(full, want) == 0;
+}
+
 /* Should a root-relative link in an external .js file stay root-relative? It
    does when the link, the script and the page that loaded it share a host and
    the link is saved at its URL path, so it works from pages at any depth. */
@@ -5038,7 +5109,11 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
-    sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
+    // a backslash ends a CSS or script link, but \" or \' only closes a string
+    const hts_boolean cut_at_escape =
+        eadr[-1] == '\\' && eadr[0] != '"' && eadr[0] != '\'';
+
+    sink_add_root_path(&ps->sink, afs->af.fil, cut_at_escape);
     sri_drop_if_copied(ps);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
@@ -5104,6 +5179,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                   : lienrelatif(HTS_BUF(tempo), afs->save,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
+    /* --single-file expands a script from its own folder, so a link written
+       for the parent page is marked only when it reads the same from there. */
+    const hts_boolean sf_reads_here =
+        !opt->single_file || !built || keep_root || !from_parent ||
+        relative_link_reads_from(tempo, afs->save, heap_sav(opt, ptr));
+
     if (built) {
       sri_drop_if_copied(ps);
       if (keep_root)
@@ -5142,9 +5223,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         /* A NULL tag reads as "a CSS or JS body", so a tag
            we cannot name must not reach the classifier. */
         const char sf_class =
-            (opt->single_file && ps->doc.sf_may_mark && !ps->page.in_media &&
-             lk->p_type == HTS_LINK_PLAIN && !lk->p_searchMETAURL &&
-             (sf_tag != NULL || sf_tagless_body))
+            (opt->single_file && sf_reads_here && ps->doc.sf_may_mark &&
+             !ps->page.in_media && lk->p_type == HTS_LINK_PLAIN &&
+             !lk->p_searchMETAURL && (sf_tag != NULL || sf_tagless_body))
                 ? singlefile_ref_class(sf_tag, tag_attr_start, r->adr)
                 : 0;
         const size_t sf_start = TypedArraySize(ps->sink.buf);
@@ -5200,6 +5281,20 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
   }
   *add_class_dots_to_patch_io = add_class_dots_to_patch;
   return eadr;
+}
+
+/* Is link i parsed after the link at ptr? With -p7, a file that is not html
+   waits for the second pass. */
+static hts_boolean link_parsed_later(httrackp *opt, int i, int ptr,
+                                     int numero_passe) {
+  const int pass2 = heap_at(opt, i)->pass2;
+
+  if (pass2 < 0) // cancelled or done
+    return HTS_FALSE;
+  if ((opt->getmode & HTS_GETMODE_HTML_FIRST) != 0 && numero_passe == 0 &&
+      pass2 > 0)
+    return HTS_TRUE;
+  return i > ptr;
 }
 
 /* Add the captured link to the crawl's link table, robots.txt first when
@@ -5268,6 +5363,17 @@ capture_record(parse_state *const ps, httrackp *const opt,
           }
           heap_at(opt, i)->depth =
               hts_max_int(heap_at(opt, i)->depth, heap_at(opt, ptr)->depth - 1);
+          /* A script's links resolve against its parent page, so a page of
+             its own host takes over from another host's while it waits. */
+          if (!just_test_it && link_parsed_later(opt, i, ptr, numero_passe) &&
+              heap_at(opt, i)->precedent > 0 &&
+              ishtml(opt, heap_at(opt, i)->fil) == 0 &&
+              hts_adr_same_host(heap_at(opt, i)->adr, heap_adr(opt, ptr)) &&
+              !hts_adr_same_host(heap_at(opt, i)->adr,
+                                 heap_parent_adr(opt, i))) {
+            heap_at(opt, i)->precedent = ptr;
+            heap_at(opt, i)->fetch = *link_fetch; // as when first recorded
+          }
           dejafait = 1;
         }
       }
@@ -5280,8 +5386,18 @@ capture_record(parse_state *const ps, httrackp *const opt,
           if (!hts_starts_with_ci(afs->af.adr, "ftp://") &&
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
+              /* page 0 lists the start URLs, and former is one as typed
+                 when it moved; a link by path inherits its page's login */
+              const lien_adrfil *const typed = ptr != 0 ? NULL
+                                               : former->adr[0] != '\0'
+                                                   ? former
+                                                   : &afs->af;
+
               if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
-                  !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
+                  !hts_record_robots_txt(opt, afs->af.adr, afs->af.fil, ptr,
+                                         numero_passe,
+                                         typed != NULL ? typed->adr : NULL,
+                                         typed != NULL ? typed->fil : NULL))
                 return HTS_FALSE;
             }
           }
@@ -5759,8 +5875,8 @@ static capture_link_status capture_link(parse_state *const ps,
         }
       }
 
-      // supprimer le(s) ./
-      while ((lien[0] == '.') && (lien[1] == '/')) {
+      // drop each redundant "./"
+      while (link_dot_slash_is_redundant(lien, lk->p_type)) {
         char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
         strcpybuff(tempo, lien + /* ./ */ 2);
@@ -5773,19 +5889,20 @@ static capture_link_status capture_link(parse_state *const ps,
       // CODE="mixer/MixerApplet.class" yes, this is dirty but I'm so lazzy..
       // and besides the java "code" convention is really a pain in html code
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
-        char *a = strrchr(lien, '.');
+        // skip a kept "./", because only the class name has dots
+        char *const name = lien + (lien[0] == '.' && lien[1] == '/' ? 2 : 0);
+        char *const last = strrchr(name, '.');
+        char *b;
 
         *ln->add_class_dots_to_patch = 0;
-        if (a) {
-          char *b;
-
-          do {
-            b = strchr(lien, '.');
-            if ((b != a) && (b)) {
-              (*ln->add_class_dots_to_patch)++;
-              *b = '/';
-            }
-          } while ((b != a) && (b));
+        // only a dot between two names is a package dot: others could make
+        // "//host"
+        for (b = name; last != NULL && b < last; b++) {
+          if (*b == '.' && b != name && strchr("/:.", b[-1]) == NULL &&
+              strchr("/:.", b[1]) == NULL) {
+            (*ln->add_class_dots_to_patch)++;
+            *b = '/';
+          }
         }
       }
       origin = heap_relative_adr(opt, ptr, ln->from_parent);
@@ -5842,6 +5959,9 @@ static capture_link_status capture_link(parse_state *const ps,
               adr_nologin(opt, heap_relative_adr(opt, ptr, ln->from_parent)),
               heap_relative_fil(opt, ptr, ln->from_parent),
               adr_nologin(opt, afs.af.adr), afs.af.fil);
+          // a start URL: the user typed its login, so keep it for its folder
+          if (ptr == 0)
+            hts_keep_typed_login(opt, afs.af.adr, afs.af.fil);
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,
@@ -6173,17 +6293,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
                   heap_sav(opt, ptr));
 
-    /* Hack to avoid NULL char problems with C syntax */
-    /* Yes, some bogus HTML pages can embed null chars
-    and therefore can not be properly handled if this hack is not done
-    */
+    /* the parser reads C strings, and a preprocess hook may add NULs */
     if (r->adr != NULL) {
-      size_t i;
-      for(i = 0 ; i < (size_t) r->size ; i++) {
-        if (r->adr[i] == '\0') {
-          r->adr[i] = ' ';
-        }
-      }
+      hts_blk_replace_nuls(
+          r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       /* Only chance can put this run's secret in a fetched document. */
       if (opt->single_file) {
         sf_may_mark = singlefile_may_mark(opt, hts_blk_body(r));

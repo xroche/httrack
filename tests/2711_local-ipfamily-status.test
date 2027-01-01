@@ -125,7 +125,8 @@ def serve(c):
     kind = b"text/html" if page else b"image/png"
     c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
               b"Connection: keep-alive\r\n\r\n%s" % (kind, len(body), body))
-    # offer keep-alive, then reset
+    # offer keep-alive, then reset on the next request: an idle reset is seen
+    c.recv(4096)
     c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
     c.close()
 
