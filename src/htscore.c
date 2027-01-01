@@ -685,11 +685,8 @@ static hts_boolean utf32_label(const char *charset) {
                                                               : HTS_FALSE;
 }
 
-/* Does charset, a Content-Type label, make src UTF-16 although it opens with
-   no byte order mark? Browsers then decode it so, whatever its bytes. *swap
-   is set on a yes only, true for little-endian. charset may be NULL. */
-static hts_boolean utf16_declared(hts_span src, const char *charset,
-                                  hts_boolean *swap) {
+hts_boolean hts_utf16_declared(hts_span src, const char *charset,
+                               hts_boolean *swap) {
   const unsigned char *const u = (const unsigned char *) src.p;
   const hts_boolean bom16 = src.len >= 2 && ((u[0] == 0xff && u[1] == 0xfe) ||
                                              (u[0] == 0xfe && u[1] == 0xff));
@@ -1491,7 +1488,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
       /* Browsers read the label alone, and the copy keeps no header; a media
          list has no browser, so only its bytes count. */
     } else if (hypertext &&
-               utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+               hts_utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
       body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
     } else if (hts_body_guessed_binary(hts_blk_body(r), map, r->contenttype)) {
       is_binary = HTS_TRUE;
@@ -1511,7 +1508,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
           r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
     }
   } else if (hypertext &&
-             utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+             hts_utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
     /* an error page, which -o saves as it is */
     body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
   }

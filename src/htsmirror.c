@@ -122,10 +122,14 @@ static hts_boolean hts_cached_body_was_binary(httrackp *opt, cache_back *cache,
 
   if (HTTP_IS_OK(prev.statuscode) && prev.adr != NULL && prev.size > 0) {
     unsigned int map[256];
+    hts_boolean swap;
 
     map_characters(hts_blk_body(&prev), map);
-    binary =
-        hts_body_guessed_binary(hts_blk_body(&prev), map, prev.contenttype);
+    /* the crawl converted a UTF-16 label's body rather than guess it */
+    binary = hts_utf16_declared(hts_blk_body(&prev), prev.charset, &swap)
+                 ? HTS_FALSE
+                 : hts_body_guessed_binary(hts_blk_body(&prev), map,
+                                           prev.contenttype);
   }
   freet(prev.adr);
   return binary;

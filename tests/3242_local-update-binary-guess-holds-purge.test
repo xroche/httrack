@@ -132,3 +132,62 @@ test ! -e "${site}/ugone.html" ||
     fail "ugone.html left the site and the update kept it"
 assert_purged true "$out"
 ok "an untyped binary does not hold the purge"
+
+# --- a former page decoded as UTF-16 held its links -------------------------
+# u16page FILE BOM CTYPE CHILD: a page linking CHILD then 400 control
+# characters, in UTF-16LE after the bytes BOM, served as CTYPE. Its first 600
+# bytes hold no NUL, so only the cached body can tell a binary copy.
+u16page() {
+    {
+        printf '%b' "$2"
+        "$SRV_PYTHON" -c 'import sys
+t = "\u4e2d" * 300 + "<body><a href=\"%s\">k</a><p>" % sys.argv[1] + "\x01" * 400
+sys.stdout.buffer.write(t.encode("utf-16-le"))' "$4"
+    } >"${docroot}/${1}"
+    printf '%s\n' "$3" >"${docroot}/${1}.ctype"
+}
+# u16case NAME BOM CTYPE KEPT: crawl a hub linking NAME.html and its child
+# NAMEk.html, then update with the hub linking NAME.html alone, now plain UTF-8
+# text/html guessed binary. KEPT says whether the child must survive.
+u16case() {
+    local out="${tmpdir}/${1}"
+    local site="${out}/127.0.0.1_${SRV_PORT}"
+    mkdir -p "$out"
+    printf '<html><body>CHILD-%s</body></html>\n' "$1" >"${docroot}/${1}k.html"
+    u16page "${1}.html" "$2" "$3" "${1}k.html"
+    printf '<html><body><a href="%s.html">p</a> <a href="%sk.html">k</a></body></html>\n' \
+        "$1" "$1" >"${docroot}/${1}h.html"
+    touch -t 202601010000 "${docroot}/${1}"*
+    local_crawl --log "${tmpdir}/${1}1" "${common[@]}" -O "$out" \
+        "${BASEURL}/${1}h.html"
+    assert_alive "${site}/${1}k.html" "CHILD-${1}"
+
+    printf '<html><body><a href="%s.html">p</a></body></html>\n' "$1" \
+        >"${docroot}/${1}h.html"
+    rm -f "${docroot}/${1}.html.ctype"
+    {
+        printf '<body><a href="%sk.html">k</a><p>' "$1"
+        ctl 400
+    } >"${docroot}/${1}.html"
+    touch -t 202602010000 "${docroot}/${1}h.html" "${docroot}/${1}.html"
+    local_crawl --log "${tmpdir}/${1}2" "${common[@]}" -O "$out" --update \
+        "${BASEURL}/${1}h.html"
+    assert_logged "$out" "looks like binary: .*/${1}\\.html" \
+        "the update parsed ${1}.html, so nothing was tested"
+    if [ "$4" = true ]; then
+        assert_alive "${site}/${1}k.html" "CHILD-${1}"
+        assert_purged false "$out"
+    else
+        test ! -e "${site}/${1}k.html" ||
+            fail "${1}k.html was only linked from a binary and the update kept it"
+        assert_purged true "$out"
+    fi
+}
+u16case ubom '\xff\xfe' 'text/html' true
+u16case ulabel '' 'text/html; charset=utf-16le' true
+ok "a page first decoded as UTF-16 holds its links once it reads as binary"
+# A UTF-32 label decodes nothing, so this page was binary all along.
+u16case uthirtytwo '' 'text/html; charset=utf-32le' false
+assert_logged "${tmpdir}/uthirtytwo" 'looks like binary: .*/uthirtytwo\.html' \
+    "uthirtytwo.html was parsed on the first crawl, so the control tested nothing"
+ok "a page binary from the start still does not hold the purge"

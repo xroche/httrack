@@ -693,6 +693,14 @@ class Handler(SimpleHTTPRequestHandler):
         ".xhtml": "application/xhtml+xml",
     }
 
+    # A docroot file NAME.ctype gives the type of NAME, changeable between crawls.
+    def guess_type(self, path):
+        try:
+            with open(path + ".ctype", encoding="ascii") as f:
+                return f.read().strip()
+        except OSError:
+            return super().guess_type(path)
+
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
         if os.environ.get("LOCAL_SERVER_VERBOSE"):
