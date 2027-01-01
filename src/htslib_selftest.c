@@ -304,6 +304,25 @@ static void basic_selftests(void) {
     assertf(strcmp(ext, "html") == 0);
     assertf(give_mimext(HTS_BUF(ext), "no/such-mime-type") == 0);
     assertf(ext[0] == '\0');
+    // an application/ type with no row: a short plain word, never a page's
+    assertf(give_mimext(HTS_BUF(ext), "application/x-mp3") == 1);
+    assertf(strcmp(ext, "mp3") == 0);
+    assertf(give_mimext(HTS_BUF(ext), "application/7z") == 1);
+    assertf(strcmp(ext, "7z") == 0);
+    {
+      static const char *const refused[] = {
+          "application/x-html", "application/HTM",   "application/x-shtm",
+          "application/x-xht",  "application/x-xml", "application/x-svg",
+          "application/svgz",   "application/x-xsl", "application/x-mht",
+          "application/x-htm.", "application/x-a/b", "application/.."};
+      size_t i;
+
+      for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        ext[0] = 'X';
+        assertf(give_mimext(HTS_BUF(ext), refused[i]) == 0);
+        assertf(ext[0] == '\0');
+      }
+    }
     // modern web formats -> extension. Avoid MIME types the
     // application/<=4-char-subtype fallback could fabricate without a row.
     assertf(give_mimext(HTS_BUF(ext), "image/webp") == 1);
