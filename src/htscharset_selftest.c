@@ -1049,6 +1049,10 @@ static int st_script_utf8(void) {
       {"sjis", "\x82\xa0", HTS_TRUE, BOM8 "\xe3\x81\x82", HTS_FALSE},
       {"ISO-8859-1", "\x80\xe9", HTS_FALSE, BOM8 "\xe2\x82\xac\xc3\xa9",
        HTS_FALSE},
+      /* browsers decode these labels as their supersets */
+      {"gb2312", "\x81\x40", HTS_TRUE, BOM8 "\xe4\xb8\x82", HTS_FALSE},
+      {"euc-kr", "\x81\x41", HTS_TRUE, BOM8 "\xea\xb0\x82", HTS_FALSE},
+      {"us-ascii", "\x80", HTS_FALSE, BOM8 "\xe2\x82\xac", HTS_FALSE},
       {"Shift_JIS", "var s = \"a\";", HTS_FALSE, NULL, HTS_FALSE},
       {"Shift_JIS", BOM8 "var s = \"" SJ "\";", HTS_FALSE, NULL, HTS_FALSE},
       {"utf-8", "var s = \"\xe4\xb8\xad\";", HTS_FALSE, NULL, HTS_FALSE},
