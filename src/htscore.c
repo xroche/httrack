@@ -1740,12 +1740,124 @@ static hts_boolean engine_reserved_path(const char *rel) {
   return strcmp(esc, rel) != 0 ? HTS_TRUE : HTS_FALSE;
 }
 
+/* new.lst's lines, sorted twice so each purge lookup is a binary search. */
+typedef struct listed_index {
+  const char **exact;  /* by strcmp() */
+  const char **folded; /* by hts_strcasecmp() */
+  size_t count;
+} listed_index;
+
+static int listed_cmp(const void *a, const void *b) {
+  return strcmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+static int listed_cmp_ci(const void *a, const void *b) {
+  return hts_strcasecmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+/* Split lst, NUL-terminated, into its lines in place and index them.
+   HTS_FALSE when out of memory. */
+static hts_boolean listed_index_build(listed_index *ix, char *lst) {
+  size_t n = 0, i = 0;
+  char *p;
+
+  memset(ix, 0, sizeof(*ix));
+  for (p = lst; *p != '\0'; p++)
+    if (*p == '\n')
+      n++;
+  n++;
+  ix->exact = calloct(n, sizeof(*ix->exact));
+  ix->folded = calloct(n, sizeof(*ix->folded));
+  if (ix->exact == NULL || ix->folded == NULL) {
+    freet(ix->exact);
+    freet(ix->folded);
+    return HTS_FALSE;
+  }
+  for (p = lst; *p != '\0';) {
+    char *const eol = strchr(p, '\n');
+    char *const next = eol != NULL ? eol + 1 : p + strlen(p);
+    char *end = eol != NULL ? eol : next;
+
+    if (end > p && end[-1] == '\r')
+      end--;
+    *end = '\0';
+    if (*p != '\0')
+      ix->exact[i++] = p;
+    p = next;
+  }
+  ix->count = i;
+  memcpy(ix->folded, ix->exact, i * sizeof(*ix->exact));
+  qsort(ix->exact, i, sizeof(*ix->exact), listed_cmp);
+  qsort(ix->folded, i, sizeof(*ix->folded), listed_cmp_ci);
+  return HTS_TRUE;
+}
+
+static void listed_index_free(listed_index *ix) {
+  freet(ix->exact);
+  freet(ix->folded);
+}
+
+/* First index in sorted lines[0..n) not below key. */
+static size_t listed_lower(const char *const *lines, size_t n, const char *key,
+                           int (*cmp)(const char *, const char *)) {
+  size_t lo = 0, hi = n;
+
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+
+    if (cmp(lines[mid], key) < 0)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return lo;
+}
+
+/* Does a line of the index start with prefix? */
+static hts_boolean listed_has_prefix(const listed_index *ix,
+                                     const char *prefix) {
+  const size_t i = listed_lower(ix->exact, ix->count, prefix, strcmp);
+
+  return i < ix->count && strncmp(ix->exact[i], prefix, strlen(prefix)) == 0;
+}
+
+static hts_boolean listed_has(const listed_index *ix, const char *line) {
+  const size_t i = listed_lower(ix->exact, ix->count, line, strcmp);
+
+  return i < ix->count && strcmp(ix->exact[i], line) == 0;
+}
+
+/* Is file, listed in old.lst only, the very file that new.lst lists under a
+   name in another case? On a volume that ignores case they are one file. */
+static hts_boolean listed_in_other_case(httrackp *opt, const listed_index *ix,
+                                        const char *line, const char *file) {
+  const size_t root = StringLength(opt->path_html);
+  size_t i;
+
+  for (i = listed_lower(ix->folded, ix->count, line, hts_strcasecmp);
+       i < ix->count && hts_strcasecmp(ix->folded[i], line) == 0; i++) {
+    const char *const other = ix->folded[i];
+    const size_t len = strlen(other);
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+
+    if (len < 2 || root >= sizeof(path) || len - 2 >= sizeof(path) - root)
+      continue;
+    memcpy(path, StringBuff(opt->path_html), root);
+    memcpy(path + root, other + 1, len - 2);
+    path[root + len - 2] = '\0';
+    if (fexist_utf8(path) && hts_same_file(file, path))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 /* --changes and --purge-old: compare old.lst with new.lst, report the files
    this run dropped, and with --purge-old delete them. */
 static void mirror_purge_old(httrackp *opt) {
   char *old_lst, *new_lst;
   LLint old_sz = 0;
   const hts_boolean purge_files = hts_purge_deletes(opt);
+  listed_index listed;
 
   hts_changes_indexed(opt);
   hts_changes_index_refusals(opt);
@@ -1766,8 +1878,11 @@ static void mirror_purge_old(httrackp *opt) {
                     "previously mirrored files",
                     opt->getmode);
     }
-    /* new.lst is NUL-terminated for the strstr() lookups below. */
     new_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/new.lst"), NULL);
+    if (new_lst != NULL && !listed_index_build(&listed, new_lst)) {
+      hts_log_print(opt, LOG_ERROR, "Not enough memory to purge old files");
+      freet(new_lst);
+    }
     if (new_lst != NULL) {
       const size_t root = StringLength(opt->path_html);
       const hts_span old = hts_span_at(old_lst, (size_t) old_sz);
@@ -1783,8 +1898,9 @@ static void mirror_purge_old(httrackp *opt) {
         /* an older mirror's page there is now a login bundle or the cache */
         if (engine_reserved_path(file + root))
           continue;
-        if (!strstr(new_lst, line)) { // not found in the new list?
-          if (fexist_utf8(file)) {    // still on disk
+        if (!listed_has(&listed, line)) { // not found in the new list?
+          if (fexist_utf8(file) &&        // still on disk
+              !listed_in_other_case(opt, &listed, line, file)) {
             /* A transfer killed mid-flight also drops out of new.lst.
                Unless purged, its previous copy stands. */
             const hts_boolean kept =
@@ -1810,7 +1926,7 @@ static void mirror_purge_old(httrackp *opt) {
             continue;
           /* with the separator, a file named like the directory is not in it */
           line[dir - root + 2] = '\0';
-          if (strstr(new_lst, line)) // still in new.lst
+          if (listed_has_prefix(&listed, line)) // a file under it is listed
             continue;
           while (RMDIR(file) == 0) { // it existed and was empty
             purge = 1;
@@ -1824,6 +1940,7 @@ static void mirror_purge_old(httrackp *opt) {
       if (purge_files && !purge) {
         hts_log_print(opt, LOG_INFO, "No files purged");
       }
+      listed_index_free(&listed);
       freet(new_lst);
     }
     freet(old_lst);

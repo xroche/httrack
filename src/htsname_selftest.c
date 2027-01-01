@@ -33,6 +33,8 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 
+#include <limits.h>
+
 static int st_refname(httrackp *opt, int argc, char **argv) {
   char name[64];
 
@@ -434,6 +436,11 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       opt->savename_83 = atoi(a + 4);
     else if (strncmp(a, "type=", 5) == 0)
       opt->savename_type = atoi(a + 5);
+    else if (strncmp(a, "proxy=", 6) == 0) { /* -P */
+      StringCopy(opt->proxy.name, a + 6);
+      opt->proxy.active = 1;
+    } else if (strncmp(a, "ftpproxy=", 9) == 0) /* -%f */
+      opt->ftp_proxy = atoi(a + 9) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "clean=", 6) == 0) /* --clean-urls */
       opt->clean_urls = atoi(a + 6) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "body=", 5) == 0)
@@ -709,6 +716,61 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
   if (rc == 0)
     printf("savename-collide: %d names, %lu probes\n", count,
            (unsigned long) hash.savename_probes);
+  /* Suffix INT_MAX takes no increment, so the names after it restart at -2.
+     Pass one takes WRAP+1 names below it, INT_MAX, and one after it. Pass two
+     starts one higher, so each of its walks crosses both runs and the step
+     between. */
+  if (rc == 0) {
+    const int wrap = 1000;
+    const size_t probes = hash.savename_probes;
+    int taken = 0;
+
+    for (pass = 0; pass < 2 && rc == 0; pass++) {
+      const int links = pass == 0 ? wrap + 3 : wrap;
+
+      for (k = 0; k < links && rc == 0; k++, taken++) {
+        lien_adrfilsave afs;
+        char want[64];
+        size_t j;
+
+        memset(&afs, 0, sizeof(afs));
+        strcpybuff(afs.af.adr, "example.com");
+        snprintf(afs.af.fil, sizeof(afs.af.fil), "/%s-%d.html", word,
+                 INT_MAX - 1 - wrap + pass);
+        for (j = 0; j < sizeof(word) - 1; j++) {
+          if ((k >> j) & 1)
+            afs.af.fil[1 + j] =
+                (char) hts_toupper((unsigned char) afs.af.fil[1 + j]);
+        }
+        assertf(url_savename(&afs, NULL, NULL, NULL, opt, sback, &cache, &hash,
+                             0, 0, NULL) == 0);
+        if (taken <= wrap + 1)
+          snprintf(want, sizeof(want), "example.com%.*s-%d.html",
+                   (int) sizeof(word), afs.af.fil, INT_MAX - 1 - wrap + taken);
+        else
+          snprintf(want, sizeof(want), "example.com%.*s-%d-%d.html",
+                   (int) sizeof(word), afs.af.fil, INT_MAX, taken - wrap);
+        if (strcmp(afs.save, want) != 0) {
+          fprintf(stderr, "savename-collide: %s%s named %s, not %s\n",
+                  afs.af.adr, afs.af.fil, afs.save, want);
+          rc = 1;
+        } else if (!hts_record_link(opt, afs.af.adr, afs.af.fil, afs.save, "",
+                                    "", NULL)) {
+          rc = 1;
+        }
+      }
+    }
+    /* an unrecorded run costs each later walk a probe per name in it */
+    if (rc == 0 && hash.savename_probes - probes > (size_t) taken * 6) {
+      fprintf(stderr,
+              "savename-collide: %d names around INT_MAX took %lu probes\n",
+              taken, (unsigned long) (hash.savename_probes - probes));
+      rc = 1;
+    }
+    if (rc == 0)
+      printf("savename-collide: %d names around INT_MAX, %lu probes\n", taken,
+             (unsigned long) (hash.savename_probes - probes));
+  }
   coucal_delete(&cache.cached_tests);
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   return rc;
@@ -741,7 +803,7 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
        {"x /ABCDEFGH.htm=x/ABCDEFGH.htm", "x /AbCdefgh.htm=x/AbCdefgh-2.htm",
         "x /ABcdefgh.htm=x/ABcdefgh-3.htm", "@1",
         "x /abcdefgh.htm=X/ABCDEF-2.HTM"}},
-      /* a walk reaching INT_MAX records no jump */
+      /* a walk reaching INT_MAX records no jump over it */
       {2,
        {"example.com /a-2147483646.HTML=EXAMPLE_COM/A_2147483646.HTM",
         "Example.COM /a-2147483646.htm=EXAMPLE_COM/A_2147483647.HTM",
