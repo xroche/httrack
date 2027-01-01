@@ -1143,9 +1143,8 @@ static int st_cookiecap(httrackp *opt, int argc, char **argv) {
   return st_verdict("cookie-cap", err);
 }
 
-/* -#test=cookieimport <dir>: load a jar (and, on Windows, copied IE cookies
-   *@*.txt) from a long, non-ASCII folder via the UTF-8/long-path wrappers
-   (#133). POSIX compiles the IE block out; there it is a positive control. */
+/* -#test=cookieimport <dir>: load a jar from a long, non-ASCII folder via the
+   UTF-8/long-path wrappers (#133), and leave an old IE cookie file alone. */
 static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   char dir[HTS_URLMAXSIZE * 2];
   size_t base = 0;
@@ -1160,7 +1159,7 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   char fpath[HTS_URLMAXSIZE * 2];
   char file[HTS_URLMAXSIZE * 2];
 
-  assertf(sprintfbuff(fpath, "%s/", dir)); /* IE glob wants a trailing sep */
+  assertf(sprintfbuff(fpath, "%s/", dir));
 
   /* cookies.txt: one Netscape record (host, _, path, _, _, name, value). */
   assertf(sprintfbuff(file, "%scookies.txt", fpath));
@@ -1172,20 +1171,13 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
     fclose(fp);
   }
 
-  /* A copied IE cookie u@v.txt: name, value, url, then 6 unused fields. */
+  /* An IE cookie file, which a crawl can save under such a name. */
   assertf(sprintfbuff(file, "%su@v.txt", fpath));
   {
     FILE *fp = FOPEN(file, "wb");
 
     assertf(fp != NULL);
-    char longval[400];
-
-    memset(longval, 'v', sizeof(longval) - 1);
-    longval[sizeof(longval) - 1] = '\0';
     fprintf(fp, "IECOOK\nieval\nwww.example.com/\n0\n0\n0\n0\n0\n*\n");
-    /* a value past the reader's cap must not shift the next record */
-    fprintf(fp, "IELONG\n%s\nwww.example.com/\n0\n0\n0\n0\n0\n*\n", longval);
-    fprintf(fp, "IECOOK2\nieval2\nwww.example.com/\n0\n0\n0\n0\n0\n*\n");
     fclose(fp);
   }
 
@@ -1195,14 +1187,15 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
   ck.data[0] = '\0';
   assertf(cookie_load(NULL, &ck, fpath, "cookies.txt") == 0);
   assertf(strstr(ck.data, "JARCOOK") != NULL); /* jar read on a long path */
-#ifdef _WIN32
-  /* the IE scan merged the cookie and unlinked the consumed file */
-  assertf(strstr(ck.data, "IECOOK") != NULL);
-  assertf(strstr(ck.data, "\tIECOOK2\tieval2\n") != NULL);
-  assertf(FOPEN(file, "rb") == NULL);
-#endif
+  assertf(strstr(ck.data, "IECOOK") == NULL);
+  {
+    FILE *fp = FOPEN(file, "rb");
 
-  (void) UNLINK(file); /* u@v.txt (already gone on Windows) */
+    assertf(fp != NULL);
+    fclose(fp);
+  }
+
+  (void) UNLINK(file); /* u@v.txt */
   assertf(sprintfbuff(file, "%scookies.txt", fpath));
   (void) UNLINK(file);
   dir[dirlen] = '\0';
@@ -1219,12 +1212,7 @@ static int st_cookieimport(httrackp *opt, int argc, char **argv) {
     *slash = '\0';
   }
 
-  printf("cookieimport: merged jar%s under a %u-char non-ASCII dir: OK\n",
-#ifdef _WIN32
-         " + IE cookie",
-#else
-         "",
-#endif
+  printf("cookieimport: read jar under a %u-char non-ASCII dir: OK\n",
          (unsigned) dirlen);
   return 0;
 }
@@ -3735,7 +3723,7 @@ const struct selftest_entry selftests_cookie[] = {
     {"cookiecase", "", "cookie domains match without regard to case",
      st_cookiecase},
     {"cookieimport", "<dir>",
-     "load a jar (and Windows IE cookies) from a long+non-ASCII folder",
+     "load a jar from a long+non-ASCII folder, ignoring IE cookie files",
      st_cookieimport},
     {"cookielong", "<dir>",
      "a long cookies.txt loads in linear time, with the same result",

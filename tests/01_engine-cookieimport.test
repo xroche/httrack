@@ -5,9 +5,8 @@ set -euo pipefail
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
-# Drives -#test=cookieimport: load a cookie jar (and, on Windows, copied IE
-# cookies *@*.txt) from a long, non-ASCII folder through the UTF-8/long-path
-# file wrappers (#133,#630).
+# Drives -#test=cookieimport: load a cookie jar from a long, non-ASCII folder
+# through the UTF-8/long-path file wrappers (#133,#630), ignoring IE files.
 dir=$(mktemp -d)
 cleanup_push rm -rf "$dir"
 
