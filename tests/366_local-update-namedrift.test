@@ -184,6 +184,8 @@ assert_gave_up "$out" '/nocachefail/nhub\.html'
 test ! -e "${out}/hts-cache/old.zip" ||
     fail "a previous cache turned up after all, so the guard had an entry"
 assert_alive "${site}/nkid.html" NOCACHE-KID
+grep -q 'href="nhub\.html"' "${site}/index.html" ||
+    fail "the failed fetch's bytes renamed nhub.html: $(<"${site}/index.html")"
 assert_purged false "$out"
 ok "with no cache left, the kept copy itself still holds the purge"
 
@@ -198,6 +200,8 @@ local_crawl --log "${tmpdir}/blog1" "${common[@]}" -O "$out" \
     "${BASEURL}/nocacheblob/index.html"
 test -s "${site}/blob.html" || fail "pass 1 did not mirror blob.html"
 assert_alive "${site}/bgone.html" NOCACHE-GONE
+# An untyped blob is now named .png, so plant the raw bytes older releases kept.
+printf '\211PNG\r\n\032\n\0\0\0\0' >"${site}/blob.html"
 
 rm -f "${out}/hts-cache/new.zip" "${out}/hts-cache/old.zip"
 local_crawl --log "${tmpdir}/blog2" "${common[@]}" -O "$out" --update \

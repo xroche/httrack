@@ -495,6 +495,8 @@ static size_t sniff_slot_head(const lien_back *slot, void *buf, size_t len) {
   const htsblk *const r = &slot->r;
   size_t n = 0;
 
+  if (statuscode_is_internal(r->statuscode)) /* a failed fetch has no body */
+    return 0;
   if (r->adr != NULL && r->size > 0) {
     n = (size_t) r->size < len ? (size_t) r->size : len;
     memcpy(buf, r->adr, n);

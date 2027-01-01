@@ -6335,7 +6335,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_nocacheblob_blob(self):
         if self.refetch_pass() == 1:
-            self.send_raw(self.NOCACHE_BLOB, None)  # no Content-Type at all
+            self.send_raw(self.NOCACHE_BLOB, "text/html")
         else:
             self.send_cut_headers()
 
