@@ -117,6 +117,18 @@ extern HTS_CHECK_RESULT hts_boolean hts_charset_mark(hts_mark_kind kind,
                                                      hts_span body, size_t *at,
                                                      hts_buf mark);
 
+/* The byte width a charset label names, for the UTF-16 and UTF-32 ones. */
+typedef enum hts_wide_label {
+  HTS_WIDE_NONE,
+  HTS_WIDE_UTF16_BE,
+  HTS_WIDE_UTF16_LE,
+  HTS_WIDE_UTF32
+} hts_wide_label;
+
+/* Which UTF-16 or UTF-32 label is charset, by its Encoding Standard reading
+   (plain "utf-16" is little-endian)? charset may be NULL. */
+extern hts_wide_label hts_charset_wide_label(const char *charset);
+
 /* A copy of body, a script served in a charset other than UTF-8, converted to
    UTF-8 behind a byte order mark as a browser would decode it, or NULL when it
    needs no change. *failed says a NULL came from an unknown charset or from

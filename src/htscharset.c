@@ -943,23 +943,28 @@ static hts_boolean html_mark_position(hts_span s, size_t room, size_t *at) {
   return HTS_TRUE;
 }
 
-/* Is charset UTF-16 or UTF-32, whose text an ASCII mark would break? */
-static hts_boolean charset_label_wide(const char *charset) {
+hts_wide_label hts_charset_wide_label(const char *charset) {
+  /* the two big-endian UTF-16 labels, the other UTF-16 ones, then UTF-32 */
   static const char *const labels[] = {
-      "utf-16",          "utf-16be",    "utf-16le", "unicodefffe",
+      "utf-16be",        "unicodefffe", "utf-16le", "utf-16",
       "unicode",         "unicodefeff", "ucs-2",    "csunicode",
       "iso-10646-ucs-2", "utf-32",      "utf-32be", "utf-32le",
       "ucs-4",           NULL};
+  const int i =
+      charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
 
-  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
-                                                              : HTS_FALSE;
+  return i < 0   ? HTS_WIDE_NONE
+         : i < 2 ? HTS_WIDE_UTF16_BE
+         : i < 9 ? HTS_WIDE_UTF16_LE
+                 : HTS_WIDE_UTF32;
 }
 
 /* Would a copy of body, served in charset, need a mark? Not when the label
    cannot be written safely, nothing can be misread, the label is UTF-16 or
    UTF-32, or a byte order mark already decides the encoding. */
 static hts_boolean charset_mark_applies(const char *charset, hts_span body) {
-  return charset_label_plain(charset) && !charset_label_wide(charset) &&
+  return charset_label_plain(charset) &&
+         hts_charset_wide_label(charset) == HTS_WIDE_NONE &&
          charset_guess_matters(body) &&
          !hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")) &&
          !hts_span_starts_with(body, hts_span_of("\xfe\xff")) &&

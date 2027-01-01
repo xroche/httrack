@@ -1077,6 +1077,8 @@ static int st_append_utf8_sized(httrackp *opt, int argc, char **argv) {
 #define C64 "<!-- 0123456789012345678901234567890123456789012345678901234 -->"
 #define C1088                                                                  \
   C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64
+/* C896 "<!-->" is 901 bytes, so SJMETA, 123 bytes, still ends at byte 1024 */
+#define C896 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64
 
 /* hts_charset_script_to_utf8() decodes as a browser does, and gives up on
    bytes or charsets it cannot decode. Return the number of failures. */
@@ -1174,6 +1176,10 @@ static int st_charset_mark(httrackp *opt, int argc, char **argv) {
       {HTS_MARK_HTML, "Shift_JIS", C1088 "<p>" SJ, 0, SJMETA C1088 "<p>" SJ},
       {HTS_MARK_HTML, "Shift_JIS", "<!doctype html>" C1088 "<p>" SJ, 0,
        "<!doctype html>" SJMETA C1088 "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", C896 "<!--><p>" SJ, 0,
+       C896 "<!-->" SJMETA "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", C896 "<!---><p>" SJ, 0,
+       SJMETA C896 "<!---><p>" SJ},
       /* a meta past the window is not read */
       {HTS_MARK_HTML, "Shift_JIS", C1088 "<meta charset=shift-jis><p>" SJ, 0,
        SJMETA C1088 "<meta charset=shift-jis><p>" SJ},

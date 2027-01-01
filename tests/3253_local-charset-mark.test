@@ -25,26 +25,27 @@ same=(
 )
 
 # scanned files, and an update pass that must not mark twice
-bash "$top_srcdir/tests/local-crawl.sh" --errors 4 --rerun "${same[@]}" \
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 --rerun "${same[@]}" \
     --files-identical 'charsetmark/s.js' 'charsetmark/s.js.bin' \
     --files-identical 'charsetmark/plain.js' 'charsetmark/plain.js.bin' \
     --files-identical 'charsetmark/sj.js' "charsetmark/$sj" \
     --files-identical 'charsetmark/l1.js' 'charsetmark/l1.js.bin' \
+    --files-identical 'charsetmark/zero.js' 'charsetmark/zero.js.served' \
     --not-found 'charsetmark/s.css.readme' \
     httrack 'BASEURL/charsetmark/index.html'
 
 # past the depth limit the style sheet is saved unscanned
-bash "$top_srcdir/tests/local-crawl.sh" --errors 4 "${same[@]}" \
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 "${same[@]}" \
     --found 'charsetmark/s.css.readme' \
     httrack 'BASEURL/charsetmark/index.html' '-r2' '-n'
 
 # a page kept under a name a browser opens as text gets no meta
-bash "$top_srcdir/tests/local-crawl.sh" --errors 4 \
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 \
     --files-identical 'charsetmark/err.txt' 'charsetmark/err.txt.served' \
     httrack 'BASEURL/charsetmark/index.html' '-u0'
 
 # -%p keeps every file as served
-bash "$top_srcdir/tests/local-crawl.sh" --errors 4 \
+bash "$top_srcdir/tests/local-crawl.sh" --errors 5 \
     --files-identical 'charsetmark/missing.html' 'charsetmark/missing.html.served' \
     --files-identical 'charsetmark/s.js' 'charsetmark/s.js.served' \
     --files-identical 'charsetmark/sj.js' 'charsetmark/sj.js.served' \

@@ -1627,6 +1627,13 @@ class Handler(SimpleHTTPRequestHandler):
             b'var e = "\x80\xe9";\n',
             b'\xef\xbb\xbfvar e = "\xe2\x82\xac\xc3\xa9";\n',
         ),
+        # an error script with a NUL is saved as served, not cut at the NUL
+        "zero.js": (
+            404,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c";\0var r = "\x95\x5c";\n',
+            None,
+        ),
         # a page saved under a name a browser does not open as HTML
         "err.txt": (404, "text/html; charset=Shift_JIS", b"<p>\x95\x5c</p>\n", None),
     }
@@ -1636,7 +1643,7 @@ class Handler(SimpleHTTPRequestHandler):
         if rest in ("", "index.html"):
             body = '<a href="missing.html">x</a> <a href="own.html">x</a>\n'
             body += '<a href="deep.html">x</a> <a href="other.html">x</a>\n'
-            body += '<a href="err.txt">x</a>\n'
+            body += '<a href="err.txt">x</a> <script src="zero.js"></script>\n'
             for name in self.CHARSETMARK_FILES:
                 body += '<a href="%s.bin">x</a> <a href="%s.served">x</a>\n' % (
                     name,

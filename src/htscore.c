@@ -724,26 +724,6 @@ hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
              : HTS_FALSE;
 }
 
-/* Index of charset among the Encoding Standard's UTF-16 labels, the two
-   big-endian ones first, or -1. */
-static int utf16_label(const char *charset) {
-  static const char *const labels[] = {
-      "utf-16be",    "unicodefffe", "utf-16le",  "utf-16",          "unicode",
-      "unicodefeff", "ucs-2",       "csunicode", "iso-10646-ucs-2", NULL};
-
-  return charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
-}
-
-/* Is charset a UTF-32 label? The Encoding Standard has none, so browsers
-   ignore it. */
-static hts_boolean utf32_label(const char *charset) {
-  static const char *const labels[] = {"utf-32", "utf-32be", "utf-32le",
-                                       "ucs-4", NULL};
-
-  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
-                                                              : HTS_FALSE;
-}
-
 /* Does charset, a Content-Type label, make src UTF-16 although it opens with
    no byte order mark? Browsers then decode it so, whatever its bytes. *swap
    is set on a yes only, true for little-endian. charset may be NULL. */
@@ -754,11 +734,12 @@ static hts_boolean utf16_declared(hts_span src, const char *charset,
                                              (u[0] == 0xfe && u[1] == 0xff));
   const hts_boolean bom8 =
       src.len >= 3 && u[0] == 0xef && u[1] == 0xbb && u[2] == 0xbf;
-  const int label = utf16_label(charset);
+  const hts_wide_label label = hts_charset_wide_label(charset);
 
-  if (bom16 || bom8 || label < 0)
+  if (bom16 || bom8 ||
+      (label != HTS_WIDE_UTF16_BE && label != HTS_WIDE_UTF16_LE))
     return HTS_FALSE;
-  *swap = label >= 2 ? HTS_TRUE : HTS_FALSE;
+  *swap = label == HTS_WIDE_UTF16_LE ? HTS_TRUE : HTS_FALSE;
   return HTS_TRUE;
 }
 
@@ -1653,22 +1634,27 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
+    hts_wide_label wide;
+
     /* HTTP charset is prioritary over meta; one too long stays unset */
-    if (r->charset[0] != '\0' && !utf32_label(r->charset)) {
+    if (r->charset[0] != '\0' &&
+        hts_charset_wide_label(r->charset) != HTS_WIDE_UTF32) {
       (void) !hts_buf_try_cpy(page_charset, r->charset);
     }
     /* Attempt to find a meta charset */
     else if (is_html_mime_type(r->contenttype)) {
       char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
 
-      if (charset != NULL && !utf32_label(charset)) {
+      if (charset != NULL &&
+          hts_charset_wide_label(charset) != HTS_WIDE_UTF32) {
         (void) !hts_buf_try_cpy(page_charset, charset);
       }
       freet(charset);
     }
     /* The HTML standard reads a meta UTF-16 label as UTF-8, and a body under
        a header one was converted. */
-    if (utf16_label(page_charset.p) >= 0) {
+    wide = hts_charset_wide_label(page_charset.p);
+    if (wide == HTS_WIDE_UTF16_BE || wide == HTS_WIDE_UTF16_LE) {
       hts_buf_cpy(page_charset, "utf-8");
     }
     /* Left empty when the document declared none: guessing UTF-8 here
