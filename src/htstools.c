@@ -1649,12 +1649,17 @@ hts_boolean hts_rename_over(httrackp *opt, const char *src, const char *dst) {
 
 hts_boolean hts_rmdir_empty(const char *path) {
   char cpath[CATBUFF_SIZE];
+  const int saved_errno = errno;
   size_t len;
 
   fconv(cpath, sizeof(cpath), path);
   len = strlen(cpath);
   /* rmdir refuses a full directory, and a trailing separator names one */
-  return len != 0 && cpath[len - 1] != PATH_SEPARATOR && RMDIR(cpath) == 0;
+  if (len != 0 && cpath[len - 1] != PATH_SEPARATOR && RMDIR(cpath) == 0)
+    return HTS_TRUE;
+  /* callers log the errno of the move that failed, not ours */
+  errno = saved_errno;
+  return HTS_FALSE;
 }
 
 hts_boolean hts_rename_over_aside_selftest(httrackp *opt, const char *src,
