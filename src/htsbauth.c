@@ -1962,12 +1962,21 @@ char *bauth_check(t_cookie * cookie, const char *adr, const char *fil) {
 static hts_boolean bauth_find_merged(t_cookie *cookie, const char *key) {
   const size_t scheme_len = strcspn(key, ":") + 3;
   const char *const host = jump_normalized_const(key);
+  const size_t host_len = strcspn(host, "/");
   const bauth_chain *chain = &cookie->auth;
 
   for (; chain != NULL; chain = chain->next) {
+    const char *const stored = jump_normalized_const(chain->prefix);
+    const size_t stored_len = strcspn(stored, "/");
+
+    /* a host ignores case, a path does not */
     if (strnotempty(chain->prefix) &&
         strncmp(chain->prefix, key, scheme_len) == 0 &&
-        hts_starts_with_ci(host, jump_normalized_const(chain->prefix)))
+        stored_len == host_len &&
+        hts_span_eq_ci(hts_span_at(stored, stored_len),
+                       hts_span_at(host, host_len)) &&
+        strncmp(host + host_len, stored + stored_len,
+                strlen(stored + stored_len)) == 0)
       return HTS_TRUE;
   }
   return HTS_FALSE;

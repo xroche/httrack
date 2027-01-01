@@ -78,6 +78,11 @@ if grep -q eDp5 "$www_child"; then
 fi
 echo OK
 
+crawl case "http://x:y@${host}/basicauth/child.html" \
+    "http://user:secret@${host}/Basicauth/index.html"
+expect case basicauth/child.html 'REFUSED Basic eDp5' \
+    "a login typed for another folder case leaves the page login"
+
 crawl own "http://user:secret@${host}/basicauth/child.html"
 expect own basicauth/child.html AUTHED-CHILD \
     "a page login is kept when none was typed"
