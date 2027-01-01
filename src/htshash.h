@@ -105,6 +105,10 @@ uint64_t hash_savename_fold(uint64_t h, hts_span s);
    false answer is certain, a true one needs hash_savename_taken(). */
 HTS_CHECK_RESULT hts_boolean hash_savename_may_exist(const hash_struct *hash,
                                                      uint64_t h);
+/* Is SAVE, case folded, a folder of a name recorded by hash_write() or
+   hash_guess_miss_add()? A rare hash collision answers true wrongly. */
+HTS_CHECK_RESULT hts_boolean hash_savename_is_folder(const hash_struct *hash,
+                                                     const char *save);
 /* Is SAVE held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_held_by_miss(const hash_struct *hash,
                                                         const char *save);

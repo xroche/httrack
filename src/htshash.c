@@ -476,12 +476,38 @@ static void sav_folded_key(hts_buf key, uint64_t h) {
                          (unsigned long) (h & 0xffffffffu));
 }
 
-static void sav_folded_add(hash_struct *hash, const char *save) {
+static void sav_folded_write(hash_struct *hash, uint64_t h) {
   char key[20];
 
-  sav_folded_key(HTS_BUF(key),
-                 hash_savename_fold(HASH_SAVENAME_SEED, hts_span_of(save)));
+  sav_folded_key(HTS_BUF(key), h);
   coucal_write(hash->sav_folded, key, 1);
+}
+
+/* Record the folders DIRS[0..N), deepest last, until one is known: a
+   recorded folder has its parents recorded. */
+static void sav_folded_dirs(hash_struct *hash, const uint64_t *dirs, size_t n) {
+  for (; n != 0 && !hash_savename_may_exist(hash, dirs[n - 1]); n--)
+    sav_folded_write(hash, dirs[n - 1]);
+}
+
+/* Record SAVE, and each of its folders with its trailing '/'. */
+static void sav_folded_add(hash_struct *hash, const char *save) {
+  uint64_t dirs[32];
+  size_t i, n = 0;
+  uint64_t h = HASH_SAVENAME_SEED;
+
+  for (i = 0; save[i] != '\0'; i++) {
+    h = hash_savename_fold(h, hts_span_at(save + i, 1));
+    if (save[i] == '/' && i != 0) {
+      if (n == sizeof(dirs) / sizeof(dirs[0])) {
+        sav_folded_dirs(hash, dirs, n);
+        n = 0;
+      }
+      dirs[n++] = h;
+    }
+  }
+  sav_folded_dirs(hash, dirs, n);
+  sav_folded_write(hash, h);
 }
 
 /* see htshash.h */
@@ -490,6 +516,13 @@ hts_boolean hash_savename_may_exist(const hash_struct *hash, uint64_t h) {
 
   sav_folded_key(HTS_BUF(key), h);
   return coucal_exists(hash->sav_folded, key) != 0;
+}
+
+/* see htshash.h */
+hts_boolean hash_savename_is_folder(const hash_struct *hash, const char *save) {
+  const uint64_t h = hash_savename_fold(HASH_SAVENAME_SEED, hts_span_of(save));
+
+  return hash_savename_may_exist(hash, hash_savename_fold(h, hts_span_of("/")));
 }
 
 /* see htshash.h */

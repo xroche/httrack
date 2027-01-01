@@ -914,16 +914,19 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
   return n;
 }
 
-/* Is SAVE a folder on disk? A file saved there would fail to open. */
-static hts_boolean savename_is_dir(const char *save) {
+/* Is SAVE a folder of a saved link, or on disk? A file there would fail. */
+static hts_boolean savename_is_dir(const hash_struct *hash, const char *save) {
   STRUCT_STAT st;
 
-  return STAT(save, &st) == 0 && S_ISDIR(st.st_mode) ? HTS_TRUE : HTS_FALSE;
+  return hash_savename_is_folder(hash, save) ||
+                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode))
+             ? HTS_TRUE
+             : HTS_FALSE;
 }
 
 /* Is SAVE another link's name, or a folder a file cannot replace? */
 static hts_boolean savename_blocked(const hash_struct *hash, const char *save) {
-  return hash_savename_taken(hash, save) || savename_is_dir(save);
+  return hash_savename_taken(hash, save) || savename_is_dir(hash, save);
 }
 
 /* Is the folder of SAVE ending at AT, whose name folds to H, a link's file? */
@@ -2471,7 +2474,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                               strlen(StringBuff(opt->path_html_utf8)));
   if (!url_only && opt->liens != NULL &&
       (hash_savename_held_by_miss(hash, afs->save) ||
-       savename_is_dir(afs->save) ||
+       savename_is_dir(hash, afs->save) ||
        !savename_free_for_chain(
            opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
            former))) {

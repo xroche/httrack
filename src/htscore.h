@@ -287,7 +287,8 @@ struct hash_struct {
   coucal guess_misses;
   /* save names of failed guesses, which the collision walk treats as taken */
   coucal guess_miss_saves;
-  /* hash_savename_fold() of every name in sav and guess_miss_saves */
+  /* hash_savename_fold() of every name in sav and guess_miss_saves, and of
+     each of their folders with its trailing '/' */
   coucal sav_folded;
   /* save-names the collision walk probed; a self-test reads it */
   size_t savename_probes;

@@ -23,12 +23,19 @@ cat >"${doc}/forum.html" <<'HTML'
 <html><body>
 <a href="page.html/x.html">1</a> <a href="Page.HTML/y/z.html">2</a>
 <a href="lib.js/x.html">3</a> <a href="gone.html/in.html">4</a>
-<a href="late.html">5</a>
+<a href="late.html">5</a> <a href="app.js/y.html">7</a> <a href="app.js">8</a>
+<a href="q.html">9</a> <a href="q.html/y.html">10</a> <a href="q.html_">11</a>
+<a href="deep.html">12</a> <a href="deep.html/b.html">13</a>
+<a href="deep.html/b.html/c.html">14</a>
 </body></html>
 HTML
 printf '<html><body>PRICE-10</body></html>\n' >"${doc}/page.html"
 printf 'var LIB = 1;\n' >"${doc}/lib.js"
 printf '<html><body><a href="gone.html">6</a></body></html>\n' >"${doc}/late.html"
+printf 'var APP = 1;\n' >"${doc}/app.js"
+printf '<html><body>Q-PAGE</body></html>\n' >"${doc}/q.html"
+printf '<html><body>Q-UNDERSCORE</body></html>\n' >"${doc}/q.html_"
+printf '<html><body>DEEP</body></html>\n' >"${doc}/deep.html"
 local_server_start --root "$doc"
 require_httrack
 
@@ -62,9 +69,37 @@ grep -q 'href="gone-2.html"' "${out}/late.html" ||
 test -f "${out}/gone-2.html" || fail "$(cd "$out" && find . -type f)"
 echo OK
 
+printf '[a file linked after a link below it is renamed] ..\t'
+test -f "${out}/app.js/y.html" || fail "$(cd "$out" && find . -type f)"
+grep -q APP "${out}/app-2.js" || fail "$(cd "$out" && find . -type f)"
+grep -q 'href="app-2.js"' "${out}/forum.html" ||
+    fail "$(grep -o 'href="[^"]*"' "${out}/forum.html")"
+echo OK
+
+printf '[a file named like a renamed folder is renamed] ..\t'
+grep -q Q-PAGE "${out}/q.html" || fail "$(cd "$out" && find . -type f)"
+test -f "${out}/q.html_/y.html" || fail "$(cd "$out" && find . -type f)"
+grep -q Q-UNDERSCORE "${out}/q-2.html_" || fail "$(cd "$out" && find . -type f)"
+grep -q 'href="q-2.html_"' "${out}/forum.html" ||
+    fail "$(grep -o 'href="[^"]*"' "${out}/forum.html")"
+echo OK
+
+printf '[each folder level that is a file is renamed] ..\t'
+grep -q DEEP "${out}/deep.html" || fail "$(cd "$out" && find . -type f)"
+test -f "${out}/deep.html_/b.html_/c.html" ||
+    fail "$(cd "$out" && find . -type f)"
+echo OK
+
+printf '[no file was moved aside] ..\t'
+moved=$(find "$out" -name '*~.txt')
+test -z "$moved" || fail "$moved"
+echo OK
+
 printf '<html><body>PRICE-20</body></html>\n' >"${doc}/page.html"
 touch -t 203001010000 "${doc}/page.html"
 crawl "${tmpdir}/log2" --update
 printf '[an update writes the new page in place] ..\t'
 grep -q PRICE-20 "${out}/page.html" || fail "page.html: $(cat "${out}/page.html")"
 echo OK
+moved=$(find "$out" -name '*~.txt')
+test -z "$moved" || fail "moved aside on update: $moved"
