@@ -933,23 +933,42 @@ static hts_boolean sf_strip_marks_file(httrackp *opt, const char *path) {
   return ok;
 }
 
+/* Is this pass's first visit to sav? A redirect or a retry records a link
+   again under the same name, as often as the site likes. With no table, every
+   visit counts as the first. */
+static hts_boolean sf_first_visit(coucal seen, const char *sav, intptr_t pass) {
+  intptr_t last = 0;
+
+  if (seen == NULL)
+    return HTS_TRUE;
+  if (coucal_read(seen, sav, &last) && last == pass)
+    return HTS_FALSE;
+  coucal_write(seen, sav, pass);
+  return HTS_TRUE;
+}
+
 void singlefile_process_mirror(httrackp *opt) {
   const char *root;
   int i, pages = 0;
   hts_boolean cut;
+  coucal seen;
 
   if (opt == NULL || !opt->single_file)
     return;
   root = StringBuff(opt->path_html_utf8);
   if (root == NULL || root[0] == '\0')
     return;
+  seen = coucal_new(0);
+  if (seen != NULL)
+    hts_set_hash_handler(seen, opt);
   singlefile_pass_begin(opt);
   for (i = 0; i < opt->lien_tot && !sf_must_stop(opt); i++) {
     const lien_url *const link = opt->liens[i];
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (ishtml(opt, link->sav) != 1 || !hts_owned_existing(opt, link->sav))
+    if (ishtml(opt, link->sav) != 1 || !sf_first_visit(seen, link->sav, 1) ||
+        !hts_owned_existing(opt, link->sav))
       continue;
     if (singlefile_rewrite_file(opt, root, link->sav))
       pages++;
@@ -967,10 +986,12 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (!hts_owned_existing(opt, link->sav))
+    if (!sf_first_visit(seen, link->sav, 2) ||
+        !hts_owned_existing(opt, link->sav))
       continue;
     (void) sf_strip_marks_file(opt, link->sav);
   }
+  coucal_delete(&seen);
   if (pages == 0 && !cut) {
     /* Nothing to inline means the saved pages carry no relative asset links,
        which is what --keep-links and --preserve produce. Say so: a silent

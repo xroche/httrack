@@ -2053,6 +2053,24 @@ static int sf_limit_run(httrackp *opt, const char *root, const char *page,
   return n;
 }
 
+#ifdef __linux__
+/* Bytes this process has read so far, or -1. */
+static LLint sf_rchar(void) {
+  char line[128];
+  LLint n = -1;
+  FILE *fp = fopen("/proc/self/io", "r");
+
+  if (fp == NULL)
+    return -1;
+  while (fgets(line, sizeof(line), fp) != NULL) {
+    if (strncmp(line, "rchar: ", 7) == 0)
+      n = (LLint) strtoll(line + 7, NULL, 10);
+  }
+  fclose(fp);
+  return n;
+}
+#endif
+
 /* Above the tag parser's attribute limit, so the fixture crosses it. */
 #define SF_ST_MAX_ATTRS 64
 
@@ -2803,6 +2821,58 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     opt->maxtime = saved_maxtime;
     StringFree(marked);
   }
+
+#ifdef __linux__
+  /* A redirect chain records one save name once per hop: the pass must still
+     read the file once, not once per link. rchar counts bytes read. */
+  {
+    char BIGSTK droot[HTS_URLMAXSIZE];
+    char BIGSTK dbig[HTS_URLMAXSIZE * 2];
+    char BIGSTK dpage[HTS_URLMAXSIZE * 2];
+    const size_t big_len = 1024 * 1024;
+    char *bigbuf = (char *) malloct(big_len);
+    struct_back *sback = NULL;
+    hash_struct hash;
+    hash_struct *const saved_hash = opt->hash;
+    cache_back cache;
+    const hts_boolean saved_single = opt->single_file;
+    LLint before, after;
+    int k;
+
+    assertf(bigbuf != NULL);
+    memset(bigbuf, 'A', big_len);
+    memset(&cache, 0, sizeof(cache));
+    assertf(hts_fpath_join(HTS_BUF(droot), argv[0], "dedupe"));
+    assertf(hts_fpath_join(HTS_BUF(dbig), droot, "hop.png"));
+    sf_put(droot, "hop.png", hts_span_at(bigbuf, big_len));
+    st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+    assertf(hts_fpath_join(HTS_BUF(dpage), droot, "hop.html"));
+    sf_put(droot, "hop.html", hts_span_at(bigbuf, big_len));
+    /* Each hop has its own URL: only the save name is shared. */
+    for (k = 0; k < 64; k++) {
+      char fil[32];
+
+      snprintf(fil, sizeof(fil), "/hop%d.png", k);
+      assertf(hts_record_link(opt, "example.com", fil, dbig, "", "", NULL));
+      snprintf(fil, sizeof(fil), "/hop%d.html", k);
+      assertf(hts_record_link(opt, "example.com", fil, dpage, "", "", NULL));
+    }
+    StringCopy(opt->path_html_utf8, droot);
+    opt->single_file = HTS_TRUE;
+    opt->hash = NULL; /* no owned-file record: the caller vouches */
+    before = sf_rchar();
+    singlefile_process_mirror(opt);
+    after = sf_rchar();
+    opt->hash = &hash;
+    opt->single_file = saved_single;
+    sf_check(before >= 0 && after - before < (LLint) big_len * 12,
+             "a save name shared by many links was read once per link");
+    st_mirror_wiring_free(opt, &cache, &sback, &hash);
+    opt->hash = saved_hash;
+    opt->lien_tot = 0;
+    freet(bigbuf);
+  }
+#endif
 
   if (!sf_colon_ok)
     printf("singlefile: ':' is not a legal filename here, so the scheme guard "
