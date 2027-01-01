@@ -54,6 +54,10 @@ Please visit our Website: http://www.httrack.com
    reach a million to one. */
 #define HTS_CODEC_MAX_RATIO 4096
 #define HTS_CODEC_MIN_MAXOUT (1024 * 1024)
+/* A transfer coding over a content coding: compressed data barely shrinks
+   twice, and the next decoder's work follows this layer's output. */
+#define HTS_CODEC_LAYER_MAX_RATIO 4
+#define HTS_CODEC_LAYER_MIN_MAXOUT (64 * 1024)
 
 LLint hts_codec_maxout(LLint in_size) {
   LLint maxout;
@@ -73,27 +77,91 @@ LLint hts_codec_budget(LLint in_size, LLint cap) {
   return (cap > 0 && cap < maxout) ? cap : maxout;
 }
 
+LLint hts_codec_layer_budget(LLint in_size, LLint cap) {
+  LLint maxout;
+
+  if (in_size > INT_MAX / HTS_CODEC_LAYER_MAX_RATIO)
+    maxout = INT_MAX;
+  else
+    maxout = in_size * HTS_CODEC_LAYER_MAX_RATIO;
+  if (maxout < HTS_CODEC_LAYER_MIN_MAXOUT)
+    maxout = HTS_CODEC_LAYER_MIN_MAXOUT;
+  return (cap > 0 && cap < maxout) ? cap : maxout;
+}
+
 hts_boolean hts_codec_cap_binds(LLint in_size, LLint cap) {
   return (cap > 0 && cap < hts_codec_maxout(in_size)) ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Every content coding whose name we know, spelled as we store it. */
+static const struct {
+  const char *name;
+  hts_codec codec;
+} codings[] = {
+    {"gzip", HTS_CODEC_DEFLATE},
+    {"x-gzip", HTS_CODEC_DEFLATE},
+    {"deflate", HTS_CODEC_DEFLATE},
+    {"x-deflate", HTS_CODEC_DEFLATE},
+    {"br", HTS_USEBROTLI ? HTS_CODEC_BROTLI : HTS_CODEC_UNSUPPORTED},
+    {"zstd", HTS_USEZSTD ? HTS_CODEC_ZSTD : HTS_CODEC_UNSUPPORTED},
+    /* LZW: never advertised, no decoder here */
+    {"compress", HTS_CODEC_UNSUPPORTED},
+    {"x-compress", HTS_CODEC_UNSUPPORTED},
+};
+
+/* Between two words of a Content-Encoding value: the list's commas, blanks,
+   and the ';' of a parameter. */
+#define HTS_CODING_SEPS ",;" HTS_REALSPACES
+
+/* Consume *rest up to and including its next word that names a coding, and
+   return our spelling of it, its codec in *codec; NULL when none is left. */
+static const char *codec_next(hts_span *rest, hts_codec *codec) {
+  for (;;) {
+    hts_span word;
+    size_t i;
+
+    *rest = hts_span_trim(*rest, HTS_CODING_SEPS, "");
+    word = hts_span_take_until(rest, HTS_CODING_SEPS);
+    if (hts_span_empty(word))
+      return NULL;
+    for (i = 0; i < sizeof(codings) / sizeof(codings[0]); i++) {
+      if (hts_span_eq_ci(word, hts_span_of(codings[i].name))) {
+        *codec = codings[i].codec;
+        return codings[i].name;
+      }
+    }
+    /* identity, or junk such as a charset: the plain body must survive it */
+  }
+}
+
 hts_codec hts_codec_parse(const char *encoding) {
-  if (encoding == NULL || encoding[0] == '\0' ||
-      hts_streq_ci(encoding, "identity"))
-    return HTS_CODEC_IDENTITY;
-  if (hts_streq_ci(encoding, "gzip") || hts_streq_ci(encoding, "x-gzip") ||
-      hts_streq_ci(encoding, "deflate") || hts_streq_ci(encoding, "x-deflate"))
-    return HTS_CODEC_DEFLATE;
-  if (hts_streq_ci(encoding, "br"))
-    return HTS_USEBROTLI ? HTS_CODEC_BROTLI : HTS_CODEC_UNSUPPORTED;
-  if (hts_streq_ci(encoding, "zstd"))
-    return HTS_USEZSTD ? HTS_CODEC_ZSTD : HTS_CODEC_UNSUPPORTED;
-  if (hts_streq_ci(encoding, "compress") ||
-      hts_streq_ci(encoding, "x-compress"))
-    return HTS_CODEC_UNSUPPORTED; /* LZW: never advertised, no decoder here */
-  /* Not a coding at all: broken servers put charsets and the like here, and
-     the plain body they sent must survive it. */
-  return HTS_CODEC_IDENTITY;
+  hts_span rest = hts_span_of(encoding);
+  hts_codec codec = HTS_CODEC_IDENTITY;
+  hts_codec layer;
+
+  /* RFC 9110 8.4 lists every coding applied, and we undo only one */
+  while (codec_next(&rest, &layer) != NULL)
+    codec = codec == HTS_CODEC_IDENTITY ? layer : HTS_CODEC_UNSUPPORTED;
+  return codec;
+}
+
+void hts_codec_list_add(hts_buf list, const char *value) {
+  const char *names[2] = {NULL, NULL};
+  size_t n = 0;
+  hts_span rest = hts_span_of(list.p);
+  hts_codec codec;
+  const char *name;
+
+  while (n < 2 && (name = codec_next(&rest, &codec)) != NULL)
+    names[n++] = name;
+  rest = hts_span_of(value);
+  while (n < 2 && (name = codec_next(&rest, &codec)) != NULL)
+    names[n++] = name;
+  hts_buf_cpy(list, n != 0 ? names[0] : "");
+  if (n == 2) {
+    hts_buf_cat(list, ", ");
+    hts_buf_cat(list, names[1]);
+  }
 }
 
 #if HTS_USEBROTLI

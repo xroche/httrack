@@ -1,0 +1,8 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# An escaped ASCII byte between two high bytes stays: "%C5%40%B2" is not U+0172.
+out=$(httrack -O /dev/null -#test=unescape-ascii run)
+grep -q "unescape-ascii self-test OK" <<<"$out"

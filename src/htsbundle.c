@@ -303,7 +303,7 @@ static int bundle_version_of(const char *line) {
 /* Does the scope entry cover host? */
 static hts_boolean scope_covers(const char *entry, const char *host) {
   return entry[0] == '=' ? strcmp(entry + 1, host) == 0
-                         : cookie_domain_match(entry, host);
+                         : cookie_domain_same_site(entry, host);
 }
 
 /* The host a scope entry names, without the "=" of a host alone. */
@@ -1914,7 +1914,8 @@ static void paste_bundle_free(bundle *b) {
 }
 
 /* Store the cookie pairs of c in jar as document.cookie pairs of url, bound
-   to its registrable domain. NULL, or why they are refused. */
+   to its registrable domain, or to its host alone when the name starts with
+   "__Host-". NULL, or why they are refused. */
 static const char *paste_curl_cookies(httrackp *opt, t_cookie *jar,
                                       const paste_curl *c, const char *url) {
   char host[COOKIE_MAX_DOMAIN];
@@ -1938,11 +1939,14 @@ static const char *paste_curl_cookies(httrackp *opt, t_cookie *jar,
     } else {
       // "g = h" is the cookie g, as a browser reads it
       StringCopySpan(&pair, name);
-      if (cookie_find_exact(jar->data, StringBuff(pair), domain, "/") != NULL)
+      if (cookie_find_exact(jar->data, StringBuff(pair),
+                            cookie_flat_host_only(StringBuff(pair)) ? host
+                                                                    : domain,
+                            "/") != NULL)
         continue; // a browser lists the most specific path first, so it wins
       StringAddchar(pair, '=');
       StringCatSpan(&pair, value);
-      if (!cookie_flat_pair(opt, jar, StringBuffRW(pair), domain, &attr,
+      if (!cookie_flat_pair(opt, jar, StringBuffRW(pair), host, domain, &attr,
                             "the paste", &ignored))
         why = "the cookies of the paste do not fit in a bundle";
     }

@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# A page whose name only changed case is one file on a volume that ignores
+# case, so the --update purge must not delete it under its old spelling. A
+# hard link stands in for such a volume.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+mkdir -p "$work/root"
+
+"$python" "$top_srcdir/tests/local-server.py" --root "$work/root" \
+    >"$work/server.out" 2>"$work/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$work/server.out" "$spid") || exit 1
+
+page() { printf '<html><body>%s</body></html>\n' "$1" >"$work/root/$2"; }
+
+# Mirror the site into $1, rename About.html to about.html, then update. With
+# $2 = link, about.html is first made the same file as About.html.
+run_case() {
+    local proj="$work/$1" site
+    site="$proj/127.0.0.1_${port}"
+    rm -f "$work/root/"*.html
+    page '<a href="/About.html">a</a> <a href="/Old.html">o</a> <a href="/Keep.html">k</a>' index.html
+    page about About.html
+    page keep Keep.html
+    page old Old.html
+    # else the update's If-Modified-Since may match to the second and get a 304
+    touch -t 202001010000 "$work/root/"*.html
+    crawl "$proj"
+    test -s "$site/About.html" || fail "$1: pass 1 did not mirror About.html"
+    test -s "$site/Old.html" || fail "$1: pass 1 did not mirror Old.html"
+
+    rm "$work/root/About.html" "$work/root/Old.html"
+    page '<a href="/about.html">a</a> <a href="/Keep.html">k</a>' index.html
+    page 'about, renamed' about.html
+    if [ "$2" = link ] && ! [ "$site/About.html" -ef "$site/about.html" ]; then
+        ln "$site/About.html" "$site/about.html" ||
+            skip "this volume has no hard links"
+    fi
+
+    crawl "$proj" --update
+    grep -q 'about, renamed' "$site/about.html" ||
+        fail "$1: the update did not save about.html"
+    test ! -e "$site/Old.html" || fail "$1: the purge kept Old.html"
+    test -s "$site/Keep.html" || fail "$1: the purge deleted Keep.html, still listed"
+    grep -q 'Purging .*/Old\.html' "$proj/hts-log.txt" ||
+        fail "$1: the log does not show Old.html purged"
+}
+
+crawl() {
+    local proj=$1
+    shift
+    "$httrack_bin" "http://127.0.0.1:${port}/" -O "$proj" -q -%v0 -r3 \
+        --extra-log "$@" >>"$work/crawl.log" 2>&1
+}
+
+run_case same link
+site="$work/same/127.0.0.1_${port}"
+test "$site/About.html" -ef "$site/about.html" ||
+    fail "the purge deleted the page the update saved under another case"
+ok "the purge keeps a page whose old name is the same file"
+
+# A case-sensitive volume holds two files, so the old one must still go.
+run_case apart nolink
+site="$work/apart/127.0.0.1_${port}"
+if [ "$site/about.html" -ef "$site/About.html" ]; then
+    ok "no case-sensitive control: this volume ignores case"
+    exit 0
+fi
+test ! -e "$site/About.html" ||
+    fail "the purge kept About.html, a separate file in another case"
+ok "the purge deletes an old name in another case that is another file"

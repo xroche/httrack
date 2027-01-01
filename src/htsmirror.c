@@ -189,6 +189,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
+  heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -214,27 +215,25 @@ static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
   hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
 }
 
-/* Write the absolute URL of link ptr into out, as the parser writes a refused
-   link, and return out. */
+/* Write the absolute URL of link ptr, without its login, into out, as the
+   parser writes a refused link, and return out. */
 static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
   char BIGSTK bare[HTS_URLMAXSIZE * 2];
   const char *const adr = heap_adr(opt, ptr);
 
   /* A long URL is clipped, as the parser clips it. */
   (void) !hts_url_absolute(
-      out,
-      opt->passprivacy ? hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED)
-                       : adr,
+      out, hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED),
       heap_fil(opt, ptr));
   return out.p;
 }
 
-/* Name the target of the current link's same-file --clean-urls redirect as a
-   link from the source. Returns HTS_FALSE when the target gets no name. */
-static hts_boolean name_samefile_target(htsmoduleStruct *str,
-                                        htsmoduleStructExtended *stre,
-                                        const lien_adrfil *moved,
-                                        lien_adrfilsave *afs) {
+/* Name the target of the current link's redirect as a link from the source.
+   Returns HTS_FALSE when the target gets no name. */
+static hts_boolean name_moved_target(htsmoduleStruct *str,
+                                     htsmoduleStructExtended *stre,
+                                     const lien_adrfil *moved,
+                                     lien_adrfilsave *afs) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   lien_adrfil former;
@@ -254,6 +253,68 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
     named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
                              &former, &forbidden, NULL, NULL);
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
+}
+
+/* Record target for the moved page left at link ptr's name to link to. */
+static void record_moved_page_target(httrackp *opt, hash_struct *hash, int ptr,
+                                     int numero_passe, int set_prio_to,
+                                     hts_boolean same_savefile,
+                                     const lien_adrfilsave *target) {
+  if (hash_read(hash, target->save, NULL, HASH_STRUCT_FILENAME) < 0 &&
+      hts_record_link(opt, target->af.adr, target->af.fil, target->save, "", "",
+                      NULL))
+    inherit_moved_link(opt, ptr, numero_passe, set_prio_to, same_savefile,
+                       HTS_TRUE);
+}
+
+/* Can a browser run script in a file saved under this name? A name of no known
+   type may be sniffed as a page, and a placeholder takes its reply's type. */
+static hts_boolean savename_is_active(httrackp *opt, const char *save) {
+  char mime[HTS_MIMETYPE_SIZE];
+
+  if (IS_DELAYED_EXT(save))
+    return HTS_FALSE;
+  if (!get_httptype_sized(opt, mime, sizeof(mime), save, HTS_FALSE))
+    return HTS_TRUE;
+  return is_html_mime_type(mime) || hts_streq_ci(mime, "application/xml") ||
+         hts_streq_ci(mime, "text/xml") ||
+         hts_streq_ci(mime, "image/svg+xml") ||
+         hts_streq_ci(mime, "image/svg-xml");
+}
+
+/* May the redirect target at path fil be saved under link ptr's name? Only
+   when that gives it no more active a type than its own extension, or when an
+   image, style or script link keeps a target of the type it loads. The target
+   is not fetched yet, so HTML served at a CSS, JS or image URL keeps the link's
+   name. */
+static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
+                                          const char *fil) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  char want[HTS_MIMETYPE_SIZE];
+  char got[HTS_MIMETYPE_SIZE];
+  char *query;
+
+  if (!savename_is_active(opt, heap_sav(opt, ptr)))
+    return HTS_TRUE;
+  (void) !hts_buf_cpy_clip(HTS_BUF(path), fil); /* only the extension counts */
+  if ((query = strchr(path, '?')) != NULL)
+    *query = '\0';
+  (void) !guess_httptype_sized(opt, want, sizeof(want), heap_sav(opt, ptr));
+  (void) !guess_httptype_sized(opt, got, sizeof(got), path);
+  if (hts_streq_ci(want, got))
+    return HTS_TRUE;
+  if (savename_is_active(opt, path))
+    return HTS_FALSE;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_IMAGE:
+    return hts_starts_with_ci(got, "image/");
+  case HTS_FETCH_DEST_STYLE:
+    return hts_streq_ci(got, "text/css");
+  case HTS_FETCH_DEST_SCRIPT:
+    return is_javascript_mime_type(got);
+  default:
+    return HTS_FALSE;
+  }
 }
 
 /*
@@ -335,6 +396,17 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 get_it = 1;
                 hts_log_print(opt, LOG_DEBUG, "moved link accepted: %s%s",
                               adr_nologin(opt, moved->adr), moved->fil);
+                // else the target keeps its own name, behind a moved page
+                if (!same_savefile && !heap_at(opt, ptr)->testmode &&
+                    !moved_target_fits_name(opt, ptr, moved->fil)) {
+                  lien_adrfilsave BIGSTK target;
+
+                  get_it = 0;
+                  if (name_moved_target(str, stre, moved, &target))
+                    record_moved_page_target(opt, hash, ptr, numero_passe,
+                                             set_prio_to, same_savefile,
+                                             &target);
+                }
               }
             } else if (same_savefile) {
               // A stub would point at itself; follow the redirect instead.
@@ -344,7 +416,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 if (opt->clean_urls && !heap_at(opt, ptr)->testmode) {
                   lien_adrfilsave BIGSTK target;
                   const hts_boolean named =
-                      name_samefile_target(str, stre, moved, &target);
+                      name_moved_target(str, stre, moved, &target);
 
                   if (named && strcmp(target.save, heap_sav(opt, ptr)) == 0) {
                     *moved = target.af; // a page at the source's name
@@ -352,13 +424,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // anything else gets a "moved" page at the source's name
                     get_it = 0;
                     // recorded now, so the moved page's link finds the target
-                    if (named &&
-                        hash_read(hash, target.save, NULL,
-                                  HASH_STRUCT_FILENAME) < 0 &&
-                        hts_record_link(opt, target.af.adr, target.af.fil,
-                                        target.save, "", "", NULL))
-                      inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
-                                         same_savefile, HTS_TRUE);
+                    if (named)
+                      record_moved_page_target(opt, hash, ptr, numero_passe,
+                                               set_prio_to, same_savefile,
+                                               &target);
                   }
                 }
               }
@@ -420,6 +489,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
                                        same_savefile, HTS_FALSE);
+                    // the source's bytes under this name are not the target's
+                    if (!same_savefile)
+                      heap_top(opt)->disk_copy_foreign = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -431,7 +503,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             }
           }
-        } // ident_url_xx
+        } else if (!hts_starts_with_ci(mov_url, "mailto:")) {
+          // a refused Location such as javascript: is never linked
+          moved_to_live = HTS_TRUE;
+        }
 
         // an HTML page cannot move as is, because of its relative links
         if (get_it == 0) {
@@ -534,7 +609,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
@@ -550,7 +625,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr));
-            host_ban(opt, ptr, sback,
+            host_ban(opt, cache, ptr, sback,
                      jump_identification_const(heap_adr(opt, ptr)));
             hts_log_print(
                 opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
@@ -829,8 +904,8 @@ static hts_add_result add_url_envelope(add_url_ctx *ctx,
     return HTS_ADD_ADDED;
   if (robots_unreadable((const robots_wizard *) opt->robotsptr, af->adr))
     return HTS_ADD_ROBOTS_PENDING;
-  if (!hts_record_robots_txt(opt, af->adr, *ctx->str->ptr_,
-                             ctx->str->numero_passe))
+  if (!hts_record_robots_txt(opt, af->adr, af->fil, *ctx->str->ptr_,
+                             ctx->str->numero_passe, NULL, NULL))
     return hts_maxlinks_no_room(opt) ? HTS_ADD_MAX_LINKS : HTS_ADD_NO_MEMORY;
   return HTS_ADD_ROBOTS_QUEUED;
 }
@@ -874,6 +949,8 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
+  /* the user typed this login, so keep it for its folder */
+  hts_keep_typed_login(opt, add.af.adr, add.af.fil);
   hts_skip_begin(opt);
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
                       numero_passe, NULL);
@@ -1093,6 +1170,38 @@ static void mark_waited_stopped(httrackp *opt, cache_back *cache,
   back_mark_stopped(opt, r, stre->end_);
 }
 
+int hts_mirror_link_off_stack(httrackp *opt, struct_back *sback,
+                              cache_back *cache, int ptr, const char *adr,
+                              const char *fil, const char *sav,
+                              hts_boolean probe) {
+  /* another turn only while a live transfer may still end and free a slot */
+  for (;;) {
+    const hts_boolean live = back_nsoc(sback) > 0;
+    int b;
+
+    if (back_index_peek(opt, sback, adr, fil, sav) < 0)
+      return -1; /* done in background */
+    back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
+    if ((b = back_index(opt, sback, adr, fil, sav)) >= 0)
+      return b;
+    /* a stop from the loop callback or hts-abort.lock must land here too */
+    if (!hts_loop_tick(sback, opt, -1, ptr)) {
+      hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
+      hts_note_stop(&opt->state.exit_xh);
+    }
+    (void) !hts_poll_abort_request(opt); /* it records the stop itself */
+    if (!live || !back_checkmirror(opt) || hts_run_is_ending(opt))
+      break;
+  }
+  if (!probe && back_index_peek(opt, sback, adr, fil, sav) >= 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "No free slot to read back %s%s, which is skipped",
+                  adr_nologin(opt, adr), fil);
+    opt->links_unqueued = HTS_TRUE;
+  }
+  return -1;
+}
+
 /*
 Wait for next file and
 check 301, 302, .. statuscodes (moved)
@@ -1144,11 +1253,15 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                  heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
                  heap_at(opt, ptr)->testmode, heap_at(opt, ptr)->refetch_whole,
+                 heap_at(opt, ptr)->disk_copy_foreign,
                  &heap_at(opt, ptr)->fetch) == -1) {
       printf("PANIC! : Crash adding error, unexpected error found.. [%d]\n",
              __LINE__);
       hts_log_print(opt, LOG_ERROR, "Unexpected backing error for %s%s",
                     adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      /* never fetched, so its links are missing from new.lst */
+      if (!heap_at(opt, ptr)->testmode)
+        opt->links_unqueued = HTS_TRUE;
     }
   }
 
@@ -1336,6 +1449,10 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
 
     // If link not found on the stack, it's because it has already been
     // downloaded in background Then, skip it and go to the next one
+    if (b < 0)
+      b = hts_mirror_link_off_stack(opt, sback, cache, ptr, heap_adr(opt, ptr),
+                                    heap_fil(opt, ptr), heap_sav(opt, ptr),
+                                    heap_at(opt, ptr)->testmode);
     if (b < 0) {
       hts_log_print(opt, LOG_DEBUG,
                     "link #%d is ready, no more on the stack, skipping: %s%s..",

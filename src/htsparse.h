@@ -65,7 +65,8 @@ typedef struct htsmoduleStructExtended htsmoduleStructExtended;
 typedef enum hts_errpage {
   HTS_ERRPAGE_NONE = 0,  /* not an error page */
   HTS_ERRPAGE_ERROR = 1, /* an error page, saved unscanned as a non-HTML file */
-  HTS_ERRPAGE_MOVED = 2 /* a --clean-urls moved page, saved unscanned as HTML */
+  /* a moved page to the live URL (--clean-urls, refused Location), unscanned */
+  HTS_ERRPAGE_MOVED = 2
 } hts_errpage;
 
 struct htsmoduleStructExtended {

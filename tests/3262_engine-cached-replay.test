@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# A redirect replayed from the fast-header table is not stored in the cache
+# again, so a page naming a redirect loop many times cannot fill the disk.
+dir=$(mktemp -d)
+trap 'set +e; rm -rf "$dir"' EXIT
+out=$(httrack -O /dev/null -#test=cachedreplay "$dir")
+grep -q "cachedreplay: OK" <<<"$out"

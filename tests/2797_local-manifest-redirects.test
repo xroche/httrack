@@ -78,6 +78,8 @@ common=(--quiet --timeout=30 --manifest)
 
 # The type check follows each redirect before any is fetched.
 mkdir -p "${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops/blocked.html"
+# a file inside keeps the directory, which the save would clear if empty
+: >"${tmpdir}/typed/127.0.0.1_${BASEURL##*:}/hops/blocked.html/keep"
 local_crawl --log "${tmpdir}/log1" "${common[@]}" -O "${tmpdir}/typed" \
     "${BASEURL}/hops/index.html"
 expect typed <<'EOF'
