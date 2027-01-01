@@ -129,9 +129,12 @@ void url_savename_addstr(hts_buf d, const char *s);
 /* Escape in place each path component of save that is a DOS device or engine
    directory name, read as a Unicode case-folding file system reads it and
    ignoring any extension: con.txt becomes con_.txt.
-   Only a trailing ' ' or '.' run ends the first component (aux.example.com).
+   When host_first is set and a '/' follows the first component, that host
+   directory ends only at a trailing ' ' or '.' run (aux.example.com).
    save.size counts the NUL. A full buffer gets co_.txt, and nothing aborts. */
-void url_savename_escape_reserved(hts_buf save);
+void url_savename_escape_reserved(hts_buf save, hts_boolean host_first);
+/* Does opt's naming put the host directory first in every save name? */
+HTS_CHECK_RESULT hts_boolean url_savename_host_first(const httrackp *opt);
 /* Return where to put '_' in c so that it stops naming an engine file of the
    project folder (hts-*, *.hts, cookies.txt, httrackrc, a plugin), or 0. */
 size_t hts_engine_name_len(const char *c);
