@@ -334,7 +334,7 @@ static void basic_selftests(void) {
           {"image/png", "", "png", HTS_EXT_TYPE},
           {"application/vnd.api+json", "", "json", HTS_EXT_GENERIC},
           {"application/vnd.foo+xml", "", "xml", HTS_EXT_GENERIC},
-          {"application/xhtml+xml", "", "xhtml", HTS_EXT_TYPE},
+          {"application/xhtml+xml", "", "xhtml", HTS_EXT_SUBTYPE},
           {"application/vnd.foo", "", "bin", HTS_EXT_GENERIC},
           {"application/x-json+zip", "", "bin", HTS_EXT_GENERIC},
           {"text/x-html", "", "bin", HTS_EXT_GENERIC},

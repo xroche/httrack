@@ -438,17 +438,21 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Is this XML or a playlist at a page name? A browser opens it as a page only
+   when its body starts like HTML. */
+static hts_boolean xml_at_page_name(const char *mime, const char *file) {
+  return ishtml_ext(hts_fil_ext(file)) == 1 &&
+         (hts_streq_ci(mime, "text/xml") ||
+          hts_streq_ci(mime, "application/xml") ||
+          hts_streq_ci(mime, "application/xhtml+xml") ||
+          may_be_hypertext_mime__(mime));
+}
+
 /* Does a type servers send when unsure (may_unknown2) keep the URL's
-   extension? Not XML or a playlist at a page name, which a browser would open
-   as a page. */
+   extension? Not XML or a playlist at a page name. */
 static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
                                        const char *file) {
-  if (!may_unknown2(opt, mime, file))
-    return HTS_FALSE;
-  return ishtml_ext(hts_fil_ext(file)) != 1 ||
-         !(hts_streq_ci(mime, "text/xml") ||
-           hts_streq_ci(mime, "application/xml") ||
-           may_be_hypertext_mime__(mime));
+  return may_unknown2(opt, mime, file) && !xml_at_page_name(mime, file);
 }
 
 /* Write to ext the extension a browser gives this type. Does it replace the
@@ -581,8 +585,8 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   case WIRE_CONTESTED:
     break;
   }
-  /* a kept type contested only for its page name (kept_type_keeps_ext) */
-  const hts_boolean kept = may_unknown2(opt, wiremime, file);
+  /* contested only for its page name: the body decides */
+  const hts_boolean kept = xml_at_page_name(wiremime, file);
 
   if (src != NULL) {
     if (hts_sniff_mime_known(urlmime)) {
