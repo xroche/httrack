@@ -8447,6 +8447,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, help="docroot for static files")
     parser.add_argument("--bind", default="127.0.0.1", help="bind address")
+    parser.add_argument("--port", type=int, default=0, help="port (default: any)")
     parser.add_argument("--tls", action="store_true", help="serve HTTPS")
     parser.add_argument("--cert", help="TLS certificate (PEM)")
     parser.add_argument("--key", help="TLS private key (PEM)")
@@ -8478,7 +8479,9 @@ def main():
         BacklogHTTPServer.address_family = socket.AF_INET6
     # An MPTCP listener is what lets a client negotiate multipath instead of
     # being silently fallen back to TCP, so a test can tell the two apart.
-    httpd = BacklogHTTPServer((args.bind, 0), factory, bind_and_activate=not args.mptcp)
+    httpd = BacklogHTTPServer(
+        (args.bind, args.port), factory, bind_and_activate=not args.mptcp
+    )
     held = None
     for _ in range(50 if args.hold else 0):
         held = socket.socket(socket.AF_INET6 if ":" in args.hold else socket.AF_INET)

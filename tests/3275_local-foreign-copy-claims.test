@@ -110,3 +110,33 @@ assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
 test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
     fail "splice: x.bin does not hold the link's own body"
 ok "splice: another link's file was not resumed"
+
+# A cache hit whose body is the file at its name does not serve that file when
+# another link's resume reference names it too.
+out="${tmpdir}/cachehit"
+crawl cachehit-1 "$out" "${BASEURL}/diskcopy/cut/data.bin" -R0 -N '%h/x.bin'
+assert_eq "1" "$(refs "$out")" "cachehit: resume references"
+cp -R "${out}/hts-cache/ref" "${tmpdir}/cachehit-ref"
+head -c 100 "${out}/${host}/x.bin" >"${tmpdir}/cachehit-x.bin"
+crawl cachehit-2 "$out" "${BASEURL}/diskcopy/a/x.bin" -N '%h/x.bin'
+rm -rf "${out}/hts-cache/ref"
+cp -R "${tmpdir}/cachehit-ref" "${out}/hts-cache/ref"
+cp "${tmpdir}/cachehit-x.bin" "${out}/${host}/x.bin"
+crawl cachehit-3 "$out" "${BASEURL}/diskcopy/a/x.bin" -C1 -N '%h/x.bin'
+test "$(head -c 7 "${out}/${host}/x.bin")" = "AAAAAAA" ||
+    fail "cachehit: x.bin does not hold the link's own body"
+ok "cachehit: another link's file was not served from the cache"
+
+# The same when the link that claims the file is saved under another name in
+# this run.
+out="${tmpdir}/renamed"
+crawl renamed-1 "$out" "${BASEURL}/diskcopy/a/x.bin"
+crawl renamed-2 "$out" "${BASEURL}/diskcopy/b/x.bin" \
+    "${BASEURL}/diskcopy/a/x.bin" -R0 -c1
+: >"$reqlog"
+crawl renamed-3 "$out" "${BASEURL}/diskcopy/c/x.bin"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "renamed: Range requests"
+test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
+    fail "renamed: x.bin does not hold the link's own body"
+ok "renamed: another link's file was not resumed"

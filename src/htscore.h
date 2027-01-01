@@ -254,6 +254,8 @@ struct cache_back {
   /** Save names the previous cache gives to any URL, lowercased; built by
       htsback.c. */
   coucal prev_saves;
+  /** The part of prev_saves that hts-cache/ref gives. */
+  coucal prev_refs;
   /** Has prev_saves taken the previous zip's claims yet? */
   hts_boolean prev_saves_zip;
   /* optional log files */

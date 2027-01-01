@@ -216,6 +216,8 @@ void st_cache_close(httrackp *opt, cache_back *cache) {
     coucal_delete(&cache->hashtable);
   if (cache->prev_saves != NULL)
     coucal_delete(&cache->prev_saves);
+  if (cache->prev_refs != NULL)
+    coucal_delete(&cache->prev_refs);
 }
 
 /* Torn down in XH_extuninit's order (htscore.c). */

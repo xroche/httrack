@@ -1317,24 +1317,26 @@ static coucal back_claims_new(httrackp *opt, const char *name) {
 static void back_claims_from_refs(httrackp *opt, coucal claims) {
   char BIGSTK dir[HTS_URLMAXSIZE * 2];
   char BIGSTK path[HTS_URLMAXSIZE * 2];
-  find_handle h;
+  DIR *d;
+  struct dirent *entry;
 
   if (!hts_buf_try_cpy(HTS_BUF(dir), hts_logpath(opt, CACHE_REFNAME)) ||
-      (h = hts_findfirst(dir)) == NULL)
+      (d = opendir(dir)) == NULL)
     return;
-  do {
-    const char *const name = hts_findgetname(h);
+  while ((entry = readdir(d)) != NULL) {
+    STRUCT_STAT st;
     lien_back *ref = NULL;
 
-    if (name != NULL && hts_findisfile(h) &&
-        hts_path_join(HTS_BUF(path), dir, name) &&
+    if (entry->d_name[0] != '.' &&
+        hts_path_join(HTS_BUF(path), dir, entry->d_name) &&
+        STAT(path, &st) == 0 && S_ISREG(st.st_mode) &&
         back_unserialize_ref_path(opt, path, &ref) == 0) {
       back_claim_note(claims, ref->url_sav, ref->url_adr, ref->url_fil);
       back_clear_entry(ref);
       freet(ref);
     }
-  } while (hts_findnext(h));
-  hts_findclose(h);
+  }
+  closedir(d);
 }
 
 /* See htsback.h. */
@@ -1342,7 +1344,13 @@ void back_claims_snapshot(httrackp *opt, cache_back *cache) {
   if (cache->prev_saves != NULL ||
       (cache->prev_saves = back_claims_new(opt, "cache_prev_saves")) == NULL)
     return;
-  back_claims_from_refs(opt, cache->prev_saves);
+  cache->prev_refs = back_claims_new(opt, "cache_prev_refs");
+  if (cache->prev_refs == NULL) {
+    coucal_delete(&cache->prev_saves); /* every file then counts unclaimed */
+    return;
+  }
+  back_claims_from_refs(opt, cache->prev_refs);
+  back_claims_merge(cache->prev_saves, cache->prev_refs, NULL);
 }
 
 /* The status of the broken or kept zip entry of adr fil, which names save.
@@ -1439,10 +1447,10 @@ static back_copy_claim back_disk_copy_claim(httrackp *opt, cache_back *cache,
              : BACK_COPY_OTHER;
 }
 
-/* Does the previous cache give save to the link of this run that saves under
-   it too? A redirect target takes its source's name, so the file there is then
-   the copy of the source it replaced. */
-static hts_boolean back_source_copy(httrackp *opt, cache_back *cache,
+/* Do claims give save to the link of this run that saves under it too? A
+   redirect target takes its source's name, so the file there is then the copy
+   of the source it replaced. */
+static hts_boolean back_source_copy(httrackp *opt, coucal claims,
                                     const char *save) {
   char BIGSTK key[HTS_URLMAXSIZE * 2];
   char BIGSTK adr[HTS_URLMAXSIZE * 2];
@@ -1450,9 +1458,9 @@ static hts_boolean back_source_copy(httrackp *opt, cache_back *cache,
   const char *fil;
   int k;
 
-  if (opt->hash == NULL || cache->prev_saves == NULL ||
+  if (opt->hash == NULL || claims == NULL ||
       !back_claim_key(HTS_BUF(key), save) ||
-      !coucal_read_pvoid(cache->prev_saves, key, &claim) || claim == NULL ||
+      !coucal_read_pvoid(claims, key, &claim) || claim == NULL ||
       (fil = strchr(claim, '\n')) == NULL ||
       !hts_buf_put_span(HTS_BUF(adr),
                         hts_span_at(claim, (size_t) (fil - (char *) claim))))
@@ -1556,7 +1564,8 @@ static void back_keep_cut_ref(httrackp *opt, const lien_back *back,
 static hts_boolean back_copy_may_stand(httrackp *opt, cache_back *cache,
                                        const lien_back *b,
                                        const hts_fetch_end *end) {
-  return !end->foreign_copy || back_source_copy(opt, cache, b->url_sav);
+  return !end->foreign_copy ||
+         back_source_copy(opt, cache->prev_saves, b->url_sav);
 }
 
 /* Note the copy that stands at a transfer's name in place of its answer, so
@@ -3842,6 +3851,40 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
   return strnotempty(prev) && !hts_kept_may_move(opt, prev, save);
 }
 
+/* Does the resume record of a URL other than adr fil, or than the source it
+   replaced, name save? */
+static hts_boolean back_ref_claims_other(httrackp *opt, cache_back *cache,
+                                         const char *adr, const char *fil,
+                                         const char *save) {
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  char BIGSTK url[HTS_URLMAXSIZE * 4 + 2];
+  void *claim = NULL;
+
+  if (cache->prev_refs == NULL || !back_claim_key(HTS_BUF(key), save) ||
+      !coucal_read_pvoid(cache->prev_refs, key, &claim))
+    return HTS_FALSE;
+  if (claim != NULL && back_claim_url(HTS_BUF(url), adr, fil) &&
+      strcmp(claim, url) == 0)
+    return HTS_FALSE;
+  return !back_source_copy(opt, cache->prev_refs, save);
+}
+
+/* Would the cached answer of slot p take its body from a file at save that
+   another URL's cut transfer may have written? Zip entries name whole files. */
+static hts_boolean back_cached_body_foreign(httrackp *opt, cache_back *cache,
+                                            const struct_back *sback, int p,
+                                            const char *adr, const char *fil,
+                                            const char *save) {
+  htsblk r;
+
+  if (!sback->end[p].foreign_copy ||
+      !back_ref_claims_other(opt, cache, adr, fil, save))
+    return HTS_FALSE;
+  /* a headers-only read marks a body kept on disk */
+  r = cache_read(opt, cache, adr, fil, NULL, hts_buf_none());
+  return r.is_write != 0;
+}
+
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
@@ -4002,7 +4045,15 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       if (hash_pos_return) { // in cache, with data
         const int cache_is_prioritary =
             cache->type == 1 || hts_load_acquire_int(&opt->state.stop) != 0;
-        if (cache_is_prioritary) { // cache first: no If-Modified-Since check
+        /* neither served nor revalidated: that body is not this URL's */
+        const hts_boolean foreign_body =
+            !test &&
+            back_cached_body_foreign(opt, cache, sback, p, adr, fil, save);
+
+        if (foreign_body) {
+          hts_log_print(opt, LOG_DEBUG, "%s may hold another URL's file: %s%s",
+                        save, adr_nologin(opt, adr), fil);
+        } else if (cache_is_prioritary) { // cache first: no If-Modified-Since
           /* refuse before the read writes the copy under SAVE */
           if (!test && back_exclude_cached_mime(opt, cache, sback, p))
             return 0;

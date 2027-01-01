@@ -268,16 +268,20 @@ cmp -s "${out}/data.bin" "$want" ||
 assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" "case: Range requests"
 ok "case: another link's file under another case was fetched over whole"
 
-# http and https of one host share a save name, but not a cache entry. Only
-# the address differs, so the shorter file would resume if the URLs were one.
+# http and https of one host and port share a save name, but not a cache
+# entry. Only the scheme differs, so the shorter file would resume if the URLs
+# were one.
 if test "${HTTPS_SUPPORT:-}" != "no"; then
     out="${tmpdir}/tls"
     crawl tls-1 "$out" "${BASEURL}/ranged/asset.bin" -N '%n.%t'
     cmp -s "${out}/asset.bin" "$want" ||
         fail "tls: the first run did not save asset.bin"
     head -c $((size / 2)) /dev/zero | tr '\0' 'S' >"${out}/asset.bin"
+    http_port=$SRV_PORT
+    local_server_stop "$SRV_PID"
     local_server_start --root "$root" --log "${tmpdir}/tls-server.log" --tls \
-        --env RANGED_LOG="$(nativepath "$reqlog")"
+        --env RANGED_LOG="$(nativepath "$reqlog")" -- --port "$http_port"
+    assert_eq "$http_port" "$SRV_PORT" "tls: https port"
     : >"$reqlog"
     crawl tls-2 "$out" "${BASEURL}/ranged/asset.bin" -N '%n.%t'
     cmp -s "${out}/asset.bin" "$want" ||
