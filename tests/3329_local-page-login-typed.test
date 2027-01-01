@@ -1,0 +1,63 @@
+#!/bin/bash
+#
+# A login a page names must not replace the one the user typed for that host.
+
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_pagelogin.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "$doc"
+local_server_start --root "$doc"
+require_httrack
+child() { printf '%s/127.0.0.1_%s/basicauth/child.html' "$1" "$SRV_PORT"; }
+
+# crawl NAME LINK-HOST [options and start URLs]: mal.html is parsed first.
+crawl() {
+    local name=$1 host=$2
+    shift 2
+    printf '<a href="http://x:y@%s/basicauth/child.html">c</a>\n' "$host" \
+        >"${doc}/mal.html"
+    mkdir "${tmpdir}/${name}"
+    local_crawl --log "${tmpdir}/log-${name}" -O "${tmpdir}/${name}" --quiet \
+        --robots=0 --timeout=30 --retries=0 "${BASEURL}/mal.html" "$@" ||
+        fail "${name} crawl failed: $(cat "${tmpdir}/log-${name}")"
+}
+
+typed="http://user:secret@127.0.0.1:${SRV_PORT}/basicauth/index.html"
+
+crawl plain "127.0.0.1:${SRV_PORT}" "$typed"
+printf '[the user page keeps the typed login] ..\t'
+grep -q AUTHED-CHILD "$(child "${tmpdir}/plain")" ||
+    fail_dump "a login named by a page replaced the typed one" \
+        "${tmpdir}/plain/hts-log.txt"
+echo OK
+
+crawl alias "localhost:${SRV_PORT}" \
+    --host-alias "localhost:${SRV_PORT}=127.0.0.1:${SRV_PORT}" "$typed" \
+    '+*/basicauth/*'
+printf '[the same through --host-alias] ..\t'
+grep -q AUTHED-CHILD "$(child "${tmpdir}/alias")" ||
+    fail_dump "a login named on an alias host replaced the typed one" \
+        "${tmpdir}/alias/hts-log.txt"
+echo OK
+
+# Control: with no typed login, the page's own login is still used.
+printf '<a href="http://user:secret@127.0.0.1:%s/basicauth/child.html">c</a>\n' \
+    "$SRV_PORT" >"${doc}/own.html"
+mkdir "${tmpdir}/own"
+local_crawl --log "${tmpdir}/log-own" -O "${tmpdir}/own" --quiet --robots=0 \
+    --timeout=30 --retries=0 "${BASEURL}/own.html" ||
+    fail "own crawl failed: $(cat "${tmpdir}/log-own")"
+printf '[a page login is kept when none was typed] ..\t'
+grep -q AUTHED-CHILD "$(child "${tmpdir}/own")" ||
+    fail_dump "a page login was dropped with no typed login" \
+        "${tmpdir}/own/hts-log.txt"
+echo OK
