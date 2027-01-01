@@ -90,7 +90,8 @@ for path in folder/page.html page.html; do
         fail "robots.txt was not read before $path"
     srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
     test "$(grep -c "LOGIN-SENT-TO /${path//./\\.}\$" <<<"$srv")" = 1 ||
-        fail "$path did not carry the login"
+        fail_dump "$path did not carry the login, server saw: $srv" \
+            "$tmpdir/out/hts-log.txt"
     test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
         fail "robots.txt of localhost was not read once without the login for $path"
     test "$(grep -c 'ROBOTS-GET localhost:' <<<"$srv")" = 1 ||
