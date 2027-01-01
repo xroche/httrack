@@ -1338,38 +1338,30 @@ static int mirror_skip_ready(httrackp *opt, int ptr) {
   return ptr;
 }
 
+hts_boolean hts_body_mime_is_bogus(httrackp *opt, const htsblk *r,
+                                   const char *fil, const char *sav) {
+  if (r->statuscode != HTTP_OK || r->adr == NULL) // OK, or a background 304
+    return HTS_FALSE;
+  // Buggy SVG (Smiling Spectre)
+  if (strcmp(r->contenttype, "image/svg+xml") == 0 && !look_like_xml(r->adr))
+    return HTS_TRUE;
+  /* a declared script or style sheet keeps its type */
+  return is_hypertext_mime(opt, r->contenttype, fil) &&
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css") &&
+                 strnotempty(r->cdispo) && ishtml(opt, sav) == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Retype a body whose MIME type lies, such as text/html served with a
    Content-Disposition naming foo.jpg. HTS_TRUE once retyped, so the URL
    cannot bring the old type back. */
 static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
-  if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
-    if (r->adr) {                 // Written file
-      // Buggy SVG (Smiling Spectre)
-      if (strcmp(r->contenttype, "image/svg+xml") == 0 &&
-          !look_like_xml(r->adr)) {
-        // patch it
-        strcpybuff(r->contenttype, "application/octet-stream");
-        return HTS_TRUE;
-      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
-                 /* a declared script or style sheet keeps its type */
-                 !is_javascript_mime_type(r->contenttype) &&
-                 !hts_streq_ci(r->contenttype, "text/css")
-                 /* NO - real media is real media, not HTML */
-                 /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
-                    && (r->adr) ) */
-                 /* Is real media, .. */
-      ) {
-        if (strnotempty(r->cdispo)) {         // Content-disposition set!
-          if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
-            // patch it!
-            strcpybuff(r->contenttype, "application/octet-stream");
-            return HTS_TRUE;
-          }
-        }
-      }
-    }
-  }
-  return HTS_FALSE;
+  if (!hts_body_mime_is_bogus(opt, r, heap_fil(opt, ptr), heap_sav(opt, ptr)))
+    return HTS_FALSE;
+  strcpybuff(r->contenttype, "application/octet-stream");
+  return HTS_TRUE;
 }
 
 /* Type an untyped script or sheet by its loading element, never its URL.

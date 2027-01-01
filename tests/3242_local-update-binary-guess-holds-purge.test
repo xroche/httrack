@@ -146,34 +146,39 @@ sys.stdout.buffer.write(t.encode("utf-16-le"))' "$4"
     } >"${docroot}/${1}"
     printf '%s\n' "$3" >"${docroot}/${1}.ctype"
 }
-# u16case NAME BOM CTYPE KEPT: crawl a hub linking NAME.html and its child
-# NAMEk.html, then update with the hub linking NAME.html alone, now plain UTF-8
-# text/html guessed binary. KEPT says whether the child must survive.
+# u16case NAME BOM CTYPE KEPT [EXT]: crawl a hub linking NAME.EXT (html by
+# default) and its child NAMEk.html, then update with the hub linking NAME.EXT
+# alone, now plain UTF-8 text/html guessed binary. KEPT says whether the child
+# must survive.
 u16case() {
-    local out="${tmpdir}/${1}"
+    local out="${tmpdir}/${1}" page="${1}.${5:-html}"
     local site="${out}/127.0.0.1_${SRV_PORT}"
     mkdir -p "$out"
     printf '<html><body>CHILD-%s</body></html>\n' "$1" >"${docroot}/${1}k.html"
-    u16page "${1}.html" "$2" "$3" "${1}k.html"
-    printf '<html><body><a href="%s.html">p</a> <a href="%sk.html">k</a></body></html>\n' \
-        "$1" "$1" >"${docroot}/${1}h.html"
+    u16page "$page" "$2" "$3" "${1}k.html"
+    printf '<html><body><a href="%s">p</a> <a href="%sk.html">k</a></body></html>\n' \
+        "$page" "$1" >"${docroot}/${1}h.html"
     touch -t 202601010000 "${docroot}/${1}"*
     local_crawl --log "${tmpdir}/${1}1" "${common[@]}" -O "$out" \
         "${BASEURL}/${1}h.html"
     assert_alive "${site}/${1}k.html" "CHILD-${1}"
+    if [ "$4" = false ]; then
+        assert_logged "$out" "without scan: .*/${page//./\\.}" \
+            "the first crawl parsed ${page}, so the control tested nothing"
+    fi
 
-    printf '<html><body><a href="%s.html">p</a></body></html>\n' "$1" \
+    printf '<html><body><a href="%s">p</a></body></html>\n' "$page" \
         >"${docroot}/${1}h.html"
-    rm -f "${docroot}/${1}.html.ctype"
+    printf 'text/html\n' >"${docroot}/${page}.ctype"
     {
         printf '<body><a href="%sk.html">k</a><p>' "$1"
         ctl 400
-    } >"${docroot}/${1}.html"
-    touch -t 202602010000 "${docroot}/${1}h.html" "${docroot}/${1}.html"
+    } >"${docroot}/${page}"
+    touch -t 202602010000 "${docroot}/${1}h.html" "${docroot}/${page}"
     local_crawl --log "${tmpdir}/${1}2" "${common[@]}" -O "$out" --update \
         "${BASEURL}/${1}h.html"
-    assert_logged "$out" "looks like binary: .*/${1}\\.html" \
-        "the update parsed ${1}.html, so nothing was tested"
+    assert_logged "$out" "looks like binary: .*/${page//./\\.}" \
+        "the update parsed ${page}, so nothing was tested"
     if [ "$4" = true ]; then
         assert_alive "${site}/${1}k.html" "CHILD-${1}"
         assert_purged false "$out"
@@ -188,6 +193,6 @@ u16case ulabel '' 'text/html; charset=utf-16le' true
 ok "a page first decoded as UTF-16 holds its links once it reads as binary"
 # A UTF-32 label decodes nothing, so this page was binary all along.
 u16case uthirtytwo '' 'text/html; charset=utf-32le' false
-assert_logged "${tmpdir}/uthirtytwo" 'looks like binary: .*/uthirtytwo\.html' \
-    "uthirtytwo.html was parsed on the first crawl, so the control tested nothing"
+# An SVG that is not XML is retyped before any decoding, whatever its label.
+u16case usvg '' 'image/svg+xml; charset=utf-16le' false svg
 ok "a page binary from the start still does not hold the purge"

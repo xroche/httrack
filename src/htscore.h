@@ -667,6 +667,13 @@ HTS_CHECK_RESULT hts_boolean hts_utf16_declared(hts_span src,
                                                 const char *charset,
                                                 hts_boolean *swap);
 
+/* Would the crawl retype r, a received body for fil saved as sav, to
+   application/octet-stream because its MIME type lies? */
+HTS_CHECK_RESULT hts_boolean hts_body_mime_is_bogus(httrackp *opt,
+                                                    const htsblk *r,
+                                                    const char *fil,
+                                                    const char *sav);
+
 /* Would normalize_body_chars() skip a hypertext body typed contenttype as
    binary, when no byte order mark or UTF-16 label decoded it? map counts its
    bytes. */
