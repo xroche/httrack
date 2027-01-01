@@ -52,6 +52,13 @@ name '/x.html' 'text/html' 'x.html'
 name '/x.js' 'application/x-javascript' 'x.js'
 name '/types/data.json' 'application/json' 'data.json'
 
+# An unlisted application/ subtype names the file only if it is a plain word
+# that is not a page's.
+name '/files/1' 'application/x-mp3' '1.mp3'
+name '/files/notes.txt' 'application/x-html' 'notes.txt'
+name '/files/1' 'application/x-xml' '1'
+name '/files/1' 'application/x-htm.' '1'
+
 # An FTP folder is the raw text listing unless a proxy fetched it, as -%f0 skips it.
 name '/d/' 'text/html' 'index.txt' adr=ftp://127.0.0.1
 name '/d/' 'text/html' 'index.html' adr=ftp://127.0.0.1 proxy=127.0.0.1:9
@@ -237,6 +244,34 @@ else
         "$(printf '中%.0s' {1..79})/x.html" 'userdef=%p/%n.%t'
 fi
 
+# A cleanup or cut after the type decision must not make up a page extension.
+name '/notes.html.' 'text/plain' 'notes.html_'
+name '/notes.html%20' 'text/plain' 'notes.html_'
+name '/notes.html.' 'application/x-unknown-zz' 'notes.html_'
+name '/x.bin' 'application/octet-stream' 'notes.html_' cdispo=notes.html.
+name '/notes.html5' 'text/plain' 'NOTES.HT_' n83=1
+name '/notes.html.' 'text/plain' 'NOTES.HT_' n83=2
+name '/notes.html5' 'text/plain' 'notes.ht_' 'userdef=%h/%sN'
+# A page, or a name the site already gave a page extension, keeps it.
+name '/x.bin' 'text/html' 'page.html' cdispo=page.html.
+name '/notes.html' 'text/plain' 'notes.html'
+name '/x.html' 'text/plain' 'X.HTM' n83=1
+name '/notes.svg.' 'text/plain' 'notes.svg'
+name '/x.html' 'text/plain' 'x.htm' 'userdef=%h/%sN'
+name '/x.html5' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%sN'
+name '/x.htmlfoo' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%sN'
+name '/notes.html%20' 'application/xhtml+xml' 'notes.htm' 'userdef=%h/%sN'
+name '/x.html5' 'application/xhtml+xml' 'x.htm' 'userdef=%h/%n.%st'
+if ! target_is_windows; then
+    z30=$(printf 'z%.0s' {1..30})
+    name "/*.html$z30" 'text/plain' "$(printf 'a%.0s' {1..234}).html_" filpad=234
+    name "/*.html.$z30" 'text/plain' "$(printf 'a%.0s' {1..233}).html_" filpad=233
+    name "/*.html$z30" 'text/html' "$(printf 'a%.0s' {1..234}).html" filpad=234
+    # The byte cap leaves no room for a '_', so the last byte is overwritten.
+    name "/*.html$z30" 'text/plain' "$(printf 'a%.0s' {1..213}).htm_" \
+        filpad=213 htmlpad=1750
+fi
+
 # #774: the engine owns hts-cache/ and hts-tmp/ inside the mirror, so a URL must
 # never be able to name one; a site serving them gets the /nul -> nul_ treatment.
 full '/hts-tmp/a.bin' 'application/octet-stream' \
@@ -271,6 +306,9 @@ cleanup_push rm -rf "$ondisk"
 mkdir -p "${ondisk}/www.example.com"
 printf 'BINARY\n' >"${ondisk}/www.example.com/p.bin"
 printf '<html></html>\n' >"${ondisk}/www.example.com/p.html"
+printf 'BINARY\n' >"${ondisk}/www.example.com/q.jpg."
+printf 'BINARY\n' >"${ondisk}/www.example.com/q.jpg "
+printf 'BINARY\n' >"${ondisk}/www.example.com/q.jpg"
 
 ondisk_name() { # ondisk_name <fil> <content-type> <want> [args...]
     local fil=$1 ctype=$2 want=$3 got
@@ -286,3 +324,10 @@ ondisk_name() { # ondisk_name <fil> <content-type> <want> [args...]
 
 ondisk_name '/p.bin' 'text/html' 'p.bin' statuscode=301
 ondisk_name '/p.html' 'text/html' 'p.html.0.delayed' statuscode=301
+# A copy ending in a dot or a space is refused: a FAT volume opens q.jpg for it.
+ondisk_name '/q.jpg.' 'text/html' 'q.jpg..0.delayed' statuscode=301
+ondisk_name '/q.jpg%20' 'text/html' 'q.jpg .0.delayed' statuscode=301
+if ! target_is_windows; then
+    ondisk_name '/q.jpg.' 'text/html' 'q.jpg.' statuscode=301 clean=1
+    ondisk_name '/q.jpg%20' 'text/html' 'q.jpg .0.delayed' statuscode=301 clean=1
+fi

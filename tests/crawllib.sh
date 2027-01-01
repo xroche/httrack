@@ -18,6 +18,46 @@ crawl_deadline() { printf '%s\n' "${CRAWL_DEADLINE:-180}"; }
 # not be disarmed, and 240 stops its server mid-test on purpose.
 SRV_PIDS=()
 
+# plant_unwritable PATH: put at PATH a name no save can write to or move away.
+# root writes through a read-only file, so POSIX gets a link to itself. Windows
+# gets a file a native python holds open with no sharing, until cleanup.
+plant_unwritable() {
+    local py file ready pid i
+    if ! target_is_windows; then
+        ln -s "${1##*/}" "$1"
+        return
+    fi
+    py=$(find_python) || return 1
+    echo "unwritable" >"$1" || return 1
+    file=$(nativepath "$1")
+    ready="${1}.ready"
+    "$py" -c 'import ctypes, sys, time
+k = ctypes.WinDLL("kernel32", use_last_error=True)
+k.CreateFileW.restype = ctypes.c_void_p
+h = k.CreateFileW(sys.argv[1], 0x80000000, 0, None, 3, 0x80, None)
+if h is None or h == ctypes.c_void_p(-1).value:
+    sys.exit("cannot hold %s: %d" % (sys.argv[1], ctypes.get_last_error()))
+open(sys.argv[2], "w").close()
+while True:
+    time.sleep(60)' "$file" "$(nativepath "$ready")" </dev/null &
+    pid=$!
+    cleanup_push stop_server "$pid"
+    for ((i = 0; i < 300; i++)); do
+        test ! -e "$ready" || break
+        kill -0 "$pid" 2>/dev/null || return 1
+        sleep 0.1
+    done
+    test -e "$ready" || return 1
+    rm -f "$ready"
+    "$py" -c 'import os, sys
+for probe in (lambda p: open(p, "ab"), lambda p: os.rename(p, p + "~")):
+    try:
+        probe(sys.argv[1])
+    except PermissionError:
+        continue
+    sys.exit("still writable: " + sys.argv[1])' "$file"
+}
+
 # Teardown for the server in slot $1. Signalling a pid the system has since
 # recycled would kill an unrelated process and then stall reap_bounded for its
 # whole grace period, so a slot is read, not a pid.

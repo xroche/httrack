@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
+#include "htsshared.h" /* sockets, for st_socketpair() */
 
 static const char *const st_families[] = {"none", "chrome", "firefox"};
 
@@ -405,3 +406,48 @@ const char *st_live_result_name(hts_live_result r) {
   }
   return "?";
 }
+
+/* See htsselftest_util.h. */
+hts_boolean st_socketpair_sized(T_SOC sv[2], int bufsize) {
+  struct sockaddr_in sa;
+  socklen_t len = sizeof(sa);
+  T_SOC srv, cli, acc;
+
+  memset(&sa, 0, sizeof(sa));
+  sa.sin_family = AF_INET;
+  sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  if ((srv = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET)
+    return HTS_FALSE;
+  if (bind(srv, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
+      listen(srv, 1) != 0 ||
+      getsockname(srv, (struct sockaddr *) &sa, &len) != 0) {
+    deletesoc(srv);
+    return HTS_FALSE;
+  }
+  if ((cli = (T_SOC) socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET) {
+    deletesoc(srv);
+    return HTS_FALSE;
+  }
+  if ((bufsize != 0 &&
+       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
+                  sizeof(bufsize)) != 0) ||
+      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
+      (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
+    deletesoc(cli);
+    deletesoc(srv);
+    return HTS_FALSE;
+  }
+  deletesoc(srv);
+  if (bufsize != 0 &&
+      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
+                 sizeof(bufsize)) != 0) {
+    deletesoc(acc);
+    deletesoc(cli);
+    return HTS_FALSE;
+  }
+  sv[0] = acc;
+  sv[1] = cli;
+  return HTS_TRUE;
+}
+
+hts_boolean st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }

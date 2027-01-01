@@ -53,8 +53,9 @@ typedef struct httrackp httrackp;
 #define HTS_ROBOTS_LINE_SIZE 1024
 
 struct robots_wizard {
-  char *adr;   /* host; NULL on the list head, which holds no rules */
+  char *adr;   /* host, no login; NULL on the list head, which holds no rules */
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
+  char *probe; /* the address its robots.txt is requested under */
   hts_boolean loaded; /* robots.txt was read, or it answered 4xx */
   struct robots_wizard *next;
   hts_boolean pending;    /* is robots.txt queued but not read yet? */
@@ -77,10 +78,19 @@ void checkrobots_free(robots_wizard * robots);
    the allocation failed. */
 HTS_CHECK_RESULT hts_boolean checkrobots_set(robots_wizard *robots,
                                              const char *adr, const char *data);
-/* Record an empty rule set for `adr`, so robots.txt is queued once, and mark
-   it pending until robots_answered(); a failure is logged through `opt`. */
-void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr);
-/* Mark the robots.txt of `adr` as answered, whether it was read or failed. */
+/* Queue robots.txt once for the host of `probe`, pending until
+   robots_answered(); a failure is logged through `opt`. */
+void robots_claim(httrackp *opt, robots_wizard *robots, const char *probe);
+/* Returns the address the robots.txt of the host of `adr` is requested under,
+   or NULL when none was claimed. */
+const char *robots_probe(const robots_wizard *robots, const char *adr);
+/* Should robots.txt be asked again under `probe`, because it has a login and
+   the host was asked without one and holds no rules? If so, `probe` becomes
+   the host's probe and it is pending. Happens at most once per host. */
+HTS_CHECK_RESULT hts_boolean robots_upgrade_probe(robots_wizard *robots,
+                                                  const char *probe);
+/* Mark the robots.txt of `adr` as answered, whether it was read or failed,
+   unless `adr` is no longer the address the host's robots.txt is asked at. */
 void robots_answered(robots_wizard *robots, const char *adr);
 /* Should a parse still wait for the unread robots.txt of `adr`? */
 HTS_CHECK_RESULT hts_boolean robots_awaitable(const robots_wizard *robots,

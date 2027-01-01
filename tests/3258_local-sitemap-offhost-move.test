@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# A sitemap is never saved, so a redirect taking it to a file that a page links
+# must not give that file the sitemap's empty name: the file is saved and linked.
+
+set -eu
+
+: "${top_srcdir:=..}"
+
+crawl() { bash "$top_srcdir/tests/local-crawl.sh" "$@"; }
+
+crawl --errors 0 \
+    --file-matches 'sitemapmove/link.html' \
+    'href="\.\./\.\./localhost_[0-9]+/sitemapmove/kept\.zip"' \
+    --cache-found '/sitemapmove/kept.zip' \
+    httrack 'BASEURL/sitemapmove/start.html' -r3 \
+    '+localhost*/sitemapmove/kept.zip' \
+    --sitemap-url 'BASEURL/sitemapmove/offhost.xml'
+
+# A sitemap moved to another accepted host is still read there.
+crawl --errors 0 \
+    --log-found 'Sitemap: 127\.0\.0\.1:[0-9]+/sitemapmove/www\.xml redirects to' \
+    --cache-found '/sitemapmove/x.png' \
+    httrack 'BASEURL/sitemapmove/start.html' -r3 \
+    '+localhost*/sitemapmove/*' \
+    --sitemap-url 'BASEURL/sitemapmove/www.xml'
+
+# The same, with the moved sitemap fetched while a slow page is awaited.
+crawl --errors 0 \
+    --cache-found '/sitemapmove/x.png' \
+    httrack 'BASEURL/sitemapmove/start4.html' -r3 \
+    '+localhost*/sitemapmove/*' \
+    --sitemap-url 'BASEURL/sitemapmove/www.xml'
+
+# A retry of the moved file keeps that mark, for a page linking it later.
+crawl --file-matches 'sitemapmove/slow.html' \
+    'href="\.\./\.\./localhost_[0-9]+/sitemapmove/dropped\.zip"' \
+    --cache-found '/sitemapmove/dropped.zip' \
+    httrack 'BASEURL/sitemapmove/start2.html' -r3 \
+    '+localhost*/sitemapmove/dropped.zip' \
+    --sitemap-url 'BASEURL/sitemapmove/retry.xml'
+
+# A sitemap URL naming the file itself leaves the page's link to name it.
+crawl --file-matches 'sitemapmove/start3.html' 'href="direct\.zip"' \
+    --found 'sitemapmove/direct.zip' \
+    httrack 'BASEURL/sitemapmove/start3.html' -r3 \
+    --sitemap-url 'BASEURL/sitemapmove/direct.zip'
+
+# With --clean-urls, a sitemap moved to its slash form is saved once for its link.
+crawl --files 2 --found 'sitemapslash/pg/index.html' \
+    --not-found 'sitemapslash/pg/index-2.html' \
+    httrack 'BASEURL/sitemapslash/start.html' -r3 --clean-urls \
+    --sitemap-url 'BASEURL/sitemapslash/pg'

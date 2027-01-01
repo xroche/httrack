@@ -23,7 +23,7 @@ cat >"${root}/p/index.html" <<'EOF2'
 <a href="page.html">page</a> <img src="pic.png">
 <a href="zerobyte.html">zerobyte</a> <a href="u16.html">u16</a></body></html>
 EOF2
-# the engine turns a NUL into a space and UTF-16 into UTF-8 before parsing
+# the engine turns a NUL into DEL and UTF-16 into UTF-8 before parsing
 printf '<html><body>a\0b</body></html>' >"${root}/p/zerobyte.html"
 "$python" -c 'import sys; sys.stdout.buffer.write("<html><body>\u00e9t\u00e9</body></html>".encode("utf-16"))' >"${root}/p/u16.html"
 echo '<html><head><title>One</title></head><body>one</body></html>' >"${root}/p/page.html"

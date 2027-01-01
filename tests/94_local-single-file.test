@@ -28,6 +28,7 @@ cat >"${doc}/index.html" <<'EOF'
 <script src="app.js"></script>
 <a href="other.html">other</a>
 <p>id=pixel.svg#!0011223344556677.-.9 end</p>
+<script>var forged = "</scr#!0011223344556677.-.0ipt>";</script>
 <link rel="stylesheet" href="style_noext">
 <script src="app_noext"></script>
 <img src="pixel.svg#icon">
@@ -193,9 +194,13 @@ test ! -e "${bad}/127.0.0.1_${SRV_PORT}/index.html" || fail "a rejected cap stil
 echo OK
 
 printf '[a page cannot forge a mark] ..\t'
-# A mark with the right shape and the wrong secret must be deleted.
+# A mark with the right shape and the wrong secret is text of the page: it must
+# be neither expanded nor deleted.
 forged=$(sed -n 's/.*<p>\(id=[^<]*\)<\/p>.*/\1/p' "$page")
-test "$forged" = 'id=pixel.svg end' || fail "the page was altered: $forged"
+test "$forged" = 'id=pixel.svg#!0011223344556677.-.9 end' || fail "the page was altered: $forged"
+# Were it deleted, the two halves would meet and this string would close the
+# script.
+grep -qF 'var forged = "</scr#!0011223344556677.-.0ipt>";' "$page" || fail "the text around a forged mark was joined"
 grep -q 'data:image/svg+xml;base64,' "$page" || fail "nothing was inlined at all, so the probe proves nothing"
 echo OK
 
@@ -209,20 +214,21 @@ if grep -q 'charset=data:' "$markpage"; then
     echo "FAIL: a charset-borne mark was expanded"
     exit 1
 fi
-# The mark is deleted and its reference kept: without this the check above
-# passes on a page that never carried a charset.
-grep -q 'content="text/html;charset=pixel.svg" />' "$markpage" || fail "the charset never reached the page, so nothing was proven"
+# The charset stays exactly as the server sent it: without this the check
+# above passes on a page that never carried a charset.
+grep -q 'content="text/html;charset=pixel.svg#!0011223344556677.-.9" />' "$markpage" || fail "the charset never reached the page, so nothing was proven"
 echo OK
 
 printf '[no file keeps a mark] ..\t'
-# No file in the mirror may carry a mark, because stripping matches its shape.
-# A grep status above 1 means the sweep never read the tree.
+# No file in the mirror may carry a mark of this run. This test cannot know the
+# run's secret, so each mark it finds has to be one the site forged, and those
+# stay as text. Finding none at all means the sweep never read the tree.
 st=0
-marked=$(grep -rlE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' \
+marks=$(grep -rhoaE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' \
     "${out}/127.0.0.1_$SRV_PORT" 2>/dev/null) || st=$?
-test "$st" -le 1 || fail "the mark sweep could not read the mirror (grep exit $st)"
-marked=$(printf '%s' "$marked" | tr '\n' ' ')
-test -z "$marked" || fail "marks survived in $marked"
+test "$st" -eq 0 || fail "the mark sweep found no forged mark in the mirror (grep exit $st)"
+own=$(grep -vF '#!0011223344556677.' <<<"$marks") || true
+test -z "$own" || fail "marks survived: $(tr '\n' ' ' <<<"$own")"
 echo OK
 
 printf '[an unrecognised type still inlines from its context] ..\t'
@@ -237,6 +243,64 @@ if grep -q 'src="app_noext"' "$page"; then
     exit 1
 fi
 echo OK
+
+printf '[an untyped file of another origin keeps its link] ..\t'
+# A tag vouches for an untyped file only on its page's own origin. The other
+# origin is this server under another host name.
+if test "${V6_SUPPORT:-}" == "no"; then
+    echo "SKIP (resolver override compiled out)"
+else
+    printf 'client;balance\nsmith;42\n' >"${doc}/export.csv"
+    printf '<html><body>peer</body></html>\n' >"${doc}/peer.html"
+    peer="peer.invalid"
+    # Same host on another port is another origin too.
+    main_port=$SRV_PORT main_url=$BASEURL main_log=$SRV_LOG
+    local_server_start --root "$doc" --log "${tmpdir}/server2.log"
+    port2=$SRV_PORT
+    SRV_PORT=$main_port BASEURL=$main_url SRV_LOG=$main_log
+    cat >"${doc}/cross.html" <<EOF
+<html><head>
+<link rel="stylesheet" href="http://${peer}:${SRV_PORT}/style_noext">
+</head><body>
+<script src="http://${peer}:${SRV_PORT}/export.csv"></script>
+<script src="http://${peer}:${SRV_PORT}/app.js"></script>
+<script src="app_noext"></script>
+<script src="http://127.0.0.1:${port2}/style_noext"></script>
+</body></html>
+EOF
+    xo="${tmpdir}/cross"
+    mkdir "$xo"
+    HTTRACK_DEBUG_RESOLVE="${peer}:127.0.0.1" local_crawl --log "${tmpdir}/log7" \
+        -O "$xo" "${opts[@]}" --single-file \
+        "${BASEURL}/cross.html" "http://${peer}:${SRV_PORT}/peer.html" \
+        "http://127.0.0.1:${port2}/peer.html"
+    xpage="${xo}/127.0.0.1_${SRV_PORT}/cross.html"
+    test -f "$xpage" || fail "no mirrored page at $xpage"
+    for f in export.csv style_noext app.js; do
+        test -f "${xo}/${peer}_${SRV_PORT}/$f" || fail "the other origin's $f was never downloaded, so nothing was proven"
+    done
+    grep -q "<script src=\"../${peer}_${SRV_PORT}/export.csv\">" "$xpage" || fail "another origin's .csv was inlined as a script"
+    grep -q "href=\"../${peer}_${SRV_PORT}/style_noext\"" "$xpage" || fail "another origin's untyped file was inlined as a stylesheet"
+    # Controls: a crawl that inlined nothing passes the two checks above.
+    grep -q '<script src="data:text/javascript;base64,' "$xpage" || fail "the page's own extensionless script was not inlined"
+    grep -q '<script src="data:application/x-javascript;base64,' "$xpage" || fail "another origin's .js was not inlined"
+    grep -q 'export.csv has no asset type and was referenced as a script from another origin' "${xo}/hts-log.txt" ||
+        fail "the refused script was not reported in the log"
+    grep -q 'style_noext has no asset type and was referenced as a stylesheet from another origin' "${xo}/hts-log.txt" ||
+        fail "the refused stylesheet was not reported in the log"
+    test -f "${xo}/127.0.0.1_${port2}/style_noext" || fail "the other port's file was never downloaded"
+    grep -q "<script src=\"../127.0.0.1_${port2}/style_noext\">" "$xpage" || fail "another port's untyped file was inlined as a script"
+    # With no host folder, only the link table tells the two origins apart.
+    xn="${tmpdir}/cross-flat"
+    mkdir "$xn"
+    HTTRACK_DEBUG_RESOLVE="${peer}:127.0.0.1" local_crawl --log "${tmpdir}/log8" \
+        -O "$xn" "${opts[@]}" --single-file -N100 \
+        "${BASEURL}/cross.html" "http://${peer}:${SRV_PORT}/peer.html"
+    test -f "${xn}/export.csv" || fail "the flat mirror has no export.csv, so nothing was proven"
+    grep -q '<script src="export.csv">' "${xn}/cross.html" || fail "another origin's .csv was inlined in a flat mirror"
+    grep -q '<script src="data:text/javascript;base64,' "${xn}/cross.html" || fail "the flat mirror inlined nothing"
+    echo OK
+fi
 
 printf '[a fragment survives onto the data: URI] ..\t'
 # An SVG fragment selects a view, so dropping it renders the wrong thing (#766).
@@ -288,6 +352,30 @@ reported=$("$python" "$(nativepath "${tmpdir}/report.py")" \
     "$(nativepath "${chg}/hts-changes.json")" index.html) || exit 1
 onpage=$(wc -c <"$chgpage")
 test "$reported" -eq "$onpage" || fail "the report sizes the page at $reported, on disk it is $onpage"
+echo OK
+
+printf '[a mirror in the current folder, then --update inside it] ..\t'
+here="${tmpdir}/here"
+mkdir "$here"
+PATH="$(dirname "$(httrack_path)"):$PATH"
+(cd "$here" && local_crawl --log "${tmpdir}/log9" "${opts[@]}" --single-file "${BASEURL}/index.html")
+subshell_ok $? "the crawl in the current folder failed, see ${tmpdir}/log9"
+herepage="${here}/127.0.0.1_${SRV_PORT}/index.html"
+for run in crawl update; do
+    test -f "$herepage" || fail "$run: no mirrored page at $herepage"
+    grep -q 'base64,' "$herepage" || fail "$run: nothing inlined in the current folder"
+    ! grep -qE 'href="style_noext"|src="app_noext"' "$herepage" || fail "$run: an untyped same-origin asset kept its link"
+    own=$(grep -rhoaE '#![0-9a-f]{16}\.[-cj]\.[0-9]+' "$(dirname "$herepage")" | grep -vF '#!0011223344556677.') || true
+    test -z "$own" || fail "$run: this run's marks stayed in the mirror: $own"
+    test "$run" = update && break
+    # a changed page, so the update rewrites a fresh copy
+    cp "${doc}/index.html" "${tmpdir}/index.orig"
+    echo '<!-- v2 -->' >>"${doc}/index.html"
+    (cd "$here" && local_crawl --log "${tmpdir}/log10" --quiet --update)
+    subshell_ok $? "--update in the mirror failed, see ${tmpdir}/log10"
+    mv "${tmpdir}/index.orig" "${doc}/index.html"
+    grep -q 'v2' "$herepage" || fail "--update did not refetch the page"
+done
 echo OK
 
 printf '[the rewritten page keeps the mirror file mode] ..\t'
