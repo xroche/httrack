@@ -11,9 +11,14 @@ set -euo pipefail
 
 enc() { selftest_queue "$2" idna-encode "$1"; }
 dec() { selftest_queue "$2" idna-decode "$1"; }
-# a malformed encode input must be rejected (empty output), not encoded or leaked.
+# a malformed encode input must be refused cleanly: no output, a message, exit 0.
 enc_bad() {
-    assert_eq "" "$(httrack -O /dev/null -#test=idna-encode "$1" 2>/dev/null)" "idna-encode '$1'"
+    local out err
+    err=$(mktemp)
+    out=$(httrack -O /dev/null -#test=idna-encode "$1" 2>"$err") || fail "idna-encode '$1' crashed"
+    assert_eq "" "$out" "idna-encode '$1'"
+    grep -q "^invalid string" "$err" || fail "idna-encode '$1' did not report the refusal"
+    rm -f "$err"
 }
 
 # encode
@@ -45,6 +50,18 @@ dec 'xn--already-encoded.com' 'ǮalǭǮreaǭǫdy.com'
 # A truncated UTF-8 label must not leak the segment buffer. It goes in as hex
 # because a Windows command line turns invalid UTF-8 into U+FFFD.
 enc_bad 'hex:62c3bc636865762ee4be8be5ad62c3bc636865706c65'
+
+# 59 U+0080 encode to exactly 63 bytes, and 60 characters never fit.
+u59=$(printf 'c280%.0s' $(seq 59))
+a59=$(repeat_chars 59 a)
+enc "hex:$u59" "xn--$a59"
+enc_bad "hex:${u59}c280"
+# ASCII characters count, but an ASCII-only label is not capped
+enc_bad "hex:$(printf '61%.0s' $(seq 59))c3a9"
+l60=$(repeat_chars 60 a)
+enc "$l60.é" "$l60.xn--9ca"
+# the limit applies to one label, not to the whole host
+enc "hex:${u59}2e${u59}" "xn--$a59.xn--$a59"
 
 # an xn-- label is found wherever it sits, the last one included
 idna() { selftest_queue "$2" isidna "$1"; }

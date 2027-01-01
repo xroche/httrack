@@ -546,7 +546,10 @@ void hts_io_fatal_abort(httrackp *opt);
    HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean engine_stats_tick(unsigned int *calls);
 
-void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
+/* Ban host (-H): cancel its queued links and refuse the later ones. When the
+   previous mirror may hold files of host, the update purge is held back. */
+void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
+              const char *host);
 
 /* Is `rule` a filter rule host_ban inserted? */
 hts_boolean hts_is_ban_rule(const httrackp *opt, const char *rule);

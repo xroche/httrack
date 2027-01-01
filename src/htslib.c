@@ -1907,22 +1907,8 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
     }
   } else if (HEADER_IS(name, "Content-Encoding")) {
     if (retour) {
-      char tempo[1100];
-      char *a = value;
-
-      while(is_space(*a))
-        a++;
-      {
-        char *a = strchr(value, ';');
-
-        if (a)
-          *a = '\0';
-      }
-      // Bound to tempo[1100]; no token => leave empty, don't read uninit tempo.
-      if (sscanf(a, "%1099s", tempo) == 1 && strlen(tempo) < 64)
-        strcpybuff(retour->contentencoding, tempo);
-      else
-        retour->contentencoding[0] = '\0';
+      /* RFC 9110 5.3: a repeated line extends the list */
+      hts_codec_list_add(HTS_BUF(retour->contentencoding), value);
       /* A coding to undo (or one we can not undo, which must fail the fetch
          rather than save the coded bytes as the page) */
       if (hts_codec_parse(retour->contentencoding) != HTS_CODEC_IDENTITY)
@@ -4784,6 +4770,9 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
     /* certificates name "host", never the absolute "host." */
     if (len > 1 && name[len - 1] == '.')
       name[len - 1] = '\0';
+    /* OpenSSL reads a leading dot as "any subdomain of" */
+    if (name[0] == '.')
+      return HTS_FALSE;
     if (X509_VERIFY_PARAM_set1_host(param, name, 0) != 1)
       return HTS_FALSE;
   } else {
