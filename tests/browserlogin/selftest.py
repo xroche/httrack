@@ -119,7 +119,7 @@ def main():
 
 def run(server, ready_file):
     line = server.stdout.readline()
-    for _ in range(100):
+    for _ in range(300):  # 30s, as wait_until in testlib.sh
         if os.path.exists(ready_file):
             break
         time.sleep(0.1)

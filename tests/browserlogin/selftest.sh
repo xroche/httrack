@@ -32,7 +32,8 @@ field() { "$python" -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.
 
 "$python" "$here/blserver.py" --ready-file "$tmp/ready.json" >"$tmp/stdout" &
 pid=$!
-for _ in $(seq 100); do
+# 30s, as wait_until in testlib.sh.
+for _ in $(seq 300); do
     [ -s "$tmp/ready.json" ] && break
     sleep 0.1
 done
