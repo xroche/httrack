@@ -3869,20 +3869,22 @@ static hts_boolean back_ref_claims_other(httrackp *opt, cache_back *cache,
   return !back_source_copy(opt, cache->prev_refs, save);
 }
 
-/* Would the cached answer of slot p take its body from a file at save that
-   another URL's cut transfer may have written? Zip entries name whole files. */
+/* Would the cached answer of adr fil, read to save, take its body from a file
+   that another URL's cut transfer may have written? Zip entries name whole
+   files. */
 static hts_boolean back_cached_body_foreign(httrackp *opt, cache_back *cache,
-                                            const struct_back *sback, int p,
                                             const char *adr, const char *fil,
                                             const char *save) {
-  htsblk r;
+  char BIGSTK disk[HTS_URLMAXSIZE * 2];
+  char catbuff[CATBUFF_SIZE];
 
-  if (!sback->end[p].foreign_copy ||
-      !back_ref_claims_other(opt, cache, adr, fil, save))
+  if (cache->prev_refs == NULL || coucal_nitems(cache->prev_refs) == 0 ||
+      !cache_body_on_disk(opt, cache, adr, fil, HTS_BUF(disk)))
     return HTS_FALSE;
-  /* a headers-only read marks a body kept on disk */
-  r = cache_read(opt, cache, adr, fil, NULL, hts_buf_none());
-  return r.is_write != 0;
+  /* the reader falls back to save when the cached file is gone */
+  return back_ref_claims_other(
+      opt, cache, adr, fil,
+      fexist_utf8(fconv(catbuff, sizeof(catbuff), disk)) ? disk : save);
 }
 
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
@@ -4047,8 +4049,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
             cache->type == 1 || hts_load_acquire_int(&opt->state.stop) != 0;
         /* neither served nor revalidated: that body is not this URL's */
         const hts_boolean foreign_body =
-            !test &&
-            back_cached_body_foreign(opt, cache, sback, p, adr, fil, save);
+            !test && back_cached_body_foreign(opt, cache, adr, fil, save);
 
         if (foreign_body) {
           hts_log_print(opt, LOG_DEBUG, "%s may hold another URL's file: %s%s",
@@ -6611,7 +6612,14 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
       }
       // a 304 carries no type, so the filter judges the cached one
       else if (back[i].r.statuscode == HTTP_NOT_MODIFIED) {
-        if (!back_exclude_cached_mime(opt, cache, sback, i))
+        /* a 304 to an unconditional GET cannot vouch for that file either */
+        if (server_sent_304 &&
+            back_cached_body_foreign(opt, cache, back[i].url_adr,
+                                     back[i].url_fil, back[i].url_sav))
+          back_restart_whole(opt, sback, i,
+                             "Not modified, but the cached copy may be another "
+                             "URL's: restarting");
+        else if (!back_exclude_cached_mime(opt, cache, sback, i))
           back_wait_cache_hit(opt, cache, sback, i, server_sent_304);
       }
       // a -mime: filter refuses the type: skip the body (#58)
