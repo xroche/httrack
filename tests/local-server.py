@@ -6299,6 +6299,73 @@ document.write('<a href=\'SITE/\'>q</a>');
                 ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
             )
 
+    # --- a redirect to a target whose type is not the link's name's ---------
+    # The names in REDIRTYPE_LATE answer on the first crawl and redirect later.
+    REDIRTYPE_TEXT = b"REDIRTYPE <script>document.title = 1</script>\n"
+    REDIRTYPE_PNG = b"\x89PNG\r\n\x1a\nREDIRTYPE-PNG"
+    REDIRTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg">REDIRTYPE-SVG</svg>'
+    REDIRTYPE_MOVED = {
+        "dl/": "up/dl.txt",
+        "av/": "up/av.png",
+        "isvg/": "up/i.svg",
+        "itxt/": "up/i.txt",
+        "st/": "up/st.css",
+        "sc/": "up/sc.js",
+        "st2/": "up/st.txt",
+        "sc2/": "up/sc.txt",
+        "sc3/": "up/sc.css",
+        "sv/": "up/sv.svg",
+        "f12": "up/note.txt",
+        "pic": "up/pic.svg",
+        "x.txt": "up/x.png",
+        "s.svg": "up/s.txt",
+        "blob.qqq": "up/blob.txt",
+        "q.svg": "up/q.svg?v=1",
+    }
+    REDIRTYPE_LATE = {
+        "f12": "text/html",
+        "pic": "image/svg+xml",
+        "x.txt": "text/plain",
+        "s.svg": "image/svg+xml",
+        "blob.qqq": "application/x-qqq",
+        "q.svg": "image/svg+xml",
+    }
+    REDIRTYPE_TARGETS = {
+        ".txt": (REDIRTYPE_TEXT, "text/plain"),
+        ".png": (REDIRTYPE_PNG, "image/png"),
+        ".svg": (REDIRTYPE_SVG, "image/svg+xml"),
+        ".css": (b"p{} /* REDIRTYPE-CSS */", "text/css"),
+        ".js": (b"var REDIRTYPE_JS;", "application/javascript"),
+    }
+
+    def route_redirtype(self, path):
+        name = path[len("/redirtype/") :]
+        first = Handler.REFETCH_SEEN.get("redirtype", 1) <= 1
+        ext = "." + name.rsplit(".", 1)[-1]
+        if name == "index.html":
+            Handler.REFETCH_SEEN["redirtype"] = self.refetch_pass()
+            self.send_html(
+                '<a href="f12">f</a> <a href="dl/">d</a> <img src="av/">'
+                ' <a href="pic">s</a> <img src="isvg/"> <img src="itxt/">'
+                ' <a href="x.txt">x</a> <a href="s.svg">s</a>'
+                ' <a href="blob.qqq">b</a> <a href="q.svg">q</a>'
+                ' <link rel="stylesheet" href="st/"><script src="sc/"></script>'
+                ' <script src="sv/"></script> <link rel="stylesheet" href="st2/">'
+                ' <script src="sc2/"></script> <script src="sc3/"></script>'
+            )
+        elif name in self.REDIRTYPE_LATE and first:
+            body = b"<p>REDIRTYPE-PREVIEW</p>"
+            if self.REDIRTYPE_LATE[name] == "image/svg+xml":
+                body = self.REDIRTYPE_SVG.replace(b"SVG", b"OLD")
+            self.send_raw(body, self.REDIRTYPE_LATE[name])
+        elif name in self.REDIRTYPE_MOVED:
+            target = "/redirtype/" + self.REDIRTYPE_MOVED[name]
+            self.send_raw(b"", "text/html", [("Location", target)], status=302)
+        elif name.startswith("up/") and ext in self.REDIRTYPE_TARGETS:
+            self.send_raw(*self.REDIRTYPE_TARGETS[ext])
+        else:
+            self.send_error(404)
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -7707,6 +7774,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/typeflip/"):
             self.route_typeflip()
+            return True
+        if path.startswith("/redirtype/"):
+            self.route_redirtype(path)
             return True
         if path.startswith("/skipadd/"):
             self.route_skipadd(path)

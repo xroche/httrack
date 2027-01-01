@@ -230,12 +230,12 @@ static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
   return out.p;
 }
 
-/* Name the target of the current link's same-file --clean-urls redirect as a
-   link from the source. Returns HTS_FALSE when the target gets no name. */
-static hts_boolean name_samefile_target(htsmoduleStruct *str,
-                                        htsmoduleStructExtended *stre,
-                                        const lien_adrfil *moved,
-                                        lien_adrfilsave *afs) {
+/* Name the target of the current link's redirect as a link from the source.
+   Returns HTS_FALSE when the target gets no name. */
+static hts_boolean name_moved_target(htsmoduleStruct *str,
+                                     htsmoduleStructExtended *stre,
+                                     const lien_adrfil *moved,
+                                     lien_adrfilsave *afs) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   lien_adrfil former;
@@ -255,6 +255,68 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
     named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
                              &former, &forbidden, NULL, NULL);
   return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
+}
+
+/* Record target for the moved page left at link ptr's name to link to. */
+static void record_moved_page_target(httrackp *opt, hash_struct *hash, int ptr,
+                                     int numero_passe, int set_prio_to,
+                                     hts_boolean same_savefile,
+                                     const lien_adrfilsave *target) {
+  if (hash_read(hash, target->save, NULL, HASH_STRUCT_FILENAME) < 0 &&
+      hts_record_link(opt, target->af.adr, target->af.fil, target->save, "", "",
+                      NULL))
+    inherit_moved_link(opt, ptr, numero_passe, set_prio_to, same_savefile,
+                       HTS_TRUE);
+}
+
+/* Can a browser run script in a file saved under this name? A name of no known
+   type may be sniffed as a page, and a placeholder takes its reply's type. */
+static hts_boolean savename_is_active(httrackp *opt, const char *save) {
+  char mime[HTS_MIMETYPE_SIZE];
+
+  if (IS_DELAYED_EXT(save))
+    return HTS_FALSE;
+  if (!get_httptype_sized(opt, mime, sizeof(mime), save, HTS_FALSE))
+    return HTS_TRUE;
+  return is_html_mime_type(mime) || hts_streq_ci(mime, "application/xml") ||
+         hts_streq_ci(mime, "text/xml") ||
+         hts_streq_ci(mime, "image/svg+xml") ||
+         hts_streq_ci(mime, "image/svg-xml");
+}
+
+/* May the redirect target at path fil be saved under link ptr's name? Only
+   when that gives it no more active a type than its own extension, or when an
+   image, style or script link keeps a target of the type it loads. The target
+   is not fetched yet, so HTML served at a CSS, JS or image URL keeps the link's
+   name. */
+static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
+                                          const char *fil) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  char want[HTS_MIMETYPE_SIZE];
+  char got[HTS_MIMETYPE_SIZE];
+  char *query;
+
+  if (!savename_is_active(opt, heap_sav(opt, ptr)))
+    return HTS_TRUE;
+  (void) !hts_buf_cpy_clip(HTS_BUF(path), fil); /* only the extension counts */
+  if ((query = strchr(path, '?')) != NULL)
+    *query = '\0';
+  (void) !guess_httptype_sized(opt, want, sizeof(want), heap_sav(opt, ptr));
+  (void) !guess_httptype_sized(opt, got, sizeof(got), path);
+  if (hts_streq_ci(want, got))
+    return HTS_TRUE;
+  if (savename_is_active(opt, path))
+    return HTS_FALSE;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_IMAGE:
+    return hts_starts_with_ci(got, "image/");
+  case HTS_FETCH_DEST_STYLE:
+    return hts_streq_ci(got, "text/css");
+  case HTS_FETCH_DEST_SCRIPT:
+    return is_javascript_mime_type(got);
+  default:
+    return HTS_FALSE;
+  }
 }
 
 /*
@@ -336,6 +398,17 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 get_it = 1;
                 hts_log_print(opt, LOG_DEBUG, "moved link accepted: %s%s",
                               adr_nologin(opt, moved->adr), moved->fil);
+                // else the target keeps its own name, behind a moved page
+                if (!same_savefile && !heap_at(opt, ptr)->testmode &&
+                    !moved_target_fits_name(opt, ptr, moved->fil)) {
+                  lien_adrfilsave BIGSTK target;
+
+                  get_it = 0;
+                  if (name_moved_target(str, stre, moved, &target))
+                    record_moved_page_target(opt, hash, ptr, numero_passe,
+                                             set_prio_to, same_savefile,
+                                             &target);
+                }
               }
             } else if (same_savefile) {
               // A stub would point at itself; follow the redirect instead.
@@ -345,7 +418,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 if (opt->clean_urls && !heap_at(opt, ptr)->testmode) {
                   lien_adrfilsave BIGSTK target;
                   const hts_boolean named =
-                      name_samefile_target(str, stre, moved, &target);
+                      name_moved_target(str, stre, moved, &target);
 
                   if (named && strcmp(target.save, heap_sav(opt, ptr)) == 0) {
                     *moved = target.af; // a page at the source's name
@@ -353,13 +426,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // anything else gets a "moved" page at the source's name
                     get_it = 0;
                     // recorded now, so the moved page's link finds the target
-                    if (named &&
-                        hash_read(hash, target.save, NULL,
-                                  HASH_STRUCT_FILENAME) < 0 &&
-                        hts_record_link(opt, target.af.adr, target.af.fil,
-                                        target.save, "", "", NULL))
-                      inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
-                                         same_savefile, HTS_TRUE);
+                    if (named)
+                      record_moved_page_target(opt, hash, ptr, numero_passe,
+                                               set_prio_to, same_savefile,
+                                               &target);
                   }
                 }
               }
