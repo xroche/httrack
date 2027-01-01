@@ -6568,8 +6568,10 @@ document.write('<a href=\'SITE/\'>q</a>');
             ).encode()
         self.send_raw(body, "text/html")
 
-    # /loginscope/: pub/ c/ and x/ need no login, d/ refuses every one and the
+    # /loginscope/: pub/ c/ and x/ need no login, d/ and y/ refuse every one, the
     # other folders want user:secret, so LOGIN-SENT-TO shows where it went.
+    # A page shows the number in the root's loginscope.rev, which v/keep.html
+    # must be 1 to accept the login.
     LOGINSCOPE_PAGES = {
         "a/index.html": '<a href="/loginscope/pub/hello.html">h</a>'
         '<a href="../b/page.html">b</a><a href="sub/in.html">s</a>'
@@ -6581,7 +6583,8 @@ document.write('<a href=\'SITE/\'>q</a>');
         '<img src="../g/img.png"><a href="../pub/missing.html">m</a>'
         '<a href="http://wrong:w@%(host)s/loginscope/e/x.html">e</a>'
         '<a href="../h/page.html">h</a><a href="../k/flaky.html">k</a>'
-        '<a href="../n/data">n</a><a href="../t/probe.html">t</a>',
+        '<a href="../n/data">n</a><a href="../t/probe.html">t</a>'
+        '<a href="../y/data">y</a>',
         "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
         "a/sub/in.html": "IN",
         "a/sub/based.html": '<base href="/loginscope/a/sub/">'
@@ -6598,6 +6601,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "b/page.html": "B",
         "b/other.html": "O",
         "d/never.html": "D",
+        "y/data": "",
         "f/moved.png": "",
         "e/x.html": "E",
         "g/img.png": "",
@@ -6615,7 +6619,10 @@ document.write('<a href=\'SITE/\'>q</a>');
         "z/s.html": "S",
         "p/index.html": "".join(
             '<a href="../s/%d.html">%d</a>' % (i, i) for i in range(1, 7)
-        ),
+        )
+        + '<a href="../v/keep.html">k</a><a href="../w/same.html">s</a>',
+        "v/keep.html": "",
+        "w/same.html": "",
     }
     LOGINSCOPE_PAGES.update(("s/%d.html" % i, "S%d" % i) for i in range(1, 7))
     # k/flaky.html fails once with the login, so its login retry is not charged
@@ -6631,9 +6638,18 @@ document.write('<a href=\'SITE/\'>q</a>');
             return self.send_error(404)
         want = "Basic " + base64.b64encode(b"user:secret").decode()
         folder = name.split("/", 1)[0]
-        if folder == "d" or (
-            folder not in ("pub", "c", "x")
-            and self.headers.get("Authorization") != want
+        try:
+            with open(os.path.join(self.directory, "loginscope.rev")) as f:
+                rev = f.read().strip()
+        except OSError:
+            rev = "1"
+        if (
+            folder in ("d", "y")
+            or (name == "v/keep.html" and rev != "1")
+            or (
+                folder not in ("pub", "c", "x")
+                and self.headers.get("Authorization") != want
+            )
         ):
             # s/ refuses slowly, so all its pages are in flight bare together
             if folder == "s":
@@ -6649,6 +6665,13 @@ document.write('<a href=\'SITE/\'>q</a>');
         if name == "k/flaky.html" and self.loginscope_flaky[0]:
             self.loginscope_flaky[0] = False
             return self.send_error(500)
+        if name == "w/same.html":
+            lastmod = (("Last-Modified", BIG_LASTMOD),)
+            if self.headers.get("If-Modified-Since"):
+                sys.stderr.write("LOGINSCOPE-304 %s\n" % name)
+                sys.stderr.flush()
+                return self.send_raw(b"", "text/html", lastmod, status=304)
+            return self.send_raw(b"LS-w/same.html", "text/html", lastmod)
         host = self.headers.get("Host")
         body = self.LOGINSCOPE_PAGES[name] % {
             "host": host,
@@ -6657,7 +6680,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         if name.endswith(".png") or name == "n/data":
             return self.send_raw(("LS-%s" % name).encode(), "image/png")
         self.send_raw(
-            ("<html><body>LS-%s %s</body></html>" % (name, body)).encode(),
+            ("<html><body>LS-%s rev=%s %s</body></html>" % (name, rev, body)).encode(),
             "text/html",
         )
 

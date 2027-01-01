@@ -57,6 +57,8 @@ gets() { count_matching_lines "^LOGINSCOPE-GET $2\$" "${tmpdir}/$1.srv"; }
 logins() { count_matching_lines "^LOGIN-SENT-TO /loginscope/$2\$" "${tmpdir}/$1.srv"; }
 # heads NAME PATH: how many HEAD requests reached PATH
 heads() { count_matching_lines "^LOGINSCOPE-HEAD $2\$" "${tmpdir}/$1.srv"; }
+# headlogins NAME PATH: how many of them carried a login
+headlogins() { count_matching_lines "^LOGIN-SENT-TO /loginscope/$2 HEAD\$" "${tmpdir}/$1.srv"; }
 # check NAME PATH REQUESTS LOGINS WHAT
 check() {
     local got
@@ -106,10 +108,33 @@ siblings() { # siblings NAME WHAT
 }
 crawl par -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
 siblings par 'a parallel 401 brings the login'
+check par v/keep.html 2 1 'a page outside the folder gets the login'
+# the server changes every page, and v/keep.html now refuses the login
+echo 2 >"${tmpdir}/doc/loginscope.rev"
 crawl par --update -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
 siblings par 'an update retries each parallel 401'
-printf '[par: the update kept no copy over a 401] ..\t'
-! grep -q "Kept existing file.*after error 401" "${tmpdir}/par/hts-log.txt" ||
+printf '[par: the update saved the new pages] ..\t'
+for i in 1 2 3 4 5 6; do
+    grep -qs "rev=2" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/s/$i.html" ||
+        fail_dump "s/$i.html kept its old copy" "${tmpdir}/par/hts-log.txt"
+done
+echo OK
+check par v/keep.html 2 1 'a 401 to the login is not retried'
+printf '[par: that 401 kept the old copy] ..\t'
+grep -q "Kept existing file.*after error 401.*v/keep.html" "${tmpdir}/par/hts-log.txt" ||
+    fail_dump "v/keep.html: no copy kept" "${tmpdir}/par/hts-log.txt"
+grep -qs "rev=1" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/v/keep.html" ||
+    fail "v/keep.html lost its old copy"
+echo OK
+check par w/same.html 2 1 'a 304 to the login retry asks no more'
+printf '[par: the 304 kept the page] ..\t'
+test "$(count_matching_lines '^LOGINSCOPE-304 w/same.html$' "${tmpdir}/par.srv")" = 1 ||
+    fail_dump "w/same.html got no 304" "${tmpdir}/par.srv"
+grep -qs "LS-w/same.html" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/w/same.html" ||
+    fail "w/same.html was not kept"
+echo OK
+printf '[par: no sibling kept its copy over a 401] ..\t'
+! grep -q "Kept existing file .*/loginscope/s/.* after error 401" "${tmpdir}/par/hts-log.txt" ||
     fail_dump "a 401 kept the old copy" "${tmpdir}/par/hts-log.txt"
 echo OK
 crawl parhead -c8 -%c50 -%N0 "$par" "+127.0.0.1:${SRV_PORT}/*"
@@ -129,6 +154,7 @@ check host e/x.html 1 1 'a 401 to a written login brings no other'
 check host pub/missing.html 1 0 'a 404 brings no login'
 check host f/moved.png 2 1 'a redirect target gets its own 401 retry'
 check host g/img.png 2 1 'a file whose type waits asks with the login'
+check host y/data 2 1 'a file whose type waits asks once with the login'
 printf '[host: the 401 retry saved the page] ..\t'
 authed host b/page.html || fail "b/page.html was not fetched with the login"
 echo OK
@@ -154,6 +180,15 @@ check custom z/s.html 1 1 'a 401 to a custom Authorization header is final'
 
 # A type test with HEAD asks again with the login, and names the file from it.
 crawl head -%N0 "$start" "+127.0.0.1:${SRV_PORT}/*"
+# y/data refuses the login too, and its remembered 401 must not bring it again.
+printf '[head: y/data tested once with the login, then given up] ..\t'
+got="$(heads head y/data) heads, $(headlogins head y/data) logins, $(gets head y/data) gets"
+got="$got, $(logins head y/data) logins"
+test "$got" = "2 heads, 1 logins, 0 gets, 0 logins" ||
+    fail_dump "head: y/data got $got" "${tmpdir}/head.srv"
+! grep -q "Retrying with the login.*y/data" "${tmpdir}/head/hts-log.txt" ||
+    fail_dump "head: y/data retried" "${tmpdir}/head/hts-log.txt"
+echo OK
 printf '[head: n/data tested twice, fetched with the login] ..\t'
 got="$(heads head n/data) heads, $(gets head n/data) gets, $(logins head n/data) logins"
 test "$got" = "2 heads, 1 gets, 1 logins" ||
