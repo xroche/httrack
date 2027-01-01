@@ -538,9 +538,13 @@ void hts_finish_makeindex(httrackp *opt, int *makeindex_done,
   *makeindex_done = 1;
 }
 
-/* Write body to fp, then close it. On failure errno says why. */
-static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
-  hts_boolean written = hts_fwrite_span(body, fp);
+/* Write body to fp with mark inserted at byte offset at, then close it. On
+   failure errno says why. */
+static hts_boolean hts_write_marked_and_close(FILE *fp, hts_span body,
+                                              size_t at, hts_span mark) {
+  hts_boolean written = hts_fwrite_span(hts_span_at(body.p, at), fp) &&
+                        hts_fwrite_span(mark, fp) &&
+                        hts_fwrite_span(hts_span_skip(body, at), fp);
   int last_errno = written ? 0 : errno;
 
   /* a body small enough to sit in stdio's buffer only fails at fclose */
@@ -553,6 +557,60 @@ static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
   return written;
 }
 
+/* Write body to fp, then close it. On failure errno says why. */
+static hts_boolean hts_write_and_close(FILE *fp, hts_span body) {
+  return hts_write_marked_and_close(fp, body, 0, hts_span_of(""));
+}
+
+/* Write body, r's reply, to fp, then close it. A copy that its HTTP charset
+   would no longer reach gets the mark that says it, unless the parser wrote
+   one. A script not in UTF-8 is converted to it. save is the file's name. */
+static hts_boolean hts_write_reply_and_close(httrackp *opt, const htsblk *r,
+                                             FILE *fp, hts_span body,
+                                             const char *save,
+                                             hts_boolean parsed) {
+  char mark[sizeof(HTS_CHARSET_META_OPEN) + sizeof(r->charset) +
+            sizeof(HTS_CHARSET_META_CLOSE)];
+  hts_mark_kind kind;
+  size_t at;
+
+  /* the parser's own rule for its charset meta */
+  if (!StringNotEmpty(opt->footer) && opt->urlmode == HTS_URLMODE_KEEP_ORIGINAL)
+    return hts_write_and_close(fp, body);
+  if (is_javascript_mime_type(r->contenttype))
+    kind = HTS_MARK_SCRIPT;
+  else if (hts_streq_ci(r->contenttype, "text/css"))
+    kind = HTS_MARK_STYLE;
+  /* only a file opened as HTML reads a meta */
+  else if (!parsed && hts_streq_ci(r->contenttype, "text/html") &&
+           ishtml(opt, save) == 1)
+    kind = HTS_MARK_HTML;
+  else
+    return hts_write_and_close(fp, body);
+  if (kind == HTS_MARK_SCRIPT && !hts_isCharsetUTF8(r->charset)) {
+    hts_boolean failed;
+    char *utf8 = hts_charset_script_to_utf8(r->charset, body, &failed);
+    hts_boolean written;
+    int last_errno;
+
+    if (utf8 == NULL) {
+      if (failed)
+        hts_log_print(opt, LOG_DEBUG,
+                      "%s: not converted from %s to UTF-8, saved as served",
+                      save, r->charset);
+      return hts_write_and_close(fp, body);
+    }
+    written = hts_write_and_close(fp, hts_span_of(utf8));
+    last_errno = errno;
+    freet(utf8);
+    errno = last_errno;
+    return written;
+  }
+  if (!hts_charset_mark(kind, r->charset, body, &at, HTS_BUF(mark)))
+    return hts_write_and_close(fp, body);
+  return hts_write_marked_and_close(fp, body, at, hts_span_of(mark));
+}
+
 /* Flush the parsed HTML output buffer to disk. */
 void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
                           FILE **fp, hts_span html, const char *adr,
@@ -561,7 +619,8 @@ void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
   hts_changes_html(opt, cache, r, adr, fil, save);
   *fp = filecreate(&opt->state.strc, save);
   if (*fp) {
-    const hts_boolean written = hts_write_and_close(*fp, html);
+    const hts_boolean written =
+        hts_write_reply_and_close(opt, r, *fp, html, save, HTS_TRUE);
 
     *fp = NULL;
     if (!written) {
@@ -671,26 +730,6 @@ hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
              : HTS_FALSE;
 }
 
-/* Index of charset among the Encoding Standard's UTF-16 labels, the two
-   big-endian ones first, or -1. */
-static int utf16_label(const char *charset) {
-  static const char *const labels[] = {
-      "utf-16be",    "unicodefffe", "utf-16le",  "utf-16",          "unicode",
-      "unicodefeff", "ucs-2",       "csunicode", "iso-10646-ucs-2", NULL};
-
-  return charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
-}
-
-/* Is charset a UTF-32 label? The Encoding Standard has none, so browsers
-   ignore it. */
-static hts_boolean utf32_label(const char *charset) {
-  static const char *const labels[] = {"utf-32", "utf-32be", "utf-32le",
-                                       "ucs-4", NULL};
-
-  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
-                                                              : HTS_FALSE;
-}
-
 /* Does charset, a Content-Type label, make src UTF-16 although it opens with
    no byte order mark? Browsers then decode it so, whatever its bytes. *swap
    is set on a yes only, true for little-endian. charset may be NULL. */
@@ -701,11 +740,12 @@ static hts_boolean utf16_declared(hts_span src, const char *charset,
                                              (u[0] == 0xfe && u[1] == 0xff));
   const hts_boolean bom8 =
       src.len >= 3 && u[0] == 0xef && u[1] == 0xbb && u[2] == 0xbf;
-  const int label = utf16_label(charset);
+  const hts_wide_label label = hts_charset_wide_label(charset);
 
-  if (bom16 || bom8 || label < 0)
+  if (bom16 || bom8 ||
+      (label != HTS_WIDE_UTF16_BE && label != HTS_WIDE_UTF16_LE))
     return HTS_FALSE;
-  *swap = label >= 2 ? HTS_TRUE : HTS_FALSE;
+  *swap = label == HTS_WIDE_UTF16_LE ? HTS_TRUE : HTS_FALSE;
   return HTS_TRUE;
 }
 
@@ -1622,22 +1662,27 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
+    hts_wide_label wide;
+
     /* HTTP charset is prioritary over meta; one too long stays unset */
-    if (r->charset[0] != '\0' && !utf32_label(r->charset)) {
+    if (r->charset[0] != '\0' &&
+        hts_charset_wide_label(r->charset) != HTS_WIDE_UTF32) {
       (void) !hts_buf_try_cpy(page_charset, r->charset);
     }
     /* Attempt to find a meta charset */
     else if (is_html_mime_type(r->contenttype)) {
       char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
 
-      if (charset != NULL && !utf32_label(charset)) {
+      if (charset != NULL &&
+          hts_charset_wide_label(charset) != HTS_WIDE_UTF32) {
         (void) !hts_buf_try_cpy(page_charset, charset);
       }
       freet(charset);
     }
     /* The HTML standard reads a meta UTF-16 label as UTF-8, and a body under
        a header one was converted. */
-    if (utf16_label(page_charset.p) >= 0) {
+    wide = hts_charset_wide_label(page_charset.p);
+    if (wide == HTS_WIDE_UTF16_BE || wide == HTS_WIDE_UTF16_LE) {
       hts_buf_cpy(page_charset, "utf-8");
     }
     /* Left empty when the document declared none: guessing UTF-8 here
@@ -1736,6 +1781,14 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
                 r->contenttype, heap_sav(opt, ptr));
 }
 
+/* Save r's body as s, as filesave() does. */
+static hts_boolean reply_save(httrackp *opt, const htsblk *r, const char *s) {
+  FILE *const fp = filecreate(&opt->state.strc, s);
+
+  return fp != NULL &&
+         hts_write_reply_and_close(opt, r, fp, hts_blk_body(r), s, HTS_FALSE);
+}
+
 /* Save a body that is not on disk yet. */
 static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
                              hts_errpage store_errpage) {
@@ -1766,8 +1819,7 @@ static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
   if (statuscode_is_http(r->statuscode) && (r->adr != NULL || r->size == 0)) {
     file_notify(opt, heap_adr(opt, ptr), heap_fil(opt, ptr), heap_sav(opt, ptr),
                 1, 1, r->notmodified);
-    if (r->size < 0 || filesave(opt, hts_blk_body(r), heap_sav(opt, ptr),
-                                heap_adr(opt, ptr), heap_fil(opt, ptr)) != 0) {
+    if (r->size < 0 || !reply_save(opt, r, heap_sav(opt, ptr))) {
       int fcheck;
 
       hts_owned_withdraw(opt, heap_sav(opt, ptr));
