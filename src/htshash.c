@@ -650,7 +650,11 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
 /* KEY is KIND followed by NAME folded, as the save-name table compares
    names. */
 static void savename_next_key(hts_buf key, char kind, const char *name) {
-  key.p[0] = kind;
+  const hts_buf plain = hts_buf_at(key.p + 1, HTS_URLMAXSIZE * 2 + 1);
+
+  plain.p[0] = '\0'; /* a save name past any real one aborts, not clips */
+  hts_buf_cat(plain, name);
+  key.p[0] = (char) hts_tolower((unsigned char) kind);
   savename_key(hts_buf_skip(key, 1), name);
 }
 
