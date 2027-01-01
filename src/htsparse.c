@@ -5697,7 +5697,8 @@ static hts_boolean link_in_markup(parse_state *const ps,
   parse_script *const s = &ps->script;
   char stop;
 
-  if (!s->inscript)
+  /* a handler value is markup already, and has no script body to scan */
+  if (!s->inscript || s->inscript_tag)
     return HTS_FALSE;
   if (ps->doc.xml && !body_in_cdata(s, ps->html))
     return HTS_TRUE;
@@ -6416,6 +6417,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,
+                     .cdata_seen = r->adr,
                      .js_literals = HTS_TRUE},
           .doc = {.link_frame = -1,
                   .sf_may_mark = sf_may_mark,

@@ -30,7 +30,7 @@ cat >"$root/index.html" <<'EOF'
 <div style="background: url(m2.gif?a&#38;b)">d</div>
 <a onclick="location.href='m3.html?a&#38;b'">o</a>
 <script>document.write('<img src="m4.gif?a&#38;b">');</script>
-<a href="x.xhtml">x</a> <a href="p.svg">p</a> <a href="p2.svgxml">p2</a>
+<a href="x.xhtml">x</a> <a href="y.xhtml">y</a> <a href="p.svg">p</a> <a href="p2.svgxml">p2</a>
 <svg><script>var f1="f1.html?a=1&amp;b=2";</script><style>a{fill:url(f2.gif?a=1&amp;b=2)}</style></svg>
 <math><style>a{color:url(f3.gif?a=1&amp;b=2)}</style></math>
 <svg><style><![CDATA[a{fill:url(f4.gif?a=1&amp;b=2)}]]></style></svg>
@@ -73,6 +73,15 @@ var x5="x5.html?a=1&amp;b=2";</script>
 <script>var x7="x7.html?a=1&amp;b=2";</script>
 </head><body></body></html>
 EOF
+# markup before the first script
+cat >"$root/y.xhtml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><body>
+<a onclick="location.href='y1.html?a&amp;b'">o</a>
+<div style="background:url(y2.gif?a&amp;b)">d</div>
+<script>var y3="y3.html?a=1&amp;b=2";</script>
+</body></html>
+EOF
 cat >"$root/p.svg" <<'EOF'
 <?xml version="1.0"?>
 <svg xmlns="http://www.w3.org/2000/svg"><script>var p1="p1.html?a=1&amp;b=2";</script></svg>
@@ -88,10 +97,10 @@ EOF
 # an alt longer than the 2048 bytes the walk back to '<' reads
 perl -pi -e 's/LONGALT/"x" x 2100/e' "$root/index.html"
 echo 'b { background: url(k1.gif?a&#38b) }' >"$root/s.css"
-for f in s1 s2 s3 j1 m1 m3 f1 i3 i4 t2 n1 n2 n3 n4 n5 n6 n7 n8 x1 x4 x5 x7 p1 p2; do
+for f in s1 s2 s3 j1 m1 m3 f1 i3 i4 t2 n1 n2 n3 n4 n5 n6 n7 n8 x1 x4 x5 x7 y1 y3 p1 p2; do
     echo ok >"$root/$f.html"
 done
-for f in c1 c2 k1 m2 m4 f2 f3 f4 i1 i2 t1 t3 j2 x3 x6 q1 q2 q3 q4 q5 n10 x8; do
+for f in c1 c2 k1 m2 m4 f2 f3 f4 i1 i2 t1 t3 j2 x3 x6 q1 q2 q3 q4 q5 n10 x8 y2; do
     printf 'GIF89a' >"$root/$f.gif"
 done
 
@@ -102,7 +111,7 @@ out=$tmp/out
 local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$out" \
     -r3 --robots=0 --quiet --retries=0 || true
 site=$out/127.0.0.1_$SRV_PORT
-for f in index.html app.js s.css x.xhtml p.svg p2.svgxml.svg; do
+for f in index.html app.js s.css x.xhtml y.xhtml p.svg p2.svgxml.svg; do
     test -f "$site/$f" || fail_dump "no $f" "$tmp/crawl.log"
 done
 
@@ -161,6 +170,9 @@ want x.xhtml 'url(x3ed04.gif?a=1&amp;b=2)' 'x3.gif?a=1&b=2'
 want x.xhtml 'href="x8.gif"' 'x8.gif'
 want x.xhtml '"x5ed04.html?a=1&amp;b=2"' 'x5.html?a=1&b=2'
 want x.xhtml '"x7ed04.html?a=1&amp;b=2"' 'x7.html?a=1&b=2'
+want y.xhtml "'y1b96e.html?a&amp;b'" 'y1.html?a&b'
+want y.xhtml 'url(y2b96e.gif?a&amp;b)' 'y2.gif?a&b'
+want y.xhtml '"y3ed04.html?a=1&amp;b=2"' 'y3.html?a=1&b=2'
 want p.svg '"p1ed04.html?a=1&amp;b=2"' 'p1.html?a=1&b=2'
 want p2.svgxml.svg '"p2ed04.html?a=1&amp;b=2"' 'p2.html?a=1&b=2'
 # a tag's value in a script string, or in a script of another type
