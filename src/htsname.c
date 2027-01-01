@@ -104,30 +104,51 @@ static hts_boolean strippedToComponentEnd(const char *s) {
   return *s == '\0' || *s == '/' ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Return the length of the name in names that the component at c is, or 0. */
+/* Step over the code points a case-folding file system drops. */
+static const char *skipDropped(const char *s) {
+  hts_span rest = hts_span_of(s);
+
+  while (!hts_span_empty(rest)) {
+    hts_span next = rest;
+
+    if (hts_fsfold_next(&next).len != 0)
+      break;
+    rest = next;
+  }
+  return rest.p;
+}
+
+/* Return hts_fsfold_prefix() of name in the component at c, up to '/'. */
+static size_t foldedNameAt(const char *c, const char *name) {
+  return hts_fsfold_prefix(hts_span_at(c, strcspn(c, "/")), hts_span_of(name));
+}
+
+/* Return the byte length of the names entry at c, or 0. */
 static size_t reservedNameAt(const char *save, const char *c,
                              const char *const *names) {
   int i;
 
   for (i = 0; names[i][0] != '\0'; i++) {
-    const size_t len = strlen(names[i]);
+    const size_t len = foldedNameAt(c, names[i]);
+    const char *end;
 
-    if (!hts_starts_with_ci(c, names[i]))
+    if (len == 0)
       continue;
+    end = skipDropped(c + len);
     if (c == save) {
       /* The first component usually holds the hostname (#842), so only a
          trailing run ends it, or aux.example.com would be renamed. A hostname
          holds no space. */
-      if (strippedToComponentEnd(c + len) || spacesToExtension(c + len))
+      if (strippedToComponentEnd(end) || spacesToExtension(end))
         return len;
     } else {
-      switch ((int) c[len]) {
+      switch ((int) *end) {
       case '\0':
       case '/':
       case '.':
         return len;
       case ' ':
-        if (spacesToExtension(c + len))
+        if (spacesToExtension(end))
           return len;
         break;
       }
@@ -150,7 +171,7 @@ static void escapeNameAt(hts_buf save, char *c, size_t len) {
 }
 
 /* Replace foo/<reserved>/bar by foo/<reserved>_/bar, matching a whole path
-   component only (case-insensitively: the filesystem may be too). */
+   component only (as a case-folding file system reads it). */
 static void escapeReservedNames(hts_buf save, const char *const *names) {
   char *c = save.p;
 
@@ -180,17 +201,26 @@ size_t hts_engine_name_len(const char *c) {
 
   if (strchr(c, '/') == NULL) {
     const hts_span name = hts_span_trim(hts_span_of(c), "", " .");
+    const size_t prefix = foldedNameAt(c, "hts-");
+    size_t k = name.len;
 
-    if (hts_starts_with_ci(c, "hts-"))
-      return 3; /* hts_-, so a second pass leaves it alone */
-    /* a login bundle */
-    if (hts_span_ends_with_ci(name, hts_span_of(".hts")))
-      return name.len;
+    if (prefix != 0)
+      return prefix - 1; /* hts_-, so a second pass leaves it alone */
+    /* a login bundle: folding neither makes nor drops a '.' */
+    while (k > 0 && name.p[k - 1] != '.')
+      k--;
+    if (k > 0) {
+      const hts_span ext = hts_span_skip(name, k - 1);
+      const size_t len = hts_fsfold_prefix(ext, hts_span_of(".hts"));
+
+      if (len != 0 && skipDropped(ext.p + len) >= hts_span_end(name))
+        return k - 1 + len;
+    }
   }
   for (i = 0; names[i][0] != '\0'; i++) {
-    const size_t len = strlen(names[i]);
+    const size_t len = foldedNameAt(c, names[i]);
 
-    if (hts_starts_with_ci(c, names[i]) && strippedToComponentEnd(c + len))
+    if (len != 0 && strippedToComponentEnd(skipDropped(c + len)))
       return len;
   }
   return 0;
@@ -308,11 +338,13 @@ static void clean_ending(const httrackp *opt, char *s) {
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
   char *c = s;
-  const size_t len = sizeof(HTS_TMPDIR) - 1;
 
   for (;;) {
-    if (hts_starts_with_ci(c, HTS_TMPDIR) && (c[len] == '/' || c[len] == '\0'))
-      c[0] = '_';
+    const size_t len = foldedNameAt(c, HTS_TMPDIR);
+    const char *const end = len != 0 ? skipDropped(c + len) : c;
+
+    if (len != 0 && (*end == '/' || *end == '\0'))
+      c[skipDropped(c) - c] = '_'; /* on the '~', keeping UTF-8 whole */
     c = strchr(c, '/');
     if (c == NULL)
       break;
@@ -908,19 +940,27 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 }
 
 /* Walk the collision names from SAVE, skipping names an earlier walk found
-   taken, until one is free, which then lands in SAVE. Set *LAST to the last
-   suffix tried. Return the number of steps. */
+   taken, until one is free, which then lands in SAVE. An irregular step, one
+   onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
+   leaving the unprobed name it made in SAVE. Set *LAST to the suffix of the
+   last regular step. Return how many regular steps were made. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
                          int max_char, char kind, int *last,
                          hts_boolean *regular) {
   int steps = 0;
 
+  *regular = HTS_TRUE;
   for (;;) {
+    int n;
+
     hash->savename_probes++;
     if (!hash_savename_taken(hash, save.p))
       break;
-    *last = savename_collision_next(
+    n = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
+    if (!*regular)
+      break;
+    *last = n;
     steps++;
   }
   return steps;
@@ -1315,9 +1355,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
           previous_save[0] = '\0';
           if (cache != NULL)
-            r = cache_read_including_broken(opt, cache, adr, fil,
-                                            HTS_BUF(previous_save),
-                                            hts_buf_none()); // test only
+            /* Read under the link's own key, which back_add() and the
+               cache use. */
+            r = cache_read_including_broken(
+                opt, cache, adr_complete, fil_complete, HTS_BUF(previous_save),
+                hts_buf_none()); // test only
           else { // url_savename_page(): its own reply gives the type
             memset(&r, 0, sizeof(r));
             r.statuscode = -1;
@@ -1330,6 +1372,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
             r.statuscode = -1;
             type_unconfirmed = HTS_TRUE;
           }
+          /* An error page's type is not the file's, so wait for the new reply,
+             unless -C1 or a stop serves that error page as the copy. */
+          if (cache != NULL && r.statuscode != -1 &&
+              HTTP_IS_ERROR(r.statuscode) &&
+              cache->type != HTS_CACHE_PRIORITY &&
+              !hts_load_acquire_int(&opt->state.stop))
+            r.statuscode = -1;
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does, and
@@ -1341,7 +1390,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
                           adr_nologin(opt, adr_complete), fil_complete);
             if (!HTTP_IS_REDIRECT(r.statuscode)) {
-              const sniff_src src = {sback, NULL, adr, fil, previous_save};
+              const sniff_src src = {sback, NULL, adr_complete, fil_complete,
+                                     previous_save};
 
               resolved_status = r.statuscode;
               strcpybuff(named_type, r.contenttype);
@@ -1364,7 +1414,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
             // Check if the file is ready in backing.
             if (headers != NULL && back_holds_transfer(headers) &&
                 !is_redirect) {
-              const sniff_src src = {sback, headers, adr, fil, NULL};
+              const sniff_src src = {sback, headers, adr_complete, fil_complete,
+                                     NULL};
 
               resolved_status = headers->r.statuscode;
               strcpybuff(named_type, headers->r.contenttype);
@@ -1438,7 +1489,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
               /* a rule set during that wait refuses it: the caller drops it */
             } else if (back_add(sback, opt, cache, current.adr, current.fil,
                                 BACK_ADD_TEST, referer_adr, referer_fil, 1,
-                                HTS_FALSE, NULL) != -1) {
+                                HTS_FALSE, HTS_FALSE, NULL) != -1) {
               int b;
 
               b = back_index(opt, sback, current.adr, current.fil, BACK_ADD_TEST);
@@ -1573,6 +1624,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                                     moved.adr, moved.fil,
                                                     methode, referer_adr,
                                                     referer_fil, 1, HTS_FALSE,
+                                                    HTS_FALSE,
                                                     NULL) != -1) { // OK
                                   hts_log_print(
                                       opt, LOG_DEBUG,
@@ -1695,9 +1747,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (!hts_starts_with_ci(adr_complete, "ftp://")) {
       save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     } else {
-      if (!opt->proxy.active)
+      // the transfer's own test: -%f0 fetches a raw text listing beside -P
+      if (hts_connects_direct(opt, adr_complete))
         save_append_tail(HTS_BUF(fil), DEFAULT_FTP);
-      else // through a proxy, assume html
+      else // the proxy's page
         save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     }
   }
@@ -2427,26 +2480,27 @@ static int url_savename_try(lien_adrfilsave *const afs,
            former))) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
-    char BIGSTK first[HTS_URLMAXSIZE * 2];
-    hts_boolean regular = HTS_TRUE;
-    int last = 0, steps, s;
+    hts_boolean regular;
 
-    strcpybuff(first, afs->save);
-    steps = savename_walk(HTS_BUF(afs->save), opt, hash, max_char, kind, &last,
-                          &regular);
-    /* every name this walk passed leads to LAST: let later walks jump */
-    if (regular) {
+    /* record each run between irregular steps, or one such step would make
+       every later walk probe all the names again */
+    do {
       char BIGSTK node[HTS_URLMAXSIZE * 2];
+      int last = 0, steps, s;
 
-      strcpybuff(node, first);
+      strcpybuff(node, afs->save);
+      steps = savename_walk(HTS_BUF(afs->save), opt, hash, max_char, kind,
+                            &last, &regular);
+      /* every name this run passed leads to LAST: let later walks jump */
       for (s = 0; s < steps; s++) {
         const int skip = hash_savename_next(hash, kind, node);
+        hts_boolean step_regular = HTS_TRUE; /* already known regular */
 
         hash_savename_next_set(hash, kind, node, last);
         (void) savename_collision_next(HTS_BUF(node), opt, max_char, skip,
-                                       &regular);
+                                       &step_regular);
       }
-    }
+    } while (!regular);
   }
   /* an error page keeps today's name on purpose, so it draws no warning */
   if (opt->clean_urls && !url_only &&

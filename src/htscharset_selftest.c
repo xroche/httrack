@@ -410,9 +410,6 @@ static void entity_sweep_one(const entity_ref *refs, const size_t n,
   hit = bsearch(&key, refs, n, sizeof(*refs), entity_ref_cmp);
   if (hit == NULL || hit->cp <= 0) {
     snprintf(want, sizeof(want), "%s", src);
-  } else if (hit->cp == 160) {
-    /* the caller maps U+00A0 to a space */
-    snprintf(want, sizeof(want), " ");
   } else {
     const size_t len =
         hts_writeUTF8(hit->cp, HTS_BUF_N(want, sizeof(want) - 1));
@@ -973,6 +970,49 @@ static int st_unescape_plus(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* ASCII between two high bytes, escaped or a lone '%', ends the sequence. */
+static int st_unescape_ascii(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *src;
+    int flags;
+    const char *want;
+  } cases[] = {
+      /* Big5 C5 40 B2 7A: C5 B2 alone would read as U+0172 */
+      {"/%C5%40%B2z/", UNESCAPE_URL_NO_ASCII, "/%C5%40%B2z/"},
+      {"/%C5%40%B2z/", 0, "/%C5@%B2z/"},
+      {"%C5%0A%B2", 0, "%C5%0A%B2"},
+      {"%C5%2F%B2", UNESCAPE_URL_NO_ASCII, "%C5%2F%B2"},
+      {"%E8%AD%40%B7", UNESCAPE_URL_NO_ASCII, "%E8%AD%40%B7"},
+      {"%C5%\xB2", UNESCAPE_URL_NO_ASCII, "%C5%\xB2"},
+      {"%C5%z%B2", UNESCAPE_URL_NO_ASCII, "%C5%z%B2"},
+      {"%C5%4%B2", UNESCAPE_URL_NO_ASCII, "%C5%4%B2"},
+      {"%4\xC5\xB2", UNESCAPE_URL_NO_ASCII, "%4\xC5\xB2"},
+      {"/100%x\xC3\xA9.txt", UNESCAPE_URL_NO_ASCII, "/100%x\xC3\xA9.txt"},
+      {"100%?a+b", 0, "100%?a b"},
+      /* a real sequence still decodes */
+      {"/%C5%B2z/", UNESCAPE_URL_NO_ASCII, "/\xC5\xB2z/"},
+      {"/\xC5%B2z/", UNESCAPE_URL_NO_ASCII, "/\xC5\xB2z/"},
+      {"%25%C5%B2", UNESCAPE_URL_NO_ASCII, "%25\xC5\xB2"},
+      {"%25%C5%B2", 0, "%\xC5\xB2"},
+  };
+
+  size_t i;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char dst[64];
+
+    if (hts_unescapeUrlSpecial(cases[i].src, HTS_BUF(dst), cases[i].flags) !=
+            0 ||
+        strcmp(dst, cases[i].want) != 0) {
+      fprintf(stderr, "unescape-ascii: case %d gave '%s', expected '%s'\n",
+              (int) i, dst, cases[i].want);
+      return 1;
+    }
+  }
+  printf("unescape-ascii self-test OK\n");
+  return 0;
+}
+
 /* ------------------------------------------------------------ */
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
@@ -1023,6 +1063,93 @@ static int st_append_utf8_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("append-utf8-sized", fail);
 }
 
+/* hts_fsfold_next() reads every mapped code point, and leaves its neighbours.
+ */
+static int st_fsfold(httrackp *opt, int argc, char **argv) {
+  /* want NULL: the code point reads as its own bytes */
+  static const struct {
+    hts_UCS4 uc;
+    const char *want;
+  } folds[] = {
+      {0xDF, "ss"},    {0x1E9E, "ss"},  {0x130, "i"},    {0x131, "i"},
+      {0x17F, "s"},    {0x212A, "k"},   {0x37E, ";"},    {0x1FEF, "`"},
+      {0xFB00, "ff"},  {0xFB01, "fi"},  {0xFB02, "fl"},  {0xFB03, "ffi"},
+      {0xFB04, "ffl"}, {0xFB05, "st"},  {0xFB06, "st"},  {0xFAFF, NULL},
+      {0xFB07, NULL},  {0xAD, ""},      {0x34F, ""},     {0x61C, ""},
+      {0x115F, ""},    {0x1160, ""},    {0x17B4, ""},    {0x17B5, ""},
+      {0x180B, ""},    {0x180F, ""},    {0x180A, NULL},  {0x1810, NULL},
+      {0x200B, ""},    {0x200F, ""},    {0x200A, NULL},  {0x2010, NULL},
+      {0x202A, ""},    {0x202E, ""},    {0x2029, NULL},  {0x202F, NULL},
+      {0x2060, ""},    {0x206F, ""},    {0x205F, NULL},  {0x2070, NULL},
+      {0x3164, ""},    {0xFE00, ""},    {0xFE0F, ""},    {0xFDFF, NULL},
+      {0xFE10, NULL},  {0xFEFF, ""},    {0xFFA0, ""},    {0xFFF0, ""},
+      {0xFFF8, ""},    {0xFFEF, NULL},  {0xFFF9, NULL},  {0x1BCA0, ""},
+      {0x1BCA3, ""},   {0x1BC9F, NULL}, {0x1BCA4, NULL}, {0x1D173, ""},
+      {0x1D17A, ""},   {0x1D172, NULL}, {0x1D17B, NULL}, {0xE0000, ""},
+      {0xE0001, ""},   {0xE0FFF, ""},   {0xDFFFF, NULL}, {0xE1000, NULL},
+      {0xE9, NULL},    {0x3A3, NULL},
+  };
+
+  /* hts_fsfold_prefix(s, name), and how many bytes of s it reads */
+  static const struct {
+    const char *s, *name;
+    size_t want;
+  } prefixes[] = {
+      {"HTS-cache", "hts-", 4},
+      {"ht\xc5\xbf-cache", "hts-", 5},
+      {"\xc2\xadhts\xe2\x80\x8c-x", "hts-", 9},
+      {"hts\xe2\x80\x8c", "hts", 3},
+      {"\xef\xac\x83x", "ffi", 3},
+      {"\xef\xac\x83", "ff", 0},
+      {"hts", "hts-", 0},
+      {"hts\xff", "hts-", 0},
+      {"", "a", 0},
+  };
+
+  size_t i;
+  int fail = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(folds) / sizeof(folds[0]); i++) {
+    char in[8];
+    const size_t n = hts_writeUTF8(folds[i].uc, HTS_BUF(in));
+    hts_span rest = hts_span_at(in, n);
+    const hts_span got = hts_fsfold_next(&rest);
+    const hts_span want =
+        folds[i].want != NULL ? hts_span_of(folds[i].want) : hts_span_at(in, n);
+
+    if (n == 0 || !hts_span_empty(rest) || !hts_span_eq(got, want)) {
+      printf("fsfold: U+%04X read as '%.*s'\n", (unsigned) folds[i].uc,
+             (int) got.len, got.p);
+      fail = 1;
+    }
+  }
+  /* a byte that is not UTF-8 reads as itself, one at a time */
+  {
+    hts_span rest = hts_span_of("\xe2\x80x");
+    const hts_span got = hts_fsfold_next(&rest);
+
+    if (!hts_span_eq(got, hts_span_of("\xe2")) || rest.len != 2) {
+      printf("fsfold: a truncated sequence read as %u bytes\n",
+             (unsigned) got.len);
+      fail = 1;
+    }
+  }
+  for (i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
+    const size_t got = hts_fsfold_prefix(hts_span_of(prefixes[i].s),
+                                         hts_span_of(prefixes[i].name));
+
+    if (got != prefixes[i].want) {
+      printf("fsfold: prefix %s of '%s' is %u bytes\n", prefixes[i].name,
+             prefixes[i].s, (unsigned) got);
+      fail = 1;
+    }
+  }
+  return st_verdict("fsfold", fail);
+}
+
 const struct selftest_entry selftests_charset[] = {
     {"append-utf8-sized", "",
      "hts_appendStringUTF8() clips to the room its buffer has left",
@@ -1062,6 +1189,9 @@ const struct selftest_entry selftests_charset[] = {
      st_unescape_plus},
     {"unescape-form", "", "form/ini percent-decoding keeps a malformed escape",
      st_unescape_form},
+    {"unescape-ascii", "",
+     "an escaped ASCII byte or a lone '%' ends a UTF-8 sequence",
+     st_unescape_ascii},
     {"escape-append-room", "",
      "append_escape_*() tolerates a pointer-sized remainder",
      st_escape_append_room},
@@ -1072,5 +1202,7 @@ const struct selftest_entry selftests_charset[] = {
      st_inplace_escape},
     {"escape-room", "", "sink_add_htmlescaped* reservation-factor self-test",
      st_escape_room},
+    {"fsfold", "", "hts_fsfold_next() reads a name as a case-folding FS does",
+     st_fsfold},
     {NULL, NULL, NULL, NULL},
 };

@@ -151,6 +151,14 @@ mode=$(stat -c %a "${proj}/login.test.hts" 2>/dev/null ||
     stat -f %Lp "${proj}/login.test.hts")
 test "${mode}" = 600 || fail "the bundle has mode ${mode}"
 
+# A site under a two-label public suffix keeps its own name, not the suffix's.
+login --field "sid=${sid}" --field blaction=save \
+    --field "blpaste=curl 'http://www.shop.co.uk/' -b s=SHOPLOGIN"
+test "$(attr starturl)" = "http://www.shop.co.uk/#httrack-bundle=shop.co.uk" ||
+    fail "a co.uk site: $(attr state) $(attr error) $(attr starturl)"
+assert_file "${proj}/shop.co.uk.hts" "a co.uk login wrote no shop.co.uk.hts"
+test ! -e "${proj}/co.uk.hts" || fail "a co.uk login was scoped to co.uk"
+
 # A cookies.txt takes the first address of the list, read as http:// when it
 # names no scheme, as step 3 reads it.
 login --field "sid=${sid}" --field blaction=save --field "blurl=noscheme.test/a" \

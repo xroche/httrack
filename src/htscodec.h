@@ -43,14 +43,19 @@ typedef enum {
   HTS_CODEC_DEFLATE,      /**< gzip, x-gzip, deflate, x-deflate */
   HTS_CODEC_BROTLI,       /**< br */
   HTS_CODEC_ZSTD,         /**< zstd */
-  HTS_CODEC_UNSUPPORTED   /**< a real coding we can not decode */
+  HTS_CODEC_UNSUPPORTED   /**< a real coding we can not decode, or two */
 } hts_codec;
 
 #ifdef HTS_INTERNAL_BYTECODE
 
-/* Codec for a Content-Encoding token. A known coding we can not decode is
-   UNSUPPORTED; an unrecognized token is IDENTITY (servers do emit junk). */
+/* Codec for a Content-Encoding list. A known coding we can not decode is
+   UNSUPPORTED, and so is a list of two codings; other words count for nothing
+   (servers do emit junk). */
 extern hts_codec hts_codec_parse(const char *encoding);
+
+/* Add the codings one Content-Encoding line names to list, which then holds
+   at most two of our own names: enough for hts_codec_parse(), and short. */
+extern void hts_codec_list_add(hts_buf list, const char *value);
 
 /* Accept-Encoding value to advertise; secure (TLS) also offers br and zstd. */
 extern const char *hts_acceptencoding(hts_boolean compressible,
@@ -75,6 +80,10 @@ extern HTS_CHECK_RESULT int hts_codec_unpack_max(hts_codec codec,
 
 /* Return hts_codec_maxout(in_size), lowered to cap if cap > 0. */
 extern LLint hts_codec_budget(LLint in_size, LLint cap);
+
+/* Return the budget of a transfer coding of in_size bytes with a content
+   coding under it: 4 times in_size, at least 64 KiB, lowered to cap if > 0. */
+extern LLint hts_codec_layer_budget(LLint in_size, LLint cap);
 
 /* Does cap, rather than the built-in limit, set the budget for in_size? */
 extern hts_boolean hts_codec_cap_binds(LLint in_size, LLint cap);
