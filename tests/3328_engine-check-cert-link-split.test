@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# --check-cert keeps an https link apart from its plain http twin in the link
+# table, and the default still merges them. See the tlssplit self-test.
+out=$(httrack -O /dev/null -#test=tlssplit run)
+grep -q "tlssplit self-test OK" <<<"$out"
