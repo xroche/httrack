@@ -19,10 +19,20 @@ crawl_deadline() { printf '%s\n' "${CRAWL_DEADLINE:-180}"; }
 SRV_PIDS=()
 
 # plant_unwritable PATH: put at PATH a name no save can write to. root writes
-# through a read-only file, so POSIX gets a link to itself.
+# through a read-only file, so POSIX gets a link to itself. Windows gets the
+# read-only attribute, which a wsl2 chmod does not set, from a native python.
 plant_unwritable() {
+    local py
     if target_is_windows; then
-        echo "unwritable" >"$1" && chmod a-w "$1"
+        py=$(find_python) || return 1
+        echo "unwritable" >"$1" &&
+            "$py" -c 'import os, stat, sys
+os.chmod(sys.argv[1], stat.S_IREAD)
+try:
+    open(sys.argv[1], "ab")
+except PermissionError:
+    sys.exit(0)
+sys.exit("still writable: " + sys.argv[1])' "$(nativepath "$1")"
     else
         ln -s "${1##*/}" "$1"
     fi

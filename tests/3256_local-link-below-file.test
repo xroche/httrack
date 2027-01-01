@@ -40,21 +40,32 @@ printf '<html><body>Q-UNDERSCORE</body></html>\n' >"${doc}/q.html_"
 printf '<html><body>DEEP</body></html>\n' >"${doc}/deep.html"
 mkdir "${doc}/x"
 printf '<html><body>GRAND</body></html>\n' >"${doc}/x/z.html"
-# 34 levels, past one 32-folder batch, deepest linked first
+# 34 levels, past one 32-folder batch, deepest linked first. Windows cuts a
+# save path past MAX_PATH, so there the chain stops where the e link still fits.
+out="${tmpdir}/out"
+depth=34 room=
+if target_is_windows; then
+    native=$(nativepath "$out")
+    room=$((236 - 16 - ${#native})) # htsname.c's Windows cap, with a margin
+fi
 dirs=('')
-for ((i = 1; i <= 34; i++)); do
+for ((i = 1; i <= depth; i++)); do
     dirs[i]="${dirs[i - 1]}d${i}.html/"
+    # the longest save is the e link: this chain plus x.html
+    if test -n "$room" && test $((${#dirs[i]} + 6)) -ge "$room"; then
+        depth=$((i - 1))
+    fi
 done
-for ((i = 34; i >= 1; i--)); do
+echo "chain depth: $depth"
+for ((i = depth; i >= 1; i--)); do
     printf '<a href="%s">%d</a>\n' "${dirs[i]%/}" "$i"
 done >"${doc}/chain.html"
 # only one link below e1.html, so no shorter name records that folder
 printf '<a href="%s">e</a> <a href="e1.html">e1</a>\n' \
-    "${dirs[34]//d/e}x.html" >>"${doc}/chain.html"
+    "${dirs[depth]//d/e}x.html" >>"${doc}/chain.html"
 local_server_start --root "$doc"
 require_httrack
 
-out="${tmpdir}/out"
 crawl() { # <log> [more httrack options]
     local log=$1
     shift
@@ -113,14 +124,14 @@ grep -q 'href="x/z-2.html"' "${out}/forum.html" ||
 echo OK
 
 printf '[every level of a deep chain is saved] ..\t'
-test -f "${out}/${dirs[34]%/}" || fail "level 34 is missing"
-for ((i = 1; i < 34; i++)); do
+test -f "${out}/${dirs[depth]%/}" || fail "level $depth is missing"
+for ((i = 1; i < depth; i++)); do
     test -f "${out}/${dirs[i - 1]}d${i}-2.html" || fail "level $i is missing"
 done
 echo OK
 
 printf '[the outermost folder of a single deep link is kept] ..\t'
-test -f "${out}/${dirs[34]//d/e}x.html" || fail "the deep e link is missing"
+test -f "${out}/${dirs[depth]//d/e}x.html" || fail "the deep e link is missing"
 test -f "${out}/e1-2.html" || fail "$(ls "$out")"
 echo OK
 
