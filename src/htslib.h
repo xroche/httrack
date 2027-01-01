@@ -837,7 +837,8 @@ const char *jump_protocol_const(const char *source);
 /* Returns the stored address ADR past its scheme and "//", if it has one. */
 const char *adr_jump_protocol(const char *adr);
 
-/* Is SCHEME the engine scheme of the stored address ADR? */
+/* Is SCHEME the engine scheme of the stored address ADR? Only a "SCHEME://"
+   prefix counts, so "ftp:host" from "http://ftp:host/" is http. */
 HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 
 /* Return the length of the "scheme:" that LINK opens with when the engine
