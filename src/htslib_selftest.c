@@ -4025,6 +4025,63 @@ static int st_normfil(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Prints argv[0] after unescape_http_unharm(), in the mode the link parser
+   uses for the path of a link. */
+static int st_unharm(httrackp *opt, int argc, char **argv) {
+  char dest[HTS_URLMAXSIZE * 2];
+
+  if (argc != 1 || strlen(argv[0]) >= sizeof(dest)) {
+    fprintf(stderr, "unharm: takes one path\n");
+    return 1;
+  }
+  printf("[%s]\n", unescape_http_unharm(dest, sizeof(dest), argv[0], 1 | 2));
+  return 0;
+}
+
+/* The server decodes the request path one time only, so a partial decode done
+   first must leave the result of the full decode unchanged, and must not grow
+   the string. Checked for every sequence of one to five of the pieces below,
+   under each value of no_high. */
+static int st_unharmsweep(httrackp *opt, int argc, char **argv) {
+  static const char *const alphabet[] = {
+      "%", "2", "e", "g", "%32", "%65", "%45", "%67", "%2f", "%25", "%e9"};
+
+  enum { NALPHA = sizeof(alphabet) / sizeof(alphabet[0]), MAXTOK = 5 };
+
+  parsediff_stats st = {0, 0};
+  int ntok;
+
+  for (ntok = 1; ntok <= MAXTOK; ntok++) {
+    int pick[MAXTOK] = {0};
+    int i;
+
+    do {
+      char in[MAXTOK * 3 + 1], part[sizeof(in)], want[sizeof(in)];
+      char got[sizeof(in)];
+      int no_high;
+
+      in[0] = '\0';
+      for (i = 0; i < ntok; i++)
+        strcatbuff(in, alphabet[pick[i]]);
+      unescape_http(want, sizeof(want), in);
+      for (no_high = 0; no_high < 4; no_high++) {
+        st.cases++;
+        unescape_http_unharm(part, sizeof(part), in, no_high);
+        unescape_http(got, sizeof(got), part);
+        if (strcmp(got, want) != 0 || strlen(part) > strlen(in))
+          parsediff_fail(&st, "unescape_http_unharm", in, part, want, got);
+      }
+      /* step to the next sequence: pick[] is a counter in base NALPHA */
+      for (i = 0; i < ntok && ++pick[i] == NALPHA; i++)
+        pick[i] = 0;
+    } while (i < ntok);
+  }
+  printf("unharmsweep: %lu cases, %lu failures\n", st.cases, st.failures);
+  if (st.failures == 0)
+    printf("unharmsweep: OK\n");
+  return st.failures != 0;
+}
+
 /* This is the old --strip-query rule matcher. */
 static int legacy_hts_query_key_stripped(hts_span key, const char *strip) {
   const char *p = strip;
@@ -7003,6 +7060,11 @@ const struct selftest_entry selftests_lib[] = {
      st_querynext},
     {"normfil", "<path> [strip]", "the dedup key of a path, query sorted",
      st_normfil},
+    {"unharm", "<path>", "a path after the link parser's partial decode",
+     st_unharm},
+    {"unharmsweep", "",
+     "a partial decode never changes what a full decode of the path gives",
+     st_unharmsweep},
     {"spandiff", "",
      "the span iterator matches the rule-list parsers it replaced",
      st_spandiff},

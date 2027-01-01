@@ -5290,7 +5290,13 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
         || ( ( no_high & 1 ) && CHAR_HIG(nchar) )
         ;
 
-      if (!test && nchar >= 0) {  /* can safely unescape */
+      // a hex digit must not complete a bare "%" or "%X": "%2%65" is no "%2e"
+      const hts_boolean joins =
+          nchar >= 0 && hts_ehexh((char) nchar) >= 0 &&
+          ((j >= 1 && catbuff[j - 1] == '%') ||
+           (j >= 2 && catbuff[j - 2] == '%' && hts_ehexh(catbuff[j - 1]) >= 0));
+
+      if (!test && nchar >= 0 && !joins) { /* can safely unescape */
         catbuff[j++] = (char) nchar;
         i += 2;
       } else {
