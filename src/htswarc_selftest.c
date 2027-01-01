@@ -2562,6 +2562,34 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     }
   }
 
+  /* A mark one secret byte off this run's is page text, whichever byte. */
+  {
+    size_t k;
+
+    for (k = sizeof(SINGLEFILE_MARK_INTRO) - 1; k < SINGLEFILE_INTRO_LEN; k++) {
+      char near[SINGLEFILE_INTRO_LEN + 1];
+      String marked = STRING_EMPTY, got = STRING_EMPTY;
+
+      strcpybuff(near, singlefile_intro(opt));
+      near[k] = near[k] == '0' ? '1' : '0';
+      StringClear(marked);
+      StringCat(marked, "<img src=\"nothere.png");
+      StringCat(marked, near);
+      StringCat(marked, ".-.11\">\n");
+      StringClear(got);
+      (void) singlefile_rewrite_html(
+          opt, root, page,
+          hts_span_at(StringBuff(marked), StringLength(marked)),
+          SINGLEFILE_MAX_PAGE_SIZE, &got);
+      sf_check(StringLength(got) == StringLength(marked) &&
+                   memcmp(StringBuff(got), StringBuff(marked),
+                          StringLength(got)) == 0,
+               "a mark with a near-miss secret was read as this run's");
+      StringFree(marked);
+      StringFree(got);
+    }
+  }
+
   /* The fixed-width intro keeps singlefile_may_mark off an empty needle. */
   {
     String probe = STRING_EMPTY;
