@@ -1259,6 +1259,71 @@ size_t hts_getUTF8SequenceLength(const char lead) {
   return utf8_lead_length((unsigned char) lead);
 }
 
+/* Return how a case-folding file system reads uc in ASCII, "" if it drops uc,
+   or NULL. */
+static const char *fsfold_ascii(hts_UCS4 uc) {
+  static const char *const ligatures[] = {"ff",  "fi", "fl", "ffi",
+                                          "ffl", "st", "st"};
+
+  switch (uc) {
+  case 0xDF: /* sharp s, small and capital */
+  case 0x1E9E:
+    return "ss";
+  case 0x130: /* I with dot above, dotless i */
+  case 0x131:
+    return "i";
+  case 0x17F: /* long s */
+    return "s";
+  case 0x212A: /* Kelvin sign */
+    return "k";
+  case 0x37E: /* Greek question mark */
+    return ";";
+  case 0x1FEF: /* Greek varia */
+    return "`";
+  }
+  if (uc >= 0xFB00 && uc <= 0xFB06)
+    return ligatures[uc - 0xFB00];
+  if (uc == 0xAD || uc == 0x34F || uc == 0x61C || uc == 0x115F ||
+      uc == 0x1160 || uc == 0x17B4 || uc == 0x17B5 ||
+      (uc >= 0x180B && uc <= 0x180F) || (uc >= 0x200B && uc <= 0x200F) ||
+      (uc >= 0x202A && uc <= 0x202E) || (uc >= 0x2060 && uc <= 0x206F) ||
+      uc == 0x3164 || (uc >= 0xFE00 && uc <= 0xFE0F) || uc == 0xFEFF ||
+      uc == 0xFFA0 || (uc >= 0xFFF0 && uc <= 0xFFF8) ||
+      (uc >= 0x1BCA0 && uc <= 0x1BCA3) || (uc >= 0x1D173 && uc <= 0x1D17A) ||
+      (uc >= 0xE0000 && uc <= 0xE0FFF))
+    return "";
+  return NULL;
+}
+
+hts_span hts_fsfold_next(hts_span *rest) {
+  hts_UCS4 uc = 0;
+  const char *fold = NULL;
+  size_t n = utf8_decode(*rest, &uc);
+  hts_span own;
+
+  if (n != 0)
+    fold = fsfold_ascii(uc);
+  else
+    n = 1;
+  own = hts_span_at(rest->p, n);
+  *rest = hts_span_skip(*rest, n);
+  return fold != NULL ? hts_span_of(fold) : own;
+}
+
+size_t hts_fsfold_prefix(hts_span s, hts_span name) {
+  hts_span rest = s;
+  size_t i = 0;
+
+  while (i < name.len && !hts_span_empty(rest)) {
+    const hts_span as = hts_fsfold_next(&rest);
+
+    if (!hts_span_starts_with_ci(hts_span_skip(name, i), as))
+      return 0;
+    i += as.len;
+  }
+  return i == name.len ? s.len - rest.len : 0;
+}
+
 void hts_json_string(String *out, const char *s) {
   const unsigned char *p = (const unsigned char *) s;
 

@@ -104,30 +104,51 @@ static hts_boolean strippedToComponentEnd(const char *s) {
   return *s == '\0' || *s == '/' ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Return the length of the name in names that the component at c is, or 0. */
+/* Step over the code points a case-folding file system drops. */
+static const char *skipDropped(const char *s) {
+  hts_span rest = hts_span_of(s);
+
+  while (!hts_span_empty(rest)) {
+    hts_span next = rest;
+
+    if (hts_fsfold_next(&next).len != 0)
+      break;
+    rest = next;
+  }
+  return rest.p;
+}
+
+/* Return hts_fsfold_prefix() of name in the component at c, up to '/'. */
+static size_t foldedNameAt(const char *c, const char *name) {
+  return hts_fsfold_prefix(hts_span_at(c, strcspn(c, "/")), hts_span_of(name));
+}
+
+/* Return the byte length of the names entry at c, or 0. */
 static size_t reservedNameAt(const char *save, const char *c,
                              const char *const *names) {
   int i;
 
   for (i = 0; names[i][0] != '\0'; i++) {
-    const size_t len = strlen(names[i]);
+    const size_t len = foldedNameAt(c, names[i]);
+    const char *end;
 
-    if (!hts_starts_with_ci(c, names[i]))
+    if (len == 0)
       continue;
+    end = skipDropped(c + len);
     if (c == save) {
       /* The first component usually holds the hostname (#842), so only a
          trailing run ends it, or aux.example.com would be renamed. A hostname
          holds no space. */
-      if (strippedToComponentEnd(c + len) || spacesToExtension(c + len))
+      if (strippedToComponentEnd(end) || spacesToExtension(end))
         return len;
     } else {
-      switch ((int) c[len]) {
+      switch ((int) *end) {
       case '\0':
       case '/':
       case '.':
         return len;
       case ' ':
-        if (spacesToExtension(c + len))
+        if (spacesToExtension(end))
           return len;
         break;
       }
@@ -150,7 +171,7 @@ static void escapeNameAt(hts_buf save, char *c, size_t len) {
 }
 
 /* Replace foo/<reserved>/bar by foo/<reserved>_/bar, matching a whole path
-   component only (case-insensitively: the filesystem may be too). */
+   component only (as a case-folding file system reads it). */
 static void escapeReservedNames(hts_buf save, const char *const *names) {
   char *c = save.p;
 
@@ -180,17 +201,26 @@ size_t hts_engine_name_len(const char *c) {
 
   if (strchr(c, '/') == NULL) {
     const hts_span name = hts_span_trim(hts_span_of(c), "", " .");
+    const size_t prefix = foldedNameAt(c, "hts-");
+    size_t k = name.len;
 
-    if (hts_starts_with_ci(c, "hts-"))
-      return 3; /* hts_-, so a second pass leaves it alone */
-    /* a login bundle */
-    if (hts_span_ends_with_ci(name, hts_span_of(".hts")))
-      return name.len;
+    if (prefix != 0)
+      return prefix - 1; /* hts_-, so a second pass leaves it alone */
+    /* a login bundle: folding neither makes nor drops a '.' */
+    while (k > 0 && name.p[k - 1] != '.')
+      k--;
+    if (k > 0) {
+      const hts_span ext = hts_span_skip(name, k - 1);
+      const size_t len = hts_fsfold_prefix(ext, hts_span_of(".hts"));
+
+      if (len != 0 && skipDropped(ext.p + len) >= hts_span_end(name))
+        return k - 1 + len;
+    }
   }
   for (i = 0; names[i][0] != '\0'; i++) {
-    const size_t len = strlen(names[i]);
+    const size_t len = foldedNameAt(c, names[i]);
 
-    if (hts_starts_with_ci(c, names[i]) && strippedToComponentEnd(c + len))
+    if (len != 0 && strippedToComponentEnd(skipDropped(c + len)))
       return len;
   }
   return 0;
@@ -308,11 +338,13 @@ static void clean_ending(const httrackp *opt, char *s) {
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
   char *c = s;
-  const size_t len = sizeof(HTS_TMPDIR) - 1;
 
   for (;;) {
-    if (hts_starts_with_ci(c, HTS_TMPDIR) && (c[len] == '/' || c[len] == '\0'))
-      c[0] = '_';
+    const size_t len = foldedNameAt(c, HTS_TMPDIR);
+    const char *const end = len != 0 ? skipDropped(c + len) : c;
+
+    if (len != 0 && (*end == '/' || *end == '\0'))
+      c[skipDropped(c) - c] = '_'; /* on the '~', keeping UTF-8 whole */
     c = strchr(c, '/');
     if (c == NULL)
       break;
