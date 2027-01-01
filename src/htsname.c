@@ -1329,9 +1329,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
           previous_save[0] = '\0';
           if (cache != NULL)
-            r = cache_read_including_broken(opt, cache, adr, fil,
-                                            HTS_BUF(previous_save),
-                                            hts_buf_none()); // test only
+            /* Read under the link's own key, which back_add() and the
+               cache use. */
+            r = cache_read_including_broken(
+                opt, cache, adr_complete, fil_complete, HTS_BUF(previous_save),
+                hts_buf_none()); // test only
           else { // url_savename_page(): its own reply gives the type
             memset(&r, 0, sizeof(r));
             r.statuscode = -1;
@@ -1344,6 +1346,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
             r.statuscode = -1;
             type_unconfirmed = HTS_TRUE;
           }
+          /* An error page's type is not the file's, so wait for the new reply,
+             unless -C1 or a stop serves that error page as the copy. */
+          if (cache != NULL && r.statuscode != -1 &&
+              HTTP_IS_ERROR(r.statuscode) &&
+              cache->type != HTS_CACHE_PRIORITY &&
+              !hts_load_acquire_int(&opt->state.stop))
+            r.statuscode = -1;
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does, and
@@ -1355,7 +1364,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
                           adr_nologin(opt, adr_complete), fil_complete);
             if (!HTTP_IS_REDIRECT(r.statuscode)) {
-              const sniff_src src = {sback, NULL, adr, fil, previous_save};
+              const sniff_src src = {sback, NULL, adr_complete, fil_complete,
+                                     previous_save};
 
               resolved_status = r.statuscode;
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
@@ -1377,7 +1387,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
             // Check if the file is ready in backing.
             if (headers != NULL && back_holds_transfer(headers) &&
                 !is_redirect) {
-              const sniff_src src = {sback, headers, adr, fil, NULL};
+              const sniff_src src = {sback, headers, adr_complete, fil_complete,
+                                     NULL};
 
               resolved_status = headers->r.statuscode;
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
