@@ -657,6 +657,32 @@ hts_boolean cookie_domain_match(const char *jar_dom, const char *host) {
   return HTS_TRUE;
 }
 
+/* See htsbauth.h. */
+hts_boolean cookie_domain_same_site(const char *dom, const char *host) {
+  char bare[COOKIE_MAX_DOMAIN];
+  size_t len = strlen(host), dom_len;
+  const char *reg;
+
+  if (dom[0] == '.')
+    dom++;
+  // cookie_domain_match would strip a second dot
+  if (dom[0] == '.' || !cookie_domain_match(dom, host))
+    return HTS_FALSE;
+  dom_len = strlen(dom);
+  if (dom_len == len || !hts_psl_loaded())
+    return HTS_TRUE;
+  // the suffix list knows no trailing dot, and DOM ends like HOST
+  if (len != 0 && host[len - 1] == '.') {
+    len--;
+    dom_len--;
+  }
+  if (!hts_buf_put_span(HTS_BUF(bare), hts_span_at(host, len)))
+    return HTS_FALSE;
+  reg = hts_psl_registrable_domain(bare);
+  // DOM and REG both end HOST, so DOM covers REG when it is no shorter
+  return reg != NULL && dom_len >= strlen(reg);
+}
+
 /* Is DOMAIN a public suffix such as "com"? A leading or trailing dot is
    ignored. */
 static hts_boolean cookie_domain_is_suffix(const char *domain) {
@@ -690,9 +716,7 @@ hts_boolean cookie_domain_allowed(const char *domain, const char *host) {
   hts_lowcase(dom);
   if (strcmp(dom, host) == 0)
     return HTS_TRUE;
-  if (!cookie_domain_match(dom, host))
-    return HTS_FALSE;
-  return !cookie_domain_is_suffix(dom);
+  return cookie_domain_same_site(dom, host);
 }
 
 /* RFC 6265bis 5.6.1 caps a cookie's life at 400 days, which also keeps the
@@ -785,7 +809,7 @@ char *cookie_find(char *s, const char *cook_name, const char *domain, const char
 
       /* The path below is byte-exact where the domain is not, because RFC 6265
          folds a host name and matches a path literally. */
-      if (cookie_domain_match(chk_dom, domain) &&
+      if (cookie_domain_same_site(chk_dom, domain) &&
           (!cookie_is_host_only(a) ||
            cookie_same_domain(hts_span_of(chk_dom), domain)) &&
           cookie_path_covers(cookie_field(a, 2), path))

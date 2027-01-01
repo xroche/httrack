@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# ProxyTrack joins a new.zip X-Save to its root even when the root is a
+# relative folder named after the host, so the name begins like the root.
+# The engine half is a case of the cache-savebounds self-test (test 308).
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
+
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+bin=$(command -v proxytrack) || fail "proxytrack not found on PATH"
+case "$bin" in
+/*) ;;
+*) bin="$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" ;;
+esac
+
+BODY='<html>hi</html>'
+OWN='<html>ME</html>'   # the host's own file
+OTHER='<html>IT</html>' # the file one folder up
+etag=$(printf '%0.sE' $(seq 1 60))
+etagline="Etag: \"$etag\""
+printf 'HTTP/1.0 200 OK\r\nContent-type: text/html\r\nEtag: "%s"\r\nContent-length: %d\r\n\r\n' \
+    "$etag" ${#BODY} >"$dir/hdr"
+printf '%s' "$BODY" >"$dir/body"
+{
+    arc_filedesc
+    arc_record http://example.com/p.html text/html 200 "$dir/hdr" "$dir/body"
+} >"$dir/in.arc"
+"$bin" --convert "$dir/good.zip" "$dir/in.arc" >/dev/null 2>&1 ||
+    fail "proxytrack died writing the cache"
+
+# overwrite a literal in place; same length, so every zip offset still holds
+poke() {
+    local file=$1 needle=$2 repl=$3 offs
+    test ${#needle} -eq ${#repl} || fail "poke: '$needle' changes the length"
+    offs=$(grep -abo -F -- "$needle" "$file") || fail "poke: '$needle' not in $file"
+    test "$(printf '%s\n' "$offs" | wc -l)" -eq 1 ||
+        fail "poke: '$needle' is not unique in $file"
+    printf '%s' "$repl" |
+        dd of="$file" bs=1 seek="${offs%%:*}" conv=notrunc 2>/dev/null
+}
+
+# The store is example.com/hts-cache/new.zip, with X-Save example.com/p.html
+# and the body on disk only.
+store="$dir/proj/example.com"
+mkdir -p "$store/hts-cache" "$store/example.com"
+printf '%s' "$OWN" >"$store/example.com/p.html"
+printf '%s' "$OTHER" >"$store/p.html"
+cp "$dir/good.zip" "$store/hts-cache/new.zip"
+line="X-Save: example.com/p.html"$'\r\n'
+pad=$(printf "%$((${#etagline} - ${#line}))s" '' | tr ' ' 'E')
+poke "$store/hts-cache/new.zip" "$etagline" "$line$pad"
+poke "$store/hts-cache/new.zip" 'X-In-Cache: 1' 'X-In-Cache: 0'
+
+convert() { # convert ARCHIVE-PATH: run from $dir/proj, output in $dir/out.arc
+    rm -f "$dir/out.arc"
+    (
+        cd "$dir/proj"
+        "$bin" --convert "$dir/out.arc" "$1"
+    ) >"$dir/log" 2>&1
+    subshell_ok $? "proxytrack died reading $1"
+}
+
+# Control: an absolute archive path already reads the host's own file.
+convert "$store/hts-cache/new.zip"
+grep -qF "$OWN" "$dir/out.arc" ||
+    fail "the forged store does not serve the host's file: $(cat "$dir/log")"
+
+convert example.com/hts-cache/new.zip
+if grep -qF "$OTHER" "$dir/out.arc"; then
+    fail "a name beginning like the relative root was not joined to it"
+fi
+grep -qF "$OWN" "$dir/out.arc" ||
+    fail "the relative root lost the host's file: $(cat "$dir/log")"
+
+echo "ProxyTrack joins a cached name to a relative root named after the host"

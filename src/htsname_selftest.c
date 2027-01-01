@@ -33,6 +33,8 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 
+#include <limits.h>
+
 static int st_refname(httrackp *opt, int argc, char **argv) {
   char name[64];
 
@@ -434,6 +436,11 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       opt->savename_83 = atoi(a + 4);
     else if (strncmp(a, "type=", 5) == 0)
       opt->savename_type = atoi(a + 5);
+    else if (strncmp(a, "proxy=", 6) == 0) { /* -P */
+      StringCopy(opt->proxy.name, a + 6);
+      opt->proxy.active = 1;
+    } else if (strncmp(a, "ftpproxy=", 9) == 0) /* -%f */
+      opt->ftp_proxy = atoi(a + 9) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "clean=", 6) == 0) /* --clean-urls */
       opt->clean_urls = atoi(a + 6) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "body=", 5) == 0)
@@ -709,6 +716,61 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
   if (rc == 0)
     printf("savename-collide: %d names, %lu probes\n", count,
            (unsigned long) hash.savename_probes);
+  /* Suffix INT_MAX takes no increment, so the names after it restart at -2.
+     Pass one takes WRAP+1 names below it, INT_MAX, and one after it. Pass two
+     starts one higher, so each of its walks crosses both runs and the step
+     between. */
+  if (rc == 0) {
+    const int wrap = 1000;
+    const size_t probes = hash.savename_probes;
+    int taken = 0;
+
+    for (pass = 0; pass < 2 && rc == 0; pass++) {
+      const int links = pass == 0 ? wrap + 3 : wrap;
+
+      for (k = 0; k < links && rc == 0; k++, taken++) {
+        lien_adrfilsave afs;
+        char want[64];
+        size_t j;
+
+        memset(&afs, 0, sizeof(afs));
+        strcpybuff(afs.af.adr, "example.com");
+        snprintf(afs.af.fil, sizeof(afs.af.fil), "/%s-%d.html", word,
+                 INT_MAX - 1 - wrap + pass);
+        for (j = 0; j < sizeof(word) - 1; j++) {
+          if ((k >> j) & 1)
+            afs.af.fil[1 + j] =
+                (char) hts_toupper((unsigned char) afs.af.fil[1 + j]);
+        }
+        assertf(url_savename(&afs, NULL, NULL, NULL, opt, sback, &cache, &hash,
+                             0, 0, NULL) == 0);
+        if (taken <= wrap + 1)
+          snprintf(want, sizeof(want), "example.com%.*s-%d.html",
+                   (int) sizeof(word), afs.af.fil, INT_MAX - 1 - wrap + taken);
+        else
+          snprintf(want, sizeof(want), "example.com%.*s-%d-%d.html",
+                   (int) sizeof(word), afs.af.fil, INT_MAX, taken - wrap);
+        if (strcmp(afs.save, want) != 0) {
+          fprintf(stderr, "savename-collide: %s%s named %s, not %s\n",
+                  afs.af.adr, afs.af.fil, afs.save, want);
+          rc = 1;
+        } else if (!hts_record_link(opt, afs.af.adr, afs.af.fil, afs.save, "",
+                                    "", NULL)) {
+          rc = 1;
+        }
+      }
+    }
+    /* an unrecorded run costs each later walk a probe per name in it */
+    if (rc == 0 && hash.savename_probes - probes > (size_t) taken * 6) {
+      fprintf(stderr,
+              "savename-collide: %d names around INT_MAX took %lu probes\n",
+              taken, (unsigned long) (hash.savename_probes - probes));
+      rc = 1;
+    }
+    if (rc == 0)
+      printf("savename-collide: %d names around INT_MAX, %lu probes\n", taken,
+             (unsigned long) (hash.savename_probes - probes));
+  }
   coucal_delete(&cache.cached_tests);
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   return rc;
@@ -741,7 +803,7 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
        {"x /ABCDEFGH.htm=x/ABCDEFGH.htm", "x /AbCdefgh.htm=x/AbCdefgh-2.htm",
         "x /ABcdefgh.htm=x/ABcdefgh-3.htm", "@1",
         "x /abcdefgh.htm=X/ABCDEF-2.HTM"}},
-      /* a walk reaching INT_MAX records no jump */
+      /* a walk reaching INT_MAX records no jump over it */
       {2,
        {"example.com /a-2147483646.HTML=EXAMPLE_COM/A_2147483646.HTM",
         "Example.COM /a-2147483646.htm=EXAMPLE_COM/A_2147483647.HTM",
@@ -2039,6 +2101,18 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   /* a host that reads as "https:" must not reach the https entry */
   assertf(bauth_check(cookie, "http://https:", "//www.example.com/s/q.html") ==
           NULL);
+  /* a proxied ftp:// URL never gets the web login, nor the reverse */
+  assertf(bauth_prefix(prefix, sizeof(prefix), "ftp://www.example.com",
+                       "/secure/x.bin") == prefix);
+  assertf(strcmp(prefix, "ftp://www.example.com/secure/") == 0);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/secure/x.bin") ==
+          NULL);
+  assertf(bauth_check(cookie, "FTP://www.example.com", "/secure/") == NULL);
+  assertf(bauth_check(cookie, "ftp://www.example.com", "/s/q.html") == NULL);
+  assertf(bauth_add(cookie, "ftp://ftp.example.com", "/f/p.bin", "ZnRw") == 1);
+  assertf(bauth_check(cookie, "ftp://ftp.example.com", "/f/q.bin") != NULL);
+  assertf(bauth_check(cookie, "ftp.example.com", "/f/q.bin") == NULL);
+  assertf(bauth_check(cookie, "https://ftp.example.com", "/f/q.bin") == NULL);
   /* an http login follows a redirect to https, and a later https login is
      still stored beside it */
   assertf(bauth_add(cookie, "old.example.com", "/d/p.html", "aHR0cA==") == 1);
@@ -2196,6 +2270,40 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "site.htsx", "site.htsx"},
       {0, "graphts", "graphts"},
       {0, "hts-bundles/site.hts", "hts-bundles_/site.hts"},
+      /* As a case-folding file system reads them: long s, Kelvin sign and
+         dotless i fold to ASCII, ZWNJ, soft hyphen and BOM are dropped. */
+      {0, "ht\xc5\xbf-cache/d", "ht\xc5\xbf-cache_/d"},
+      {0, "d/HT\xc5\xbf-TMP", "d/HT\xc5\xbf-TMP_"},
+      {0, "d/hts-c\342\200\214ache/d", "d/hts-c\342\200\214ache_/d"},
+      {0, "d/hts-bundle\xc5\xbf", "d/hts-bundle\xc5\xbf_"},
+      {0, "d/hts-tmp\xe2\x80\x8c.x", "d/hts-tmp_\xe2\x80\x8c.x"},
+      {0, "\xc2\xadhts-tmp\xef\xbb\xbf. /d",
+       "\xc2\xadhts-tmp_\xef\xbb\xbf. /d"},
+      {0, "\xc2\xadhts-tmp\xef\xbb\xbf. ", "\xc2\xadhts_-tmp\xef\xbb\xbf. "},
+      {0, "d/cloc\xe2\x84\xaa$", "d/cloc\xe2\x84\xaa$_"},
+      {0, "d/con\xc4\xb1n$", "d/con\xc4\xb1n$_"},
+      {0, "ht\xc5\xbf-log.txt", "ht\xc5\xbf_-log.txt"},
+      {0, "site.ht\xc5\xbf", "site.ht\xc5\xbf_"},
+      {0, "site.hts\xe2\x80\x8c. ", "site.hts_\xe2\x80\x8c. "},
+      {0, "cookie\xc5\xbf.txt", "cookie\xc5\xbf.txt_"},
+      {0, "libhttrac\xe2\x84\xaa-plugin.so",
+       "libhttrac\xe2\x84\xaa-plugin.so_"},
+      {0, "d/ht\xc5\xbf-cachex", "d/ht\xc5\xbf-cachex"},
+      {0, "d/hts-tmp\xe2\x80\x8cx", "d/hts-tmp\xe2\x80\x8cx"},
+      {0, "d/ht\xc5\xbf\xc5\xbf-cache", "d/ht\xc5\xbf\xc5\xbf-cache"},
+      {0, "d/hts-cach\xc3\xa9", "d/hts-cach\xc3\xa9"},
+      {0, "d/hts-tmp\xff", "d/hts-tmp\xff"},
+      {0, "d/hts-tmp\xe2\x80", "d/hts-tmp\xe2\x80"},
+      {0, "d/\xe2\x80\x8c", "d/\xe2\x80\x8c"},
+      {0, "d/ht\xc5\xbf-log.txt", "d/ht\xc5\xbf-log.txt"},
+      {0, "site.ht\xc5\xbf\xc5\xbf", "site.ht\xc5\xbf\xc5\xbf"},
+      {0, "d/con\xc4\xb0n$", "d/con\xc4\xb0n$_"},
+      {0,
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache/d",
+       "d/hts-\xf3\xa0\x80\x81"
+       "cache_/d"},
+      {0, "cookies.txt\xe2\x80\x8c", "cookies.txt_\xe2\x80\x8c"},
       {0, "d\\con", "d\\con"},
       {0, "nul/con.x/aux", "nul_/con_.x/aux_"},
       /* A full buffer overwrites the name's last byte instead. */
@@ -2209,6 +2317,7 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {10, "d/con.txt", "d/co_.txt"},
       {10, "hts-cache", "ht_-cache"},
       {9, "site.hts", "site.ht_"},
+      {12, "d/hts-tmp\xc2\xad", "d/hts-tm_\xc2\xad"},
       {7, "d/lpt1", "d/lpt_"},
       {10, "d/con   x", "d/con   x"},
       {9, "d/con . ", "d/co_ . "},
