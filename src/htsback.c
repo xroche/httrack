@@ -75,6 +75,7 @@ static HTS_CHECK_RESULT hts_boolean back_headers_too_big(
 #include "htscodec.h"
 #include "htsproxy.h"
 #include "htslines.h"
+#include "htscachecodec.h"
 
 #ifdef _WIN32
 #ifndef __cplusplus
@@ -5957,7 +5958,11 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
    * reswitch */
   {
     htsblk tmp;
+    /* the cache entry takes the confining lines this answer sent */
+    char *confines = back[i].r.headers;
 
+    back[i].r.headers = NULL;
+    hts_cache_trim_confines(&confines);
     memset(&tmp, 0, sizeof(tmp));
     back_connxfr(&back[i].r, &tmp);
     /* Only a server-sent 304 has revisit headers (#826). */
@@ -5971,6 +5976,11 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     back[i].r.location = back[i].location_buffer;
     back_connxfr(&tmp, &back[i].r);
     warc_move_request(&tmp, &back[i].r);
+    if (confines != NULL && confines[0] != '\0') {
+      back[i].r.headers = confines;
+    } else {
+      freet(confines);
+    }
   }
 
   /* without our cached copy, a server's 304 cannot vouch for a file on disk */
@@ -6023,7 +6033,9 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
 
   // free the request buffer
   if (!noFreebuff) {
-    deleteaddr(&back[i].r);
+    /* the cache stores the lines that confine the body */
+    hts_cache_trim_confines(&back[i].r.headers);
+    freet(back[i].r.adr);
     back[i].r.size = 0;
   }
   // handle 206 (partial content)
