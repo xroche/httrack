@@ -45,6 +45,15 @@ Please visit our Website: http://www.httrack.com
 */
 int hts_mirror_check_moved(htsmoduleStruct *str, htsmoduleStructExtended *stre);
 
+/* Does the link adr+fil, saved as save, have a mirrored subtree the update
+   purge could take? True when the previous run had a page or a redirect there.
+   Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_link_may_carry_links(httrackp *opt,
+                                                      cache_back *cache,
+                                                      const char *adr,
+                                                      const char *fil,
+                                                      const char *save);
+
 /* Returns a moved-page HTML for url, an unescaped URL, allocated with malloct.
    Returns NULL when out of memory. */
 HTS_OWNED char *hts_moved_page_to(const char *url);
