@@ -4935,6 +4935,49 @@ document.write('<a href=\'SITE/\'>q</a>');
             sys.stderr.flush()
         self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
 
+    # --- /jsredir/: redirects to a Location that is not an address, whose
+    # moved page must lead to the live URL and not to the Location ---
+    JSREDIR_TARGETS = {
+        "/jsredir/js/": "JavaScript:alert(1)",
+        "/jsredir/vb/": "vbscript:alert(1)",
+        "/jsredir/data/": "data:text/html,<script>alert(1)</script>",
+        "/jsredir/mail/": "MAILTO:alert(1)@example.com",
+        "/jsredir/page/": "../target.html",
+        "/jsredir/file/": "file:///etc/passwd",
+        "/jsredir/foo/": "foo:bar",
+        "/jsredir/empty/": "",
+        "/jsredir/long/": "http://example.com/" + "a" * 4096,
+        "/jsredir/login/": "javascript:alert(1)",
+    }
+
+    def route_jsredir_index(self):
+        links = ["js/", "vb/", "data/", "mail/", "page/", "late.html"]
+        links += ["file/", "foo/", "empty/", "long/"]
+        links.append("http://u:pw@%s/jsredir/login/" % self.headers["Host"])
+        self.send_html("".join('<a href="%s">go</a>\n' % link for link in links))
+
+    def route_jsredir_go(self):
+        self.send_response(302, "Found")
+        self.send_header("Location", self.JSREDIR_TARGETS[urlsplit(self.path).path])
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # A page on the first crawl, then a redirect to javascript: on --update.
+    def route_jsredir_late(self):
+        seen = Handler.REFETCH_SEEN.get(self.path, 0)
+        if self.command != "HEAD":
+            Handler.REFETCH_SEEN[self.path] = seen + 1
+        if seen == 0:
+            self.send_html("jsredir late")
+        else:
+            self.send_response(302, "Found")
+            self.send_header("Location", "javascript:alert(1)")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    def route_jsredir_target(self):
+        self.send_html("jsredir target")
+
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
     def route_mime304_index(self):
         self.big_send(
@@ -7329,6 +7372,19 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
+        "/jsredir/index.html": route_jsredir_index,
+        "/jsredir/js/": route_jsredir_go,
+        "/jsredir/vb/": route_jsredir_go,
+        "/jsredir/data/": route_jsredir_go,
+        "/jsredir/mail/": route_jsredir_go,
+        "/jsredir/page/": route_jsredir_go,
+        "/jsredir/file/": route_jsredir_go,
+        "/jsredir/foo/": route_jsredir_go,
+        "/jsredir/empty/": route_jsredir_go,
+        "/jsredir/long/": route_jsredir_go,
+        "/jsredir/login/": route_jsredir_go,
+        "/jsredir/late.html": route_jsredir_late,
+        "/jsredir/target.html": route_jsredir_target,
         "/mimechg/index.html": route_mimechg_index,
         "/mimechg/chg.php": route_mimechg_chg,
         "/mimegif/index.html": route_mimegif_index,

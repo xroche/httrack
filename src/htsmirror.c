@@ -215,17 +215,15 @@ static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
   hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
 }
 
-/* Write the absolute URL of link ptr into out, as the parser writes a refused
-   link, and return out. */
+/* Write the absolute URL of link ptr, without its login, into out, as the
+   parser writes a refused link, and return out. */
 static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
   char BIGSTK bare[HTS_URLMAXSIZE * 2];
   const char *const adr = heap_adr(opt, ptr);
 
   /* A long URL is clipped, as the parser clips it. */
   (void) !hts_url_absolute(
-      out,
-      opt->passprivacy ? hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED)
-                       : adr,
+      out, hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED),
       heap_fil(opt, ptr));
   return out.p;
 }
@@ -505,7 +503,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             }
           }
-        } // ident_url_xx
+        } else if (!hts_starts_with_ci(mov_url, "mailto:")) {
+          // a refused Location such as javascript: is never linked
+          moved_to_live = HTS_TRUE;
+        }
 
         // an HTML page cannot move as is, because of its relative links
         if (get_it == 0) {
