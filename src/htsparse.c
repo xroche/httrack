@@ -2245,6 +2245,31 @@ static hts_boolean link_dot_slash_is_redundant(const char *link,
   return name != 0 && link[2 + name] != ':';
 }
 
+/* Give link, just joined to a base, the page's login when it stays on the
+   page's address and in the page's login folder, as a link without a base. */
+static void base_link_login(httrackp *opt, int ptr, hts_buf link) {
+  const char *const page = heap_adr(opt, ptr);
+  const char *const host = jump_identification_const(page);
+  const char *const login = adr_jump_protocol(page);
+  const char *const authority = strstr(link.p, "//");
+  lien_adrfil af;
+  char BIGSTK bare[HTS_URLMAXSIZE * 2];
+  char BIGSTK scoped[HTS_URLMAXSIZE * 2];
+  char BIGSTK joined[HTS_URLMAXSIZE * 2];
+
+  if (!link_has_authorization(page) || authority == NULL ||
+      ident_url_absolute(link.p, &af) < 0 ||
+      !adr_drop_login(HTS_BUF(bare), page) || !hts_streq_ci(bare, af.adr) ||
+      !adr_login_for_path(HTS_BUF(scoped), page, heap_fil(opt, ptr), af.fil) ||
+      !link_has_authorization(scoped))
+    return;
+  if (hts_buf_printf(HTS_BUF(joined), "%.*s%.*s%s",
+                     (int) (authority + 2 - link.p), link.p,
+                     (int) (host - login), login, authority + 2) &&
+      strlen(joined) < link.size)
+    hts_buf_cpy(link, joined);
+}
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_FALSE, with *stre->error_ set, when it drops the link,
    which a link other than a base only does for its length. */
@@ -2397,6 +2422,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
               strcpybuff(tempo, _base);
               strcatbuff(tempo, lien + ((*lien == '/') ? 1 : 0));
               hts_buf_cpy(link, tempo);
+              base_link_login(opt, ptr, link);
 
               hts_log_print(opt, LOG_DEBUG,
                             "link modified with code/codebase %s",
@@ -2421,6 +2447,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
               strcatbuff(tempo, baseaf.adr);
               strcatbuff(tempo, lien);
               hts_buf_cpy(link, tempo);
+              base_link_login(opt, ptr, link);
 
               hts_log_print(opt, LOG_DEBUG,
                             "link modified with code/codebase %s",

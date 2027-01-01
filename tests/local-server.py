@@ -6568,47 +6568,83 @@ document.write('<a href=\'SITE/\'>q</a>');
             ).encode()
         self.send_raw(body, "text/html")
 
-    # /loginscope/: a/ b/ and d/ need a login (d/ refuses every one), pub/
-    # and c/ do not, so LOGIN-SENT-TO shows where the typed login of a/ went.
+    # /loginscope/: pub/ c/ and x/ need no login, d/ refuses every one and the
+    # other folders want user:secret, so LOGIN-SENT-TO shows where it went.
     LOGINSCOPE_PAGES = {
         "a/index.html": '<a href="/loginscope/pub/hello.html">h</a>'
         '<a href="../b/page.html">b</a><a href="sub/in.html">s</a>'
         '<a href="../d/never.html">d</a><a href="based.html">x</a>'
         '<a href="http://user:secret@%(host)s/loginscope/c/x.html">c</a>'
-        '<a href="http://localhost:%(port)s/loginscope/b/other.html">o</a>',
+        '<a href="http://localhost:%(port)s/loginscope/b/other.html">o</a>'
+        '<img src="../m/moved.png"><a href="sub/based.html">sb</a>'
+        '<a href="sub/other.html">so</a>'
+        '<img src="../g/img.png"><a href="../pub/missing.html">m</a>'
+        '<a href="http://wrong:w@%(host)s/loginscope/e/x.html">e</a>'
+        '<a href="../h/page.html">h</a><a href="../k/flaky.html">k</a>'
+        '<a href="../n/data">n</a><a href="../t/probe.html">t</a>',
         "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
         "a/sub/in.html": "IN",
+        "a/sub/based.html": '<base href="/loginscope/a/sub/">'
+        '<a href="q.html">q</a><img src="i.png">',
+        "a/sub/other.html": '<base href="http://localhost:%(port)s/loginscope/a/sub/">'
+        '<a href="w.html">w</a>',
+        "a/sub/w.html": "W",
+        "a/sub/q.html": "Q",
+        "a/sub/i.png": "",
         "b/page.html": "B",
         "b/other.html": "O",
         "d/never.html": "D",
+        "f/moved.png": "",
+        "e/x.html": "E",
+        "g/img.png": "",
+        "h/page.html": "H",
+        "k/flaky.html": "K",
+        "n/data": "",
+        "t/probe.html": "T",
         "c/x.html": '<a href="http://%(host)s/loginscope/c/y.html">y</a>',
         "c/y.html": "Y",
         "pub/hello.html": '<a href="own.html">o</a>',
         "pub/own.html": "OWN",
         "pub/based.html": "BASED",
+        "x/p1.html": "P1",
+        "x/p2.html": '<a href="../z/s.html">s</a>',
+        "z/s.html": "S",
     }
+    # k/flaky.html fails once with the login, so its login retry is not charged
+    loginscope_flaky = [True]
 
     def route_loginscope(self):
         name = urlsplit(self.path).path[len("/loginscope/") :]
-        sys.stderr.write("LOGINSCOPE-GET %s\n" % name)
+        sys.stderr.write("LOGINSCOPE-%s %s\n" % (self.command, name))
+        if self.command == "HEAD" and self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO /loginscope/%s HEAD\n" % name)
         sys.stderr.flush()
-        if name not in self.LOGINSCOPE_PAGES:
+        if name not in self.LOGINSCOPE_PAGES and name != "m/moved.png":
             return self.send_error(404)
         want = "Basic " + base64.b64encode(b"user:secret").decode()
         folder = name.split("/", 1)[0]
         if folder == "d" or (
-            folder in ("a", "b") and self.headers.get("Authorization") != want
+            folder not in ("pub", "c", "x")
+            and self.headers.get("Authorization") != want
         ):
             self.send_response(401)
             self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if name == "m/moved.png":
+            return self.send_redirect("/loginscope/f/moved.png")
+        if name == "k/flaky.html" and self.loginscope_flaky[0]:
+            self.loginscope_flaky[0] = False
+            return self.send_error(500)
         host = self.headers.get("Host")
         body = self.LOGINSCOPE_PAGES[name] % {
             "host": host,
             "port": host.rsplit(":", 1)[1],
         }
+        if name.endswith(".png") or name == "n/data":
+            return self.send_raw(("LS-%s" % name).encode(), "image/png")
         self.send_raw(
             ("<html><body>LS-%s %s</body></html>" % (name, body)).encode(),
             "text/html",

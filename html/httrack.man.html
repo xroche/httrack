@@ -2905,11 +2905,12 @@ must write a ?, # or \ in the login as %3F, %23 or %5C.</p>
 <p style="margin-left:9%; margin-top: 1em">A login typed in
 a start URL goes unasked only to the folder of that URL and
 below. Elsewhere on the same scheme and host, httrack sends
-it once for a page the server answers with 401. For a site
-that uses one login everywhere, type it on the site root, as
-in <i>http://user:pass@example.com/</i>, so that no page
-needs a 401 first. With <i>-b0</i> httrack keeps no login,
-so a page outside the start folder gets none.</p>
+it once for a page the server answers with 401, unless
+another login was typed for that host. For a site that uses
+one login everywhere, type it on the site root, as in
+<i>http://user:pass@example.com/</i>, so that no page needs
+a 401 first. With <i>-b0</i> httrack keeps no login, so a
+link passes it only to the folder of its page and below.</p>
 
 <h2>LIMITS
 <a name="LIMITS"></a>

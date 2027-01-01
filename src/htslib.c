@@ -4729,6 +4729,25 @@ void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
                   jump_identification_const(canon.adr));
 }
 
+/* See htslib.h. */
+const char *hts_login_for_401(httrackp *opt, int statuscode, const char *adr,
+                              const char *fil) {
+  /* a request that carried a login gets no second one */
+  if (statuscode != 401 || link_has_authorization(adr) ||
+      strcmp(fil, "/robots.txt") == 0 ||
+      bauth_check(opt->cookie, adr, fil) != NULL)
+    return NULL;
+  return bauth_site_login(opt->cookie, adr);
+}
+
+/* See htslib.h. */
+hts_boolean hts_file_login_for_401(httrackp *opt, int statuscode,
+                                   const char *adr, const char *fil) {
+  const char *const auth = hts_login_for_401(opt, statuscode, adr, fil);
+
+  return auth != NULL && bauth_add(opt->cookie, adr, fil, auth);
+}
+
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {
   hts_url_view v;
 

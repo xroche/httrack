@@ -872,11 +872,11 @@ library, such as WebHTTrack, only print a warning.
 .PP
 In a URL you type, the login runs up to the last @ before the first /. Inside a page, a raw ?, # or \e ends the host name, as in browsers. A filter matches the login as it is stored, so it must write a ?, # or \e in the login as %3F, %23 or %5C.
 .PP
-A login typed in a start URL goes unasked only to the folder of that URL and below. Elsewhere on the same scheme and host, httrack sends it once for a page the server answers with 401. For a site that uses one login everywhere, type it on the site root, as in
+A login typed in a start URL goes unasked only to the folder of that URL and below. Elsewhere on the same scheme and host, httrack sends it once for a page the server answers with 401, unless another login was typed for that host. For a site that uses one login everywhere, type it on the site root, as in
 .IR http://user:pass@example.com/ ,
 so that no page needs a 401 first. With
 .I \-b0
-httrack keeps no login, so a page outside the start folder gets none.
+httrack keeps no login, so a link passes it only to the folder of its page and below.
 .SH LIMITS
 These are the principals limits of HTTrack for that moment. Note that we did not heard about any other utility
 that would have solved them.

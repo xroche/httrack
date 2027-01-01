@@ -176,12 +176,12 @@ static int st_identabs(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Only a scheme's own default port is stripped (#638, #614, #627). */
 /* Is s non-NULL and equal to want? */
 static hts_boolean st_is(const char *s, const char *want) {
   return s != NULL && strcmp(s, want) == 0;
 }
 
+/* Only a scheme's own default port is stripped (#638, #614, #627). */
 static int st_stripport(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *in, *out;
@@ -2195,6 +2195,34 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   /* two different logins on one site: neither is offered */
   assertf(bauth_add(cookie, "one.example.com", "/b/", "Qg==") == 1);
   assertf(bauth_site_login(cookie, "one.example.com") == NULL);
+  /* even typed for one folder, where the first still answers */
+  assertf(bauth_add(cookie, "two.example.com", "/x/", "QQ==") == 1);
+  assertf(bauth_add(cookie, "two.example.com", "/x/p2", "Qg==") == 1);
+  assertf(bauth_site_login(cookie, "two.example.com") == NULL);
+  assertf(st_is(bauth_check(cookie, "two.example.com", "/x/p2"), "QQ=="));
+
+  /* hts_login_for_401(): only a 401 to a request that carried no login */
+  {
+    t_cookie *const kept = opt->cookie;
+
+    assertf(bauth_add(cookie, "three.example.com", "/a/", "QQ==") == 1);
+    opt->cookie = cookie;
+    assertf(st_is(hts_login_for_401(opt, 401, "three.example.com", "/b/x"),
+                  "QQ=="));
+    assertf(hts_login_for_401(opt, 403, "three.example.com", "/b/x") == NULL);
+    assertf(hts_login_for_401(opt, 401, "u:p@three.example.com", "/b/x") ==
+            NULL);
+    assertf(hts_login_for_401(opt, 401, "three.example.com", "/robots.txt") ==
+            NULL);
+    assertf(hts_login_for_401(opt, 401, "three.example.com", "/a/x") == NULL);
+    assertf(hts_login_for_401(opt, 401, "two.example.com", "/b/x") == NULL);
+    assertf(hts_file_login_for_401(opt, 401, "three.example.com", "/b/x"));
+    assertf(st_is(bauth_check(cookie, "three.example.com", "/b/y"), "QQ=="));
+    assertf(!hts_file_login_for_401(opt, 401, "three.example.com", "/b/x"));
+    opt->cookie = NULL;
+    assertf(hts_login_for_401(opt, 401, "three.example.com", "/c/x") == NULL);
+    opt->cookie = kept;
+  }
 
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */

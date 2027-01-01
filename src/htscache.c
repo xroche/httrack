@@ -116,6 +116,14 @@ void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
   // ---fin stockage en cache---
 }
 
+/* See htscache.h. */
+void cache_forget_test(cache_back *cache, const char *adr, const char *fil) {
+  char BIGSTK key[CACHE_KEY_SIZE];
+
+  if (cache->cached_tests != NULL && cache_url_key(HTS_BUF(key), adr, fil))
+    coucal_remove(cache->cached_tests, key);
+}
+
 /* Cache write failed: a fatal errno or a failure streak aborts the mirror
    (exit_xh); an isolated failure only drops the current entry. */
 static void cache_zip_write_failed(httrackp *opt, cache_back *cache,

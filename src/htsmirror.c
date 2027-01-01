@@ -190,7 +190,6 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
   heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
-  heap_top(opt)->login_retried = heap_at(opt, ptr)->login_retried;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -318,21 +317,6 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   default:
     return HTS_FALSE;
   }
-}
-
-/* On a 401 to a request without a login, file the site's typed login for the
-   link's folder, once per link, so that the retry sends it. */
-static hts_boolean file_typed_login_after_401(httrackp *opt, int ptr,
-                                              const htsblk *r) {
-  const lien_url *const link = heap_at(opt, ptr);
-  const char *auth;
-
-  if (r->statuscode != 401 || link->testmode || link->login_retried ||
-      link_has_authorization(link->adr) ||
-      strcmp(link->fil, "/robots.txt") == 0)
-    return HTS_FALSE;
-  auth = bauth_site_login(opt->cookie, link->adr);
-  return auth != NULL && bauth_add(opt->cookie, link->adr, link->fil, auth);
 }
 
 /*
@@ -685,14 +669,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
       /* The challenge hook paused the crawl, so the fetch on resume is free. */
       const hts_boolean hook_paused = r->statuscode == STATUSCODE_CHALLENGE;
-      /* sending the typed login the server asked for is free too */
-      const hts_boolean login_retry =
-          !restart_whole && !hook_paused &&
-          strcmp(heap_at(opt, ptr)->fil, "/primary") != 0 &&
-          file_typed_login_after_401(opt, ptr, r);
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
+        /* sending the typed login the server asked for is free too */
+        const hts_boolean login_retry = hts_file_login_for_401(
+            opt, r->statuscode, heap_adr(opt, ptr), heap_fil(opt, ptr));
+
         // give up: not free, and no budget (or nothing to retry)
         if (!restart_whole && !hook_paused && !login_retry &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
@@ -826,8 +809,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                              : heap_at(opt, ptr)->retry - 1);
             // refetch whole with no Range, and latch out a second free restart
             heap_top(opt)->refetch_whole = r->refetch_wholefile;
-            if (login_retry)
-              heap_top(opt)->login_retried = HTS_TRUE;
           } else { // oups erreur, plus de mémoire!!
             return 0;
           }
@@ -1825,6 +1806,18 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             continue;
           }
 
+          /* a 401's type must not name the file: ask again with the login */
+          if (hts_file_login_for_401(opt, back[b].r.statuscode, afs->af.adr,
+                                     afs->af.fil)) {
+            UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                         back[b].url_sav));
+            back_maydelete(opt, cache, sback, b);
+            cache_forget_test(cache, afs->af.adr, afs->af.fil);
+            b = -1;
+            continue_loop = 1;
+            continue;
+          }
+
           /* Error */
           if (HTTP_IS_ERROR(back[b].r.statuscode)) {
             /* seen as in error */
@@ -1955,12 +1948,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 } else if (cookies_changed) {
                   // #15: cookie-wall self-redirect; evict the cached
                   // fast-header so the re-issue refetches with the cookie.
-                  if (cache->cached_tests != NULL) {
-                    const hts_buf key = OPT_GET_HTS_BUF(opt);
-
-                    if (cache_url_key(key, afs->af.adr, afs->af.fil))
-                      coucal_remove(cache->cached_tests, key.p);
-                  }
+                  cache_forget_test(cache, afs->af.adr, afs->af.fil);
                   afs->save[0] = '\0';
                   if (url_savename(afs, former, heap_at(opt, ptr)->adr,
                                    heap_at(opt, ptr)->fil, opt, sback, cache,

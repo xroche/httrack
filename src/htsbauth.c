@@ -1872,8 +1872,13 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
     if (prefix == NULL)
       return HTS_FALSE;
     /* exact scheme: an http entry must not hide an https login */
-    if (bauth_find(cookie, prefix))
-      return HTS_TRUE;
+    {
+      const char *const known = bauth_find(cookie, prefix);
+
+      /* another login is filed too, so bauth_site_login() sees two */
+      if (known != NULL && strcmp(known, auth) == 0)
+        return HTS_TRUE;
+    }
     {
       bauth_chain *chain = &cookie->auth;
 

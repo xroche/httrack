@@ -68,6 +68,10 @@ typedef struct htsblk htsblk;
 HTS_CHECK_RESULT hts_boolean cache_url_key(hts_buf key, const char *adr,
                                            const char *fil);
 
+/* Drop the status cache_mayadd() remembered for adr+fil, so that the next
+   request for it goes out. */
+void cache_forget_test(cache_back *cache, const char *adr, const char *fil);
+
 // cache
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,
