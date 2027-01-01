@@ -410,9 +410,6 @@ static void entity_sweep_one(const entity_ref *refs, const size_t n,
   hit = bsearch(&key, refs, n, sizeof(*refs), entity_ref_cmp);
   if (hit == NULL || hit->cp <= 0) {
     snprintf(want, sizeof(want), "%s", src);
-  } else if (hit->cp == 160) {
-    /* the caller maps U+00A0 to a space */
-    snprintf(want, sizeof(want), " ");
   } else {
     const size_t len =
         hts_writeUTF8(hit->cp, HTS_BUF_N(want, sizeof(want) - 1));
@@ -572,7 +569,13 @@ static int st_utf8_strict(httrackp *opt, int argc, char **argv) {
       {"/a%F4%90%80%80b", "/a%F4%90%80%80b"},
       {"/a%F8%88%80%80%80b", "/a%F8%88%80%80%80b"},
       {"/a%E2%82%ACb", "/a\xe2\x82\xac"
-                       "b"}};
+                       "b"},
+      // a decoded hex digit never completes a bare "%" or "%X" before it
+      {"/%2%65%2%65/", "/%2%65%2%65/"},
+      {"/%%32e/", "/%%32e/"},
+      {"/%25%32%65/", "/%%32e/"},
+      {"/%2%2e/", "/%2./"},
+      {"/%a%62/", "/%a%62/"}};
   static const char *const ents[][2] = {{"a&#xD800;b", "a&#xD800;b"},
                                         {"a&#xDFFF;b", "a&#xDFFF;b"},
                                         {"a&#xE9;b", "a\xc3\xa9"

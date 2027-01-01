@@ -57,7 +57,7 @@ Please visit our Website: http://www.httrack.com
     display? */
 #define HTS_POLL 1
 
-/** Should a plain file be renamed to "<name>.txt" when the mirror needs a
+/** Should a plain file be renamed to "<name>~.txt" when the mirror needs a
     directory of the same name? */
 #define HTS_REMOVE_ANNOYING_INDEX 1
 

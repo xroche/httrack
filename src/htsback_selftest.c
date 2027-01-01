@@ -67,6 +67,29 @@ static int st_mirrorcompleted(httrackp *opt, int argc, char **argv) {
   return st_verdict("mirror-completed", err);
 }
 
+/* copy_htsopt() sets --check-cert before a mirror, never during one. */
+static int st_copycheckcert(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  hash_struct live;
+  int err = 0;
+
+  from->check_cert = HTS_TRUE;
+  to->check_cert = HTS_DEFAULT;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, to->check_cert != HTS_TRUE);
+  /* a running mirror has a table, and copy_htsopt() only tests the pointer */
+  to->check_cert = HTS_DEFAULT;
+  to->hash = &live;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, to->check_cert != HTS_DEFAULT);
+  to->hash = NULL;
+
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return st_verdict("copy-check-cert", err);
+}
+
 /* Failed transfers count apart from stat_errors, which also counts a 404.
    copy_htsopt() must not copy the count. */
 static int st_transportfailures(httrackp *opt, int argc, char **argv) {
@@ -3094,7 +3117,7 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
     sback->lnk[0].ka_time_start = time_local();
     sback->lnk[0].finalized = 1;
     assertf(back_add(sback, opt, &cache, "www.example.com", "/a.html", "a.html",
-                     NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                     NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, "www.example.com", "/a.html", "a.html");
     assertf(b >= 0);
     ST_CHECK(err, strcmp(sback->lnk[b].r.req.user_agent, "Old/1") == 0);
@@ -3195,7 +3218,7 @@ static int st_cachedreplay(httrackp *opt, int argc, char **argv) {
     else
       assertf(hts_path_join(HTS_BUF(save), argv[0], cases[i].save));
     assertf(back_add(sback, opt, &cache, adr, cases[i].fil, save, NULL, NULL,
-                     test, HTS_FALSE, NULL) == 0);
+                     test, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b = back_index(opt, sback, adr, cases[i].fil, save);
     assertf(b >= 0);
     ST_CHECK_MSG(err,
@@ -3243,16 +3266,45 @@ static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < 3; i++)
     assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
                             "", NULL));
-  assertf(hts_record_robots_txt(opt, "www.example.com", 1, 1));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 1, 1, NULL, NULL));
   top = heap_top(opt);
   err |= strcmp(top->fil, "/robots.txt") != 0 || top->precedent != 1 ||
          top->pass2 != 1 || top->premier != heap_top_index(opt) ||
          top->depth != 0 || top->testmode != 0;
   before = opt->lien_tot;
-  assertf(hts_record_robots_txt(opt, "www.example.com", 2, 0));
+  assertf(hts_record_robots_txt(opt, "www.example.com", "/", 2, 0, NULL, NULL));
   err |= opt->lien_tot != before;
+  /* only a start URL as typed keeps its login */
+  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/a.html", 2, 0,
+                                NULL, NULL));
+  err |= opt->lien_tot != before ||
+         strcmp(robots_probe(&robots, "www.example.com"), "www.example.com");
+  assertf(hts_record_robots_txt(opt, "u:p@www.example.com", "/", 0, 0,
+                                "u:p@www.example.com", "/"));
+  err |= opt->lien_tot != before + 1 ||
+         strcmp(heap_top(opt)->adr, "u:p@www.example.com") != 0;
+  /* a link from a page never claims a host with its login */
+  assertf(hts_record_robots_txt(opt, "u:p@new.example.com", "/top.html", 2, 0,
+                                NULL, NULL));
+  err |= strcmp(heap_top(opt)->adr, "new.example.com") != 0;
+  /* a start URL that moved is judged as typed, on its own host only */
+  assertf(hts_record_robots_txt(opt, "u:p@m1.example.com", "/app/", 0, 0,
+                                "u:p@m1.example.com", "/app"));
+  err |= strcmp(heap_top(opt)->adr, "u:p@m1.example.com") != 0;
+  assertf(hts_record_robots_txt(opt, "u:p@m2.example.com", "/top.html", 0, 0,
+                                "u:p@m2.example.com", "/folder/r.html"));
+  err |= strcmp(heap_top(opt)->adr, "m2.example.com") != 0;
+  assertf(hts_record_robots_txt(opt, "u:p@m3.example.com", "/", 0, 0,
+                                "u:p@other.example.com", "/"));
+  err |= strcmp(heap_top(opt)->adr, "m3.example.com") != 0;
+  /* the first probe's answer leaves the upgraded one pending */
+  robots_answered(&robots, "www.example.com");
+  err |= !robots_awaitable(&robots, "www.example.com");
+  robots_answered(&robots, "u:p@www.example.com");
+  err |= robots_awaitable(&robots, "www.example.com");
   /* a negative pass, before the crawl starts, counts as the first */
-  assertf(hts_record_robots_txt(opt, "other.example.com", 2, -1));
+  assertf(
+      hts_record_robots_txt(opt, "other.example.com", "/", 2, -1, NULL, NULL));
   err |= heap_top(opt)->precedent != 2 || heap_top(opt)->pass2 != 0;
   checkrobots_free(&robots);
   opt->robotsptr = NULL;
@@ -4072,10 +4124,12 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
   enum { SLOT_FTP = 0, SLOT_HTTP, SLOTS };
 
   struct_back *sback;
+  cache_back cache;
   char **filters = NULL;
   int filptr = 0;
   int err = 0;
 
+  memset(&cache, 0, sizeof(cache));
   opt->maxfilter = 128;
   if (filters_init(&filters, opt->maxfilter, 0) == 0) {
     fprintf(stderr, "hostban: cannot allocate filters\n");
@@ -4093,9 +4147,9 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
                   "ftp://" ST_HOSTBAN_HOST);
   st_hostban_slot(sback, SLOT_HTTP, STATUS_TRANSFER, ST_HOSTBAN_HOST);
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a '*' of a crawled host name bans that byte, not every host */
-  host_ban(opt, 0, sback, "st*r.example.invalid");
+  host_ban(opt, &cache, 0, sback, "st*r.example.invalid");
   if (filptr != 2 || strcmp(filters[1], "-st*(\\*)r.example.invalid/*") != 0) {
     fprintf(stderr, "hostban: %d rules, the last '%s'\n", filptr,
             filters[filptr - 1]);
@@ -4194,9 +4248,9 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < LINKS; i++)
     assertf(hts_record_link(opt, adr[i], "/a.html", "/p/a.html", "", "", NULL));
 
-  host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  host_ban(opt, &cache, 0, sback, ST_HOSTBAN_HOST);
   /* a host of 1020+ bytes, banned by its own name */
-  host_ban(opt, 0, sback, longhost);
+  host_ban(opt, &cache, 0, sback, longhost);
 
   for (i = 0; i < LINKS; i++) {
     if ((opt->liens[i]->pass2 == -1) != banned[i]) {
@@ -4215,6 +4269,94 @@ static int st_hostbanlinks(httrackp *opt, int argc, char **argv) {
   freet(longhost);
   freet(login);
   return st_verdict("hostbanlinks self-test", err);
+}
+
+/* Does a ban of host hold the update purge, with cache as the previous index?
+ */
+static hts_boolean st_hostban_holds_purge(httrackp *opt, cache_back *cache,
+                                          struct_back *sback,
+                                          const char *host) {
+  opt->links_unqueued = HTS_FALSE;
+  host_ban(opt, cache, 0, sback, host);
+  return !hts_purge_deletes(opt);
+}
+
+/* A ban leaves the host's pages out of new.lst, so an update must not purge
+   them when the previous mirror holds that host, and only then. */
+static int st_hostbanpurge(httrackp *opt, int argc, char **argv) {
+  static const char *const keys[] = {
+      "https://user:pass@FTP.example.invalid/a.html",
+      "other.example.invalid/hidden.example.invalid/b.html",
+      "port.example.invalid:8080/c.html",
+      "longer.example.invalid.test/d.html",
+  };
+
+  static const struct {
+    const char *host;
+    hts_boolean held;
+  } cases[] = {
+      {ST_HOSTBAN_HOST, HTS_TRUE},
+      {"other.example.invalid", HTS_TRUE},
+      {"port.example.invalid:8080", HTS_TRUE},
+      {"port.example.invalid", HTS_FALSE},
+      {"hidden.example.invalid", HTS_FALSE},
+      {"longer.example.invalid", HTS_FALSE},
+      {"example.invalid", HTS_FALSE},
+      {"never.example.invalid", HTS_FALSE},
+  };
+
+  FILE *const saved_log = opt->log;
+  struct_back *sback = NULL;
+  hash_struct hash;
+  cache_back cache;
+  char **filters = NULL;
+  int filptr = 0;
+  int err = 0;
+  size_t i;
+
+  opt->log = NULL;
+  memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->maxfilter = 128;
+  assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
+  filters_bind(opt, &filters, &filptr);
+  opt->delete_old = 1;
+  opt->getmode = HTS_GETMODE_HTML | HTS_GETMODE_NONHTML;
+
+  /* control: the purge runs when nothing was banned */
+  opt->links_unqueued = HTS_FALSE;
+  if (!hts_purge_deletes(opt)) {
+    fprintf(stderr, "hostbanpurge: the purge is off before any ban\n");
+    err++;
+  }
+  /* no index to look into, then an empty one: keep the files */
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: no index, yet the purge ran\n");
+    err++;
+  }
+  cache.hashtable = coucal_new(0);
+  assertf(cache.hashtable != NULL);
+  if (!st_hostban_holds_purge(opt, &cache, sback, "never.example.invalid")) {
+    fprintf(stderr, "hostbanpurge: an empty index, yet the purge ran\n");
+    err++;
+  }
+  for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+    coucal_add(cache.hashtable, keys[i], (intptr_t) i);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (st_hostban_holds_purge(opt, &cache, sback, cases[i].host) !=
+        cases[i].held) {
+      fprintf(stderr, "hostbanpurge: a ban of %s %s the purge\n", cases[i].host,
+              cases[i].held ? "let through" : "held");
+      err++;
+    }
+  }
+
+  opt->links_unqueued = HTS_FALSE;
+  opt->log = saved_log;
+  freet(filters[0]);
+  freet(filters);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("hostbanpurge self-test", err);
 }
 
 /* The clock starts just before a wall-clock second ends, so a whole-second
@@ -4764,6 +4906,7 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
   cache_back cache;
   hash_struct hash;
   htsblk live;
+  T_SOC sv[2];
   lien_back *slot;
   int b, k;
   int err = 0;
@@ -4784,17 +4927,17 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
 
   /* a reused socket: the slot waits for its reply, which is no cache hit */
   memset(&live, 0, sizeof(live));
-  live.soc = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
-  ST_CHECK(err, live.soc != INVALID_SOCKET);
+  assertf(st_socketpair(sv)); /* idle, as a kept connection must be */
+  live.soc = sv[0];
   live.keep_alive = 1;
   live.keep_alive_max = 10;
   live.keep_alive_t = 1000;
   back_slot_attach(sback, LIVE, STATUS_ALIVE, &live, "example.com", "/");
   sback->lnk[LIVE].ka_time_start = time_local();
   sback->lnk[LIVE].finalized = 1;
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/ka.png",
-                    "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ka.png",
+                         "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ka.png", "ka.png.1.delayed");
   ST_CHECK(err, b >= 0 && b != LIVE);
   if (b >= 0) {
@@ -4809,9 +4952,9 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
 
   /* a slot back_add() settled with no reply and no body */
   hts_request_stop(opt, 0);
-  ST_CHECK(err,
-           back_add(sback, opt, &cache, "example.com", "/st.png",
-                    "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/st.png",
+                         "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE,
+                         HTS_FALSE, NULL) == 0);
   opt->state.stop = 0;
   b = back_index(opt, sback, "example.com", "/st.png", "st.png.2.delayed");
   ST_CHECK(err, b >= 0);
@@ -4835,6 +4978,7 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
     slot->status = STATUS_READY;
     back_delete(opt, &cache, sback, b);
   }
+  deletesoc(sv[1]);
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   printf("delayedsettled self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
@@ -4853,6 +4997,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   hash_struct hash;
   htsblk live;
   T_SOC sv[2] = {INVALID_SOCKET, INVALID_SOCKET};
+  T_SOC kv[2];
   int b, b2 = -1;
   int err = 0;
 
@@ -4895,7 +5040,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   sback->lnk[2].ka_time_start = time_local();
   sback->lnk[2].finalized = 1;
   ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua.png", "ua.png",
-                         NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+                         NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ua.png", "ua.png");
   ST_CHECK(err, b >= 0);
   if (b >= 0) {
@@ -4936,15 +5081,17 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
 
     /* a request launched after the change takes the new values */
     memset(&live, 0, sizeof(live));
-    live.soc = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
+    assertf(st_socketpair(kv)); /* idle, as a kept connection must be */
+    live.soc = kv[0];
     live.keep_alive = 1;
     live.keep_alive_max = 10;
     live.keep_alive_t = 1000;
     back_slot_attach(sback, 3, STATUS_ALIVE, &live, "example.com", "/");
     sback->lnk[3].ka_time_start = time_local();
     sback->lnk[3].finalized = 1;
-    ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua2.png",
-                           "ua2.png", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+    ST_CHECK(err,
+             back_add(sback, opt, &cache, "example.com", "/ua2.png", "ua2.png",
+                      NULL, NULL, 0, HTS_FALSE, HTS_FALSE, NULL) == 0);
     b2 = back_index(opt, sback, "example.com", "/ua2.png", "ua2.png");
     ST_CHECK(err, b2 >= 0 && b2 != b);
     if (b2 >= 0) {
@@ -4957,6 +5104,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, strcmp(r->req.lang_iso, "xx") == 0);
     if (b2 >= 0)
       back_delete(opt, &cache, sback, b2);
+    deletesoc(kv[1]);
     back_delete(opt, &cache, sback, b);
   }
   /* save names read the hash's snapshot, so they agree with its keys */
@@ -4973,6 +5121,255 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   freet(big);
   printf("reqstrings self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
+}
+
+/* Park soc, with its TLS session ssl_con if not NULL, as a kept connection to
+   adr in slot 0, then queue fil as save. */
+static int st_kaunread_add(httrackp *opt, struct_back *sback, cache_back *cache,
+                           T_SOC soc, void *ssl_con, const char *adr,
+                           const char *fil, const char *save) {
+  htsblk live;
+  int b;
+
+  memset(&live, 0, sizeof(live));
+  live.soc = soc;
+#if HTS_USEOPENSSL
+  live.ssl = ssl_con != NULL;
+  live.ssl_con = (SSL *) ssl_con;
+#else
+  assertf(ssl_con == NULL);
+#endif
+  live.keep_alive = 1;
+  live.keep_alive_max = 10;
+  live.keep_alive_t = 1000;
+  back_slot_attach(sback, 0, STATUS_ALIVE, &live, adr, "/");
+  sback->lnk[0].ka_time_start = time_local();
+  sback->lnk[0].finalized = 1;
+  assertf(back_add(sback, opt, cache, adr, fil, save, NULL, NULL,
+                   save[0] == '(', HTS_FALSE, HTS_FALSE, NULL) == 0);
+  b = back_index(opt, sback, adr, fil, save);
+  assertf(b > 0);
+  sback->connect_fallback[b].addr_count = 0; /* no DNS for a socket pair */
+  return b;
+}
+
+#if HTS_USEOPENSSL
+/* Send at most max bytes (all if max < 0) of what the server wrote, drop the
+   rest. */
+static void st_tls_send(BIO *out, T_SOC soc, int max) {
+  char buf[4096];
+  int n;
+
+  while (max != 0 &&
+         (n = BIO_read(out, buf,
+                       max < 0 ? (int) sizeof(buf)
+                               : hts_min_int(max, (int) sizeof(buf)))) > 0) {
+    assertf(send(soc, buf, n, 0) == n);
+    if (max > 0)
+      max -= n;
+  }
+  (void) BIO_reset(out);
+}
+
+/* Handshake a client SSL on sv[0] with a server SSL whose output goes through
+   the memory BIO *out, so a test can send part of a record to sv[1]. */
+static SSL *st_tls_pair(SSL_CTX *cctx, SSL_CTX *sctx, const T_SOC sv[2],
+                        SSL **srv, BIO **out) {
+  SSL *const cli = SSL_new(cctx);
+  SSL *const s = SSL_new(sctx);
+  BIO *const in = BIO_new(BIO_s_mem());
+  char buf[4096];
+  int n, k;
+
+  *out = BIO_new(BIO_s_mem());
+  assertf(cli != NULL && s != NULL && in != NULL && *out != NULL);
+  SSL_set_bio(s, in, *out);
+  assertf(SSL_set_fd(cli, (int) sv[0]) == 1);
+  assertf(socket_set_nonblocking(sv[0], HTS_TRUE));
+  assertf(socket_set_nonblocking(sv[1], HTS_TRUE));
+  SSL_set_connect_state(cli);
+  SSL_set_accept_state(s);
+  for (n = 0; n < 50 && !(SSL_is_init_finished(cli) && SSL_is_init_finished(s));
+       n++) {
+    (void) SSL_do_handshake(cli);
+    if (check_readinput_t(sv[1], 1))
+      while ((k = (int) recv(sv[1], buf, sizeof(buf), 0)) > 0)
+        assertf(BIO_write(in, buf, k) == k);
+    (void) SSL_do_handshake(s);
+    st_tls_send(*out, sv[1], -1);
+    (void) !check_readinput_t(sv[0], 1);
+  }
+  assertf(SSL_is_init_finished(cli) && SSL_is_init_finished(s));
+  /* read the session tickets, as the first reply would */
+  for (n = 0; n < 10 && check_readinput_t(sv[0], 0); n++)
+    (void) SSL_peek(cli, buf, 1);
+  assertf(!check_readinput_t(sv[0], 0));
+  ERR_clear_error();
+  *srv = s;
+  return cli;
+}
+
+/* The TLS cases of kaunread: a stale error on this thread's queue does not
+   refuse an idle connection, and the start of a record does. */
+static int st_kaunread_tls(httrackp *opt, struct_back *sback, cache_back *cache,
+                           const char *adr, const char *cert, const char *key) {
+  /* KT_BUFFERED: an earlier read left part of a record inside OpenSSL */
+  enum {
+    KT_IDLE,
+    KT_STALE,
+    KT_RECORD,
+    KT_PARTIAL,
+    KT_HEADER,
+    KT_BUFFERED,
+    KT_CASES
+  };
+
+  /* extra-record bytes sent: -1 all, 8 a header and 3 bytes, 5 a header */
+  static const int sent[KT_CASES] = {0, 0, -1, 8, 5, 8};
+  SSL_CTX *const cctx = SSL_CTX_new(TLS_client_method());
+  SSL_CTX *const sctx = SSL_CTX_new(TLS_server_method());
+  int k, b;
+  int err = 0;
+
+  assertf(cctx != NULL && sctx != NULL);
+  assertf(SSL_CTX_use_certificate_file(sctx, cert, SSL_FILETYPE_PEM) == 1);
+  assertf(SSL_CTX_use_PrivateKey_file(sctx, key, SSL_FILETYPE_PEM) == 1);
+  for (k = 0; k < KT_CASES; k++) {
+    T_SOC sv[2];
+    SSL *srv;
+    BIO *out;
+    SSL *cli;
+    int bad = 0;
+
+    assertf(st_socketpair(sv));
+    cli = st_tls_pair(cctx, sctx, sv, &srv, &out);
+    if (k == KT_STALE) {
+      BIO *const junk = BIO_new_mem_buf("x", 1);
+
+      assertf(PEM_read_bio_X509(junk, NULL, NULL, NULL) == NULL);
+      BIO_free(junk);
+      assertf(ERR_peek_error() != 0);
+    } else if (k >= KT_RECORD) {
+      assertf(SSL_write(srv, "EXTRA", 5) == 5);
+      st_tls_send(out, sv[1], sent[k]);
+      assertf(check_readinput_t(sv[0], 10));
+      if (k == KT_BUFFERED) {
+        char c;
+
+        assertf(SSL_peek(cli, &c, 1) <= 0);
+        assertf(!check_readinput_t(sv[0], 0));
+      }
+    }
+    b = st_kaunread_add(opt, sback, cache, sv[0], cli, adr, "/k.html",
+                        "k.html");
+    ST_CHECK(bad, back_status(&sback->lnk[0]) == STATUS_FREE);
+    ST_CHECK(bad, sback->connect_fallback[b].reused == (k <= KT_STALE));
+    if (bad)
+      fprintf(stderr, "kaunread: tls case %d\n", k);
+    err |= bad;
+    back_delete(opt, cache, sback, b);
+    ERR_clear_error();
+    SSL_free(srv);
+    deletesoc(sv[1]);
+  }
+  SSL_CTX_free(cctx);
+  SSL_CTX_free(sctx);
+  return err;
+}
+#endif
+
+/* -#test=kaunread: a kept connection is reused only when nothing waits on it,
+   and a type test sent as a GET, whose body nobody reads, closes its socket. */
+static int st_kaunread(httrackp *opt, int argc, char **argv) {
+  /* what the peer leaves on the parked socket before the next request */
+  enum { KA_IDLE, KA_BYTES, KA_CLOSED, KA_CASES };
+
+  static const char reply[] = "HTTP/1.1 200 OK\r\n"
+                              "Content-Type: text/plain\r\n"
+                              "Content-Length: 9\r\n\r\n"
+                              "NOT-READ\n";
+  /* 127.0.0.1:1 so a refused reuse connects nowhere */
+  static const char adr[] = "127.0.0.1:1";
+  struct_back *sback;
+  cache_back cache;
+  hash_struct hash;
+  T_SOC sv[2];
+  char **filters = NULL;
+  int filptr = 0;
+  int k, b, n;
+  int err = 0;
+
+  (void) argc; /* the TLS cases need a certificate and its key */
+  (void) argv;
+  opt->maxfilter = 1;
+  assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
+  filters_bind(opt, &filters, &filptr); /* the size rules read them */
+  opt->maxsoc = 4;
+  opt->timeout = 0;
+  opt->rateout = 0;
+  opt->state.stop = 0;
+  memset(&cache, 0, sizeof(cache));
+  cache.hashtable = coucal_new(0);
+  st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+  sback = back_new(opt, 4);
+  assertf(sback != NULL);
+
+  for (k = 0; k < KA_CASES; k++) {
+    assertf(st_socketpair(sv));
+    if (k == KA_BYTES)
+      assertf(send(sv[1], reply, 1, 0) == 1);
+    else if (k == KA_CLOSED) {
+      deletesoc(sv[1]);
+      sv[1] = INVALID_SOCKET;
+    }
+    if (k != KA_IDLE)
+      assertf(check_readinput_t(sv[0], 10));
+    b = st_kaunread_add(opt, sback, &cache, sv[0], NULL, adr, "/k.html",
+                        "k.html");
+    ST_CHECK(err, back_status(&sback->lnk[0]) == STATUS_FREE);
+    ST_CHECK(err, sback->connect_fallback[b].reused == (k == KA_IDLE));
+    if (err)
+      fprintf(stderr, "kaunread: reuse case %d\n", k);
+    back_delete(opt, &cache, sback, b);
+    if (sv[1] != INVALID_SOCKET)
+      deletesoc(sv[1]);
+  }
+
+  /* a HEAD test keeps its socket, a GET test does not */
+  for (k = 0; k < 2; k++) {
+    const char *const save = k == 0 ? BACK_ADD_TEST : BACK_ADD_TEST2;
+
+    assertf(st_socketpair(sv));
+    b = st_kaunread_add(opt, sback, &cache, sv[0], NULL, adr, "/t.foo", save);
+    ST_CHECK(err, sback->lnk[b].head_request == 1 + k);
+    ST_CHECK(err, sback->lnk[b].http11);
+    for (n = 0; n < 100 && back_status(&sback->lnk[b]) != STATUS_WAIT_HEADERS;
+         n++)
+      back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, back_status(&sback->lnk[b]) == STATUS_WAIT_HEADERS);
+    /* a HEAD reply has no body: send headers only */
+    n = k == 0 ? (int) (strstr(reply, "\r\n\r\n") + 4 - reply)
+               : (int) sizeof(reply) - 1;
+    assertf(send(sv[1], reply, n, 0) == n);
+    for (n = 0; n < 100 && back_status(&sback->lnk[b]) != STATUS_READY; n++) {
+      (void) !check_readinput_t(sback->lnk[b].r.soc, 1);
+      back_wait(sback, opt, &cache, 0);
+    }
+    ST_CHECK(err, back_status(&sback->lnk[b]) == STATUS_READY);
+    ST_CHECK(err, (sback->lnk[b].r.soc != INVALID_SOCKET) == (k == 0));
+    if (err)
+      fprintf(stderr, "kaunread: test %s\n", save);
+    back_delete(opt, &cache, sback, b);
+    deletesoc(sv[1]);
+  }
+#if HTS_USEOPENSSL
+  if (argc >= 2)
+    err |= st_kaunread_tls(opt, sback, &cache, adr, argv[0], argv[1]);
+#endif
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  freet(filters[0]);
+  freet(filters);
+  return st_verdict("kaunread", err);
 }
 
 /* What a start URL is fetched with, the only request that obeys a post token */
@@ -5253,10 +5650,96 @@ static int st_clearentry(httrackp *opt, int argc, char **argv) {
   return st_verdict("clearentry", err);
 }
 
+/* Make slot p a finished, unlocked slot of a link hts_wait_delayed() added,
+   saved as dir/name and holding a pending temporary file. */
+static lien_back *st_refused_slot(struct_back *sback, int p, const char *dir,
+                                  const char *name, int statuscode) {
+  lien_back *const slot = &sback->lnk[p];
+  FILE *fp;
+
+  slot->status = STATUS_READY;
+  slot->early_add = 1;
+  slot->r.statuscode = statuscode;
+  strcpybuff(slot->url_adr, "example.com");
+  snprintf(slot->url_fil, sizeof(slot->url_fil), "/%s", name);
+  snprintf(slot->url_sav, sizeof(slot->url_sav), "%s/%s", dir, name);
+  snprintf(slot->tmpfile_buffer, sizeof(slot->tmpfile_buffer), "%s/%d.z", dir,
+           p);
+  slot->tmpfile = slot->tmpfile_buffer;
+  if ((fp = FOPEN(slot->tmpfile, "wb")) != NULL)
+    fclose(fp);
+  return slot;
+}
+
+/* back_clean() frees the slot of a link refused with its type unknown, and
+   leaves every slot someone may still claim. */
+static int st_refusedslot(httrackp *opt, int argc, char **argv) {
+  struct_back *sback;
+  cache_back cache;
+  hash_struct hash;
+  char cut[HTS_URLMAXSIZE];
+  int err = 0;
+  int i;
+
+  if (argc < 1) {
+    fprintf(stderr, "usage: -#test=refusedslot <writable directory>\n");
+    return 1;
+  }
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->state.stop = 0;
+  memset(&cache, 0, sizeof(cache));
+  cache.hashtable = coucal_new(0);
+
+  /* refused: a whole body, and a cut one also written under its name */
+  st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
+  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)->r.is_write = 1;
+  {
+    FILE *const fp = FOPEN(sback->lnk[1].url_sav, "wb");
+
+    if (fp != NULL)
+      fclose(fp);
+  }
+  /* kept: hts_wait_delayed() holds it, reads the hop, a real name, still
+     running, or a link saved under that very name */
+  st_refused_slot(sback, 2, argv[0], "2.delayed", HTTP_OK)->locked = 1;
+  st_refused_slot(sback, 3, argv[0], "3.delayed", HTTP_FOUND);
+  st_refused_slot(sback, 4, argv[0], "4.html", HTTP_OK);
+  st_refused_slot(sback, 5, argv[0], "5.delayed", HTTP_OK)->early_add = 0;
+  st_refused_slot(sback, 6, argv[0], "6.delayed", HTTP_OK)->testmode = 1;
+  st_refused_slot(sback, 7, argv[0], "7.delayed", HTTP_OK)->status =
+      STATUS_TRANSFER;
+  st_refused_slot(sback, 8, argv[0], "8.delayed", HTTP_OK);
+  assertf(hts_record_link(opt, "example.com", "/8.delayed",
+                          sback->lnk[8].url_sav, "", "", NULL));
+  strcpybuff(cut, sback->lnk[1].url_sav); /* back_clean() clears the slot */
+
+  back_clean(opt, &cache, sback);
+  for (i = 0; i < 2; i++) {
+    char name[HTS_URLMAXSIZE];
+
+    ST_CHECK(err, sback->lnk[i].status == STATUS_FREE);
+    snprintf(name, sizeof(name), "%s/%d.z", argv[0], i);
+    ST_CHECK(err, !fexist(name));
+  }
+  ST_CHECK(err, !fexist(cut));
+  for (i = 2; i <= 8; i++) {
+    ST_CHECK(err,
+             sback->lnk[i].status == (i == 7 ? STATUS_TRANSFER : STATUS_READY));
+    ST_CHECK(err, fexist(sback->lnk[i].tmpfile));
+  }
+  for (i = 0; i < sback->count; i++)
+    back_clear_entry(&sback->lnk[i]);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("refusedslot", err);
+}
+
 const struct selftest_entry selftests_back[] = {
     {"clearentry", "<dir>",
      "clearing a slot releases its socket, buffers and temporary file",
      st_clearentry},
+    {"refusedslot", "<dir>",
+     "a link refused with its type unknown gives its backlog slot back",
+     st_refusedslot},
     {"iofatal", "<logfile>",
      "a disk-full abort logs its line and stops the mirror", st_iofatal},
     {"strerror", "",
@@ -5307,6 +5790,9 @@ const struct selftest_entry selftests_back[] = {
     {"slotranges", "",
      "the named slot and status-code ranges split where the engine expects",
      st_slotranges},
+    {"copycheckcert", "",
+     "copy_htsopt leaves --check-cert alone while a mirror runs",
+     st_copycheckcert},
     {"transportfailures", "",
      "a failed transfer is counted apart from an answered error",
      st_transportfailures},
@@ -5328,6 +5814,9 @@ const struct selftest_entry selftests_back[] = {
     {"delayedsettled", "",
      "a link on a reused keep-alive socket is not re-added as a cache hit",
      st_delayedsettled},
+    {"kaunread", "[<cert> <key>]",
+     "a kept connection with unread bytes on it is closed, not reused",
+     st_kaunread},
     {"reqstrings", "",
      "requests and the hash keep the option strings copy_htsopt() rewrites",
      st_reqstrings},
@@ -5392,5 +5881,8 @@ const struct selftest_entry selftests_back[] = {
     {"hostbanlinks", "",
      "a banned host's links are cancelled, even with an address of 1020+ bytes",
      st_hostbanlinks},
+    {"hostbanpurge", "",
+     "a ban of a host the previous mirror holds keeps the update purge off",
+     st_hostbanpurge},
     {NULL, NULL, NULL, NULL},
 };

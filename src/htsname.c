@@ -378,6 +378,25 @@ static void clean_ending(const httrackp *opt, char *s) {
     cleanEndingSpaceOrDot(s);
 }
 
+/* Does the last component of save end in a page extension? */
+static hts_boolean save_is_page(const char *save) {
+  const char *const dot = hts_path_ext_dot(save, "/");
+
+  return dot != NULL && ishtml_ext(hts_span_of(dot + 1)) == 1;
+}
+
+/* Break a page extension that a cleanup or cut created: append '_', or
+   overwrite the last byte in 8.3 mode or when save is full (NOTES.HT_). */
+static void save_unmake_page(hts_buf save, hts_boolean was_page,
+                             hts_boolean in_place) {
+  const size_t len = strlen(save.p);
+
+  if (was_page || len == 0 || !save_is_page(save.p))
+    return;
+  if (in_place || !hts_buf_try_cat(save, "_"))
+    save.p[len - 1] = '_';
+}
+
 /* Rename a component named like httrack's temporary folder, whose '~' the
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
@@ -393,6 +412,36 @@ static void escapeTmpDir(char *s) {
     if (c == NULL)
       break;
     c++;
+  }
+}
+
+/* Rename a component named like structcheck()'s "<file>~N.txt", whose '~' the
+   --clean-urls cleanup kept, so no link resumes a file moved aside. */
+static void escapeAsideName(char *s) {
+  char *seg = s;
+
+  for (;;) {
+    const hts_span name = hts_span_at(seg, strcspn(seg, "/"));
+    const hts_span ext = hts_span_of(".txt");
+
+    if (hts_span_ends_with_ci(name, ext)) {
+      const hts_span stem = hts_span_trim(
+          hts_span_at(name.p, name.len - ext.len), "", "0123456789");
+
+      if (hts_span_ends_with(stem, hts_span_of("~")))
+        seg[stem.len - 1] = '_';
+    }
+    if (seg[name.len] == '\0')
+      break;
+    seg += name.len + 1;
+  }
+}
+
+/* Escape the engine names that only --clean-urls lets through. */
+static void escape_kept_chars(const httrackp *opt, char *s) {
+  if (clean_urls_keeps_chars(opt)) {
+    escapeTmpDir(s);
+    escapeAsideName(s);
   }
 }
 
@@ -822,6 +871,22 @@ static size_t save_tail_offset(const char *save) {
                                                                        : len;
 }
 
+/* A raw '\' is a '/' as in a browser, and "%2F" a '\' that names keep. */
+static void path_fold_separators(char *s) {
+  char *w = s;
+
+  while (*s != '\0') {
+    if (*s == '%' && hts_ehex(s + 1) == '/') {
+      *w++ = '\\';
+      s += 3;
+    } else {
+      *w++ = *s == '\\' ? '/' : *s;
+      s++;
+    }
+  }
+  *w = '\0';
+}
+
 /* The last dot of the name part, or NULL when the name carries no extension. */
 static char *name_last_dot(char *path) {
   char *lastDot = NULL;
@@ -870,6 +935,10 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* no other path saves a name with an ending clean_ending() strips */
+  if (candidate[cut - 1] == ' ' ||
+      (candidate[cut - 1] == '.' && !clean_urls_keeps_chars(opt)))
+    return HTS_FALSE;
   /* the placeholder passed the reserved-name check, the bare name may not */
   {
     const char *const html = StringBuff(opt->path_html_utf8);
@@ -879,6 +948,7 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
     if (strncmp(candidate, html, hlen) == 0) {
       strcpybuff(rel, candidate + hlen);
       url_savename_escape_reserved(HTS_BUF(rel), url_savename_host_first(opt));
+      escape_kept_chars(opt, rel);
       if (strcmp(rel, candidate + hlen) != 0)
         return HTS_FALSE;
     }
@@ -959,6 +1029,84 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
   return n;
 }
 
+/* Does the directory PATH hold any entry? An unreadable one counts as full. */
+static hts_boolean dir_has_entries(const char *path) {
+  DIR *const d = opendir(path);
+  const struct dirent *entry;
+  hts_boolean found = HTS_FALSE;
+
+  if (d == NULL)
+    return HTS_TRUE;
+  while (!found && (entry = readdir(d)) != NULL)
+    found = strcmp(entry->d_name, ".") != 0 && strcmp(entry->d_name, "..") != 0
+                ? HTS_TRUE
+                : HTS_FALSE;
+  closedir(d);
+  return found;
+}
+
+/* Is SAVE a folder of a saved link, or a non-empty one on disk? A file there
+   would fail, but filecreate() removes an empty directory. */
+static hts_boolean savename_is_dir(const hash_struct *hash, const char *save) {
+  STRUCT_STAT st;
+
+  return hash_savename_is_folder(hash, save) ||
+                 (STAT(save, &st) == 0 && S_ISDIR(st.st_mode) &&
+                  dir_has_entries(save))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is SAVE another link's name, or a folder a file cannot replace? */
+static hts_boolean savename_blocked(const hash_struct *hash, const char *save) {
+  return hash_savename_taken(hash, save) || savename_is_dir(hash, save);
+}
+
+/* Is the folder of SAVE ending at AT, whose name folds to H, a link's file? */
+static hts_boolean savename_dir_is_file(const hash_struct *hash, hts_buf save,
+                                        size_t at, uint64_t h) {
+  hts_boolean taken;
+
+  if (!hash_savename_may_exist(hash, h))
+    return HTS_FALSE;
+  save.p[at] = '\0';
+  taken = hash_savename_taken(hash, save.p);
+  save.p[at] = '/';
+  return taken;
+}
+
+/* Add '_' to each folder of SAVE, from FROM on, that is another link's file,
+   so structcheck() never moves that file aside to make room. */
+static void savename_escape_file_dirs(hts_buf save, const hash_struct *hash,
+                                      size_t from) {
+  uint64_t h =
+      hash_savename_fold(HASH_SAVENAME_SEED, hts_span_at(save.p, from));
+  uint64_t hstart = h;
+  size_t start = from, i;
+
+  for (i = from; save.p[i] != '\0'; i++) {
+    if (save.p[i] == '/' && i > start) {
+      int tries;
+
+      for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
+        /* a name no '_' frees joins the next part */
+        if (tries == 8) {
+          save.p[i] = '_';
+          break;
+        }
+        escapeNameAt(save, save.p + start, i - start);
+        i = (size_t) (strchr(save.p + start, '/') - save.p);
+        h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
+      }
+    }
+    h = hash_savename_fold(h, hts_span_at(save.p + i, 1));
+    if (save.p[i] == '/') {
+      start = i + 1;
+      hstart = h;
+    }
+  }
+}
+
 /* Walk the collision names from SAVE, skipping names an earlier walk found
    taken, until one is free, which then lands in SAVE. An irregular step, one
    onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
@@ -974,7 +1122,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
     int n;
 
     hash->savename_probes++;
-    if (!hash_savename_taken(hash, save.p))
+    if (!savename_blocked(hash, save.p))
       break;
     n = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
@@ -1047,6 +1195,21 @@ static void tmpl_tailc(tmpl_out *t, char c) {
   const char s[2] = {c, '\0'};
 
   tmpl_tailn(t, s, 1);
+}
+
+/* Add ext cut to three bytes, ending in '_' when the cut alone made a
+   non-page a page extension ("html5" -> "ht_"). */
+static void tmpl_tail_short_ext(tmpl_out *t, const char *ext,
+                                hts_boolean page_type) {
+  const hts_span full = hts_span_of(ext);
+  const hts_span cut = {ext, full.len < 3 ? full.len : 3};
+
+  if (!page_type && ishtml_ext(cut) == 1 && ishtml_ext(full) != 1) {
+    tmpl_tailn(t, ext, 2);
+    tmpl_tailc(t, '_');
+  } else {
+    tmpl_tailn(t, ext, 3);
+  }
 }
 
 /* Indexes protocol_str[] in url_savename(). */
@@ -1192,7 +1355,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
   hts_boolean mime_refused = HTS_FALSE;
   /* -%D0 dropped the cache entry to wait for the server's type */
   hts_boolean type_unconfirmed = HTS_FALSE;
+  /* the reply that gave the type declared a page */
+  hts_boolean page_type = HTS_FALSE;
   int is_html = 0;
+  /* the name ended in a page extension before the cleanup and cut passes */
+  hts_boolean was_page;
   char ext[256];
   int max_char = 0;
 
@@ -1259,7 +1426,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
     /* The hash strips the login itself, and a second strip can change the
        host ("x@https:abc"), so pass the address as it was stored. */
     i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ADR_PATH);
-    if (i >= 0) {               // ok, trouvé
+    /* the mark is inherited, so a record that got a name of its own keeps it */
+    if (i >= 0 && (!heap_at(opt, i)->unnamed_move ||
+                   strnotempty(heap_at(opt, i)->sav))) { // ok, trouvé
       strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }
@@ -1320,6 +1489,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     }
   }
 
+  path_fold_separators(fil);
   // decode remaining % (normally not necessary; already done in htsparse.c)
   // this will NOT decode buggy %xx (ie. not UTF-8) ones
   if (hts_unescapeUrl(fil, HTS_BUF(catbuff)) == 0) {
@@ -1373,9 +1543,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
           previous_save[0] = '\0';
           if (cache != NULL)
-            r = cache_read_including_broken(opt, cache, adr, fil,
-                                            HTS_BUF(previous_save),
-                                            hts_buf_none()); // test only
+            /* Read under the link's own key, which back_add() and the
+               cache use. */
+            r = cache_read_including_broken(
+                opt, cache, adr_complete, fil_complete, HTS_BUF(previous_save),
+                hts_buf_none()); // test only
           else { // url_savename_page(): its own reply gives the type
             memset(&r, 0, sizeof(r));
             r.statuscode = -1;
@@ -1388,6 +1560,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
             r.statuscode = -1;
             type_unconfirmed = HTS_TRUE;
           }
+          /* An error page's type is not the file's, so wait for the new reply,
+             unless -C1 or a stop serves that error page as the copy. */
+          if (cache != NULL && r.statuscode != -1 &&
+              HTTP_IS_ERROR(r.statuscode) &&
+              cache->type != HTS_CACHE_PRIORITY &&
+              !hts_load_acquire_int(&opt->state.stop))
+            r.statuscode = -1;
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does, and
@@ -1399,9 +1578,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
                           adr_nologin(opt, adr_complete), fil_complete);
             if (!HTTP_IS_REDIRECT(r.statuscode)) {
-              const sniff_src src = {sback, NULL, adr, fil, previous_save};
+              const sniff_src src = {sback, NULL, adr_complete, fil_complete,
+                                     previous_save};
 
               resolved_status = r.statuscode;
+              page_type = is_html_mime_type(r.contenttype);
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
                                           fil, HTS_BUF(ext));
             }
@@ -1421,14 +1602,17 @@ static int url_savename_try(lien_adrfilsave *const afs,
             // Check if the file is ready in backing.
             if (headers != NULL && back_holds_transfer(headers) &&
                 !is_redirect) {
-              const sniff_src src = {sback, headers, adr, fil, NULL};
+              const sniff_src src = {sback, headers, adr_complete, fil_complete,
+                                     NULL};
 
               resolved_status = headers->r.statuscode;
+              page_type = is_html_mime_type(headers->r.contenttype);
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
                                           headers->r.contenttype,
                                           headers->url_fil, HTS_BUF(ext));
             } else if (mime_type != NULL) {
               resolved_status = headers->r.statuscode;
+              page_type = is_html_mime_type(mime_type);
               ext[0] = '\0';
               if (*mime_type) {
                 give_mimext(HTS_BUF(ext), mime_type);
@@ -1491,7 +1675,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
               /* a rule set during that wait refuses it: the caller drops it */
             } else if (back_add(sback, opt, cache, current.adr, current.fil,
                                 BACK_ADD_TEST, referer_adr, referer_fil, 1,
-                                HTS_FALSE, NULL) != -1) {
+                                HTS_FALSE, HTS_FALSE, NULL) != -1) {
               int b;
 
               b = back_index(opt, sback, current.adr, current.fil, BACK_ADD_TEST);
@@ -1626,6 +1810,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                                     moved.adr, moved.fil,
                                                     methode, referer_adr,
                                                     referer_fil, 1, HTS_FALSE,
+                                                    HTS_FALSE,
                                                     NULL) != -1) { // OK
                                   hts_log_print(
                                       opt, LOG_DEBUG,
@@ -1694,6 +1879,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
                   // no error: change the type?
                   resolved_status = back[b].r.statuscode;
+                  page_type = is_html_mime_type(back[b].r.contenttype);
                   ext_chg = resolve_extension(opt, NULL, back[b].r.cdispo,
                                               back[b].r.contenttype,
                                               back[b].url_fil, HTS_BUF(ext));
@@ -1801,13 +1987,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     // passer structures
     start_pos = fil;
-    while((a > fil) && (*a != '/') && (*a != '\\')) {
+    while ((a > fil) && (*a != '/')) {
       if (*a == '.')            // point? noter position
         if (!dot_pos)
           dot_pos = a;
       a--;
     }
-    if ((*a == '/') || (*a == '\\'))
+    if (*a == '/')
       a++;
     nom_pos = a;
   }
@@ -1908,7 +2094,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             if (!short_ver)
               tmpl_tail(&t, dot_pos + 1);
             else
-              tmpl_tailn(&t, dot_pos + 1, 3);
+              tmpl_tail_short_ext(&t, dot_pos + 1, page_type);
           } else {
             if (!short_ver)
               tmpl_tail(&t, &DEFAULT_EXT[1]); // skip the leading dot
@@ -2061,14 +2247,6 @@ static int url_savename_try(lien_adrfilsave *const afs,
     switch (opt->savename_type % 100) {
     case 4:
     case 5: { // one directory per file type
-      const char *a = hts_lastcharptr(fil);
-
-      // passer structures
-      while ((a > fil) && (*a != '/') && (*a != '\\'))
-        a--;
-      if ((*a == '/') || (*a == '\\'))
-        a++;
-
       // html?
       if ((ext_chg != 0) ? (ishtml_ext(hts_span_of(ext)) == 1)
                          : (ishtml(opt, fil) == 1)) {
@@ -2180,6 +2358,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
   url_savename_escape_reserved(HTS_BUF(afs->save),
                                url_savename_host_first(opt));
 
+  /* The type is settled, so the cleanup and cut passes below must not create a
+     page name. */
+  was_page = page_type || save_is_page(afs->save);
   /* Strip ending . or ' ' forbidden on windoz */
   clean_ending(opt, afs->save);
   /* Blanking a dots-only component leaves '//' behind. */
@@ -2226,6 +2407,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   /* cleanEndingSpaceOrDot() can restore a leading slash. Strip it so the
      reserved-name and 8.3 passes above see the same name. */
   stripLeadingSlashes(afs->save);
+  save_unmake_page(HTS_BUF(afs->save), was_page, opt->savename_83 != 0);
 
   /* callback */
   {
@@ -2251,6 +2433,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   /* Ensure that the MANDATORY "temporary" extension is set */
   if (ext_chg_delayed && !IS_DELAYED_EXT(afs->save))
     save_append_tail(HTS_BUF(afs->save), "." DELAYED_EXT);
+  /* the hook may name a page, but the cuts below may not */
+  was_page = page_type || save_is_page(afs->save);
   // Cap the save path: the final parent+name is copied into a fixed buffer that
   // aborts() on overflow (htssafe.h), so clamp every ceiling to fit it.
 #define HTS_SAVE_BUFSIZE (HTS_URLMAXSIZE * 2) /* sizeof(afs->save) */
@@ -2425,19 +2609,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
      a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
+  /* after every cut, which can end a component on "~hts-tmp" */
+  escape_kept_chars(opt, afs->save);
   {
     /* bounded so an added '_' keeps parent+name under the cap */
     const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
-
-    url_savename_escape_reserved(
+    const hts_buf capped =
         parentBytes < HTS_SAVENAME_CAP
             ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
-            : HTS_BUF(afs->save),
-        url_savename_host_first(opt));
+            : HTS_BUF(afs->save);
+
+    url_savename_escape_reserved(capped, url_savename_host_first(opt));
+    save_unmake_page(capped, was_page, opt->savename_83 != 0);
   }
-  /* after every cut, which can end a component on "~hts-tmp" */
-  if (clean_urls_keeps_chars(opt))
-    escapeTmpDir(afs->save);
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
@@ -2466,8 +2650,12 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
+  if (!url_only && opt->liens != NULL)
+    savename_escape_file_dirs(HTS_BUF(afs->save), hash,
+                              strlen(StringBuff(opt->path_html_utf8)));
   if (!url_only && opt->liens != NULL &&
       (hash_savename_held_by_miss(hash, afs->save) ||
+       savename_is_dir(hash, afs->save) ||
        !savename_free_for_chain(
            opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
            former))) {
@@ -2608,10 +2796,8 @@ void url_savename_addstr(hts_buf d, const char *s) {
 
   if (i + 1 >= d.size) /* nothing fits, and d already carries its NUL */
     return;
-  while (*s != '\0' && i + 1 < d.size) {
-    d.p[i++] = *s == '\\' ? '/' : *s;
-    s++;
-  }
+  while (*s != '\0' && i + 1 < d.size)
+    d.p[i++] = *s++;
   d.p[i] = '\0';
 }
 

@@ -200,12 +200,13 @@ static size_t cookie_need(const char *cook_name, const char *cook_value,
          strlen(path) + COOKIE_HEADROOM;
 }
 
-/* See htsbauth.h. Records are kept longest path first. */
+/* See htsbauth.h. Records are kept longest path first. reloaded marks a
+   record that a jar file gives back, and exempts it from COOKIE_HEADROOM. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
                            const char *path, const cookie_attr *attr,
                            hts_boolean cap_host, t_cookie *keep,
-                           size_t *evicted) {
+                           size_t *evicted, hts_boolean reloaded) {
   static const cookie_attr session = {.host_only = HTS_FALSE,
                                       .secure = HTS_FALSE,
                                       .http_only = HTS_FALSE,
@@ -236,17 +237,21 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
   old = cookie_find_exact(cookie->data, cook_name, domain, path);
   used = strlen(cookie->data) -
          (old != NULL ? (size_t) (cookie_nextfield(old) - old) : 0);
-  if (need > cookie->max_len || used > cookie->max_len - need)
+  // a saved jar meets only the exact-length test below, so it fits on reload
+  if (!reloaded && (need > cookie->max_len || used > cookie->max_len - need))
     return -1; // no room to add it
   /* The Netscape fields, then an eighth only this jar reads, because the file
      form marks HttpOnly with a "#HttpOnly_" prefix instead (see cookie_save).
+     A domain cookie takes the leading dot the file gives it, so a reload
+     does not grow it.
      The checks above bound the record far below sizeof(cook). */
-  (void) snprintf(cook, sizeof(cook), "%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
-                  domain, host_only ? "FALSE" : "TRUE", path,
-                  attr->secure ? "TRUE" : "FALSE", (LLint) attr->expires,
-                  cook_name, cook_value,
-                  attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
-  /* fires only if the record outgrows COOKIE_HEADROOM */
+  (void) snprintf(
+      cook, sizeof(cook), "%s%s\t%s\t%s\t%s\t" LLintP "\t%s\t%s%s\n",
+      host_only || domain[0] == '.' ? "" : ".", domain,
+      host_only ? "FALSE" : "TRUE", path, attr->secure ? "TRUE" : "FALSE",
+      (LLint) attr->expires, cook_name, cook_value,
+      attr->http_only ? "\t" COOKIE_HTTPONLY_FIELD : "");
+  /* fires only if the record outgrows COOKIE_HEADROOM, or was given none */
   if (used >= cookie->max_len || strlen(cook) >= cookie->max_len - used)
     return -1; // no room to add it
   if (old != NULL)
@@ -271,7 +276,7 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
 int cookie_set(t_cookie *cookie, const char *cook_name, const char *cook_value,
                const char *domain, const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_FALSE, NULL, NULL);
+                         HTS_FALSE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -279,7 +284,7 @@ int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, NULL, NULL);
+                         HTS_TRUE, NULL, NULL, HTS_FALSE);
 }
 
 /* See htsbauth.h. */
@@ -332,7 +337,7 @@ hts_boolean cookie_set_making_room(t_cookie *cookie, const char *cook_name,
                                    const char *path, const cookie_attr *attr,
                                    t_cookie *keep, size_t *evicted) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE, keep, evicted) == 0;
+                         HTS_TRUE, keep, evicted, HTS_FALSE) == 0;
 }
 
 /* A host may hold this many records, or this many bytes of them (a quarter of
@@ -368,7 +373,8 @@ typedef struct cookie_rec {
   size_t plen; // path length, the age rank
   size_t pos;  // place in the jar, the tie-break
   size_t host;
-  hts_boolean kept; // keep names it, so it stays
+  hts_boolean secure; // goes after the host's other records (RFC 6265bis 5.7)
+  hts_boolean kept;   // keep names it, so it stays
 } cookie_rec;
 
 /* One host: its tally, and its records in eviction order. */
@@ -405,6 +411,8 @@ static int cookie_rec_cmp(const void *x, const void *y) {
 
   if (a->host != b->host)
     return a->host < b->host ? -1 : 1;
+  if (a->secure != b->secure)
+    return a->secure ? 1 : -1;
   if (a->plen != b->plen)
     return a->plen < b->plen ? -1 : 1;
   return a->pos < b->pos ? -1 : a->pos > b->pos ? 1 : 0;
@@ -476,6 +484,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     recs[i].plen = cookie_field(a, 2).len;
     recs[i].pos = i;
     recs[i].host = table[h] - 1;
+    recs[i].secure = cookie_is_secure(a);
     recs[i].kept = keep != NULL && cookie_key_in(keep, a);
     hosts[recs[i].host].count++;
     hosts[recs[i].host].bytes += recs[i].len;
@@ -1150,10 +1159,17 @@ static hts_boolean cookie_flat_ignore(int *ignored) {
 }
 
 /* See htsbundle.h. */
+hts_boolean cookie_flat_host_only(const char *cook_name) {
+  return hts_starts_with_ci(cook_name, "__Host-");
+}
+
+/* See htsbundle.h. */
 hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
-                             const char *domain, const cookie_attr *attr,
-                             const char *given, int *ignored) {
+                             const char *host, const char *domain,
+                             const cookie_attr *attr, const char *given,
+                             int *ignored) {
   char *const eq = strchr(pair, '=');
+  cookie_attr own = *attr;
 
   if (eq == NULL || eq == pair) {
     if (cookie_flat_ignore(ignored))
@@ -1162,6 +1178,11 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
     return HTS_FALSE;
   }
   *eq = '\0';
+  // a browser set a "__Host-" cookie with no Domain, so only its host has it
+  if (cookie_flat_host_only(pair)) {
+    domain = host;
+    own.host_only = HTS_TRUE;
+  }
   // a browser lists the most specific path first, so the first one wins
   if (cookie_find_exact(cookie->data, pair, domain, "/") != NULL) {
     if (cookie_flat_ignore(ignored))
@@ -1171,7 +1192,7 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
           given);
     return HTS_FALSE;
   }
-  if (cookie_set(cookie, pair, eq + 1, domain, "/", attr) != 0) {
+  if (cookie_set(cookie, pair, eq + 1, domain, "/", &own) != 0) {
     if (cookie_flat_ignore(ignored))
       hts_log_print(opt, LOG_WARNING,
                     "Cookies: ignoring '%.64s' in %s (not stored)", pair,
@@ -1273,8 +1294,8 @@ static int cookie_load_flat(httrackp *opt, t_cookie *cookie, FILE *fp,
         pair[--len] = '\0';
       if (line_start)
         p = cookie_flat_start(p);
-      if (*p != '\0' &&
-          cookie_flat_pair(opt, cookie, p, domain, &attr, given, &ignored))
+      if (*p != '\0' && cookie_flat_pair(opt, cookie, p, host, domain, &attr,
+                                         given, &ignored))
         stored++;
     }
     len = 0;
@@ -1445,8 +1466,10 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
               cookie_warn(
                   opt, filter, given, &refused, "a cookie appears twice",
                   "Cookies: '%.64s' appears twice in %s", cook_name, given);
-            if (cookie_set(cookie, cook_name, cook_value, domain, path,
-                           &attr) != 0) {
+            // a saved jar must come back whole, a bundle keeps the headroom
+            if (cookie_set_impl(cookie, cook_name, cook_value, domain, path,
+                                &attr, HTS_FALSE, NULL, NULL,
+                                filter == NULL) != 0) {
               // with full_skips, the bundles alone fit, so -%K filled the jar
               if (filter != NULL && filter->full_skips)
                 cookie_warn(opt, filter, given, NULL,
@@ -1475,7 +1498,7 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
   return keep ? COOKIE_LOAD_KEEP : refused;
 }
 
-/* cookie_load_from without the IE jars. *why receives the verdict. */
+/* cookie_load_from for the file given. *why receives the verdict. */
 static int cookie_load_file(httrackp *opt, t_cookie *cookie, const char *given,
                             const char *start_url, hts_cookies_verdict *why) {
   char file[CATBUFF_SIZE];
@@ -1536,97 +1559,15 @@ int cookie_load(httrackp *opt, t_cookie *cookie, const char *fpath,
 int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *fpath,
                      const char *name, const char *start_url) {
   char catbuff[CATBUFF_SIZE];
+  hts_cookies_verdict why;
 
-  // Merge any IE cookies first
-#ifdef _WIN32
-  {
-    WIN32_FIND_DATAW find;
-    HANDLE h;
-    char pth[HTS_URLMAXSIZE];
-    LPWSTR wpth;
-
-    strcpybuff(pth, fpath);
-    strcatbuff(pth, "*@*.txt");
-    // Wide glob so a long or non-ASCII IE-cookie folder is scanned (#133).
-    wpth = hts_pathToUCS2(pth);
-    h = wpth != NULL ? FindFirstFileW(wpth, &find) : INVALID_HANDLE_VALUE;
-    freet(wpth);
-    if (h != INVALID_HANDLE_VALUE) {
-      do {
-        if (!(find.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-          if (!(find.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM)) {
-            // cFileName is UTF-16: convert to UTF-8 so the mirror path and
-            // file wrappers stay UTF-8 (no CP_ACP mojibake).
-            char *u = hts_convertUCS2StringToUTF8(find.cFileName, -1);
-            FILE *fp = u != NULL && hts_fpath_join(HTS_BUF(catbuff), fpath, u)
-                           ? FOPEN(catbuff, "rb")
-                           : NULL;
-
-            if (fp) {
-              char cook_name[256];
-              char cook_value[1000];
-              char domainpathpath[512];
-              char dummy[512];
-
-              lien_adrfil af; // host + path (/)
-              int cookie_merged = 0;
-
-              // Read all cookies
-              while(!feof(fp)) {
-                cook_name[0] = cook_value[0] = domainpathpath[0]
-                = dummy[0] = af.adr[0] = af.fil[0] = '\0';
-                linput(fp, HTS_BUF_N(cook_name, 250));
-                if (!feof(fp)) {
-                  linput(fp, HTS_BUF_N(cook_value, 250));
-                  if (!feof(fp)) {
-                    int i;
-
-                    linput(fp, HTS_BUF_N(domainpathpath, 500));
-                    /* Read 6 other useless values */
-                    for(i = 0; !feof(fp) && i < 6; i++) {
-                      linput(fp, HTS_BUF_N(dummy, 500));
-                    }
-                    if (strnotempty(cook_name)
-                        && strnotempty(cook_value)
-                        && strnotempty(domainpathpath)) {
-                      if (ident_url_absolute(domainpathpath, &af) >= 0) {
-                        if (cookie_add(cookie, cook_name, cook_value, af.adr,
-                                       af.fil) != 0) {
-                          hts_log_print(opt, LOG_WARNING,
-                                        "Cookies: the jar did not store "
-                                        "'%.64s' from %s",
-                                        cook_name, u);
-                        }
-                        cookie_merged = 1;
-                      }
-                    }
-                  }
-                }
-              }
-              fclose(fp);
-              if (cookie_merged) /* catbuff still holds the path read */
-                UNLINK(catbuff);
-            }                   // if fp
-            freet(u);
-          }
-      } while (FindNextFileW(h, &find));
-      FindClose(h);
-    }
+  /* keep the jar: a save must not overwrite a file we could not open */
+  if (!hts_fpath_join(HTS_BUF(catbuff), fpath, name)) {
+    hts_log_print(opt, LOG_WARNING, "Cookies: the path %s%s is too long", fpath,
+                  name);
+    return COOKIE_LOAD_KEEP;
   }
-#endif
-
-  // then cookies.txt
-  {
-    hts_cookies_verdict why;
-
-    /* keep the jar: a save must not overwrite a file we could not open */
-    if (!hts_fpath_join(HTS_BUF(catbuff), fpath, name)) {
-      hts_log_print(opt, LOG_WARNING, "Cookies: the path %s%s is too long",
-                    fpath, name);
-      return COOKIE_LOAD_KEEP;
-    }
-    return cookie_load_file(opt, cookie, catbuff, start_url, &why);
-  }
+  return cookie_load_file(opt, cookie, catbuff, start_url, &why);
 }
 
 HTSEXT_API hts_cookies_verdict hts_cookies_file_verdict(const char *path,
@@ -1876,6 +1817,26 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
   return HTS_FALSE;
 }
 
+/* See htsbauth.h. */
+hts_boolean bauth_known(t_cookie *cookie, const char *adr, const char *auth) {
+  char buffer[HTS_URLMAXSIZE * 2];
+
+  if (cookie) {
+    /* the key of the site's root: every folder key of the site starts so */
+    const char *const site = bauth_prefix(HTS_SIZED(buffer), adr, "/");
+    const bauth_chain *chain = &cookie->auth;
+
+    if (site == NULL)
+      return HTS_FALSE;
+    for (; chain != NULL; chain = chain->next) {
+      if (strncmp(chain->prefix, site, strlen(site)) == 0 &&
+          strcmp(chain->auth, auth) == 0)
+        return HTS_TRUE;
+    }
+  }
+  return HTS_FALSE;
+}
+
 /* Release the heap tail of the list; the head node is embedded in the jar. */
 void bauth_free(t_cookie *cookie) {
   if (cookie != NULL) {
@@ -1915,6 +1876,47 @@ char *bauth_check(t_cookie * cookie, const char *adr, const char *fil) {
   return NULL;
 }
 
+/* Does a stored key cover KEY once urlhack cuts "www." from both hosts? */
+static hts_boolean bauth_find_merged(t_cookie *cookie, const char *key) {
+  const size_t scheme_len = strcspn(key, ":") + 3;
+  const char *const host = jump_normalized_const(key);
+  const size_t host_len = strcspn(host, "/");
+  const bauth_chain *chain = &cookie->auth;
+
+  for (; chain != NULL; chain = chain->next) {
+    const char *const stored = jump_normalized_const(chain->prefix);
+    const size_t stored_len = strcspn(stored, "/");
+
+    /* a host ignores case, a path does not */
+    if (strnotempty(chain->prefix) &&
+        strncmp(chain->prefix, key, scheme_len) == 0 &&
+        stored_len == host_len &&
+        hts_span_eq_ci(hts_span_at(stored, stored_len),
+                       hts_span_at(host, host_len)) &&
+        strncmp(host + host_len, stored + stored_len,
+                strlen(stored + stored_len)) == 0)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Contract in htsbauth.h. */
+hts_boolean bauth_covers_merged(t_cookie *cookie, const char *adr,
+                                const char *fil) {
+  char buffer[HTS_URLMAXSIZE * 2];
+  const char *rest = adr;
+
+  if (cookie == NULL)
+    return HTS_FALSE;
+  if (bauth_prefix(HTS_SIZED(buffer), adr, fil) != NULL &&
+      bauth_find_merged(cookie, buffer))
+    return HTS_TRUE;
+  /* as in bauth_check(), an http login also covers https */
+  return hts_skip_prefix_ci(&rest, "https://") &&
+         bauth_prefix(HTS_SIZED(buffer), rest, fil) != NULL &&
+         bauth_find_merged(cookie, buffer);
+}
+
 /* Contract in htsbauth.h. */
 char *bauth_prefix(char *prefix, size_t size, const char *adr,
                    const char *fil) {
@@ -1938,6 +1940,17 @@ char *bauth_prefix(char *prefix, size_t size, const char *adr,
   a = strchr(prefix, '?');
   if (a)
     *a = '\0';
+  /* the link table merges "//" in a path, so the key must too */
+  {
+    char prev = '\0';
+
+    a = prefix + used;
+    for (const char *r = a; *r != '\0'; prev = *r++) {
+      if (*r != '/' || prev != '/')
+        *a++ = *r;
+    }
+    *a = '\0';
+  }
   if (strchr(prefix, '/')) {
     a = hts_lastcharptr(prefix);
     while(*a != '/')
