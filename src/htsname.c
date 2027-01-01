@@ -432,13 +432,24 @@ static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
            may_be_hypertext_mime__(mime));
 }
 
-/* Does a generic ext (bin, or a +xml/+json syntax) replace this URL's name?
-   Only a page's name, and xml not an XML one. */
-static hts_boolean generic_ext_replaces(const char *file, const char *ext) {
+/* Write to ext the extension a browser gives this type. Does it replace the
+   URL's? The type's own does. A subtype replaces only none or a page's, and
+   a generic one (bin, or a +xml/+json syntax) only a name that opens as a
+   page, and xml not an XML one. */
+static hts_boolean browser_ext_replaces(hts_buf ext, const char *mime,
+                                        hts_span body, const char *file) {
   const hts_span old = hts_fil_ext(file);
 
-  return hts_ext_opens_as_page(old) &&
-         (ishtml_ext(old) == 1 || strcmp(ext, "xml") != 0);
+  switch (hts_mime_browser_ext(ext, mime, body)) {
+  case HTS_EXT_TYPE:
+    return HTS_TRUE;
+  case HTS_EXT_SUBTYPE:
+    return old.len == 0 || ishtml_ext(old) == 1;
+  case HTS_EXT_GENERIC:
+    return hts_ext_opens_as_page(old) &&
+           (ishtml_ext(old) == 1 || strcmp(ext.p, "xml") != 0);
+  }
+  return HTS_FALSE;
 }
 
 static wire_verdict wire_ext_verdict(httrackp *opt, const char *wiremime,
@@ -551,29 +562,33 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   case WIRE_CONTESTED:
     break;
   }
+  /* a kept type contested only for its page name (kept_type_keeps_ext) */
+  const hts_boolean kept = may_unknown2(opt, wiremime, file);
+
   if (src != NULL) {
     if (hts_sniff_mime_known(urlmime)) {
       unsigned char head[HTS_SNIFF_LEN];
       const size_t n = sniff_body_head(opt, src, head, sizeof(head));
+      const hts_span body = hts_span_at((const char *) head, n);
 
+      if (n > 0 && kept) /* does a browser open it as a page? */
+        return strcmp(hts_sniff_unknown_mime(body), "text/html") == 0 ? 0 : 1;
       if (n > 0)
-        return hts_sniff_mime_consistent(hts_span_at((const char *) head, n),
-                                         urlmime)
-                   ? 0
-                   : 1;
+        return hts_sniff_mime_consistent(body, urlmime) ? 0 : 1;
     }
     /* no bytes: reproduce the previous run's verdict (cached X-Save name) */
     if (src->prev_save != NULL && src->prev_save[0] != '\0') {
       char prevmime[256];
 
       prevmime[0] = '\0';
-      if (get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save,
-                             0) &&
-          hts_streq_ci(prevmime, urlmime))
-        return 0;
+      return get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save,
+                                0) &&
+                     hts_streq_ci(prevmime, urlmime)
+                 ? 0
+                 : 1;
     }
   }
-  return 1;
+  return kept ? 0 : 1; /* no body: keep the page name, as before */
 }
 
 /* Has the server declared no type? */
@@ -622,9 +637,8 @@ static int resolve_extension(httrackp *opt, const sniff_src *src,
               ? prevmime
               : "application/octet-stream";
     }
-    if (hts_mime_browser_ext(ext, contenttype,
-                             hts_span_at((const char *) head, n)) ||
-        generic_ext_replaces(fil, ext.p))
+    if (browser_ext_replaces(ext, contenttype,
+                             hts_span_at((const char *) head, n), fil))
       return 1;
   }
   ext.p[0] = '\0';
@@ -1454,9 +1468,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
               strcpybuff(named_type, mime_type);
               ext[0] = '\0';
               if (*mime_type &&
-                  !hts_mime_browser_ext(HTS_BUF(ext), mime_type,
-                                        hts_span_at(NULL, 0)) &&
-                  !generic_ext_replaces(fil, ext))
+                  !browser_ext_replaces(HTS_BUF(ext), mime_type,
+                                        hts_span_at(NULL, 0), fil))
                 ext[0] = '\0';
               if (strnotempty(ext)) {
                 char mime_from_file[128];
@@ -1468,7 +1481,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     hts_strcasecmp(mime_type, mime_from_file) !=
                         0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
-                  if (!kept_type_keeps_ext(opt, mime_type, fil)) {
+                  if (!may_unknown2(opt, mime_type, fil)) {
                     ext_chg = 1;
                   }
                 } else {

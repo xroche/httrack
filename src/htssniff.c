@@ -206,15 +206,19 @@ static hts_boolean has_bytes(hts_span s, size_t off, const char *bytes,
   return hts_span_starts_with(hts_span_skip(s, off), hts_span_at(bytes, len));
 }
 
-/* Case-insensitive text prefix after an optional UTF-8 BOM and WHATWG
-   whitespace (SPACE, TAB, CR, LF, FF, but not VT). */
-static hts_boolean has_text_prefix(hts_span s, const char *prefix) {
-  if (hts_span_starts_with(s, hts_span_of("\xef\xbb\xbf")))
-    s = hts_span_skip(s, 3);
+/* s past its leading WHATWG whitespace (SPACE, TAB, CR, LF, FF, but not VT) */
+static hts_span skip_whitespace(hts_span s) {
   while (s.len != 0 && (s.p[0] == ' ' || s.p[0] == '\t' || s.p[0] == '\r' ||
                         s.p[0] == '\n' || s.p[0] == '\f'))
     s = hts_span_skip(s, 1);
-  return hts_span_starts_with_ci(s, hts_span_of(prefix));
+  return s;
+}
+
+/* Case-insensitive text prefix after an optional UTF-8 BOM and whitespace. */
+static hts_boolean has_text_prefix(hts_span s, const char *prefix) {
+  if (hts_span_starts_with(s, hts_span_of("\xef\xbb\xbf")))
+    s = hts_span_skip(s, 3);
+  return hts_span_starts_with_ci(skip_whitespace(s), hts_span_of(prefix));
 }
 
 typedef enum sniff_op {
@@ -327,9 +331,7 @@ hts_boolean hts_sniff_mime_consistent(hts_span body, const char *mime) {
 static hts_boolean has_html_tag(hts_span s, const char *tag) {
   const size_t len = strlen(tag);
 
-  while (s.len != 0 && (s.p[0] == ' ' || s.p[0] == '\t' || s.p[0] == '\r' ||
-                        s.p[0] == '\n' || s.p[0] == '\f'))
-    s = hts_span_skip(s, 1);
+  s = skip_whitespace(s);
   return s.len > len && hts_span_starts_with_ci(s, hts_span_of(tag)) &&
          (s.p[len] == ' ' || s.p[len] == '>');
 }
@@ -351,7 +353,6 @@ const char *hts_sniff_unknown_mime(hts_span body) {
                                           "<BODY",
                                           "<BR",
                                           "<P",
-                                          "<!--",
                                           NULL};
   /* the signatures the spec lists, in its order */
   static const char *const signed_mimes[] = {"image/x-icon",
@@ -380,6 +381,9 @@ const char *hts_sniff_unknown_mime(hts_span body) {
   for (i = 0; html_tags[i] != NULL; i++)
     if (has_html_tag(text, html_tags[i]))
       return "text/html";
+  /* the spec wants a space or '>' after "<!--" too, but <!--x--> opens pages */
+  if (hts_span_starts_with(skip_whitespace(text), hts_span_of("<!--")))
+    return "text/html";
   if (has_text_prefix(body, "<?xml") &&
       !hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")))
     return "text/xml";
