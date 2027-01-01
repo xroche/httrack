@@ -35,6 +35,8 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htsback.h"
+#include "htsfetch.h"
+#include "htshash.h"
 #include "htslib.h"
 #include "htsio.h"
 #include "htssafe.h"
@@ -69,6 +71,7 @@ typedef struct sf_ctx {
   const char *root; /* mirror root, '/'-separated, no trailing separator */
   size_t root_len;
   const char *page_dir; /* directory holding the page being rewritten */
+  const char *page_adr; /* address that served the page, NULL if not known */
   int *warn_budget;
   LLint budget; /* bytes this page may still inline */
   int inlined;
@@ -502,26 +505,39 @@ static hts_boolean sf_append_base64(String *out, hts_span data) {
   return HTS_TRUE;
 }
 
-/* Append s, escaping what an unquoted CSS url(), an HTML attribute or
-   an appended fragment could choke on. preencoded text already carries the
-   document's own '%' and '&' escapes, and encoding those again changes it. */
-static void sf_append_escaped(String *out, hts_span s, hts_boolean preencoded) {
+/* Does sf_append_escaped copy c as is? */
+static hts_boolean sf_escape_keeps(unsigned char c) {
+  return hts_isalnum(c) || c == '/' || c == '-' || c == '.' || c == '_' ||
+         c == '~' || c == '+';
+}
+
+/* Append s percent-encoded but for an allow-list, so it is inert in every
+   context the pass writes into: an HTML attribute of any quoting, an unquoted
+   CSS url(), and a JavaScript string or template literal. */
+static void sf_append_escaped(String *out, hts_span s) {
   static const char hex[] = "0123456789ABCDEF";
   size_t i;
 
   for (i = 0; i < s.len; i++) {
     const unsigned char c = (unsigned char) s.p[i];
 
-    if (c <= 32 || c >= 127 || c == '"' || c == '\'' || c == '(' || c == ')' ||
-        c == '\\' || c == '<' || c == '>' || c == '#' ||
-        (!preencoded && (c == '%' || c == '&'))) {
+    if (sf_escape_keeps(c)) {
+      StringAddchar(*out, (char) c);
+    } else {
       StringAddchar(*out, '%');
       StringAddchar(*out, hex[c >> 4]);
       StringAddchar(*out, hex[c & 15]);
-    } else {
-      StringAddchar(*out, (char) c);
     }
   }
+}
+
+/* The length sf_append_escaped writes for s. */
+static size_t sf_escaped_len(hts_span s) {
+  size_t i, n = 0;
+
+  for (i = 0; i < s.len; i++)
+    n += sf_escape_keeps((unsigned char) s.p[i]) ? 1 : 3;
+  return n;
 }
 
 /* A marked reference resolved to a file of another type, which is a bug. */
@@ -534,6 +550,19 @@ static void sf_warn_mismatch(sf_ctx *ctx, const char *path, char want,
       ctx->opt, LOG_WARNING,
       "single-file: %s is %s but was referenced as %s, left as a link", path,
       mime, want == SINGLEFILE_CLASS_CSS ? "a stylesheet" : "a script");
+}
+
+/* A page of one origin called another origin's file a stylesheet or a script,
+   and the file's name does not say that it is one. */
+static void sf_warn_foreign(sf_ctx *ctx, const char *path, char want) {
+  if (*ctx->warn_budget <= 0)
+    return;
+  (*ctx->warn_budget)--;
+  hts_log_print(ctx->opt, LOG_WARNING,
+                "single-file: %s has no asset type and was referenced as %s "
+                "from another origin, left as a link",
+                path,
+                want == SINGLEFILE_CLASS_CSS ? "a stylesheet" : "a script");
 }
 
 static void sf_warn_oversize(sf_ctx *ctx, const char *path, LLint size,
@@ -558,6 +587,44 @@ static void sf_warn_oversize(sf_ctx *ctx, const char *path, LLint size,
 static void sf_expand(sf_ctx *ctx, const char *base_dir, int depth,
                       hts_span body, String *out);
 static size_t sf_strip_marks(const char *intro, hts_buf body);
+
+/* The address this run fetched the file saved as sav from, or NULL. A
+   followed redirect keeps the save name, so the folder says nothing. */
+static const char *sf_adr_of(const httrackp *opt, const char *sav) {
+  int i;
+
+  /* no table outside a mirror, and the table aborts on an over-long key */
+  if (opt->hash == NULL || strlen(sav) >= HTS_URLMAXSIZE * 2)
+    return NULL;
+  i = hash_read(opt->hash, sav, NULL, HASH_STRUCT_FILENAME);
+  return i >= 0 && i < opt->lien_tot && heap_at(opt, i) != NULL
+             ? heap_adr(opt, i)
+             : NULL;
+}
+
+/* Did the page's own origin serve the file at path, a '/'-separated name
+   under ctx->root? The live page could read only such a file. */
+static hts_boolean sf_same_origin(const sf_ctx *ctx, const char *path) {
+  String sav = STRING_EMPTY;
+  const char *adr;
+
+  if (ctx->page_adr == NULL || strncmp(path, ctx->root, ctx->root_len) != 0 ||
+      path[ctx->root_len] != '/')
+    return HTS_FALSE;
+  /* the table keys on the output path as typed, not the normalized root */
+  StringCopy(sav, StringBuff(ctx->opt->path_html_utf8));
+  StringCat(sav, path + ctx->root_len + 1);
+  adr = sf_adr_of(ctx->opt, StringBuff(sav));
+  StringFree(sav);
+  if (adr == NULL)
+    return HTS_FALSE;
+  /* hts_fetch_site_of() tells only https apart */
+  if (adr_scheme_is(adr, "ftp") != adr_scheme_is(ctx->page_adr, "ftp"))
+    return HTS_FALSE;
+  return hts_fetch_site_of(ctx->page_adr, adr) == HTS_FETCH_SITE_SAME_ORIGIN
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
 
 /* Replace the reference ref, resolved against base_dir, with its
    data: URI appended to out. rebase_dir re-expresses an un-inlinable asset
@@ -588,15 +655,20 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
     return HTS_FALSE;
   }
   cls = sf_mime_class(ctx->opt, StringBuff(path), HTS_BUF(mime));
-  /* The referencing context decides when the name carries no usable type.
-     A contradiction between the two is a bug and is not inlined. */
+  /* The referencing context decides when the name carries no usable type,
+     but only for the page's own origin, whose author wrote that context. A
+     contradiction between the two is a bug and is not inlined. */
   if (want != SINGLEFILE_CLASS_ANY) {
     const int wanted = want == SINGLEFILE_CLASS_CSS ? SF_C_CSS : SF_C_JS;
 
     if (cls == 0) {
-      cls = wanted;
-      strlcpybuff(mime, wanted == SF_C_CSS ? "text/css" : "text/javascript",
-                  sizeof(mime));
+      if (sf_same_origin(ctx, StringBuff(path))) {
+        cls = wanted;
+        strlcpybuff(mime, wanted == SF_C_CSS ? "text/css" : "text/javascript",
+                    sizeof(mime));
+      } else {
+        sf_warn_foreign(ctx, StringBuff(path), want);
+      }
     } else if (cls != wanted) {
       sf_warn_mismatch(ctx, StringBuff(path), want, mime);
       cls = 0;
@@ -612,7 +684,8 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
   }
   /* What the page gains: the data: URI, re-encoded by every enclosing
      stylesheet. The file size alone lets nested @import fan out unbounded. */
-  cost = sf_page_cost((LLint) (sizeof("data:;base64,") - 1 + strlen(mime)) +
+  cost = sf_page_cost((LLint) (sizeof("data:;base64,") - 1 +
+                               sf_escaped_len(hts_span_of(mime))) +
                           (size + 2) / 3 * 4,
                       depth);
   if (cost > ctx->budget) { /* the page has inlined all it may */
@@ -655,7 +728,8 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
     }
     if (done) {
       StringCat(*out, "data:");
-      StringCat(*out, mime);
+      /* an unlisted extension reaches the type as the site spelled it */
+      sf_append_escaped(out, hts_span_of(mime));
       StringCat(*out, ";base64,");
       StringMemcat(*out, StringBuff(payload), StringLength(payload));
     }
@@ -678,8 +752,7 @@ fallback:
     StringClear(rel);
     StringClear(link);
     sf_relative_from(rebase_dir, StringBuff(path), &rel);
-    sf_append_escaped(&link, hts_span_at(StringBuff(rel), StringLength(rel)),
-                      HTS_FALSE);
+    sf_append_escaped(&link, hts_span_at(StringBuff(rel), StringLength(rel)));
     /* The rebased link can be far longer than the reference, so it is charged
        too. Past the budget, the caller keeps the reference as it was. */
     cost = sf_page_cost((LLint) StringLength(link), depth);
@@ -710,31 +783,17 @@ static void sf_warn_unresolved(sf_ctx *ctx, hts_span ref) {
 }
 
 /* Parse the mark at the start of s: "<intro>.<class>.<len>". Returns its
-   length, or 0 if it is not one. intro is SINGLEFILE_INTRO_LEN bytes. A NULL
-   intro matches any well-formed secret, so a later run can delete marks an
-   interrupted one left behind without its secret. */
+   length, or 0 if it is not one. intro is this run's, SINGLEFILE_INTRO_LEN
+   bytes: a site can spell the shape, never the secret. */
 static size_t sf_parse_mark(const char *intro, hts_span s, char *cls,
                             size_t *reflen) {
   size_t i = SINGLEFILE_INTRO_LEN;
   size_t n = 0;
   int digits = 0;
 
-  if (s.len < SINGLEFILE_INTRO_LEN)
+  if (s.len < SINGLEFILE_INTRO_LEN ||
+      memcmp(s.p, intro, SINGLEFILE_INTRO_LEN) != 0)
     return 0;
-  if (intro != NULL) {
-    if (memcmp(s.p, intro, SINGLEFILE_INTRO_LEN) != 0)
-      return 0;
-  } else {
-    size_t k;
-
-    if (memcmp(s.p, SINGLEFILE_MARK_INTRO, sizeof(SINGLEFILE_MARK_INTRO) - 1) !=
-        0)
-      return 0;
-    for (k = sizeof(SINGLEFILE_MARK_INTRO) - 1; k < SINGLEFILE_INTRO_LEN; k++) {
-      if (!hts_isxdigit((unsigned char) s.p[k]))
-        return 0;
-    }
-  }
   if (i + 3 >= s.len || s.p[i] != '.')
     return 0;
   *cls = s.p[++i];
@@ -839,6 +898,7 @@ hts_boolean singlefile_rewrite_html(httrackp *opt, const char *root,
   ctx.root = StringBuff(nroot);
   ctx.root_len = StringLength(nroot);
   ctx.page_dir = StringBuff(dir);
+  ctx.page_adr = sf_adr_of(opt, page_path);
   ctx.warn_budget = &budget;
   ctx.budget = page_budget;
   ctx.inlined = 0;
@@ -909,17 +969,21 @@ hts_boolean singlefile_rewrite_file(httrackp *opt, const char *root,
   return ok;
 }
 
-/* Delete every mark from the file, keeping the reference and anything that
-   followed it. Returns HTS_TRUE if the file changed. */
+/* Delete this run's marks from the file, keeping the reference and anything
+   that followed it. A site's mark-shaped text stays, because cutting it out
+   joins its neighbours. Returns HTS_TRUE if the file changed. */
 static hts_boolean sf_strip_marks_file(httrackp *opt, const char *path) {
+  const char *const intro = singlefile_intro(opt);
   size_t len = 0, w;
   char *body;
   hts_boolean ok;
 
+  if (intro == NULL) /* this run marked nothing */
+    return HTS_FALSE;
   body = sf_readfile(path, &len);
   if (body == NULL)
     return HTS_FALSE;
-  w = sf_strip_marks(NULL, hts_buf_at(body, len));
+  w = sf_strip_marks(intro, hts_buf_at(body, len));
   if (w == len) {
     freet(body);
     return HTS_FALSE;
@@ -929,23 +993,42 @@ static hts_boolean sf_strip_marks_file(httrackp *opt, const char *path) {
   return ok;
 }
 
+/* Is this pass's first visit to sav? A redirect or a retry records a link
+   again under the same name, as often as the site likes. With no table, every
+   visit counts as the first. */
+static hts_boolean sf_first_visit(coucal seen, const char *sav, intptr_t pass) {
+  intptr_t last = 0;
+
+  if (seen == NULL)
+    return HTS_TRUE;
+  if (coucal_read(seen, sav, &last) && last == pass)
+    return HTS_FALSE;
+  coucal_write(seen, sav, pass);
+  return HTS_TRUE;
+}
+
 void singlefile_process_mirror(httrackp *opt) {
   const char *root;
   int i, pages = 0;
   hts_boolean cut;
+  coucal seen;
 
   if (opt == NULL || !opt->single_file)
     return;
   root = StringBuff(opt->path_html_utf8);
   if (root == NULL || root[0] == '\0')
     return;
+  seen = coucal_new(0);
+  if (seen != NULL)
+    hts_set_hash_handler(seen, opt);
   singlefile_pass_begin(opt);
   for (i = 0; i < opt->lien_tot && !sf_must_stop(opt); i++) {
     const lien_url *const link = opt->liens[i];
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (ishtml(opt, link->sav) != 1 || !hts_owned_existing(opt, link->sav))
+    if (ishtml(opt, link->sav) != 1 || !sf_first_visit(seen, link->sav, 1) ||
+        !hts_owned_existing(opt, link->sav))
       continue;
     if (singlefile_rewrite_file(opt, root, link->sav))
       pages++;
@@ -963,10 +1046,12 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (!hts_owned_existing(opt, link->sav))
+    if (!sf_first_visit(seen, link->sav, 2) ||
+        !hts_owned_existing(opt, link->sav))
       continue;
     (void) sf_strip_marks_file(opt, link->sav);
   }
+  coucal_delete(&seen);
   if (pages == 0 && !cut) {
     /* Nothing to inline means the saved pages carry no relative asset links,
        which is what --keep-links and --preserve produce. Say so: a silent

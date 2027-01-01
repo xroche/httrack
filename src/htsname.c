@@ -827,6 +827,22 @@ static size_t save_tail_offset(const char *save) {
                                                                        : len;
 }
 
+/* A raw '\' is a '/' as in a browser, and "%2F" a '\' that names keep. */
+static void path_fold_separators(char *s) {
+  char *w = s;
+
+  while (*s != '\0') {
+    if (*s == '%' && hts_ehex(s + 1) == '/') {
+      *w++ = '\\';
+      s += 3;
+    } else {
+      *w++ = *s == '\\' ? '/' : *s;
+      s++;
+    }
+  }
+  *w = '\0';
+}
+
 /* The last dot of the name part, or NULL when the name carries no extension. */
 static char *name_last_dot(char *path) {
   char *lastDot = NULL;
@@ -1351,6 +1367,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     }
   }
 
+  path_fold_separators(fil);
   // decode remaining % (normally not necessary; already done in htsparse.c)
   // this will NOT decode buggy %xx (ie. not UTF-8) ones
   if (hts_unescapeUrl(fil, HTS_BUF(catbuff)) == 0) {
@@ -1848,13 +1865,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     // passer structures
     start_pos = fil;
-    while((a > fil) && (*a != '/') && (*a != '\\')) {
+    while ((a > fil) && (*a != '/')) {
       if (*a == '.')            // point? noter position
         if (!dot_pos)
           dot_pos = a;
       a--;
     }
-    if ((*a == '/') || (*a == '\\'))
+    if (*a == '/')
       a++;
     nom_pos = a;
   }
@@ -2108,14 +2125,6 @@ static int url_savename_try(lien_adrfilsave *const afs,
     switch (opt->savename_type % 100) {
     case 4:
     case 5: { // one directory per file type
-      const char *a = hts_lastcharptr(fil);
-
-      // passer structures
-      while ((a > fil) && (*a != '/') && (*a != '\\'))
-        a--;
-      if ((*a == '/') || (*a == '\\'))
-        a++;
-
       // html?
       if ((ext_chg != 0) ? (ishtml_ext(hts_span_of(ext)) == 1)
                          : (ishtml(opt, fil) == 1)) {
@@ -2660,10 +2669,8 @@ void url_savename_addstr(hts_buf d, const char *s) {
 
   if (i + 1 >= d.size) /* nothing fits, and d already carries its NUL */
     return;
-  while (*s != '\0' && i + 1 < d.size) {
-    d.p[i++] = *s == '\\' ? '/' : *s;
-    s++;
-  }
+  while (*s != '\0' && i + 1 < d.size)
+    d.p[i++] = *s++;
   d.p[i] = '\0';
 }
 

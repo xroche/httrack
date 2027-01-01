@@ -6937,16 +6937,27 @@ document.write('<a href=\'SITE/\'>q</a>');
             )
         self.send_error(404)
 
+    def basic_refused(self, login, realm):
+        """Reply 401 and return True unless the request carries LOGIN."""
+        if (
+            self.headers.get("Authorization")
+            == "Basic " + base64.b64encode(login).decode()
+        ):
+            return False
+        # the body names the login that came, so a mirror shows which
+        body = ("REFUSED %s" % self.headers.get("Authorization")).encode()
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="%s"' % realm)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
     # Basic auth, so a test can tell a credential that arrived from one the
     # engine dropped. child.html carries no userinfo: reaching it needs the
     # credentials the engine stored for the directory.
     def route_basicauth(self):
-        want = "Basic " + base64.b64encode(b"user:secret").decode()
-        if self.headers.get("Authorization") != want:
-            self.send_response(401)
-            self.send_header("WWW-Authenticate", 'Basic realm="t"')
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if self.basic_refused(b"user:secret", "t"):
             return
         if self.path.endswith("/child.html"):
             body = b"<html><body>AUTHED-CHILD</body></html>"
@@ -6957,6 +6968,16 @@ document.write('<a href=\'SITE/\'>q</a>');
             body = (
                 '<html><body>AUTHED<a href="%s">c</a></body></html>' % child
             ).encode()
+        self.send_raw(body, "text/html")
+
+    # A second protected folder, on guest:guest, linking its child by path.
+    def route_guestauth(self):
+        if self.basic_refused(b"guest:guest", "g"):
+            return
+        if self.path.endswith("/child.html"):
+            body = b"<html><body>GUEST-CHILD</body></html>"
+        else:
+            body = b'<html><body>GUEST<a href="child.html">c</a></body></html>'
         self.send_raw(body, "text/html")
 
     # A redirect into /basicauth/ that names the login in its Location.
@@ -8223,6 +8244,9 @@ document.write('<a href=\'SITE/\'>q</a>');
 
     def dispatch(self):
         self._set_cookies = []
+        # a leading "//" is a path, as parse_request reads it since gh-87389
+        if self.path.startswith("//"):
+            self.path = "/" + self.path.lstrip("/")
         path = urlsplit(self.path).path
         if path.startswith("/big/"):
             self.route_big()
@@ -8340,6 +8364,9 @@ document.write('<a href=\'SITE/\'>q</a>');
             return True
         if path.startswith("/basicauth/"):
             self.route_basicauth()
+            return True
+        if path.startswith("/guestauth/"):
+            self.route_guestauth()
             return True
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()

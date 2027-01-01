@@ -271,6 +271,12 @@ HTS_CHECK_RESULT char *bauth_check(t_cookie *cookie, const char *adr,
     a NULL jar and on a jar already freed; the jar itself is not released. */
 void bauth_free(t_cookie *cookie);
 
+/** Does a stored login cover adr/fil once urlhack cuts "www." from both
+    hosts, as the link table does? HTS_FALSE when cookie is NULL. */
+HTS_CHECK_RESULT hts_boolean bauth_covers_merged(t_cookie *cookie,
+                                                 const char *adr,
+                                                 const char *fil);
+
 /** Build the auth lookup key (scheme if https or ftp, host + path, query string
    stripped, truncated at the last '/') from adr and fil into prefix; returns
    prefix, or NULL when adr+fil does not fit, since a clipped key would match

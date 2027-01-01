@@ -3599,6 +3599,9 @@ static int st_bauth_scheme(httrackp *opt, int argc, char **argv) {
   fail |= !bauth_add(cookie, "ftp://host.test", "/e/f.pdf", "ZnRw");
   fail |= bauth_check(cookie, "http://host.test", "/e/b.html") != NULL;
   fail |= bauth_check(cookie, "https://host.test", "/e/b.html") != NULL;
+  /* urlhack merges www.host.test with host.test; the path keeps its case */
+  fail |= !bauth_covers_merged(cookie, "https://www.host.test", "/d/x");
+  fail |= bauth_covers_merged(cookie, "http://www.host.test", "/D/x");
   bauth_free(cookie);
   freet(cookie);
   return st_verdict("bauth-scheme", fail);

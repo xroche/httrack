@@ -36,6 +36,7 @@ Please visit our Website: http://www.httrack.com
 #include "htslib.h"
 #include "htslines.h"
 #include "htsio.h"
+#include "htsarrays.h"
 
 #include "htshash.h"
 #include "coucal.h"
@@ -79,14 +80,46 @@ Please visit our Website: http://www.httrack.com
 
 /* End of Keyword Indexer Parameters */
 
-static int mystrcmp(const void *_e1, const void *_e2);
+/* A word of one page, as index_finish sorts and prints it. */
+typedef struct index_line {
+  char *key;        /* "word count" */
+  const char *name; /* the page's saved name, owned by indexer.pages */
+} index_line;
+
+static int index_line_cmp(const void *_e1, const void *_e2);
 
 /* The whole mirror's indexing state: only index_init resets it. */
 static struct {
   int lines;              /* entries in tmp */
   int words;              /* every kept word, repeats included */
-  FILE *tmp;              /* "word count url" lines, until index_finish */
-} indexer = {0, 0, NULL};
+  FILE *tmp;              /* "word count page" lines, until index_finish */
+  /* Each page's saved name, held once so a line costs its word, not the name */
+  TypedArray(char *) pages;
+} indexer = {0, 0, NULL, EMPTY_TYPED_ARRAY};
+
+/* Release every page name, and the array that holds them. */
+static void index_free_pages(void) {
+  size_t i;
+
+  for (i = 0; i < TypedArraySize(indexer.pages); i++)
+    freet(TypedArrayNth(indexer.pages, i));
+  TypedArrayFree(indexer.pages);
+}
+
+/* Store a copy of a page's saved name and set its number. Returns HTS_FALSE,
+   with the names untouched, when memory runs out. */
+static hts_boolean index_add_page(const char *name, size_t *page) {
+  char *copy = strdupt(name);
+
+  if (copy == NULL)
+    return HTS_FALSE;
+  if (!TypedArrayPush(indexer.pages, copy)) {
+    freet(copy);
+    return HTS_FALSE;
+  }
+  *page = TypedArraySize(indexer.pages) - 1;
+  return HTS_TRUE;
+}
 
 /* 
   Init index 
@@ -100,6 +133,7 @@ void index_init(const char *indexpath) {
     UNLINK(catbuff);
   indexer.lines = 0;
   indexer.words = 0;
+  index_free_pages();
   if (indexer.tmp)
     fclose(indexer.tmp);
   indexer.tmp = tmpfile();
@@ -262,7 +296,14 @@ int index_keyword(hts_span html, const char *mime, const char *filename,
 
   // Process indexing for this page
   {
-    if (indexer.tmp) {
+    const char *const name = strncmp(fslash(HTS_BUF(catbuff), indexpath),
+                                     filename, strlen(indexpath)) == 0
+                                 ? filename + strlen(indexpath)
+                                 : filename;
+    size_t page = 0;
+
+    /* a page whose name could not be stored is left out of the index */
+    if (indexer.tmp && index_add_page(name, &page)) {
       while(!feof(tmpfp)) {
         char line[KEYW_LEN + 32];
 
@@ -271,17 +312,9 @@ int index_keyword(hts_span html, const char *mime, const char *filename,
           intptr_t e = 0;
 
           if (coucal_read(WordIndexHash, line, &e)) {
-            char BIGSTK savelst[HTS_URLMAXSIZE * 2];
-
-            if (strncmp(fslash(HTS_BUF(catbuff), indexpath), filename,
-                        strlen(indexpath)) == 0)
-              strcpybuff(savelst, filename + strlen(indexpath));
-            else
-              strcpybuff(savelst, filename);
-
             // Add entry for this file and word
-            fprintf(indexer.tmp, "%s %d %s\n", line,
-                    (int) (KEYW_SORT_MAXCOUNT - e), savelst);
+            fprintf(indexer.tmp, "%s %d %lu\n", line,
+                    (int) (KEYW_SORT_MAXCOUNT - e), (unsigned long) page);
             indexer.lines++;
           }
         }
@@ -318,7 +351,8 @@ static void index_close_word(FILE *fp, hts_kindex mode, LLint total_hit,
 }
 
 /* Write the HTML or text index of the sorted lines tab[0..index-1]. */
-static void index_write(FILE *fp, hts_kindex mode, char **tab, int index) {
+static void index_write(FILE *fp, hts_kindex mode, const index_line *tab,
+                        int index) {
   char current_word[KEYW_LEN + 32];
   char word[KEYW_LEN + 32];
   int hit;
@@ -333,8 +367,8 @@ static void index_write(FILE *fp, hts_kindex mode, char **tab, int index) {
 
   if (mode == HTS_KINDEX_HTML) {
     for (i = 0; i < index; i++) {
-      if (word0 != tab[i][0]) {
-        word0 = tab[i][0];
+      if (word0 != tab[i].key[0]) {
+        word0 = tab[i].key[0];
         fprintf(fp, " <a href=\"#%c\">%c</a>\r\n", word0, word0);
       }
     }
@@ -345,15 +379,10 @@ static void index_write(FILE *fp, hts_kindex mode, char **tab, int index) {
   }
 
   for (i = 0; i < index; i++) {
-    char *a;
+    const char *const a = tab[i].name;
 
     /* the width follows the buffer, not the smaller keyword cap */
-    if (sscanf(tab[i], "%" KEYW_SCAN_WIDTH "s %d", word, &hit) != 2)
-      continue;
-    a = strchr(tab[i], ' ');
-    if (a)
-      a = strchr(a + 1, ' ');
-    if (!a++) /* Yes, a++, not ++a :) */
+    if (sscanf(tab[i].key, "%" KEYW_SCAN_WIDTH "s %d", word, &hit) != 2)
       continue;
     hit = KEYW_SORT_MAXCOUNT - hit;
     if (strcmp(word, current_word)) { /* New word */
@@ -405,7 +434,7 @@ static void index_write(FILE *fp, hts_kindex mode, char **tab, int index) {
 /* Note: NOT utf-8 */
 void index_finish(const char *indexpath, hts_kindex mode) {
   char catbuff[CATBUFF_SIZE];
-  char **tab = NULL;
+  index_line *tab = NULL;
   char *blk = NULL;
   FILE *fp;
   char *a, *b;
@@ -416,7 +445,7 @@ void index_finish(const char *indexpath, hts_kindex mode) {
 
   if (size == (size_t) -1 || !indexer.tmp)
     goto done;
-  tab = (char **) calloct((size_t) indexer.lines + 2, sizeof(char *));
+  tab = (index_line *) calloct((size_t) indexer.lines + 2, sizeof(*tab));
   if (!tab)
     goto done;
   blk = malloct(size + 1);
@@ -429,11 +458,24 @@ void index_finish(const char *indexpath, hts_kindex mode) {
   blk[size] = '\0';
   a = blk;
   while ((b = strchr(a, '\n')) && (index < indexer.lines)) {
-    tab[index++] = a;
+    char *page;
+
     *b = '\0';
+    /* "word count page": a line naming no stored page is dropped */
+    page = strrchr(a, ' ');
+    if (page != NULL) {
+      const unsigned long n = strtoul(page + 1, NULL, 10);
+
+      if (n < TypedArraySize(indexer.pages)) {
+        *page = '\0';
+        tab[index].key = a;
+        tab[index].name = TypedArrayNth(indexer.pages, n);
+        index++;
+      }
+    }
     a = b + 1;
   }
-  qsort(tab, index, sizeof(char *), mystrcmp);
+  qsort(tab, index, sizeof(*tab), index_line_cmp);
 
   fclose(indexer.tmp);
   indexer.tmp = NULL;
@@ -453,13 +495,20 @@ done:
   if (indexer.tmp)
     fclose(indexer.tmp);
   indexer.tmp = NULL;
+  index_free_pages();
+}
+
+LLint index_pending_bytes(void) {
+  return indexer.tmp != NULL ? fpsize(indexer.tmp) : -1;
 }
 
 /* Subroutines */
 
-static int mystrcmp(const void *_e1, const void *_e2) {
-  const char *const*const e1 = (const char *const*) _e1;
-  const char *const*const e2 = (const char *const*) _e2;
+/* By "word count", then by name: the order strcmp gave "word count name". */
+static int index_line_cmp(const void *_e1, const void *_e2) {
+  const index_line *const e1 = (const index_line *) _e1;
+  const index_line *const e2 = (const index_line *) _e2;
+  const int cmp = strcmp(e1->key, e2->key);
 
-  return strcmp(*e1, *e2);
+  return cmp != 0 ? cmp : strcmp(e1->name, e2->name);
 }
