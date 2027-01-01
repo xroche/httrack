@@ -5344,10 +5344,96 @@ static int st_clearentry(httrackp *opt, int argc, char **argv) {
   return st_verdict("clearentry", err);
 }
 
+/* Make slot p a finished, unlocked slot of a link hts_wait_delayed() added,
+   saved as dir/name and holding a pending temporary file. */
+static lien_back *st_refused_slot(struct_back *sback, int p, const char *dir,
+                                  const char *name, int statuscode) {
+  lien_back *const slot = &sback->lnk[p];
+  FILE *fp;
+
+  slot->status = STATUS_READY;
+  slot->early_add = 1;
+  slot->r.statuscode = statuscode;
+  strcpybuff(slot->url_adr, "example.com");
+  snprintf(slot->url_fil, sizeof(slot->url_fil), "/%s", name);
+  snprintf(slot->url_sav, sizeof(slot->url_sav), "%s/%s", dir, name);
+  snprintf(slot->tmpfile_buffer, sizeof(slot->tmpfile_buffer), "%s/%d.z", dir,
+           p);
+  slot->tmpfile = slot->tmpfile_buffer;
+  if ((fp = FOPEN(slot->tmpfile, "wb")) != NULL)
+    fclose(fp);
+  return slot;
+}
+
+/* back_clean() frees the slot of a link refused with its type unknown, and
+   leaves every slot someone may still claim. */
+static int st_refusedslot(httrackp *opt, int argc, char **argv) {
+  struct_back *sback;
+  cache_back cache;
+  hash_struct hash;
+  char cut[HTS_URLMAXSIZE];
+  int err = 0;
+  int i;
+
+  if (argc < 1) {
+    fprintf(stderr, "usage: -#test=refusedslot <writable directory>\n");
+    return 1;
+  }
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  opt->state.stop = 0;
+  memset(&cache, 0, sizeof(cache));
+  cache.hashtable = coucal_new(0);
+
+  /* refused: a whole body, and a cut one also written under its name */
+  st_refused_slot(sback, 0, argv[0], "0.delayed", HTTP_OK);
+  st_refused_slot(sback, 1, argv[0], "1.delayed", HTTP_OK)->r.is_write = 1;
+  {
+    FILE *const fp = FOPEN(sback->lnk[1].url_sav, "wb");
+
+    if (fp != NULL)
+      fclose(fp);
+  }
+  /* kept: hts_wait_delayed() holds it, reads the hop, a real name, still
+     running, or a link saved under that very name */
+  st_refused_slot(sback, 2, argv[0], "2.delayed", HTTP_OK)->locked = 1;
+  st_refused_slot(sback, 3, argv[0], "3.delayed", HTTP_FOUND);
+  st_refused_slot(sback, 4, argv[0], "4.html", HTTP_OK);
+  st_refused_slot(sback, 5, argv[0], "5.delayed", HTTP_OK)->early_add = 0;
+  st_refused_slot(sback, 6, argv[0], "6.delayed", HTTP_OK)->testmode = 1;
+  st_refused_slot(sback, 7, argv[0], "7.delayed", HTTP_OK)->status =
+      STATUS_TRANSFER;
+  st_refused_slot(sback, 8, argv[0], "8.delayed", HTTP_OK);
+  assertf(hts_record_link(opt, "example.com", "/8.delayed",
+                          sback->lnk[8].url_sav, "", "", NULL));
+  strcpybuff(cut, sback->lnk[1].url_sav); /* back_clean() clears the slot */
+
+  back_clean(opt, &cache, sback);
+  for (i = 0; i < 2; i++) {
+    char name[HTS_URLMAXSIZE];
+
+    ST_CHECK(err, sback->lnk[i].status == STATUS_FREE);
+    snprintf(name, sizeof(name), "%s/%d.z", argv[0], i);
+    ST_CHECK(err, !fexist(name));
+  }
+  ST_CHECK(err, !fexist(cut));
+  for (i = 2; i <= 8; i++) {
+    ST_CHECK(err,
+             sback->lnk[i].status == (i == 7 ? STATUS_TRANSFER : STATUS_READY));
+    ST_CHECK(err, fexist(sback->lnk[i].tmpfile));
+  }
+  for (i = 0; i < sback->count; i++)
+    back_clear_entry(&sback->lnk[i]);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("refusedslot", err);
+}
+
 const struct selftest_entry selftests_back[] = {
     {"clearentry", "<dir>",
      "clearing a slot releases its socket, buffers and temporary file",
      st_clearentry},
+    {"refusedslot", "<dir>",
+     "a link refused with its type unknown gives its backlog slot back",
+     st_refusedslot},
     {"iofatal", "<logfile>",
      "a disk-full abort logs its line and stops the mirror", st_iofatal},
     {"strerror", "",

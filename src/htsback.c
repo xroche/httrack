@@ -4032,6 +4032,17 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
       ;
 }
 
+/* Is this the finished slot of a link refused with its type unknown? No link
+   records a .delayed name, so nothing would ever claim or free it (a redirect
+   hop is still read by hts_wait_delayed() while unlocked). */
+static hts_boolean slot_is_refused_placeholder(httrackp *opt,
+                                               const lien_back *back) {
+  return back_status(back) == STATUS_READY && !back->locked &&
+         !back->testmode && back->early_add && IS_DELAYED_EXT(back->url_sav) &&
+         !HTTP_IS_REDIRECT(back->r.statuscode) &&
+         !hts_savename_claimed(opt, back->url_sav);
+}
+
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
   /* on disk, not parseable, and not added early or now on the heap */
   return back->r.is_write &&
@@ -4173,7 +4184,14 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (slot_can_be_cleaned(&back[i])) {
+    if (slot_is_refused_placeholder(opt, &back[i])) {
+      hts_log_print(opt, LOG_DEBUG, "engine: dropped refused link %s%s (%s)",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil,
+                    back[i].url_sav);
+      if (back[i].r.is_write)
+        back_delayed_discard(opt, &back[i]);
+      back_delete(opt, NULL, sback, i); /* unfinalized: nothing to save */
+    } else if (slot_can_be_cleaned(&back[i])) {
       if (slot_can_be_finalized(opt, &back[i])) {
         (void) back_flush_output(opt, cache, sback, i); // flush output buffers
         usercommand(opt, 0, NULL, back[i].url_sav, back[i].url_adr,
