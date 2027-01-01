@@ -141,8 +141,10 @@ void url_savename_addtail(hts_buf d, const char *sep, const char *s);
 /* Read the first len bytes of path into buf. Return the count, 0 on failure. */
 size_t hts_read_file_head(const char *path, void *buf, size_t len);
 
-/* Is the wire-vs-ext verdict contested and settleable by a body sniff? */
-int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime, const char *file);
+/* Is the wire-vs-ext verdict contested and settleable by a body sniff, or the
+   reply untyped and named by one? */
+HTS_CHECK_RESULT int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
+                                          const char *file);
 /* Write the hex MD5 of the query after '?' into digest, clipped. A URL with no
    query gets "". */
 char *url_md5(hts_buf digest, const char *fil_complete);

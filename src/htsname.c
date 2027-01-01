@@ -544,14 +544,23 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   return 1;
 }
 
+/* Has the server declared no type? */
+static hts_boolean mime_untyped(const char *mime) {
+  return !strnotempty(mime) || hts_streq_ci(mime, HTS_UNKNOWN_MIME);
+}
+
 int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
                          const char *file) {
   char urlmime[256];
+  wire_verdict verdict;
 
-  return wiremime != NULL && strnotempty(wiremime) &&
-         wire_ext_verdict(opt, wiremime, file, HTS_BUF(urlmime)) ==
-             WIRE_CONTESTED &&
-         hts_sniff_mime_known(urlmime);
+  if (wiremime == NULL)
+    return 0;
+  if (mime_untyped(wiremime)) /* named as its body sniffs */
+    return wire_ext_verdict(opt, HTS_UNKNOWN_MIME, file, HTS_BUF(urlmime)) !=
+           WIRE_KEEPS_EXT;
+  verdict = wire_ext_verdict(opt, wiremime, file, HTS_BUF(urlmime));
+  return verdict == WIRE_CONTESTED && hts_sniff_mime_known(urlmime);
 }
 
 /* Wire-metadata name change: a Content-Disposition filename wins (returns 2),
@@ -564,10 +573,28 @@ static int resolve_extension(httrackp *opt, const sniff_src *src,
     hts_buf_cpy(ext, cdispo);
     return 2;
   }
-  if (wire_patches_ext(opt, src, contenttype, fil) &&
-      (hts_mime_browser_ext(ext, contenttype, hts_span_at(NULL, 0)) ||
-       generic_ext_replaces(fil, ext.p)))
-    return 1;
+  if (wire_patches_ext(opt, src, contenttype, fil)) {
+    unsigned char head[HTS_SNIFF_LEN];
+    char prevmime[256];
+    /* an untyped reply is named as a browser sniffs it */
+    const size_t n = mime_untyped(contenttype)
+                         ? sniff_body_head(opt, src, head, sizeof(head))
+                         : 0;
+
+    /* no bytes: the previous run's name keeps the sniffed type */
+    if (n == 0 && mime_untyped(contenttype) && src != NULL &&
+        src->prev_save != NULL && src->prev_save[0] != '\0') {
+      prevmime[0] = '\0';
+      contenttype =
+          get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save, 0)
+              ? prevmime
+              : "application/octet-stream";
+    }
+    if (hts_mime_browser_ext(ext, contenttype,
+                             hts_span_at((const char *) head, n)) ||
+        generic_ext_replaces(fil, ext.p))
+      return 1;
+  }
   ext.p[0] = '\0';
   return 0;
 }

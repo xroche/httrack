@@ -25,11 +25,11 @@ purge_says() {
         fail "expected \"purged\": ${want} in $(<"$json")"
 }
 
-# blob_copy SITE: the file the blob was mirrored to. An undeclared type still
-# earns the .html tail, which is why the guard cannot go by the name.
+# blob_copy SITE: the file the blob was mirrored to. An undeclared type is
+# named as its body sniffs, so the PNG magic earns a .png tail.
 blob_copy() {
     local f
-    for f in "${1}/blob.bin" "${1}/blob.bin.html"; do
+    for f in "${1}/blob.bin" "${1}/blob.bin.png"; do
         test ! -s "$f" || {
             printf '%s\n' "$f"
             return 0
@@ -86,15 +86,15 @@ ok "an explicitly typed blob behaves as it did before"
 # --- a blob that fails two updates in a row --------------------------------
 # The third crawl has no cache entry left and falls to the copy #746 kept, the
 # one arm that types the file by the name it was saved under. Serving the blob
-# at blob.html is what reaches it: a savename recomputed on a failed pass drops
-# the tail an undeclared type had added, and has to name a file that exists.
+# at blob.html is what reaches it: a savename recomputed on a failed pass has
+# no body to sniff, and has to name the file pass 1 wrote.
 out="${tmpdir}/twice"
 mkdir -p "$out"
 site="${out}/127.0.0.1_${SRV_PORT}/ctpurge/twice"
 
 local_crawl --log "${tmpdir}/twice1" "${common[@]}" -O "$out" \
     "${BASEURL}/ctpurge/twice/index.html"
-holds_nuls "${site}/blob.html"
+holds_nuls "${site}/blob.png"
 test -s "${site}/gone.html" || fail "pass 1 did not mirror gone.html"
 
 for crawl in 2 3; do
@@ -104,7 +104,7 @@ for crawl in 2 3; do
         "${out}/hts-log.txt" ||
         fail "crawl ${crawl}: the blob re-fetch did not fail, so nothing was tested"
 done
-test -s "${site}/blob.html" || fail "the twice-failed blob lost its copy (#746)"
+test -s "${site}/blob.png" || fail "the twice-failed blob lost its copy (#746)"
 test ! -e "${site}/gone.html" ||
     fail "gone.html left the site and a blob that failed twice kept it"
 purge_says true "$out"
@@ -122,7 +122,7 @@ local_crawl --log "${tmpdir}/dyn1" "${common[@]}" -O "$out" \
     "${BASEURL}/ctpurge/dyn/index.html"
 test -s "${site}/child.html" ||
     fail "an undeclared type stopped a dynamic page from being scanned"
-holds_nuls "${site}/blob.html"
+holds_nuls "${site}/blob.png"
 ok "an undeclared type still reads as a page, and its blob is not rewritten"
 
 # --- the NUL check keeps its ratio and its floor ----------------------------
