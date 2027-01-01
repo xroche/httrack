@@ -1,0 +1,63 @@
+#!/bin/bash
+#
+# A rewritten link has its blanks and non-ASCII bytes percent-encoded. A raw
+# blank ends an unquoted attribute, and a raw high byte can pair with the next
+# byte in a Shift_JIS page and eat the backslash that escapes a quote.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_extlinkhigh.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+echo target >"$root/l.html"
+
+# b3 is U+3041 as raw Shift_JIS bytes, converted to UTF-8 like the escapes.
+{
+    echo '<html><head><meta charset="Shift_JIS"></head><body>'
+    echo '<script>document.write("<a href=\"http://ext.invalid/b1/%E3%81%81\">n</a>");</script>'
+    echo '<a href="http://ext.invalid/b2/%E3%80%80">m</a>'
+    printf '<a href="http://ext.invalid/b3/\202\237">m</a>\n'
+    echo '<a href=http://ext.invalid/b4%20onclick=f()>m</a>'
+    echo '<a href="http://ext.invalid/b5/100%25">m</a>'
+    echo '<a href="l.html&#x3f;x=%E3%81%81">m</a>'
+    echo '</body></html>'
+} >"$root/index.html"
+
+# Without iconv the Shift_JIS bytes stay as they are, still encoded.
+if have_feature iconv; then b3=%e3%81%81; else b3=%82%9f; fi
+cat >"$tmp/expect" <<EOF
+<html><head><meta charset="Shift_JIS"></head><body>
+<script>document.write("<a href=\"http://ext.invalid/b1/%e3%81%81\">n</a>");</script>
+<a href="http://ext.invalid/b2/%e3%80%80">m</a>
+<a href="http://ext.invalid/b3/$b3">m</a>
+<a href=http://ext.invalid/b4%20onclick=f()>m</a>
+<a href="http://ext.invalid/b5/100%25">m</a>
+<a href="l.html?x=%e3%81%81">m</a>
+</body></html>
+EOF
+
+local_server_start --root "$root" --log "$tmp/server.log"
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$tmp/out" \
+    -r2 --robots=0 --quiet -%F '' || true
+site=$tmp/out/127.0.0.1_$SRV_PORT
+test -f "$site/index.html" || fail_dump "no index.html" "$tmp/crawl.log"
+# The l link is saved under a hashed name, folded back before the compare.
+sed -E 's/l[0-9a-f]{4}\.html/l.html/g' "$site/index.html" >"$tmp/got"
+cmp -s "$tmp/expect" "$tmp/got" || {
+    diff "$tmp/expect" "$tmp/got" | cat -v >&2 || true
+    fail "index.html differs"
+}
+
+# A charset iconv does not know leaves the page unconverted: still no raw byte.
+printf '<html><head><meta charset="x-unknown"></head><body>\n<a href="http://ext.invalid/u1/\202x">m</a>\n</body></html>\n' >"$root/u.html"
+local_crawl --log "$tmp/crawlu.log" "$BASEURL/u.html" -O "$tmp/outu" \
+    -r1 --robots=0 --quiet -%F '' || true
+got=$(cat "$tmp/outu/127.0.0.1_$SRV_PORT/u.html") || fail_dump "no u.html" "$tmp/crawlu.log"
+case "$got" in
+*'href="http://ext.invalid/u1/%82x"'*) ;;
+*) fail "unconverted page: $(printf '%s' "$got" | cat -v)" ;;
+esac
