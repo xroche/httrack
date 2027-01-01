@@ -3129,7 +3129,7 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *content, *start_url;
     int ret;
-    const char *want[4]; // every record the jar then holds, NULL-ended
+    const char *want[5]; // every record the jar then holds, NULL-ended
     const char *log;     // NULL: no check
   } cases[] = {
       // a registrable domain over https, with '=' in a value
@@ -3178,6 +3178,22 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
        "http://co.uk/",
        COOKIE_LOAD_KEEP,
        {FLAT_HOST("co.uk", PLAIN, "a", "1"), NULL},
+       NULL},
+      // a "__Host-" name in any case had no Domain, so it stays on its host
+      {"__Host-sid=1; a=2; __host-SID=3; __Host-sid=4",
+       "https://www.example.com/",
+       COOKIE_LOAD_KEEP,
+       {FLAT_HOST("www.example.com", SECURE, "__Host-sid", "1"),
+        FLAT_DOMAIN("example.com", SECURE, "a", "2"),
+        FLAT_HOST("www.example.com", SECURE, "__host-SID", "3"), NULL},
+       "ignoring a repeated '__Host-sid'"},
+      {"__Host-sid=1; x__Host-in=2; __Host=3; __HostX=4",
+       "https://example.com/",
+       COOKIE_LOAD_KEEP,
+       {FLAT_HOST("example.com", SECURE, "__Host-sid", "1"),
+        FLAT_DOMAIN("example.com", SECURE, "x__Host-in", "2"),
+        FLAT_DOMAIN("example.com", SECURE, "__Host", "3"),
+        FLAT_DOMAIN("example.com", SECURE, "__HostX", "4"), NULL},
        NULL},
       // the first of a repeated name wins, and a pair with no name is refused
       {"a=1; junk; =x; a=2; c=3\n",

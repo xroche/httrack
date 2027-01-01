@@ -164,8 +164,9 @@ int cookie_load(httrackp *opt, t_cookie *cookie, const char *path,
     in the first name, not a comment, with an optional UTF-8 BOM, outer quotes
     and "Cookie:") is read as session cookies for path "/" of the registrable
     domain of start_url. An address or a public suffix gets them for that host
-    alone. They are Secure iff start_url is https. Such a file, or a start_url
-    with no host, returns COOKIE_LOAD_KEEP, because a save would replace it. */
+    alone, and a "__Host-" name gets its cookie for the host of start_url alone.
+    They are Secure iff start_url is https. Such a file, or a start_url with no
+    host, returns COOKIE_LOAD_KEEP, because a save would replace it. */
 int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *path,
                      const char *name, const char *start_url);
 

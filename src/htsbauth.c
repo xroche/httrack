@@ -1150,10 +1150,17 @@ static hts_boolean cookie_flat_ignore(int *ignored) {
 }
 
 /* See htsbundle.h. */
+hts_boolean cookie_flat_host_only(const char *cook_name) {
+  return hts_starts_with_ci(cook_name, "__Host-");
+}
+
+/* See htsbundle.h. */
 hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
-                             const char *domain, const cookie_attr *attr,
-                             const char *given, int *ignored) {
+                             const char *host, const char *domain,
+                             const cookie_attr *attr, const char *given,
+                             int *ignored) {
   char *const eq = strchr(pair, '=');
+  cookie_attr own = *attr;
 
   if (eq == NULL || eq == pair) {
     if (cookie_flat_ignore(ignored))
@@ -1162,6 +1169,11 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
     return HTS_FALSE;
   }
   *eq = '\0';
+  // a browser set a "__Host-" cookie with no Domain, so only its host has it
+  if (cookie_flat_host_only(pair)) {
+    domain = host;
+    own.host_only = HTS_TRUE;
+  }
   // a browser lists the most specific path first, so the first one wins
   if (cookie_find_exact(cookie->data, pair, domain, "/") != NULL) {
     if (cookie_flat_ignore(ignored))
@@ -1171,7 +1183,7 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
           given);
     return HTS_FALSE;
   }
-  if (cookie_set(cookie, pair, eq + 1, domain, "/", attr) != 0) {
+  if (cookie_set(cookie, pair, eq + 1, domain, "/", &own) != 0) {
     if (cookie_flat_ignore(ignored))
       hts_log_print(opt, LOG_WARNING,
                     "Cookies: ignoring '%.64s' in %s (not stored)", pair,
@@ -1273,8 +1285,8 @@ static int cookie_load_flat(httrackp *opt, t_cookie *cookie, FILE *fp,
         pair[--len] = '\0';
       if (line_start)
         p = cookie_flat_start(p);
-      if (*p != '\0' &&
-          cookie_flat_pair(opt, cookie, p, domain, &attr, given, &ignored))
+      if (*p != '\0' && cookie_flat_pair(opt, cookie, p, host, domain, &attr,
+                                         given, &ignored))
         stored++;
     }
     len = 0;
