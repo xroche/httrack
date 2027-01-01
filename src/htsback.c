@@ -1245,60 +1245,124 @@ hts_boolean back_keeps_previous_copy(httrackp *opt, cache_back *cache,
                        : r->contenttype);
 }
 
-/* Index, once, the save names the previous cache gives to any URL. */
+/* back_unserialize_ref() of the record at filename. */
+static int back_unserialize_ref_path(httrackp *opt, const char *filename,
+                                     lien_back **dst);
+
+/* The key of save in the claims index, or of the (save, URL) pair when adr is
+   not NULL. */
+static hts_boolean back_claim_key(hts_buf key, const char *save,
+                                  const char *adr, const char *fil) {
+  size_t used = 0;
+
+  if (!slcatprintfbuff(key.p, key.size, &used, "%s", save))
+    return HTS_FALSE;
+  hts_lowcase(key.p); /* the link table names files case-insensitively */
+  return adr == NULL ||
+         slcatprintfbuff(key.p, key.size, &used, "\n%s%s", adr, fil);
+}
+
+/* Count one more URL claiming save, once per (save, URL) pair. */
+static void back_claim_note(coucal claims, const char *save, const char *adr,
+                            const char *fil) {
+  char BIGSTK key[HTS_URLMAXSIZE * 4 + 2];
+  intptr_t n = 0;
+
+  if (save[0] == '\0')
+    return;
+  /* a pair too long to key counts again, as another URL's */
+  if (back_claim_key(HTS_BUF(key), save, adr, fil)) {
+    if (coucal_exists(claims, key))
+      return;
+    coucal_write(claims, key, 1);
+  }
+  if (!back_claim_key(HTS_BUF(key), save, NULL, NULL))
+    return;
+  (void) !coucal_read(claims, key, &n);
+  coucal_write(claims, key, n + 1);
+}
+
+/* Note the save names the resume records of hts-cache/ref give. */
+static void back_claims_from_refs(httrackp *opt, coucal claims) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  find_handle h;
+
+  if (!hts_buf_try_cpy(HTS_BUF(dir), hts_logpath(opt, CACHE_REFNAME)) ||
+      (h = hts_findfirst(dir)) == NULL)
+    return;
+  do {
+    const char *const name = hts_findgetname(h);
+    lien_back *ref = NULL;
+
+    if (name != NULL && hts_findisfile(h) &&
+        hts_path_join(HTS_BUF(path), dir, name) &&
+        back_unserialize_ref_path(opt, path, &ref) == 0) {
+      back_claim_note(claims, ref->url_sav, ref->url_adr, ref->url_fil);
+      back_clear_entry(ref);
+      freet(ref);
+    }
+  } while (hts_findnext(h));
+  hts_findclose(h);
+}
+
+/* Index, once, the save names the previous cache and hts-cache/ref give to
+   any URL: how many URLs claim each, and which (save, URL) pairs exist. */
 static coucal back_prev_saves(httrackp *opt, cache_back *cache) {
   struct_coucal_enum e;
   coucal_item *item;
 
-  if (cache->prev_saves != NULL || cache->hashtable == NULL)
+  if (cache->prev_saves != NULL)
     return cache->prev_saves;
   if ((cache->prev_saves = coucal_new(0)) == NULL)
     return NULL;
   hts_set_hash_handler(cache->prev_saves, opt);
   coucal_set_name(cache->prev_saves, "cache_prev_saves");
-  e = coucal_enum_new(cache->hashtable);
-  while ((item = coucal_enum_next(&e)) != NULL) {
-    char BIGSTK adr[HTS_URLMAXSIZE * 2];
-    char BIGSTK save[HTS_URLMAXSIZE * 2];
-    const char *const key = (const char *) item->name;
-    /* a key is adr then fil, and fil starts with '/' */
-    const char *const id = jump_identification_const(key);
-    const char *const fil = id + strcspn(id, "/");
+  if (cache->hashtable != NULL) {
+    e = coucal_enum_new(cache->hashtable);
+    while ((item = coucal_enum_next(&e)) != NULL) {
+      char BIGSTK adr[HTS_URLMAXSIZE * 2];
+      char BIGSTK save[HTS_URLMAXSIZE * 2];
+      const char *const key = (const char *) item->name;
+      /* a key is adr then fil, and fil starts with '/' */
+      const char *const id = jump_identification_const(key);
+      const char *const fil = id + strcspn(id, "/");
 
-    if (*fil == '\0' ||
-        !hts_buf_put_span(HTS_BUF(adr), hts_span_at(key, (size_t) (fil - key))))
-      continue;
-    (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(save),
-                                       hts_buf_none());
-    if (save[0] != '\0') {
-      hts_lowcase(save);
-      coucal_write(cache->prev_saves, save, 1);
+      if (*fil == '\0' ||
+          !hts_buf_put_span(HTS_BUF(adr),
+                            hts_span_at(key, (size_t) (fil - key))))
+        continue;
+      (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(save),
+                                         hts_buf_none());
+      back_claim_note(cache->prev_saves, save, adr, fil);
     }
   }
+  back_claims_from_refs(opt, cache->prev_saves);
   return cache->prev_saves;
 }
 
-/* Is the file at save this URL's own? It is when the previous cache gives
-   save to this URL, or to no URL at all: a partial an older build left has no
-   entry, and bandwidth outranks a wrong resume of a file nobody claims. */
+/* Is the file at save this URL's own? It is when the previous cache and
+   hts-cache/ref give save to this URL alone, or to no URL at all: a partial an
+   older build left has no entry, and bandwidth outranks a wrong resume of a
+   file nobody claims. This URL's own ref does not outweigh another's claim. */
 static hts_boolean back_disk_copy_owned(httrackp *opt, cache_back *cache,
                                         const char *adr, const char *fil,
                                         const char *save) {
-  char BIGSTK prev_save[HTS_URLMAXSIZE * 2];
-  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  char BIGSTK key[HTS_URLMAXSIZE * 4 + 2];
+  intptr_t claims = 0;
+  intptr_t own = 0;
   coucal saves;
 
   if (cache->zipInput == NULL)
     return HTS_TRUE;
-  (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
-                                     hts_buf_none());
-  if (hts_streq_ci(prev_save, save))
-    return HTS_TRUE;
   if ((saves = back_prev_saves(opt, cache)) == NULL ||
-      !hts_buf_try_cpy(HTS_BUF(key), save))
+      !back_claim_key(HTS_BUF(key), save, NULL, NULL))
     return HTS_FALSE;
-  hts_lowcase(key);
-  return !coucal_exists(saves, key);
+  if (!coucal_read(saves, key, &claims))
+    return HTS_TRUE;
+  if (back_claim_key(HTS_BUF(key), save, adr, fil))
+    (void) !coucal_read(saves, key, &own);
+  return claims == own;
 }
 
 /* Close the output file of b, if open. */
@@ -2771,15 +2835,21 @@ int back_serialize_ref(httrackp * opt, const lien_back * src) {
    blit included, and *dst stays NULL. */
 int back_unserialize_ref(httrackp * opt, const char *adr, const char *fil,
                          lien_back ** dst) {
-  const char *filename;
+  const char *const filename = url_savename_refname_fullpath(opt, adr, fil);
+
+  *dst = NULL;
+  /* Skip the open when no ref can exist. */
+  if (!url_savename_refname_may_exist(opt, filename))
+    return 1;
+  return back_unserialize_ref_path(opt, filename, dst);
+}
+
+static int back_unserialize_ref_path(httrackp *opt, const char *filename,
+                                     lien_back **dst) {
   FILE *fp;
   lien_back *back;
 
   *dst = NULL;
-  filename = url_savename_refname_fullpath(opt, adr, fil);
-  /* Skip the open when no ref can exist. */
-  if (!url_savename_refname_may_exist(opt, filename))
-    return 1;
   fp = FOPEN(filename, "rb");
   if (fp == NULL)
     return 1;
@@ -2792,9 +2862,8 @@ int back_unserialize_ref(httrackp * opt, const char *adr, const char *fil,
   back->r.location = back->location_buffer;
   errno = 0;
   if (!ref_get_record(fp, back)) {
-    hts_log_print(opt, LOG_DEBUG,
-                  "Ignoring an unreadable resume reference for %s%s",
-                  adr_nologin(opt, adr), fil);
+    hts_log_print(opt, LOG_DEBUG, "Ignoring an unreadable resume reference %s",
+                  filename);
     fclose(fp);
     back_clear_entry(back);
     freet(back);
@@ -3625,6 +3694,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
   const int back_max = sback->count;
   int p = 0;
   lien_back *itemback = NULL;
+  hts_boolean save_claimed; /* Does another URL claim the file at save? */
 
 #if (defined(_DEBUG) || defined(DEBUG))
   if (!test && back_exist(sback, opt, adr, fil, save)) {
@@ -3702,11 +3772,12 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* a foreign file is neither resumed nor restored on failure; a
        placeholder is judged once it has its name */
     sback->end[p].copy_judged = !IS_DELAYED_EXT(save);
+    save_claimed = !test && strnotempty(save) && fexist_utf8(save) &&
+                   sback->end[p].copy_judged &&
+                   !back_disk_copy_owned(opt, cache, adr, fil, save);
     sback->end[p].foreign_copy =
-        !test && strnotempty(save) && fexist_utf8(save) &&
-        (disk_copy_foreign ||
-         (sback->end[p].copy_judged &&
-          !back_disk_copy_owned(opt, cache, adr, fil, save)));
+        save_claimed ||
+        (!test && strnotempty(save) && fexist_utf8(save) && disk_copy_foreign);
     if (sback->end[p].foreign_copy)
       hts_log_print(opt, LOG_DEBUG, "%s may hold another URL's file: %s%s",
                     save, adr_nologin(opt, adr), fil);
@@ -3883,8 +3954,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
          "url_sav" (skipped on a forced whole refetch, #581) */
       else if (!refetch_whole &&
                back_unserialize_ref(opt, adr, fil, &itemback) == 0) {
-        /* a ref naming another file says nothing of the one at save */
-        const hts_boolean same_file = strcmp(itemback->url_sav, save) == 0;
+        /* a ref naming another file says nothing of the one at save, nor
+           does one that another URL's claim may have outlived */
+        const hts_boolean same_file =
+            strcmp(itemback->url_sav, save) == 0 && !save_claimed;
         const LLint file_size = same_file ? fsize_utf8(itemback->url_sav) : -1;
 
         sback->uncached[p] = !same_file;
@@ -3926,10 +3999,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       }
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
-         numbered per run, so a file under it is another run's; ftp checks
-         the dates of a file the cache gives to no URL) */
-      else if (!refetch_whole && !disk_copy_foreign &&
-               (!sback->end[p].foreign_copy || adr_scheme_is(adr, "ftp")) &&
+         numbered per run, so a file under it is another run's) */
+      else if (!refetch_whole && !sback->end[p].foreign_copy &&
                !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 

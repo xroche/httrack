@@ -43,6 +43,10 @@ page() { # page <name> <link>...: a page linking each file
     } >"${root}/${name}.html"
 }
 
+refs() { # refs <outdir>: how many resume references it holds
+    find "${1}/hts-cache" -path '*/ref/*' -type f | wc -l | tr -d ' '
+}
+
 crawl ref "${tmpdir}/ref" "${BASEURL}/ranged/asset.bin"
 want="${tmpdir}/ref/${host}/asset.bin"
 assert_file "$want" "reference copy"
@@ -72,6 +76,7 @@ page own cutonce.bin
 for kind in own upgrade; do
     out="${tmpdir}/${kind}"
     crawl "${kind}-1" "$out" "${BASEURL}/own.html" -R0
+    assert_eq "1" "$(refs "$out")" "${kind}: resume references"
     test "$kind" = own || rm -rf "${out}/hts-cache/ref"
     : >"$reqlog"
     crawl "${kind}-2" "$out" "${BASEURL}/own.html" -R0 --update
@@ -158,12 +163,62 @@ cmp -s "$seeded" "${root}/diskcopy/g/data" ||
     fail "gzip: the first run did not save /diskcopy/g/data"
 crawl gzip-2 "$out" "${BASEURL}/diskcopy/gzip/data" -M200000
 assert_logged "$out" 'giving up' "gzip: -M did not stop the transfer"
-refs=$(find "${out}/hts-cache" -path '*/ref/*' -type f | wc -l)
-assert_eq "0" "$refs" "gzip: resume references"
+assert_eq "0" "$(refs "$out")" "gzip: resume references"
 if cmp -s "$seeded" "${root}/diskcopy/g/data"; then
     fail "gzip: another link's file stayed after a failed coded transfer"
 fi
 ok "gzip: a coded transfer left no resume reference and no other link's file"
+
+# A link's own coded file stays when an update of it stops.
+crawl gzip-3 "$out" "${BASEURL}/diskcopy/gzip/data"
+cp "$seeded" "${tmpdir}/gzip-own"
+crawl gzip-4 "$out" "${BASEURL}/diskcopy/gzip/data" -M200000 --update
+cmp -s "$seeded" "${tmpdir}/gzip-own" ||
+    fail "gzip: a stopped update lost the link's own coded file"
+ok "gzip: a stopped update kept the link's own coded file"
+
+# A link's own cached file is restored when its update is cut.
+out="${tmpdir}/owncut"
+crawl owncut-1 "$out" "${BASEURL}/diskcopy/owncut.bin"
+cp "${out}/${host}/owncut.bin" "${tmpdir}/owncut.bin"
+crawl owncut-2 "$out" "${BASEURL}/diskcopy/owncut.bin" -R0 --update
+cmp -s "${out}/${host}/owncut.bin" "${tmpdir}/owncut.bin" ||
+    fail "owncut: a cut update lost the link's own file"
+ok "owncut: a cut update restored the link's own file"
+
+# A partial that only another link's resume reference claims is not resumed.
+crawl refgif "${tmpdir}/refgif" "${BASEURL}/ranged/asset.gif"
+gif=$(find "${tmpdir}/refgif/${host}" -type f)
+out="${tmpdir}/refclaim"
+page refclaim cut/data.bin
+crawl refclaim-1 "$out" "${BASEURL}/refclaim.html" -R0
+assert_eq "1" "$(refs "$out")" "refclaim: resume references"
+: >"$reqlog"
+crawl refclaim-2 "$out" "${BASEURL}/ranged/asset.gif" -N '%h/data.bin'
+cmp -s "${out}/${host}/data.bin" "$gif" ||
+    fail "refclaim: another link's partial was resumed as /ranged/asset.gif"
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "refclaim: Range requests"
+ok "refclaim: another link's partial was fetched over whole"
+
+# A link's old resume reference does not outweigh the cache giving its name
+# to another link since. cut/data.bin keeps hts-cache/ref on the second run.
+out="${tmpdir}/staleref"
+printf 'MALLORY\n' >"${root}/diskcopy/m/cutonce.bin"
+page staleref-1 cutonce.bin
+page staleref-2 m/cutonce.bin cut/data.bin
+crawl staleref-1 "$out" "${BASEURL}/staleref-1.html" -R0
+crawl staleref-2 "$out" "${BASEURL}/staleref-2.html" -R0
+cmp -s "${out}/${host}/cutonce.bin" "${root}/diskcopy/m/cutonce.bin" ||
+    fail "staleref: the second run did not save m/cutonce.bin"
+assert_eq "2" "$(refs "$out")" "staleref: resume references"
+: >"$reqlog"
+crawl staleref-3 "$out" "${BASEURL}/staleref-1.html" -R0
+assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+    "staleref: Range requests"
+test "$(head -c 7 "${out}/${host}/cutonce.bin")" = "RANGED-" ||
+    fail "staleref: cutonce.bin does not hold the link's own cut body"
+ok "staleref: an old resume reference did not resume another link's file"
 
 # http and https of one host share a save name, but not a cache entry.
 if test "${HTTPS_SUPPORT:-}" != "no"; then

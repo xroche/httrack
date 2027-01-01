@@ -42,3 +42,19 @@ if cmp -s "${out}/data.bin" "${root}/a/data.bin"; then
     fail "a failed FTP transfer restored another link's file"
 fi
 ok "a failed FTP transfer left no other link's file behind"
+
+# With REST on and equal dates, /b/data.bin is still fetched whole over the
+# file /a/data.bin left under its name.
+out="${tmpdir}/crawl-rest"
+mkdir -p "$out"
+: >"$mode"
+touch -r "${root}/a/data.bin" "${root}/b/data.bin"
+run_with_timeout 300 httrack "${base}/a/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log3" 2>&1
+cmp -s "${out}/data.bin" "${root}/a/data.bin" ||
+    fail "the third run did not save /a/data.bin"
+run_with_timeout 300 httrack "${base}/b/data.bin" -O "$out" "${common[@]}" \
+    >"${tmpdir}/log4" 2>&1
+cmp -s "${out}/data.bin" "${root}/b/data.bin" ||
+    fail "/b/data.bin resumed another link's file"
+ok "/b/data.bin was fetched whole over another link's file"

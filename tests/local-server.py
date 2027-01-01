@@ -2287,7 +2287,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
 
     LEFTOVER_ONCE = ("ours-flaky.png", "ours-dropy.png", "ours-cutt.png")
-    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png")
+    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png", "ours-cutc.png")
 
     def leftover_cut(self, sent):
         self.send_response(200)
@@ -2326,6 +2326,7 @@ class Handler(SimpleHTTPRequestHandler):
         there = "http://localhost:%d/leftover/" % self.server.server_address[1]
         names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
         names += ("flaky.png", "dropy.png", "cutt.png", "nocut.png", "c581.png")
+        names += ("cutc.png",)
         self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
 
     # The first reply announces one byte more than it sends: whole.png sends
@@ -2334,7 +2335,8 @@ class Handler(SimpleHTTPRequestHandler):
     # gone.png then redirects to a closed port. flaky.png, dropy.png and
     # cutt.png are whole.png with a target that fails once: a 500, a reply
     # with no body, and a body cut short. nocut.png is cutt.png with no
-    # leftover, like none.png.
+    # leftover, like none.png. cutc.png is cutt.png whose target answers the
+    # first resume with a whole body cut at 100 bytes.
     def route_leftover_theirs(self):
         name = self.path.rsplit("/", 1)[-1]
         self.leftover_log()
@@ -2361,7 +2363,11 @@ class Handler(SimpleHTTPRequestHandler):
     def route_leftover_ours(self):
         self.leftover_log()
         name = self.path.rsplit("/", 1)[-1]
-        first = name in self.LEFTOVER_ONCE and self.refetch_pass() == 1
+        step = self.refetch_pass() if name in self.LEFTOVER_ONCE else 0
+        first = step == 1
+        if name == "ours-cutc.png" and step == 2:
+            self.leftover_cut(100)
+            return
         if first and name == "ours-flaky.png":
             self.send_response(500)
             self.send_header("Content-Length", "0")
@@ -7227,6 +7233,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/cut/get.php": route_diskcopy_cutzip,
         "/diskcopy/m/get.php": route_diskcopy_otherzip,
         "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
+        "/diskcopy/owncut.bin": route_uptrunc_file,
         "/diskcopy/gzip/data": route_diskcopy_gzip,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
@@ -7243,6 +7250,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/flaky.png": route_leftover_theirs,
         "/leftover/dropy.png": route_leftover_theirs,
         "/leftover/cutt.png": route_leftover_theirs,
+        "/leftover/cutc.png": route_leftover_theirs,
         "/leftover/nocut.png": route_leftover_theirs,
         "/leftover/c581.png": route_leftover_c581,
         "/leftover/ours-whole.png": route_leftover_ours,
@@ -7252,6 +7260,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-flaky.png": route_leftover_ours,
         "/leftover/ours-dropy.png": route_leftover_ours,
         "/leftover/ours-cutt.png": route_leftover_ours,
+        "/leftover/ours-cutc.png": route_leftover_ours,
         "/leftover/ours-nocut.png": route_leftover_ours,
         "/leftover/ours-plain.png": route_leftover_ours,
         "/types/index.html": route_types_index,
