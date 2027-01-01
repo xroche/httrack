@@ -297,7 +297,9 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   char got[HTS_MIMETYPE_SIZE];
   char *query;
 
-  if (!savename_is_active(opt, heap_sav(opt, ptr)))
+  /* an unsaved link (a sitemap) leaves no page to stand in for the target */
+  if (!strnotempty(heap_sav(opt, ptr)) ||
+      !savename_is_active(opt, heap_sav(opt, ptr)))
     return HTS_TRUE;
   (void) !hts_buf_cpy_clip(HTS_BUF(path), fil); /* only the extension counts */
   if ((query = strchr(path, '?')) != NULL)
