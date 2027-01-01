@@ -1120,6 +1120,43 @@ class Handler(SimpleHTTPRequestHandler):
     def route_sitemapmove_kept(self):
         self.send_raw(b"PK kept", "application/zip")
 
+    # The same move, but the file's first fetch drops, so a retry carries it to
+    # a page that links it only later.
+    sitemapmove_drop_seen = 0
+
+    def route_sitemapmove_retry(self):
+        port = self.server.server_address[1]
+        self.send_response(302)
+        self.send_header(
+            "Location", "http://localhost:%d/sitemapmove/dropped.zip" % port
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapmove_dropped(self):
+        Handler.sitemapmove_drop_seen += 1
+        if Handler.sitemapmove_drop_seen == 1:
+            self.close_connection = True
+            return
+        self.send_raw(b"PK dropped", "application/zip")
+
+    def route_sitemapmove_start2(self):
+        self.send_html('\t<a href="slow.html">next</a>')
+
+    def route_sitemapmove_slow(self):
+        time.sleep(2)
+        port = self.server.server_address[1]
+        self.send_html(
+            '\t<a href="http://localhost:%d/sitemapmove/dropped.zip">z</a>' % port
+        )
+
+    # A sitemap URL naming a file that a page also links.
+    def route_sitemapmove_start3(self):
+        self.send_html('\t<a href="direct.zip">d</a>')
+
+    def route_sitemapmove_direct(self):
+        self.send_raw(b"PK direct", "application/zip")
+
     # A sitemap moved to its www twin, whose pages the filters accept.
     def route_sitemapmove_www(self):
         port = self.server.server_address[1]
@@ -6954,6 +6991,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapmove/real.xml": route_sitemapmove_real,
         "/sitemapmove/frommap.html": route_sitemapmove_frommap,
         "/sitemapmove/x.png": route_sitemapmove_png,
+        "/sitemapmove/retry.xml": route_sitemapmove_retry,
+        "/sitemapmove/dropped.zip": route_sitemapmove_dropped,
+        "/sitemapmove/start2.html": route_sitemapmove_start2,
+        "/sitemapmove/slow.html": route_sitemapmove_slow,
+        "/sitemapmove/start3.html": route_sitemapmove_start3,
+        "/sitemapmove/direct.zip": route_sitemapmove_direct,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,

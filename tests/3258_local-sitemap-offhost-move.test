@@ -24,3 +24,17 @@ crawl --errors 0 \
     httrack 'BASEURL/sitemapmove/start.html' -r3 \
     '+localhost*/sitemapmove/*' \
     --sitemap-url 'BASEURL/sitemapmove/www.xml'
+
+# A retry of the moved file keeps that mark, for a page linking it later.
+crawl --file-matches 'sitemapmove/slow.html' \
+    'href="\.\./\.\./localhost_[0-9]+/sitemapmove/dropped\.zip"' \
+    --cache-found '/sitemapmove/dropped.zip' \
+    httrack 'BASEURL/sitemapmove/start2.html' -r3 \
+    '+localhost*/sitemapmove/dropped.zip' \
+    --sitemap-url 'BASEURL/sitemapmove/retry.xml'
+
+# A sitemap URL naming the file itself leaves the page's link to name it.
+crawl --file-matches 'sitemapmove/start3.html' 'href="direct\.zip"' \
+    --found 'sitemapmove/direct.zip' \
+    httrack 'BASEURL/sitemapmove/start3.html' -r3 \
+    --sitemap-url 'BASEURL/sitemapmove/direct.zip'
