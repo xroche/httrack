@@ -668,8 +668,22 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
 
+/* Does charset (a Content-Type label, or NULL) make BOM-less src UTF-16, as
+   browsers read it? On a yes only, *swap is set, true for little-endian. */
+HTS_CHECK_RESULT hts_boolean hts_utf16_declared(hts_span src,
+                                                const char *charset,
+                                                hts_boolean *swap);
+
+/* Would the crawl retype r, a received body for fil saved as sav, to
+   application/octet-stream because its MIME type lies? */
+HTS_CHECK_RESULT hts_boolean hts_body_mime_is_bogus(httrackp *opt,
+                                                    const htsblk *r,
+                                                    const char *fil,
+                                                    const char *sav);
+
 /* Would normalize_body_chars() skip a hypertext body typed contenttype as
-   binary? map counts its bytes. */
+   binary, when no byte order mark or UTF-16 label decoded it? map counts its
+   bytes. */
 HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
                                                      const unsigned int *map,
                                                      const char *contenttype);
