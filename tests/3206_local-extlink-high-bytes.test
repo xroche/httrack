@@ -19,7 +19,7 @@ echo target >"$root/l.html"
 {
     echo '<html><head><meta charset="Shift_JIS"></head><body>'
     echo '<script>document.write("<a href=\"http://ext.invalid/b1/%E3%81%81\">n</a>");</script>'
-    echo '<a href="http://ext.invalid/b2/%E3%81%81">m</a>'
+    echo '<a href="http://ext.invalid/b2/%E3%80%80">m</a>'
     printf '<a href="http://ext.invalid/b3/\202\237">m</a>\n'
     echo '<a href=http://ext.invalid/b4%20onclick=f()>m</a>'
     echo '<a href="l.html&#x3f;x=%E3%81%81">m</a>'
@@ -29,7 +29,7 @@ echo target >"$root/l.html"
 cat >"$tmp/expect" <<'EOF'
 <html><head><meta charset="Shift_JIS"></head><body>
 <script>document.write("<a href=\"http://ext.invalid/b1/%e3%81%81\">n</a>");</script>
-<a href="http://ext.invalid/b2/%e3%81%81">m</a>
+<a href="http://ext.invalid/b2/%e3%80%80">m</a>
 <a href="http://ext.invalid/b3/%e3%81%81">m</a>
 <a href=http://ext.invalid/b4%20onclick=f()>m</a>
 <a href="l.html?x=%e3%81%81">m</a>
