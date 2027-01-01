@@ -553,7 +553,7 @@ static void sav_folded_dirs(hash_struct *hash, const uint64_t *dirs, size_t n) {
 
 /* Record SAVE, and each of its folders with its trailing '/'. */
 static void sav_folded_add(hash_struct *hash, const char *save) {
-  uint64_t dirs[32] = {0};
+  uint64_t dirs[32] = {0}; /* gcc warns wrongly without it */
   size_t i, n = 0;
   uint64_t h = HASH_SAVENAME_SEED;
   size_t start = 0;
@@ -564,13 +564,11 @@ static void sav_folded_add(hash_struct *hash, const char *save) {
       continue;
     h = hash_savename_fold(h, hts_span_at(save + start, i + 1 - start));
     start = i + 1;
-    if (i != 0) {
-      if (n == sizeof(dirs) / sizeof(dirs[0])) {
-        sav_folded_dirs(hash, dirs, n);
-        n = 0;
-      }
-      dirs[n++] = h;
+    if (n == sizeof(dirs) / sizeof(dirs[0])) {
+      sav_folded_dirs(hash, dirs, n);
+      n = 0;
     }
+    dirs[n++] = h;
   }
   sav_folded_dirs(hash, dirs, n);
   sav_folded_write(hash, hash_savename_fold(h, hts_span_of(save + start)));

@@ -1256,6 +1256,13 @@ static hts_boolean fsfold_reads(hts_UCS4 uc, const char *want) {
   return HTS_FALSE;
 }
 
+/* Read the one code point uc through hts_fsfold_next(), encoded in IN. */
+static hts_span fsfold_one(hts_UCS4 uc, hts_buf in) {
+  hts_span rest = hts_span_at(in.p, hts_writeUTF8(uc, in));
+
+  return hts_fsfold_next(&rest);
+}
+
 /* hts_fsfold_next() reads every mapped code point, and leaves its neighbours.
  */
 static int st_fsfold(httrackp *opt, int argc, char **argv) {
@@ -1322,6 +1329,18 @@ static int st_fsfold(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(latin1) / sizeof(latin1[0]); i++)
     if (!fsfold_reads(latin1[i].uc, latin1[i].want))
       fail = 1;
+  /* each Latin-1 capital reads as its small letter, 0x20 above it */
+  for (i = 0xC0; i <= 0xDE; i++) {
+    char up[8], low[8];
+    const hts_span u = fsfold_one((hts_UCS4) i, HTS_BUF(up));
+    const hts_span l = fsfold_one((hts_UCS4) i + 0x20, HTS_BUF(low));
+
+    if (i != 0xD7 && (!hts_span_eq(u, l) || u.p == up)) {
+      printf("fsfold: U+%04X does not read as U+%04X\n", (unsigned) i,
+             (unsigned) i + 0x20);
+      fail = 1;
+    }
+  }
   /* a byte that is not UTF-8 reads as itself, one at a time */
   {
     hts_span rest = hts_span_of("\xe2\x80x");

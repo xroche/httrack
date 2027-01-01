@@ -1146,8 +1146,7 @@ static void savename_escape_file_dirs(hts_buf save, const hash_struct *hash,
       continue;
     /* fold whole parts, as a code point never holds a '/' */
     h = hash_savename_fold(hstart, hts_span_at(save.p + start, i - start));
-    for (tries = 0; i > start && savename_dir_is_file(hash, save, i, h);
-         tries++) {
+    for (tries = 0; savename_dir_is_file(hash, save, i, h); tries++) {
       /* a name no '_' frees joins the next part */
       if (tries == 8) {
         save.p[i] = '_';

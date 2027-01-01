@@ -206,6 +206,14 @@ name '/Log%E2%80%8Cin.html' 'text/html' $'Log\xe2\x80\x8cin-2.html' "prior=$p/Lo
 name '/%EF%AC%81le.html' 'text/html' $'\xef\xac\x81le-2.html' "prior=$p/file.html"
 full '/Cafe%CC%81/x.bin' 'application/octet-stream' \
     $'/dev/null/www.example.com/Cafe\xcc\x81_/x.bin' "prior=$p/"$'Caf\xc3\xa9'
+full '/Caf%C3%A9/x.bin' 'application/octet-stream' \
+    $'/dev/null/www.example.com/Caf\xc3\xa9_/x.bin' "prior=$p/"$'Cafe\xcc\x81'
+# A failed script guess holds its name too.
+name '/%C3%89cole.html' 'text/html' $'\xc3\x89cole-2.html' \
+    "prior=$p/o.html" "miss=www.example.com|/e.html|/dev/null/www.example.com/"$'\xc3\xa9cole.html'
+# A folder escaped to a_ is then checked as a_, not as a.
+full '/a/x/y.bin' 'application/octet-stream' '/dev/null/www.example.com/a_/x_/y.bin' \
+    "prior=$p/a" "prior=www.example.com|/p.html|/dev/null/www.example.com/a_/x"
 # Control: an accent is not a case, so these stay apart.
 name '/%C3%A9t%C3%A9.html' 'text/html' $'\xc3\xa9t\xc3\xa9.html' "prior=$p/ete.html"
 
