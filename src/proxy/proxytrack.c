@@ -601,6 +601,12 @@ static void strip_controls(char *s) {
   *out = '\0';
 }
 
+/* Must a reply with this status end at its headers? */
+static hts_boolean status_forbids_body(int code) {
+  return code == HTTP_NO_CONTENT || code == HTTP_RESET_CONTENT ||
+         code == HTTP_NOT_MODIFIED;
+}
+
 /* Fill all of buf: a slow client may split it over several recv(). */
 static hts_boolean recv_exact(T_SOC soc, hts_buf buf, time_t deadline) {
   size_t got = 0;
@@ -619,6 +625,7 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
   const int timeout = 30; /* seconds a request may take */
   time_t deadline = 0;
   hts_boolean cut;
+  int got;
   int buffer_size = 32768;
   char *buffer = (char *) malloct(buffer_size);
   const size_t line1Size = 1024;
@@ -696,9 +703,8 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
       /* Set first, so Connection: and the errors below can clear it. */
       keepAlive = hts_strcasecmp(proto, "http/1.1") == 0;
       /* Flush headers */
-      while (hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
-                                  deadline, &cut) > 0 &&
-             line[0] != 0) {
+      while ((got = hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
+                                         deadline, &cut)) > 0) {
         const char *a = line;
 
         if (cut) {
@@ -733,6 +739,9 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
                          : 0;
         }
       }
+      /* Never parse the rest of a cut request as the next one. */
+      if (got < 0)
+        break;
 
       /* Flush body */
       if (length > 0) {
@@ -877,6 +886,10 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
         /* a refused record carries -1, which is no HTTP status */
         if (element != NULL && element->statuscode == STATUSCODE_INVALID)
           element->statuscode = 502;
+        /* only a final three-digit status is a reply */
+        if (element != NULL &&
+            (element->statuscode < 200 || element->statuscode > 599))
+          element->statuscode = 502;
         if (element != NULL) {
           /* lifted out of the format: a directive inside a macro argument list
              is undefined, and MSVC rejects it */
@@ -1000,11 +1013,14 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
           "</html>",
           msgCode, msgCode, msgError);
     }
-    {
+    /* a stored body after such a status would be read as the next reply */
+    const hts_boolean sendBody = !headRequest && !status_forbids_body(msgCode);
+    /* RFC 9110: no length on a 204, and a 304's would describe the page */
+    if (msgCode != HTTP_NO_CONTENT && msgCode != HTTP_NOT_MODIFIED) {
       char tmp[20 + 1];         /* 2^64 = 18446744073709551616 */
       size_t dataSize = 0;
 
-      if (!headRequest) {
+      if (sendBody) {
         dataSize = StringLength(output);
         if (dataSize == 0) {
           dataSize = element_body_size(element);
@@ -1062,10 +1078,10 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
     StringCat(headers, "\r\n"); /* Headers separator */
     if ((size_t) send(soc_c, StringBuff(headers), (int) StringLength(headers),
                       0) != StringLength(headers) ||
-        (!headRequest && StringLength(output) > 0 &&
+        (sendBody && StringLength(output) > 0 &&
          (size_t) send(soc_c, StringBuff(output), (int) StringLength(output),
                        0) != StringLength(output)) ||
-        (!headRequest && StringLength(output) == 0 && element != NULL &&
+        (sendBody && StringLength(output) == 0 && element != NULL &&
          element->adr != NULL &&
          (size_t) send(soc_c, element->adr, (int) element->size, 0) !=
              element->size)) {

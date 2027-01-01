@@ -1207,6 +1207,13 @@ static int st_contentcodings(httrackp *opt, int argc, char **argv) {
   assertf(hts_codec_maxout(1) == 1024 * 1024);
   assertf(hts_codec_maxout(1024) == 4096 * 1024);
   assertf(hts_codec_maxout(1024 * 1024) == INT_MAX);
+  assertf(hts_codec_layer_budget(1, 0) == 64 * 1024);
+  assertf(hts_codec_layer_budget(-1, 0) == 64 * 1024);
+  assertf(hts_codec_layer_budget(16 * 1024 + 1, 0) == 64 * 1024 + 4);
+  assertf(hts_codec_layer_budget(1024 * 1024, 0) == 4096 * 1024);
+  assertf(hts_codec_layer_budget(1024 * 1024, 5000) == 5000);
+  assertf(hts_codec_layer_budget(1, 1 << 30) == 64 * 1024);
+  assertf(hts_codec_layer_budget((LLint) 1 << 40, 0) == INT_MAX);
   {
     static const char ztext[] = "only the head of this stream is inflated";
     const size_t tlen = sizeof(ztext) - 1;
