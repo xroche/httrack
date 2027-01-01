@@ -5988,17 +5988,7 @@ static capture_link_status capture_link(parse_state *const ps,
                                raw_text))
         report_too_long(opt, ps, lk, ptr, written);
 
-      // convertir les éventuels \ en des / pour éviter des problèmes de
-      // reconnaissance!
-      {
-        char *a;
-
-        for (a = jump_identification(lien); *a != '\0' && *a != '?'; a++) {
-          if (*a == '\\') {
-            *a = '/';
-          }
-        }
-      }
+      hts_link_backslash_to_slash(lien);
 
       // drop each redundant "./"
       while (link_dot_slash_is_redundant(lien, lk->p_type)) {

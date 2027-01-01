@@ -103,6 +103,10 @@ hts_span fil_without_post(const char *fil);
    included. */
 HTS_CHECK_RESULT hts_boolean hts_location_is_safe(const char *location);
 
+/* Turn each '\' before the query of a link into '/', as a browser reads it.
+   Call it on every link a server sends. */
+void hts_link_backslash_to_slash(char *link);
+
 #include "htsopt.h"
 
 /* Engine helpers libhttrack does not export. */

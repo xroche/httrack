@@ -73,6 +73,11 @@ crawl --errors 0 \
     httrack 'BASEURL/sitemapdir/start.html' -r2 \
     --sitemap-url 'BASEURL/sitemapdir/chain0.xml'
 
+# A robots.txt Sitemap: line reads each '\' before the query as '/'.
+crawl --errors 0 \
+    --log-found '1 of 2 child sitemap\(s\) listed by 127\.0\.0\.1:[0-9]+/sitemapdir/index\.xml' \
+    httrack 'BASEURL/sitemapdir/start.html' --sitemap -r2 -F 'bssitemap-agent'
+
 # A repeated child sitemap is queued once, and one whose path differs in case
 # is another sitemap.
 crawl --errors 0 \
