@@ -187,7 +187,7 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
 static htsblk cache_readex_(httrackp *opt, cache_back *cache, const char *adr,
                             const char *fil, const char *save, hts_buf location,
                             hts_buf return_save, int readonly,
-                            hts_boolean include_kept);
+                            hts_boolean include_kept, hts_boolean *on_disk);
 
 /* Is save copied whole into return_save? A clipped name would point at a file
  * we never stored, so a long one is refused. */
@@ -221,7 +221,7 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
      previous cache or from disk, whatever the file's size. */
   previous_save[0] = '\0';
   r = cache_readex_(opt, cache, url_adr, url_fil, NULL, hts_buf_none(),
-                    HTS_BUF(previous_save), 1, HTS_TRUE);
+                    HTS_BUF(previous_save), 1, HTS_TRUE, NULL);
   /* The entry must name this very file: fexist() upstream proves only that
      something occupies the name, which a collision flip fills with another
      URL's file. */
@@ -526,7 +526,7 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
   if (!hts_buf_is_none(return_save))
     return_save.p[0] = '\0';
   r = cache_readex_(opt, cache, adr, fil, NULL, return_location, return_save, 0,
-                    HTS_TRUE);
+                    HTS_TRUE, NULL);
 
   if (r.statuscode == -1) {
     lien_back *itemback = NULL;
@@ -561,7 +561,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                const char *adr, const char *fil,
                                const char *save, hts_buf location,
                                hts_buf return_save, int readonly,
-                               hts_boolean include_kept);
+                               hts_boolean include_kept, hts_boolean *on_disk);
 
 hts_boolean hts_kept_may_move(const httrackp *opt, const char *prev,
                               const char *to) {
@@ -592,10 +592,12 @@ hts_boolean hts_move_kept(httrackp *opt, const char *from, const char *to) {
 static htsblk cache_readex_(httrackp *opt, cache_back *cache, const char *adr,
                             const char *fil, const char *save, hts_buf location,
                             hts_buf return_save, int readonly,
-                            hts_boolean include_kept) {
+                            hts_boolean include_kept, hts_boolean *on_disk) {
+  if (on_disk != NULL)
+    *on_disk = HTS_FALSE;
   if (cache->zipInput != NULL) {
     return cache_readex_new(opt, cache, adr, fil, save, location, return_save,
-                            readonly, include_kept);
+                            readonly, include_kept, on_disk);
   } else { /* no cache loaded */
     htsblk r;
 
@@ -614,14 +616,25 @@ htsblk cache_readex(httrackp *opt, cache_back *cache, const char *adr,
                     const char *fil, const char *save, hts_buf location,
                     hts_buf return_save, int readonly) {
   return cache_readex_(opt, cache, adr, fil, save, location, return_save,
-                       readonly, HTS_FALSE);
+                       readonly, HTS_FALSE, NULL);
+}
+
+hts_boolean cache_body_on_disk(httrackp *opt, cache_back *cache,
+                               const char *adr, const char *fil,
+                               hts_buf return_save) {
+  hts_boolean on_disk = HTS_FALSE;
+
+  return_save.p[0] = '\0';
+  (void) cache_readex_(opt, cache, adr, fil, NULL, hts_buf_none(), return_save,
+                       1, HTS_FALSE, &on_disk);
+  return on_disk && return_save.p[0] != '\0';
 }
 
 static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                const char *adr, const char *fil,
                                const char *target_save, hts_buf location,
                                hts_buf return_save, int readonly,
-                               hts_boolean include_kept) {
+                               hts_boolean include_kept, hts_boolean *on_disk) {
   char BIGSTK location_default[HTS_LOCATION_SIZE];
   char BIGSTK buff[CACHE_KEY_SIZE];
   char BIGSTK previous_save[HTS_URLMAXSIZE * 2];
@@ -776,6 +789,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
           r.adr = NULL;
           r.out = NULL;
           r.fp = NULL;
+
+          /* a body read is taken from this file, or from target_save */
+          if (on_disk != NULL)
+            *on_disk = !dataincache && r.statuscode == HTTP_OK;
 
           /* Do not get data ? Do some final tests. */
           if (target_save == NULL) {

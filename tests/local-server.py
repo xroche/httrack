@@ -2321,6 +2321,91 @@ class Handler(SimpleHTTPRequestHandler):
     def route_ranged_gif(self):
         self.send_ranged(self.RANGED_GIF, "image/gif")
 
+    # 3272: a file always cut short, under a name another link's file held on
+    # the last run.
+    def route_diskcopy_cut(self):
+        self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # The same under a name whose type only the reply gives.
+    def route_diskcopy_cutzip(self):
+        self.send_truncated(self.RANGED_BIN, "application/zip")
+
+    def route_diskcopy_otherzip(self):
+        self.send_raw(b"MALLORY\n", "application/zip")
+
+    # Cut short when asked whole, ranged after, so a partial left by a cut
+    # server resumes on the next run.
+    def route_diskcopy_cutonce(self):
+        if re.match(r"bytes=[1-9]", self.headers.get("Range", "") or ""):
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+        else:
+            self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # The second half of the file, as a 206 nobody asked for.
+    def route_diskcopy_u206(self):
+        body = self.RANGED_BIN
+        start = len(body) // 2
+        self.send_response(206, "Partial Content")
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header(
+            "Content-Range", "bytes %d-%d/%d" % (start, len(body) - 1, len(body))
+        )
+        self.send_header("Content-Length", str(len(body) - start))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body[start:])
+
+    # 3275: a redirect to a file that does not fit its name, so the moved page
+    # takes that name.
+    def route_diskcopy_moved(self):
+        self.send_redirect("/ranged/asset.gif")
+
+    # 3275: files under one name. b drops every connection before a reply, h
+    # is a page, n304 answers 304 once while the root holds n304-once, lm
+    # sends a date and answers 304 to any If-Modified-Since.
+    def route_diskcopy_splice(self):
+        part = self.path.split("/")[2]
+        once = os.path.join(self.directory, "n304-once")
+        if (part == "n304" and os.path.exists(once)) or (
+            part == "lm" and self.headers.get("If-Modified-Since")
+        ):
+            if part == "n304":
+                os.unlink(once)
+            self.send_response(304)
+            self.end_headers()
+        elif part == "lm":
+            self.send_raw(
+                b"A" * 100,
+                "application/octet-stream",
+                (("Last-Modified", "Mon, 01 Jan 2024 00:00:00 GMT"),),
+            )
+        elif part in ("a", "n304"):
+            self.send_raw(b"A" * 100, "application/octet-stream")
+        elif part == "h":
+            self.send_raw(b"A" * 100, "text/html")
+        elif part == "b":
+            self.close_connection = True
+            self.connection.close()
+        else:
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+
+    # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
+    # stops it midway.
+    def route_diskcopy_gzip(self):
+        body = gzip.compress(os.urandom(1 << 20))  # random, so it stays large
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body), 65536):
+                self.wfile.write(body[i : i + 65536])
+                self.wfile.flush()
+                time.sleep(0.05)
+        except OSError:
+            pass
+
     # A type no extension maps to, so the mirror names this one from the URL
     # alone and the saved name carries no extension at all (#1926).
     def route_ranged_bare(self):
@@ -2417,7 +2502,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
 
     LEFTOVER_ONCE = ("ours-flaky.png", "ours-dropy.png", "ours-cutt.png")
-    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png")
+    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png", "ours-cutc.png")
 
     def leftover_cut(self, sent):
         self.send_response(200)
@@ -2456,6 +2541,7 @@ class Handler(SimpleHTTPRequestHandler):
         there = "http://localhost:%d/leftover/" % self.server.server_address[1]
         names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
         names += ("flaky.png", "dropy.png", "cutt.png", "nocut.png", "c581.png")
+        names += ("cutc.png",)
         self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
 
     # The first reply announces one byte more than it sends: whole.png sends
@@ -2464,7 +2550,8 @@ class Handler(SimpleHTTPRequestHandler):
     # gone.png then redirects to a closed port. flaky.png, dropy.png and
     # cutt.png are whole.png with a target that fails once: a 500, a reply
     # with no body, and a body cut short. nocut.png is cutt.png with no
-    # leftover, like none.png.
+    # leftover, like none.png. cutc.png is cutt.png whose target answers the
+    # first resume with a whole body cut at 100 bytes.
     def route_leftover_theirs(self):
         name = self.path.rsplit("/", 1)[-1]
         self.leftover_log()
@@ -2525,7 +2612,11 @@ class Handler(SimpleHTTPRequestHandler):
     def route_leftover_ours(self):
         self.leftover_log()
         name = self.path.rsplit("/", 1)[-1]
-        first = name in self.LEFTOVER_ONCE and self.refetch_pass() == 1
+        step = self.refetch_pass() if name in self.LEFTOVER_ONCE else 0
+        first = step == 1
+        if name == "ours-cutc.png" and step == 2:
+            self.leftover_cut(100)
+            return
         if first and name == "ours-flaky.png":
             self.send_response(500)
             self.send_header("Content-Length", "0")
@@ -2540,6 +2631,40 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
+    # 3274: a source that fails, then redirects to a target saved under the
+    # source's name. The target arrives whole once, then always cut short.
+    def route_ownredir_index(self):
+        there = "http://localhost:%d/ownredir/" % self.server.server_address[1]
+        self.send_html(
+            "".join('<img src="%s%s">\n' % (there, n) for n in ("upd.png", "updz.png"))
+        )
+
+    def route_ownredir_source(self):
+        if self.refetch_pass() % 2 == 1:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        here = "http://127.0.0.1:%d/ownredir/" % self.server.server_address[1]
+        self.send_redirect(here + "ours-" + self.path.rsplit("/", 1)[-1])
+
+    def route_ownredir_target(self):
+        body = self.LEFTOVER_OURS
+        coded = self.path.endswith("updz.png")
+        if coded:
+            body = gzip.compress(body)
+        first = self.refetch_pass() == 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        if coded:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(
+            body if first else body[: 100 if not coded else len(body) // 2]
+        )
+        self.close_connection = True
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
@@ -7488,6 +7613,20 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/dynfail/dynchild.html": route_dynfail_child,
         "/dynfail/dyngone.html": route_dynfail_gone,
         "/ranged/asset.bin": route_ranged_asset,
+        "/diskcopy/cut/data.bin": route_diskcopy_cut,
+        "/diskcopy/cut/get.php": route_diskcopy_cutzip,
+        "/diskcopy/m/get.php": route_diskcopy_otherzip,
+        "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
+        "/diskcopy/u206/asset.bin": route_diskcopy_u206,
+        "/diskcopy/owncut.bin": route_uptrunc_file,
+        "/diskcopy/gzip/data": route_diskcopy_gzip,
+        "/diskcopy/r/cutonce.bin": route_diskcopy_moved,
+        "/diskcopy/a/x.bin": route_diskcopy_splice,
+        "/diskcopy/b/x.bin": route_diskcopy_splice,
+        "/diskcopy/c/x.bin": route_diskcopy_splice,
+        "/diskcopy/h/x.bin": route_diskcopy_splice,
+        "/diskcopy/n304/x.bin": route_diskcopy_splice,
+        "/diskcopy/lm/x.bin": route_diskcopy_splice,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,
@@ -7503,6 +7642,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/flaky.png": route_leftover_theirs,
         "/leftover/dropy.png": route_leftover_theirs,
         "/leftover/cutt.png": route_leftover_theirs,
+        "/leftover/cutc.png": route_leftover_theirs,
         "/leftover/nocut.png": route_leftover_theirs,
         "/leftover/c581.png": route_leftover_c581,
         "/leftover/ours-whole.png": route_leftover_ours,
@@ -7512,8 +7652,14 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-flaky.png": route_leftover_ours,
         "/leftover/ours-dropy.png": route_leftover_ours,
         "/leftover/ours-cutt.png": route_leftover_ours,
+        "/leftover/ours-cutc.png": route_leftover_ours,
         "/leftover/ours-nocut.png": route_leftover_ours,
         "/leftover/ours-plain.png": route_leftover_ours,
+        "/ownredir/index.html": route_ownredir_index,
+        "/ownredir/upd.png": route_ownredir_source,
+        "/ownredir/updz.png": route_ownredir_source,
+        "/ownredir/ours-upd.png": route_ownredir_target,
+        "/ownredir/ours-updz.png": route_ownredir_target,
         "/leftover/upd.html": route_leftover_updindex,
         "/leftover/updctl.png": route_leftover_upd,
         "/leftover/upd.png": route_leftover_upd,
@@ -8323,6 +8469,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, help="docroot for static files")
     parser.add_argument("--bind", default="127.0.0.1", help="bind address")
+    parser.add_argument("--port", type=int, default=0, help="port (default: any)")
     parser.add_argument("--tls", action="store_true", help="serve HTTPS")
     parser.add_argument("--cert", help="TLS certificate (PEM)")
     parser.add_argument("--key", help="TLS private key (PEM)")
@@ -8354,7 +8501,9 @@ def main():
         BacklogHTTPServer.address_family = socket.AF_INET6
     # An MPTCP listener is what lets a client negotiate multipath instead of
     # being silently fallen back to TCP, so a test can tell the two apart.
-    httpd = BacklogHTTPServer((args.bind, 0), factory, bind_and_activate=not args.mptcp)
+    httpd = BacklogHTTPServer(
+        (args.bind, args.port), factory, bind_and_activate=not args.mptcp
+    )
     held = None
     for _ in range(50 if args.hold else 0):
         held = socket.socket(socket.AF_INET6 if ":" in args.hold else socket.AF_INET)
