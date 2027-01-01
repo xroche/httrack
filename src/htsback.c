@@ -1245,20 +1245,60 @@ hts_boolean back_keeps_previous_copy(httrackp *opt, cache_back *cache,
                        : r->contenttype);
 }
 
-/* Is the file at save this URL's own? Only its previous cache entry can say
-   so, because a save name can pass to another URL from one run to the next.
-   With no previous cache there is nothing to check against. */
+/* Index, once, the save names the previous cache gives to any URL. */
+static coucal back_prev_saves(httrackp *opt, cache_back *cache) {
+  struct_coucal_enum e;
+  coucal_item *item;
+
+  if (cache->prev_saves != NULL || cache->hashtable == NULL)
+    return cache->prev_saves;
+  if ((cache->prev_saves = coucal_new(0)) == NULL)
+    return NULL;
+  hts_set_hash_handler(cache->prev_saves, opt);
+  coucal_set_name(cache->prev_saves, "cache_prev_saves");
+  e = coucal_enum_new(cache->hashtable);
+  while ((item = coucal_enum_next(&e)) != NULL) {
+    char BIGSTK adr[HTS_URLMAXSIZE * 2];
+    char BIGSTK save[HTS_URLMAXSIZE * 2];
+    const char *const key = (const char *) item->name;
+    /* a key is adr then fil, and fil starts with '/' */
+    const char *const id = jump_identification_const(key);
+    const char *const fil = id + strcspn(id, "/");
+
+    if (*fil == '\0' ||
+        !hts_buf_put_span(HTS_BUF(adr), hts_span_at(key, (size_t) (fil - key))))
+      continue;
+    (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(save),
+                                       hts_buf_none());
+    if (save[0] != '\0') {
+      hts_lowcase(save);
+      coucal_write(cache->prev_saves, save, 1);
+    }
+  }
+  return cache->prev_saves;
+}
+
+/* Is the file at save this URL's own? It is when the previous cache gives
+   save to this URL, or to no URL at all: a partial an older build left has no
+   entry, and bandwidth outranks a wrong resume of a file nobody claims. */
 static hts_boolean back_disk_copy_owned(httrackp *opt, cache_back *cache,
                                         const char *adr, const char *fil,
                                         const char *save) {
   char BIGSTK prev_save[HTS_URLMAXSIZE * 2];
-  htsblk prev;
+  char BIGSTK key[HTS_URLMAXSIZE * 2];
+  coucal saves;
 
   if (cache->zipInput == NULL)
     return HTS_TRUE;
-  prev = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
+  (void) cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
                                      hts_buf_none());
-  return statuscode_is_http(prev.statuscode) && strcmp(prev_save, save) == 0;
+  if (hts_streq_ci(prev_save, save))
+    return HTS_TRUE;
+  if ((saves = back_prev_saves(opt, cache)) == NULL ||
+      !hts_buf_try_cpy(HTS_BUF(key), save))
+    return HTS_FALSE;
+  hts_lowcase(key);
+  return !coucal_exists(saves, key);
 }
 
 /* Close the output file of b, if open. */
@@ -2923,6 +2963,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].spilled = HTS_FALSE;
   sback->end[i].connect_failed = HTS_FALSE;
   sback->end[i].foreign_copy = HTS_FALSE;
+  sback->end[i].copy_judged = HTS_FALSE;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
@@ -3614,14 +3655,17 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       (void) !url_savename_refname_remove(opt, adr, fil);
     }
 
-    /* a foreign file is neither resumed nor restored on failure */
-    if (!test && strnotempty(save) && fexist_utf8(save) &&
+    /* a foreign file is neither resumed nor restored on failure; a
+       placeholder is judged once it has its name */
+    sback->end[p].copy_judged = !IS_DELAYED_EXT(save);
+    sback->end[p].foreign_copy =
+        !test && strnotempty(save) && fexist_utf8(save) &&
         (disk_copy_foreign ||
-         !back_disk_copy_owned(opt, cache, adr, fil, save))) {
-      sback->end[p].foreign_copy = HTS_TRUE;
+         (sback->end[p].copy_judged &&
+          !back_disk_copy_owned(opt, cache, adr, fil, save)));
+    if (sback->end[p].foreign_copy)
       hts_log_print(opt, LOG_DEBUG, "%s may hold another URL's file: %s%s",
                     save, adr_nologin(opt, adr), fil);
-    }
 
     /* Stop requested - abort backing */
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
@@ -5013,11 +5057,22 @@ static hts_boolean back_open_disk_output(httrackp *opt, cache_back *cache,
     back_set_too_big(opt, sback, i);
     return HTS_FALSE;
   }
+  /* a placeholder got its name after back_add() */
+  if (!sback->end[i].copy_judged) {
+    sback->end[i].copy_judged = HTS_TRUE;
+    if (fexist_utf8(back[i].url_sav) &&
+        !back_disk_copy_owned(opt, cache, back[i].url_adr, back[i].url_fil,
+                              back[i].url_sav))
+      sback->end[i].foreign_copy = HTS_TRUE;
+  }
   back[i].r.is_write = 1; // to disk
   /* leave the .gz packed: back_finalize undoes only the transfer layer */
   if (packed && te)
     back[i].r.contentencoding[0] = '\0';
   if (back[i].r.compressed && (!packed || te)) {
+    /* as filecreate() would, or a failure leaves another URL's file here */
+    if (sback->end[i].foreign_copy)
+      (void) UNLINK(back[i].url_sav);
     if (create_back_tmpfile(opt, &back[i], "z") == 0) {
       assertf(back[i].tmpfile != NULL);
       /* note: tmpfile is utf-8 */
@@ -5029,11 +5084,6 @@ static hts_boolean back_open_disk_output(httrackp *opt, cache_back *cache,
     file_notify(opt, back[i].url_adr, back[i].url_fil, back[i].url_sav, 1, 1,
                 back[i].r.notmodified);
     back[i].r.compressed = 0;
-    /* judged again: a placeholder got its name after back_add() */
-    if (!sback->end[i].foreign_copy && fexist_utf8(back[i].url_sav) &&
-        !back_disk_copy_owned(opt, cache, back[i].url_adr, back[i].url_fil,
-                              back[i].url_sav))
-      sback->end[i].foreign_copy = HTS_TRUE;
     back_refetch_backup(opt, &back[i], sback->end[i].foreign_copy);
     if ((back[i].r.out = filecreate(&opt->state.strc, back[i].url_sav)) ==
         NULL) {

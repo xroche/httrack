@@ -67,17 +67,45 @@ done
 
 # A link's own partial, left by a server that cut it, still resumes. The page
 # makes the first run save a file, or it counts as failed and keeps its refs.
-out="${tmpdir}/own"
+# "upgrade" drops the ref, as an older build kept none: no URL claims the file.
 page own cutonce.bin
-crawl own-1 "$out" "${BASEURL}/own.html" -R0
-: >"$reqlog"
-crawl own-2 "$out" "${BASEURL}/own.html" -R0 --update
-assert_eq "1" "$(count_matching_lines -F 'bytes=' "$reqlog")" "own: Range requests"
-cmp -s "${out}/${host}/cutonce.bin" "$want" || fail "own: cutonce.bin is not whole"
-ok "own: a partial cut by the server resumed on the next run"
+for kind in own upgrade; do
+    out="${tmpdir}/${kind}"
+    crawl "${kind}-1" "$out" "${BASEURL}/own.html" -R0
+    test "$kind" = own || rm -rf "${out}/hts-cache/ref"
+    : >"$reqlog"
+    crawl "${kind}-2" "$out" "${BASEURL}/own.html" -R0 --update
+    assert_eq "1" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+        "${kind}: Range requests"
+    cmp -s "${out}/${host}/cutonce.bin" "$want" ||
+        fail "${kind}: cutonce.bin is not whole"
+    ok "${kind}: a partial cut by the server resumed on the next run"
+done
+
+# The file at a link's save name belongs to another link, even though the
+# cache holds the first link under its old name.
+out="${tmpdir}/renamed"
+printf 'MALLORY\n' >"${root}/diskcopy/m/file.bin"
+crawl renamed-1 "$out" "${BASEURL}/uptrunc/file.bin" \
+    "${BASEURL}/diskcopy/m/file.bin" -N "%h%p/%n.%t"
+moved="${out}/${host}/diskcopy/m/file.bin"
+cmp -s "$moved" "${root}/diskcopy/m/file.bin" ||
+    fail "renamed: the first run did not save diskcopy/m/file.bin"
+# the second fetch of /uptrunc/file.bin is cut; with no copy under its old
+# name to move, only a restore could put another file back
+rm "${out}/${host}/uptrunc/file.bin"
+crawl renamed-2 "$out" "${BASEURL}/uptrunc/file.bin" -R0 -N '%h/diskcopy/m/%n.%t'
+if cmp -s "$moved" "${root}/diskcopy/m/file.bin"; then
+    fail "renamed: a failed transfer restored another link's file"
+fi
+test "$(head -c 15 "$moved")" = "MIRRORED-BIN-V1" ||
+    fail "renamed: diskcopy/m/file.bin does not hold the link's cut body"
+ok "renamed: a failed transfer left no other link's file behind"
 
 # On an update, a link that fails takes the name of another link's file. A
 # failed transfer must not restore that file.
+half="${tmpdir}/half"
+head -c $((size / 2)) "$want" >"$half"
 mallory="${root}/diskcopy/m/data.bin"
 printf 'MALLORY\n' >"$mallory"
 # A .php link takes its name, get.zip, only once its type is known.
@@ -100,17 +128,55 @@ for links in cut/data.bin:m/data.bin cut/get.php:m/get.php; do
     crawl "${kind}-2" "$out" "${BASEURL}/${kind}-2.html" -R0
     grep -q "$moved" "${out}/${host}/${kind}-2.html" ||
         fail "${kind}: /diskcopy/${other} did not move to ${moved}"
-    if cmp -s "${out}/${host}/${name}" "$mallory"; then
-        fail "${kind}: ${name} holds another link's file after a failed transfer"
-    fi
+    # the cut body stays, as the start of the link's own file
+    cmp -s "${out}/${host}/${name}" "$half" ||
+        fail "${kind}: ${name} does not hold the link's cut body"
     ok "${kind}: a failed transfer left no other link's file behind"
 done
 
+# A link's own file, which an older build left, is restored when the link
+# fails, even though a leftover sits at its placeholder name.
+out="${tmpdir}/placeholder"
+crawl placeholder-1 "$out" "${BASEURL}/diskcopy/same/asset.bin"
+cp "$want" "${out}/${host}/get.zip"
+page placeholder cut/get.php
+# .0 is the page's own placeholder
+: >"${out}/${host}/get.php.1.delayed"
+crawl placeholder-2 "$out" "${BASEURL}/placeholder.html" -R0
+cmp -s "${out}/${host}/get.zip" "$want" ||
+    fail "placeholder: a failed transfer lost the link's own get.zip"
+ok "placeholder: a failed transfer restored the link's own file"
+
 # A gzip-coded body goes to a spool, so the file its name holds gets no resume
-# reference when -M stops the transfer.
+# reference when -M stops the transfer, and another link's file there goes.
 out="${tmpdir}/gzip"
-crawl gzip "$out" "${BASEURL}/diskcopy/gzip/data" -M200000
+mkdir -p "${root}/diskcopy/g"
+printf 'MALLORY\n' >"${root}/diskcopy/g/data"
+crawl gzip-1 "$out" "${BASEURL}/diskcopy/g/data"
+seeded=$(find "${out}/${host}" -type f)
+cmp -s "$seeded" "${root}/diskcopy/g/data" ||
+    fail "gzip: the first run did not save /diskcopy/g/data"
+crawl gzip-2 "$out" "${BASEURL}/diskcopy/gzip/data" -M200000
 assert_logged "$out" 'giving up' "gzip: -M did not stop the transfer"
 refs=$(find "${out}/hts-cache" -path '*/ref/*' -type f | wc -l)
 assert_eq "0" "$refs" "gzip: resume references"
-ok "gzip: a coded transfer left no resume reference"
+if cmp -s "$seeded" "${root}/diskcopy/g/data"; then
+    fail "gzip: another link's file stayed after a failed coded transfer"
+fi
+ok "gzip: a coded transfer left no resume reference and no other link's file"
+
+# http and https of one host share a save name, but not a cache entry.
+if test "${HTTPS_SUPPORT:-}" != "no"; then
+    out="${tmpdir}/tls"
+    crawl tls-1 "$out" "${BASEURL}/diskcopy/short/asset.bin" -N '%n.%t'
+    cmp -s "${out}/asset.bin" "${root}/diskcopy/short/asset.bin" ||
+        fail "tls: the first run did not save asset.bin"
+    local_server_start --root "$root" --log "${tmpdir}/tls-server.log" --tls \
+        --env RANGED_LOG="$(nativepath "$reqlog")"
+    : >"$reqlog"
+    crawl tls-2 "$out" "${BASEURL}/ranged/asset.bin" -N '%n.%t'
+    cmp -s "${out}/asset.bin" "$want" ||
+        fail "tls: the http file was resumed as the https one"
+    assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" "tls: Range requests"
+    ok "tls: the https link fetched its file whole over the http one"
+fi

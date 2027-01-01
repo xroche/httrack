@@ -251,6 +251,9 @@ struct cache_back {
   /** URLs whose previous entry this run already carried forward (#1421), so a
       retry of the same link does not store it again. */
   coucal kept;
+  /** Save names the previous cache gives to any URL, lowercased; built on
+      first use by htsback.c. */
+  coucal prev_saves;
   /* optional log files */
   FILE *log;
   FILE *errlog;

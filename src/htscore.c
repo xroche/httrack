@@ -166,6 +166,9 @@ RUN_CALLBACK0(opt, end); \
       unzClose(cache.zipInput);                                                \
       cache.zipInput = NULL;                                                   \
     }                                                                          \
+    if (cache.prev_saves) {                                                    \
+      coucal_delete(&cache.prev_saves);                                        \
+    }                                                                          \
     (void) !cache_file_close(opt, &cache.txt, "hts-cache/new.txt");            \
     opt->state.strc.lst = NULL;                                                \
     (void) !cache_file_close(opt, &cache.lst, "hts-cache/new.lst");            \

@@ -82,6 +82,7 @@ struct hts_fetch_end {
   hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
   hts_boolean connect_failed; /* Did the TCP connect fail or time out? */
   hts_boolean foreign_copy;   /* May its save name hold another URL's file? */
+  hts_boolean copy_judged;    /* Was foreign_copy judged at its final name? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 
