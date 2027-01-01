@@ -543,10 +543,9 @@ static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
    page, and xml not an XML one. A slash URL's index.html takes any type's
    extension. */
 static hts_boolean browser_ext_replaces(hts_buf ext, const char *mime,
-                                        const char *file) {
+                                        hts_span body, const char *file) {
   const hts_span old = hts_fil_ext(file);
-  const hts_ext_kind kind =
-      hts_mime_browser_ext(ext, mime, hts_span_at(NULL, 0));
+  const hts_ext_kind kind = hts_mime_browser_ext(ext, mime, body);
 
   if (url_path_is_dir(file))
     return HTS_TRUE;
@@ -605,6 +604,8 @@ static size_t sniff_slot_head(const lien_back *slot, void *buf, size_t len) {
   const htsblk *const r = &slot->r;
   size_t n = 0;
 
+  if (statuscode_is_internal(r->statuscode)) /* a failed fetch has no body */
+    return 0;
   if (r->adr != NULL && r->size > 0) {
     n = (size_t) r->size < len ? (size_t) r->size : len;
     memcpy(buf, r->adr, n);
@@ -701,14 +702,26 @@ static int wire_patches_ext(httrackp *opt, const sniff_src *src,
   return kept ? 0 : 1; /* no body: keep the page name, as before */
 }
 
-int hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
-                         const char *file) {
-  char urlmime[256];
+/* Has the server declared no type? */
+static hts_boolean mime_untyped(const char *mime) {
+  return !strnotempty(mime) || hts_streq_ci(mime, HTS_UNKNOWN_MIME);
+}
 
-  return wiremime != NULL && strnotempty(wiremime) &&
-         wire_ext_verdict(opt, wiremime, file, HTS_BUF(urlmime)) ==
-             WIRE_CONTESTED &&
-         hts_sniff_mime_known(urlmime);
+hts_boolean hts_ext_sniff_wanted(httrackp *opt, const char *wiremime,
+                                 const char *file) {
+  char urlmime[256];
+  wire_verdict verdict;
+
+  if (wiremime == NULL)
+    return HTS_FALSE;
+  if (mime_untyped(wiremime)) /* named as its body sniffs */
+    return wire_ext_verdict(opt, HTS_UNKNOWN_MIME, file, HTS_BUF(urlmime)) !=
+                   WIRE_KEEPS_EXT
+               ? HTS_TRUE
+               : HTS_FALSE;
+  verdict = wire_ext_verdict(opt, wiremime, file, HTS_BUF(urlmime));
+  return verdict == WIRE_CONTESTED && hts_sniff_mime_known(urlmime) ? HTS_TRUE
+                                                                    : HTS_FALSE;
 }
 
 /* Wire-metadata name change: a Content-Disposition filename wins (returns 2),
@@ -721,9 +734,27 @@ static int resolve_extension(httrackp *opt, const sniff_src *src,
     hts_buf_cpy(ext, cdispo);
     return 2;
   }
-  if (wire_patches_ext(opt, src, contenttype, fil) &&
-      browser_ext_replaces(ext, contenttype, fil))
-    return 1;
+  if (wire_patches_ext(opt, src, contenttype, fil)) {
+    unsigned char head[HTS_SNIFF_LEN];
+    char prevmime[256];
+    /* an untyped reply is named as a browser sniffs it */
+    const size_t n = mime_untyped(contenttype)
+                         ? sniff_body_head(opt, src, head, sizeof(head))
+                         : 0;
+
+    /* no bytes: the previous run's name keeps the sniffed type */
+    if (n == 0 && mime_untyped(contenttype) && src != NULL &&
+        src->prev_save != NULL && src->prev_save[0] != '\0') {
+      prevmime[0] = '\0';
+      contenttype =
+          get_httptype_sized(opt, prevmime, sizeof(prevmime), src->prev_save, 0)
+              ? prevmime
+              : "application/octet-stream";
+    }
+    if (browser_ext_replaces(ext, contenttype,
+                             hts_span_at((const char *) head, n), fil))
+      return 1;
+  }
   ext.p[0] = '\0';
   return 0;
 }
@@ -1675,7 +1706,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
               page_type = is_html_mime_type(mime_type);
               ext[0] = '\0';
               if (*mime_type &&
-                  !browser_ext_replaces(HTS_BUF(ext), mime_type, fil))
+                  !browser_ext_replaces(HTS_BUF(ext), mime_type,
+                                        hts_span_at(NULL, 0), fil))
                 ext[0] = '\0';
               if (strnotempty(ext)) {
                 char mime_from_file[128];

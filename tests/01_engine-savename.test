@@ -99,6 +99,20 @@ name '/a/README' 'application/vnd.foo' 'README.bin' 'userdef=%h%p/%n%q.%t'
 name '/a/README' 'text/html' 'README.html' 'userdef=%h%p/%n%q.%t'
 name '/a/README' 'text/csv' 'README.csv' 'userdef=%h%p/%n%q.%st'
 name '/a/README' 'application/vnd.foo+json' 'README.jso' 'userdef=%h%p/%n%q.%st'
+# An untyped reply is named as a browser sniffs its body: .html only for HTML.
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' 'body=Names <script>'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=  <p>Names'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS' 'body=hex:00010203'
+name '/a/p.php' 'unknown/unknown' 'p.txt' 'body=plain'
+name '/a/x.html' 'unknown/unknown' 'x.bin' 'body=hex:00010203'
+name '/a/x.png' 'unknown/unknown' 'x.png' 'body=plain'
+name '/a/report' 'unknown/unknown' 'report.pdf' 'body=%PDF-1.4'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.txt' 'body=<x>Names'
+# Only -%N2 drops .html for a binary: -%N1 and %t keep it, as with no body.
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203' 'delayed=1'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html' 'body=hex:00010203' \
+    'userdef=%h%p/%n%q.%t'
+name '/a/CONTRIBUTORS' 'unknown/unknown' 'CONTRIBUTORS.html'
 # XML or a playlist at a page name is renamed unless a browser would sniff its
 # body as HTML. With no body, the page name stays.
 name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'
@@ -127,7 +141,8 @@ name '/api/5/' 'application/json' 'index.json' 'body={' u=2
 name '/api/5/' 'text/html' 'index.html' 'body=<html>' u=2
 name '/api/5/' 'text/plain' 'index.txt' 'body=hi' u=2
 name '/api/5/' 'text/plain' 'index.txt' status=-1 u=2
-name '/api/5/' 'unknown/unknown' 'index.html' 'body=hi' u=2
+name '/api/5/' 'unknown/unknown' 'index.txt' 'body=hi' u=2
+name '/api/5/' 'unknown/unknown' 'index.html' 'body=<p>hi' u=2
 name '/api/5/' 'application/vnd.api+json' 'index.json' u=2
 name '/api/5/' 'application/vnd.foo' 'index.bin' u=2
 name '/api/5/' 'application/octet-stream' 'index.bin' status=-1 u=2
