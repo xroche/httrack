@@ -21,8 +21,8 @@ permissions:
   # outlives the runner it is reporting on (#795).
   statuses: write
 
-# Cancel superseded runs on the same branch or PR. Dispatches at different
-# suite widths run side by side.
+# Cancel superseded PR runs. On master a run finishes, and only the newest push
+# waits. Dispatches at different suite widths run side by side.
 concurrency:
   group: windows-build-${{ github.ref }}${{ inputs.suite_jobs && format('-j{0}', inputs.suite_jobs) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
