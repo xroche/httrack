@@ -1202,6 +1202,19 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(1)
         self.send_html("\t<p>slow</p>")
 
+    # A sitemap URL naming a directory page without its slash.
+    def route_sitemapslash_start(self):
+        self.send_html('\t<a href="pg/">p</a>')
+
+    def route_sitemapslash_pg(self):
+        self.send_response(302)
+        self.send_header("Location", "/sitemapslash/pg/")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_sitemapslash_dir(self):
+        self.send_html("\t<p>dir page</p>")
+
     # --- JavaScript content types (#302 increment) -------------------------
     # One spelling of the JS type per directory; links inside a script resolve
     # against the parent page, so every target lands directly under /jsmime/.
@@ -7149,6 +7162,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/sitemapmove/direct.zip": route_sitemapmove_direct,
         "/sitemapmove/start4.html": route_sitemapmove_start4,
         "/sitemapmove/slowpage.html": route_sitemapmove_slowpage,
+        "/sitemapslash/start.html": route_sitemapslash_start,
+        "/sitemapslash/pg": route_sitemapslash_pg,
+        "/sitemapslash/pg/": route_sitemapslash_dir,
         "/sitemapdir/flaky.xml": route_sitemap_flaky,
         "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,

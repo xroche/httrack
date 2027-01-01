@@ -45,3 +45,9 @@ crawl --file-matches 'sitemapmove/start3.html' 'href="direct\.zip"' \
     --found 'sitemapmove/direct.zip' \
     httrack 'BASEURL/sitemapmove/start3.html' -r3 \
     --sitemap-url 'BASEURL/sitemapmove/direct.zip'
+
+# With --clean-urls, a sitemap moved to its slash form is saved once for its link.
+crawl --files 2 --found 'sitemapslash/pg/index.html' \
+    --not-found 'sitemapslash/pg/index-2.html' \
+    httrack 'BASEURL/sitemapslash/start.html' -r3 --clean-urls \
+    --sitemap-url 'BASEURL/sitemapslash/pg'
