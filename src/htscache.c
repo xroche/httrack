@@ -672,10 +672,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
           if (previous_save_[0] != '\0') {
             const char *const path_html = StringBuff(opt->path_html_utf8);
             const size_t pathLen = strlen(path_html);
-            /* an X-Save that already carries the path is taken as-is */
             const hts_boolean carries_path =
-                pathLen != 0 &&
-                strncmp(previous_save_, path_html, pathLen) == 0;
+                hts_cache_save_holds_root(previous_save_, path_html);
             const char *const prefix = carries_path ? "" : path_html;
             size_t used = 0;
 
