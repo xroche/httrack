@@ -36,7 +36,7 @@ for hack in 0 1; do
     name '/a.php?id=7' 'image/gif' 'a8803.gif' "$page" cachedfil=/a.php urlhack=$hack
     name '/a.php?id=7' 'image/gif' 'a8803.html' "$page" urlhack=$hack
 done
-name '/x%2fa' 'image/gif' 'x_a.gif' "$page" cachedfil=/x/a
+name '/x%2fa' 'image/gif' 'x_a.gif' "$page" 'cachedfil=/x\a'
 name '/a' 'image/gif' 'a.gif' "$page" adr=https://www.example.com cachedadr=www.example.com
 name '/a' 'image/gif' 'a.gif' "$page" adr=u:p@www.example.com cachedadr=www.example.com
 name '/a' 'image/gif' 'a.html' "$page" adr=https://u:p@www.example.com

@@ -797,8 +797,7 @@ static size_t save_tail_offset(const char *save) {
                                                                        : len;
 }
 
-/* In place, a raw '\' in URL path s becomes the '/' a browser reads, and an
-   escaped '/' a '\', which names keep as a character like a decoded "%5C". */
+/* A raw '\' is a '/' as in a browser, and "%2F" a '\' that names keep. */
 static void path_fold_separators(char *s) {
   char *w = s;
 
@@ -1331,9 +1330,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
     }
   }
 
+  path_fold_separators(fil);
   // decode remaining % (normally not necessary; already done in htsparse.c)
   // this will NOT decode buggy %xx (ie. not UTF-8) ones
-  path_fold_separators(fil);
   if (hts_unescapeUrl(fil, HTS_BUF(catbuff)) == 0) {
     strcpybuff(fil, catbuff);
   } else {
@@ -2089,14 +2088,6 @@ static int url_savename_try(lien_adrfilsave *const afs,
     switch (opt->savename_type % 100) {
     case 4:
     case 5: { // one directory per file type
-      const char *a = hts_lastcharptr(fil);
-
-      // passer structures
-      while ((a > fil) && (*a != '/') && (*a != '\\'))
-        a--;
-      if ((*a == '/') || (*a == '\\'))
-        a++;
-
       // html?
       if ((ext_chg != 0) ? (ishtml_ext(hts_span_of(ext)) == 1)
                          : (ishtml(opt, fil) == 1)) {
