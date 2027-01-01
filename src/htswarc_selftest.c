@@ -2567,14 +2567,14 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     size_t k;
 
     for (k = sizeof(SINGLEFILE_MARK_INTRO) - 1; k < SINGLEFILE_INTRO_LEN; k++) {
-      char near[SINGLEFILE_INTRO_LEN + 1];
+      char miss[SINGLEFILE_INTRO_LEN + 1];
       String marked = STRING_EMPTY, got = STRING_EMPTY;
 
-      strcpybuff(near, singlefile_intro(opt));
-      near[k] = near[k] == '0' ? '1' : '0';
+      strcpybuff(miss, singlefile_intro(opt));
+      miss[k] = miss[k] == '0' ? '1' : '0';
       StringClear(marked);
       StringCat(marked, "<img src=\"nothere.png");
-      StringCat(marked, near);
+      StringCat(marked, miss);
       StringCat(marked, ".-.11\">\n");
       StringClear(got);
       (void) singlefile_rewrite_html(
