@@ -1409,7 +1409,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
       /* the parser reads C strings */
       if (!is_binary && !*error) {
         hts_blk_replace_nuls(
-            r, may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)));
+            r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       }
     }
   }

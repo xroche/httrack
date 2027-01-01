@@ -23,6 +23,14 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --file-not-matches index.html 'alt=me[[:space:]]' \
     httrack 'BASEURL/index.html'
 
+# A link list still splits at a NUL, typed or guessed from its extension.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 0 \
+    --found nullist/seg1.html --found nullist/seg2.html \
+    --found nullist/seg3.html \
+    --found nullist/songa.mp3 --found nullist/songb.mp3 \
+    httrack 'BASEURL/nullist/index.html'
+
 # A NUL that a preprocess hook writes is replaced by the parser itself.
 if [ ! -r "${PREPROCESSNOPAGE_LIB:-}" ]; then
     echo "preprocess hook case skipped: PREPROCESSNOPAGE_LIB not built"

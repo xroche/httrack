@@ -1398,6 +1398,14 @@ compare_mime(httrackp *opt, const char *mime, const char *file,
   return 0;
 }
 
+// check if (mime, file) is a list whose links a space or a NUL ends
+static inline HTS_UNUSED hts_boolean is_link_list_mime(httrackp *opt,
+                                                       const char *mime,
+                                                       const char *file) {
+  return may_be_hypertext_mime(opt, mime, file) ||
+         compare_mime(opt, mime, file, "application/x-authorware-map");
+}
+
 #endif
 
 // returns (size_t) -1 upon error

@@ -6126,7 +6126,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     /* the parser reads C strings, and a preprocess hook may add NULs */
     if (r->adr != NULL) {
       hts_blk_replace_nuls(
-          r, may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)));
+          r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       /* Only chance can put this run's secret in a fetched document. */
       if (opt->single_file) {
         sf_may_mark = singlefile_may_mark(opt, hts_blk_body(r));

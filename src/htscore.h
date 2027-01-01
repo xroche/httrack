@@ -651,8 +651,8 @@ hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
 
 /* Replace each NUL of r's body in place: with DEL, which like a browser's
-   U+FFFD ends no tag or unquoted value, or with a space in a .ram or .m3u
-   list, where a DEL would become part of a link. */
+   U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u
+   or .aam list, where a DEL would become part of a link. */
 void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list);
 
 // Flush html to save on disk; *fp closed+NULLed on write.

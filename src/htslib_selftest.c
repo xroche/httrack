@@ -1403,11 +1403,11 @@ static int nul_replace_check(const char *in, size_t len, const char *out,
   if (r.adr == NULL)
     return 1;
   memcpy(r.adr, in, len);
-  r.adr[len] = 'X'; /* poisoned: only the body may change */
+  r.adr[len] = '\0'; /* the terminator, which must stay a NUL */
   r.size = (LLint) len;
   hts_blk_replace_nuls(&r, media_list);
   ST_FAIL_IF(err, r.size != (LLint) len || memcmp(r.adr, out, len) != 0 ||
-                      r.adr[len] != 'X');
+                      r.adr[len] != '\0');
   freet(r.adr);
   return err;
 }
@@ -1425,7 +1425,7 @@ static int st_nul_replace(httrackp *opt, int argc, char **argv) {
                                     HTS_FALSE));
   ST_FAIL_IF(err, nul_replace_check("\0=\0", 3, "\x7f=\x7f", HTS_FALSE));
   ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", HTS_FALSE));
-  /* a .ram or .m3u line is a link, so its NUL ends it */
+  /* a .ram, .m3u or .aam entry is a link, so its NUL ends it */
   ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4, "a b ", HTS_TRUE));
   memset(&empty, 0, sizeof(empty));
   hts_blk_replace_nuls(&empty, HTS_FALSE);
