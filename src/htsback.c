@@ -4095,8 +4095,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
       else if (!refetch_whole && !sback->end[p].foreign_copy &&
-               !IS_DELAYED_EXT(save) &&
-               fexist_utf8(save)) {
+               !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré
@@ -4737,9 +4736,9 @@ static void back_judge_copy(httrackp *opt, cache_back *cache,
   end->copy_judged = HTS_TRUE;
   /* for a placeholder, disk_copy_foreign is defensive: no crawl sets it */
   end->foreign_copy = back_claim_foreign(
-      fexist_utf8(b->url_sav) ? back_disk_copy_claim(opt, cache, b->url_adr,
-                                                     b->url_fil, b->url_sav)
-                              : BACK_COPY_NONE,
+      fexist_utf8(b->url_sav)
+          ? back_disk_copy_claim(opt, cache, b->url_adr, b->url_fil, b->url_sav)
+          : BACK_COPY_NONE,
       end->disk_copy_foreign);
 }
 
