@@ -6136,6 +6136,9 @@ class Handler(SimpleHTTPRequestHandler):
         "itxt/": "up/i.txt",
         "st/": "up/st.css",
         "sc/": "up/sc.js",
+        "st2/": "up/st.txt",
+        "sc2/": "up/sc.txt",
+        "sc3/": "up/sc.css",
         "sv/": "up/sv.svg",
         "f12": "up/note.txt",
         "pic": "up/pic.svg",
@@ -6172,7 +6175,8 @@ class Handler(SimpleHTTPRequestHandler):
                 ' <a href="x.txt">x</a> <a href="s.svg">s</a>'
                 ' <a href="blob.qqq">b</a> <a href="q.svg">q</a>'
                 ' <link rel="stylesheet" href="st/"><script src="sc/"></script>'
-                ' <script src="sv/"></script>'
+                ' <script src="sv/"></script> <link rel="stylesheet" href="st2/">'
+                ' <script src="sc2/"></script> <script src="sc3/"></script>'
             )
         elif name in self.REDIRTYPE_LATE and first:
             body = b"<p>REDIRTYPE-PREVIEW</p>"

@@ -286,6 +286,7 @@ static hts_boolean savename_is_active(httrackp *opt, const char *save) {
 /* May the redirect target at path fil be saved under link ptr's name? Only
    when that gives it no more active a type than its own extension, or when an
    image, style or script link keeps a target of the type it loads. */
+/* The target is not fetched yet, so HTML at a CSS, JS or image URL keeps it. */
 static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
                                           const char *fil) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
