@@ -1472,8 +1472,7 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                       opt, LOG_DEBUG,
                       "authorization not kept for later requests to %s", a);
               } else if (got < 0) {
-                /* 'a' is past the '@': the log gets the host, not the secret.
-                 */
+                /* past the '@': logs the host, not the secret */
                 hts_log_print(
                     opt, LOG_WARNING,
                     "authorization dropped, credentials too long for %s", a);

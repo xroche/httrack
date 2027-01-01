@@ -6612,9 +6612,6 @@ document.write('<a href=\'SITE/\'>q</a>');
             )
         self.send_error(404)
 
-    # Basic auth, so a test can tell a credential that arrived from one the
-    # engine dropped. child.html carries no userinfo: reaching it needs the
-    # credentials the engine stored for the directory.
     def basic_refused(self, login, realm):
         """Reply 401 and return True unless the request carries LOGIN."""
         if (
@@ -6628,6 +6625,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         self.end_headers()
         return True
 
+    # Basic auth, so a test can tell a credential that arrived from one the
+    # engine dropped. child.html carries no userinfo: reaching it needs the
+    # credentials the engine stored for the directory.
     def route_basicauth(self):
         if self.basic_refused(b"user:secret", "t"):
             return
@@ -7868,6 +7868,9 @@ document.write('<a href=\'SITE/\'>q</a>');
 
     def dispatch(self):
         self._set_cookies = []
+        # a leading "//" is a path, as parse_request reads it since gh-87389
+        if self.path.startswith("//"):
+            self.path = "/" + self.path.lstrip("/")
         path = urlsplit(self.path).path
         if path.startswith("/big/"):
             self.route_big()
@@ -7980,8 +7983,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/charset/"):
             self.route_charset()
             return True
-        # "//basicauth/" is the same folder, as on most servers
-        if path.lstrip("/").startswith("basicauth/"):
+        if path.startswith("/basicauth/"):
             self.route_basicauth()
             return True
         if path.startswith("/guestauth/"):
