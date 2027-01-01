@@ -112,20 +112,27 @@ static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
   return memchr(head, '\0', n) != NULL ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Did the previous run guess adr+fil binary and skip its parse? The cache holds
-   the body as received, so the same test gives the same answer. */
+/* Did the previous run retype adr+fil, saved as sav, or guess it binary, and
+   so skip its parse? The cache holds the body as received, so the same tests
+   give the same answer. */
 static hts_boolean hts_cached_body_was_binary(httrackp *opt, cache_back *cache,
-                                              const char *adr,
-                                              const char *fil) {
+                                              const char *adr, const char *fil,
+                                              const char *sav) {
   hts_boolean binary = HTS_FALSE;
   htsblk prev = cache_read_ro(opt, cache, adr, fil, "", hts_buf_none());
 
-  if (HTTP_IS_OK(prev.statuscode) && prev.adr != NULL && prev.size > 0) {
+  if (hts_body_mime_is_bogus(opt, &prev, fil, sav)) {
+    binary = HTS_TRUE;
+  } else if (HTTP_IS_OK(prev.statuscode) && prev.adr != NULL && prev.size > 0) {
     unsigned int map[256];
+    hts_boolean swap;
 
     map_characters(hts_blk_body(&prev), map);
-    binary =
-        hts_body_guessed_binary(hts_blk_body(&prev), map, prev.contenttype);
+    /* the crawl converted a UTF-16 label's body rather than guess it */
+    binary = hts_utf16_declared(hts_blk_body(&prev), prev.charset, &swap)
+                 ? HTS_FALSE
+                 : hts_body_guessed_binary(hts_blk_body(&prev), map,
+                                           prev.contenttype);
   }
   freet(prev.adr);
   return binary;
@@ -150,7 +157,7 @@ hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
     return HTTP_IS_OK(prev.statuscode) && strnotempty(prev_save) &&
            is_hypertext_mime(opt, prev.contenttype, prev_save) &&
            !hts_mirrored_copy_is_binary(prev_save) &&
-           !hts_cached_body_was_binary(opt, cache, adr, fil);
+           !hts_cached_body_was_binary(opt, cache, adr, fil, prev_save);
 
   /* With no usable status, a stored redirect still keeps its Location. Test it
      only here, or a stray Location on an answered blob would count too. */
@@ -698,8 +705,12 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
+        /* sending the typed login the server asked for is free too */
+        const hts_boolean login_retry = hts_file_login_for_401(
+            opt, r, heap_adr(opt, ptr), heap_fil(opt, ptr));
+
         // give up: not free, and no budget (or nothing to retry)
-        if (!restart_whole && !hook_paused &&
+        if (!restart_whole && !hook_paused && !login_retry &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
@@ -805,6 +816,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 adr_nologin(opt,
                             heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
+          } else if (login_retry) {
+            hts_log_print(opt, LOG_NOTICE,
+                          "Retrying with the login typed for this site after "
+                          "error %d (%s) at link %s%s",
+                          r->statuscode, r->msg,
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
           } else if (!hook_paused) { // the hook pause logged already
             hts_log_print(
                 opt, LOG_NOTICE,
@@ -819,7 +837,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
                            codebase)) {
             inherit_link(opt, ptr, numero_passe, heap_at(opt, ptr)->depth,
-                         restart_whole || hook_paused
+                         restart_whole || hook_paused || login_retry
                              ? heap_at(opt, ptr)->retry
                              : heap_at(opt, ptr)->retry - 1);
             // refetch whole with no Range, and latch out a second free restart
@@ -1821,6 +1839,17 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             continue;
           }
 
+          /* a 401's type must not name the file: ask again with the login */
+          if (hts_file_login_for_401(opt, &back[b].r, afs->af.adr,
+                                     afs->af.fil)) {
+            back_maydelete(opt, cache, sback, b);
+            cache_forget_test(cache, afs->af.adr, afs->af.fil);
+            b = -1;
+            loops--; /* a login retry is not a redirect hop */
+            continue_loop = 1;
+            continue;
+          }
+
           /* Error */
           if (HTTP_IS_ERROR(back[b].r.statuscode)) {
             /* seen as in error */
@@ -1951,12 +1980,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 } else if (cookies_changed) {
                   // #15: cookie-wall self-redirect; evict the cached
                   // fast-header so the re-issue refetches with the cookie.
-                  if (cache->cached_tests != NULL) {
-                    const hts_buf key = OPT_GET_HTS_BUF(opt);
-
-                    if (cache_url_key(key, afs->af.adr, afs->af.fil))
-                      coucal_remove(cache->cached_tests, key.p);
-                  }
+                  cache_forget_test(cache, afs->af.adr, afs->af.fil);
                   afs->save[0] = '\0';
                   if (url_savename(afs, former, heap_at(opt, ptr)->adr,
                                    heap_at(opt, ptr)->fil, opt, sback, cache,

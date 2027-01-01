@@ -3729,23 +3729,15 @@ static double cookie_cpu_seconds(void) {
 #endif
 }
 
-/* Least CPU time over three loads of path into a copy of base. */
+/* CPU time of one load of dir/cookies.txt into a copy of base. */
 static double cookie_load_cpu(t_cookie *jar, const t_cookie *base,
                               const char *dir, int *ret) {
-  double best = -1;
-  int i;
+  double dt;
 
-  for (i = 0; i < 3; i++) {
-    double dt;
-
-    *jar = *base;
-    dt = cookie_cpu_seconds();
-    *ret = cookie_load(NULL, jar, dir, "cookies.txt");
-    dt = cookie_cpu_seconds() - dt;
-    if (best < 0 || dt < best)
-      best = dt;
-  }
-  return best;
+  *jar = *base;
+  dt = cookie_cpu_seconds();
+  *ret = cookie_load(NULL, jar, dir, "cookies.txt");
+  return cookie_cpu_seconds() - dt;
 }
 
 /* A long cookies.txt loads in time linear in its lines, whatever the jar
@@ -3773,18 +3765,23 @@ static int st_cookielong(httrackp *opt, int argc, char **argv) {
 
   cookie_write_long(file, 2000000,
                     "example.org\tFALSE\t/\tFALSE\t0\tlast\tz\n");
-  t_empty = cookie_load_cpu(&jar, &empty, dir, &ret);
-  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
-                                  jar.data + strlen(jar.data) - 8);
-  one = strlen(jar.data);
-  t_full = cookie_load_cpu(&jar, &full, dir, &ret);
-  ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
-                      strlen(jar.data) != strlen(full.data) + one);
-  // a quadratic load is about 10 times slower; the slack covers Windows ticks
-  if (t_full > 4 * t_empty + 0.05) {
+  // one load can take less than a clock tick, so sum many
+  t_empty = t_full = 0;
+  for (i = 0; i < 64 && t_empty < 0.25 && !err; i++) {
+    t_empty += cookie_load_cpu(&jar, &empty, dir, &ret);
+    ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") !=
+                                    jar.data + strlen(jar.data) - 8);
+    one = strlen(jar.data);
+    t_full += cookie_load_cpu(&jar, &full, dir, &ret);
+    ST_FAIL_IF(err, ret != 0 || strstr(jar.data, "\tlast\tz\n") == NULL ||
+                        strlen(jar.data) != strlen(full.data) + one);
+  }
+  // quadratic is ~14x slower, and the slack absorbs a capped loop's few ticks
+  if (t_full > 3 * t_empty + 0.1) {
     fprintf(stderr,
-            "cookielong: %.3fs with a full jar, %.3fs with an empty one\n",
-            t_full, t_empty);
+            "cookielong: %.3fs with a full jar, %.3fs with an empty one, "
+            "%d loads each\n",
+            t_full, t_empty, i);
     err = 1;
   }
 

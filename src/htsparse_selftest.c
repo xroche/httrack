@@ -2291,6 +2291,8 @@ static int st_robots(httrackp *opt, int argc, char **argv) {
     assertf(strcmp(adr, "https://h.test:8") == 0);
     assertf(adr_login_for_path(HTS_BUF(adr), "h.test", "/x/", "/robots.txt"));
     assertf(strcmp(adr, "h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "ftp://u:p@h.test", "/x/", "/y"));
+    assertf(strcmp(adr, "ftp://u:p@h.test") == 0);
     assertf(!adr_login_for_path(HTS_BUF(small), "u:p@h.test", "/x/",
                                 "/robots.txt"));
     assertf(
@@ -2409,6 +2411,11 @@ static int st_sitemap(httrackp *opt, int argc, char **argv) {
                   "<sitemapindex><loc>http://h.test/s</loc></sitemapindex>",
                   100, &idx, &c) == 1);
   assertf(idx);
+
+  /* Each '\' of the path becomes '/', and one in the query is kept. */
+  assertf(sm_scan("<urlset><loc>http://h.test/a/..\\b\\c?d=\\e</loc></urlset>",
+                  100, &idx, &c) == 1);
+  assertf(strcmp(c.url[0], "http://h.test/a/../b/c?d=\\e") == 0);
 
   /* <location> is not <loc>. */
   assertf(sm_scan("<urlset><location>http://h.test/a</location></urlset>", 100,

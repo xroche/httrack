@@ -730,11 +730,8 @@ hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
              : HTS_FALSE;
 }
 
-/* Does charset, a Content-Type label, make src UTF-16 although it opens with
-   no byte order mark? Browsers then decode it so, whatever its bytes. *swap
-   is set on a yes only, true for little-endian. charset may be NULL. */
-static hts_boolean utf16_declared(hts_span src, const char *charset,
-                                  hts_boolean *swap) {
+hts_boolean hts_utf16_declared(hts_span src, const char *charset,
+                               hts_boolean *swap) {
   const unsigned char *const u = (const unsigned char *) src.p;
   const hts_boolean bom16 = src.len >= 2 && ((u[0] == 0xff && u[1] == 0xfe) ||
                                              (u[0] == 0xfe && u[1] == 0xff));
@@ -1387,38 +1384,30 @@ static int mirror_skip_ready(httrackp *opt, int ptr) {
   return ptr;
 }
 
+hts_boolean hts_body_mime_is_bogus(httrackp *opt, const htsblk *r,
+                                   const char *fil, const char *sav) {
+  if (r->statuscode != HTTP_OK || r->adr == NULL) // OK, or a background 304
+    return HTS_FALSE;
+  // Buggy SVG (Smiling Spectre)
+  if (strcmp(r->contenttype, "image/svg+xml") == 0 && !look_like_xml(r->adr))
+    return HTS_TRUE;
+  /* a declared script or style sheet keeps its type */
+  return is_hypertext_mime(opt, r->contenttype, fil) &&
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css") &&
+                 strnotempty(r->cdispo) && ishtml(opt, sav) == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Retype a body whose MIME type lies, such as text/html served with a
    Content-Disposition naming foo.jpg. HTS_TRUE once retyped, so the URL
    cannot bring the old type back. */
 static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
-  if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
-    if (r->adr) {                 // Written file
-      // Buggy SVG (Smiling Spectre)
-      if (strcmp(r->contenttype, "image/svg+xml") == 0 &&
-          !look_like_xml(r->adr)) {
-        // patch it
-        strcpybuff(r->contenttype, "application/octet-stream");
-        return HTS_TRUE;
-      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
-                 /* a declared script or style sheet keeps its type */
-                 !is_javascript_mime_type(r->contenttype) &&
-                 !hts_streq_ci(r->contenttype, "text/css")
-                 /* NO - real media is real media, not HTML */
-                 /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
-                    && (r->adr) ) */
-                 /* Is real media, .. */
-      ) {
-        if (strnotempty(r->cdispo)) {         // Content-disposition set!
-          if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
-            // patch it!
-            strcpybuff(r->contenttype, "application/octet-stream");
-            return HTS_TRUE;
-          }
-        }
-      }
-    }
-  }
-  return HTS_FALSE;
+  if (!hts_body_mime_is_bogus(opt, r, heap_fil(opt, ptr), heap_sav(opt, ptr)))
+    return HTS_FALSE;
+  strcpybuff(r->contenttype, "application/octet-stream");
+  return HTS_TRUE;
 }
 
 /* Type an untyped script or sheet by its loading element, never its URL.
@@ -1559,7 +1548,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
       /* Browsers read the label alone, and the copy keeps no header; a media
          list has no browser, so only its bytes count. */
     } else if (hypertext &&
-               utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+               hts_utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
       body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
     } else if (hts_body_guessed_binary(hts_blk_body(r), map, r->contenttype)) {
       is_binary = HTS_TRUE;
@@ -1579,7 +1568,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
           r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
     }
   } else if (hypertext &&
-             utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
+             hts_utf16_declared(hts_blk_body(r), r->charset, &ucs2_swap)) {
     /* an error page, which -o saves as it is */
     body_utf16_to_utf8(opt, ptr, r, ucs2_swap, HTS_TRUE, error);
   }
@@ -1927,12 +1916,12 @@ hts_boolean hts_purge_deletes(const httrackp *opt) {
   return opt->delete_old && !opt->links_unqueued && saves_all_types(opt);
 }
 
-/* Would the engine refuse to save a page as rel, a path under path_html? */
+/* Does rel, a path under path_html, name a file the engine itself writes? */
 static hts_boolean engine_reserved_path(const char *rel) {
   char BIGSTK esc[HTS_URLMAXSIZE * 2 + 2];
 
   strcpybuff(esc, rel);
-  url_savename_escape_reserved(HTS_BUF(esc));
+  url_savename_escape_engine(HTS_BUF(esc));
   return strcmp(esc, rel) != 0 ? HTS_TRUE : HTS_FALSE;
 }
 

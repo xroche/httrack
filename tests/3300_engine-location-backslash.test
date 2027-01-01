@@ -1,0 +1,38 @@
+#!/bin/bash
+#
+# A Location reads each '\' before the query as '/', as a page link does.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3300.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# Each %% closes one response, and want lists the Location stored for it. The
+# two ends are controls: a '/' is left alone, and an escaped '\' is too.
+printf '%s\r\n' \
+    'Location: /a/../b/c.html' %% \
+    'Location: /a/..\b/c.html' %% \
+    'Location: ..\..\b\c.html' %% \
+    'Location: \\h2.test\c.html' %% \
+    'Location: http://h1.test/a/..\b/c.html?d=\e' %% \
+    'Location: http://u:p@h1.test\a\c.html' %% \
+    'Location: http://h1.test\@h2.test/c.html' %% \
+    'Location: /a/..%5Cb/c.html' %% >"$tmpdir/corpus"
+want='location=[/a/../b/c.html]
+location=[/a/../b/c.html]
+location=[../../b/c.html]
+location=[//h2.test/c.html]
+location=[http://h1.test/a/../b/c.html?d=\e]
+location=[http://u:p@h1.test/a/c.html]
+location=[http://h1.test/@h2.test/c.html]
+location=[/a/..%5Cb/c.html]'
+out=$(httrack -O /dev/null -#test=headerparse "$(nativepath "$tmpdir/corpus")")
+got=$(sed -n 's/^ lastmod=.* \(location=\[.*\]\)$/\1/p' <<<"$out")
+assert_eq "$want" "$got" "Location read by treathead_opt"
+ok "Location read by treathead_opt"

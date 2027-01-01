@@ -258,16 +258,18 @@ char *cookie_nextfield(char *a);
 
 /** Register credentials (auth = base-64 user:pass) for the prefix derived from
     adr (scheme, host) and fil (path). HTS_TRUE once the prefix is stored, now
-    or earlier, where a shorter stored prefix of it counts; HTS_FALSE if cookie
-   is NULL, allocation fails, bauth_prefix builds no key, or either string is
-   too long for bauth_chain. */
+    or earlier, where a shorter stored prefix of it with the same auth counts;
+    one with another auth still answers bauth_check() first. HTS_FALSE if
+    cookie is NULL, allocation fails, bauth_prefix builds no key, or either
+    string is too long for bauth_chain. */
 HTS_CHECK_RESULT hts_boolean bauth_add(t_cookie *cookie, const char *adr,
                                        const char *fil, const char *auth);
 
-/** Is auth (base-64 user:pass) stored for some folder of adr's scheme and
-    host? HTS_FALSE when cookie is NULL or bauth_prefix builds no key. */
-HTS_CHECK_RESULT hts_boolean bauth_known(t_cookie *cookie, const char *adr,
-                                         const char *auth);
+/** Return the base-64 credentials stored for the folders of adr's scheme and
+    host, or NULL when there are none, when two folders hold different ones, or
+    when cookie is NULL. The result points into the jar, like bauth_check(). */
+HTS_CHECK_RESULT const char *bauth_site_login(t_cookie *cookie,
+                                              const char *adr);
 
 /** Return the base-64 credentials of the first stored prefix that starts
     adr+fil, or NULL when none does or cookie is NULL. An https request also
