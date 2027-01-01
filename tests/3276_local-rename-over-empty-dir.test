@@ -1,0 +1,66 @@
+#!/bin/bash
+#
+# An empty directory at a save name must not block a file moved there: a
+# decoded gzip body, or a kept copy an update renames. A full one stays.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_renamedir.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start --log "${tmpdir}/server.log"
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20)
+
+# crawl NAME URL [ARGS] mirrors URL into tmpdir/NAME.
+crawl() {
+    local name="$1" url="$2"
+    shift 2
+    local_crawl --log "${tmpdir}/${name}.log" "${common[@]}" -O "${tmpdir}/${name}" \
+        "$@" "${BASEURL}${url}"
+}
+
+# no_rename_warning NAME fails when crawl NAME logged a failed move.
+no_rename_warning() {
+    local log="${tmpdir}/${1}/hts-log.txt"
+    test -s "$log" || fail "no hts-log.txt for $1"
+    ! grep -q -e "Unable to rename" -e "could not replace" "$log" ||
+        fail "crawl $1 logged a failed move"
+}
+
+body='verbatim gzip octet-stream body'
+dir="${tmpdir}/gz/127.0.0.1_${SRV_PORT}/warcgz"
+mkdir -p "${dir}/data.bin"
+crawl gz /warcgz/index.html
+grep -q "$body" "${dir}/data.bin" 2>/dev/null || fail "an empty directory kept the decoded data.bin out"
+no_rename_warning gz
+ok "a decoded body replaces an empty directory at its name"
+
+dir="${tmpdir}/gzfull/127.0.0.1_${SRV_PORT}/warcgz"
+mkdir -p "${dir}/data.bin"
+echo keep >"${dir}/data.bin/user.txt"
+crawl gzfull /warcgz/index.html
+test "$(cat "${dir}/data.bin/user.txt")" = keep || fail "the crawl touched a user's file"
+grep -q "$body" "${dir}/data-2.bin" 2>/dev/null || fail "data.bin did not take the next free name"
+ok "a directory holding a file is kept"
+
+# A new -N moves the copies a 304 kept, through the -%D0 placeholder for file.
+keep=(-%F "" -%D0)
+dir="${tmpdir}/keep/127.0.0.1_${SRV_PORT}/typeflip/keep"
+crawl keep /typeflip/keep/index.html "${keep[@]}"
+mkdir -p "${dir}/x-doc.pdf" "${dir}/x-file.pdf" "${dir}/x-lost.pdf"
+echo keep >"${dir}/x-lost.pdf/user.txt"
+crawl keep /typeflip/keep/index.html "${keep[@]}" --update -N "%h%p/x-%n.%t"
+for f in file.pdf doc.pdf; do
+    test "$(cat "${dir}/x-${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "an empty directory kept ${f} from moving to x-${f}"
+done
+test "$(cat "${dir}/x-lost.pdf/user.txt")" = keep || fail "the update touched a user's file"
+no_rename_warning keep
+ok "a kept copy moves over an empty directory, and a full one is kept"

@@ -197,6 +197,11 @@ int istoobig(httrackp *opt, LLint size, LLint maxhtml, LLint maxnhtml,
 HTS_CHECK_RESULT hts_boolean hts_rename_over(httrackp *opt, const char *src,
                                              const char *dst);
 
+/* Remove an empty directory at path, so a file can take its name; HTS_TRUE
+   once removed. A full directory, or a path ending in a separator, stays.
+   errno is left as it was when nothing is removed. */
+HTS_CHECK_RESULT hts_boolean hts_rmdir_empty(const char *path);
+
 /* Write `data` to `file`, replacing what it held; HTS_TRUE once it is all on
    disk. */
 HTS_CHECK_RESULT hts_boolean hts_write_file(const char *file, hts_span data);

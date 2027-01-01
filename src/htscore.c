@@ -3882,12 +3882,9 @@ FILE *filecreate(filenote_strc * strc, const char *s) {
     if (structcheck_utf8(s) != 0) {
       last_errno = errno;
     } else {
-      const size_t len = strlen(fname);
-
       last_errno = 0;
-      /* rmdir clears an empty directory left at the name, never a full one */
-      if (len != 0 && fname[len - 1] != PATH_SEPARATOR)
-        (void) RMDIR(fname);
+      /* an empty directory left at the name gives way, a full one stays */
+      (void) !hts_rmdir_empty(s);
     }
     fp = FOPEN(fname, "wb");
   }

@@ -2010,7 +2010,10 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                                  "Read error when decompressing");
                     }
                     UNLINK(unpacked);
-                  } else if (hts_rename_over(opt, unpacked, back[p].url_sav)) {
+                  } else if (hts_rename_over(opt, unpacked, back[p].url_sav) ||
+                             (hts_rmdir_empty(back[p].url_sav) &&
+                              hts_rename_over(opt, unpacked,
+                                              back[p].url_sav))) {
                     /* The temp bypassed filecreate(), which is what chmods. */
 #ifndef _WIN32
                     chmod(back[p].url_sav, HTS_ACCESS_FILE);
