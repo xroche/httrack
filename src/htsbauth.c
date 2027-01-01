@@ -1958,6 +1958,38 @@ char *bauth_check(t_cookie * cookie, const char *adr, const char *fil) {
   return NULL;
 }
 
+/* Does a stored key cover KEY once urlhack cuts "www." from both hosts? */
+static hts_boolean bauth_find_merged(t_cookie *cookie, const char *key) {
+  const size_t scheme_len = strcspn(key, ":") + 3;
+  const char *const host = jump_normalized_const(key);
+  const bauth_chain *chain = &cookie->auth;
+
+  for (; chain != NULL; chain = chain->next) {
+    if (strnotempty(chain->prefix) &&
+        strncmp(chain->prefix, key, scheme_len) == 0 &&
+        hts_starts_with_ci(host, jump_normalized_const(chain->prefix)))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Contract in htsbauth.h. */
+hts_boolean bauth_covers_merged(t_cookie *cookie, const char *adr,
+                                const char *fil) {
+  char buffer[HTS_URLMAXSIZE * 2];
+  const char *rest = adr;
+
+  if (cookie == NULL)
+    return HTS_FALSE;
+  if (bauth_prefix(HTS_SIZED(buffer), adr, fil) != NULL &&
+      bauth_find_merged(cookie, buffer))
+    return HTS_TRUE;
+  /* as in bauth_check(), an http login also covers https */
+  return hts_skip_prefix_ci(&rest, "https://") &&
+         bauth_prefix(HTS_SIZED(buffer), rest, fil) != NULL &&
+         bauth_find_merged(cookie, buffer);
+}
+
 /* Contract in htsbauth.h. */
 char *bauth_prefix(char *prefix, size_t size, const char *adr,
                    const char *fil) {

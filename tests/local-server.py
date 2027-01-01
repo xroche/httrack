@@ -6619,10 +6619,13 @@ document.write('<a href=\'SITE/\'>q</a>');
             == "Basic " + base64.b64encode(login).decode()
         ):
             return False
+        # the body names the login that came, so a mirror shows which
+        body = ("REFUSED %s" % self.headers.get("Authorization")).encode()
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="%s"' % realm)
-        self.send_header("Content-Length", "0")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
+        self.wfile.write(body)
         return True
 
     # Basic auth, so a test can tell a credential that arrived from one the

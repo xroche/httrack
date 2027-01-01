@@ -1455,10 +1455,14 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             /* the login typed for this folder wins over a page link's */
             const char *const typed =
                 is_robots ? NULL : bauth_check(cookie, adr, fil);
+            /* urlhack merged this URL with a typed one: send no page login */
+            const hts_boolean merged = typed == NULL && !is_robots &&
+                                       opt->urlhack && !opt->no_www_dedup &&
+                                       bauth_covers_merged(cookie, adr, fil);
 
             if (typed != NULL) {
               strcpybuff(autorisation, typed);
-            } else {
+            } else if (!merged) {
               const int got =
                   hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
