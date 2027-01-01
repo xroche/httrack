@@ -98,8 +98,7 @@ served() {
 served in.arc
 ok "a page out of an .arc keeps its charset"
 
-# A conversion takes the charset from that field too: it ends up in X-Charset
-# of the zip cache, and in the Content-type line of a new .arc.
+# --convert keeps the charset, in X-Charset of a zip and Content-type of an .arc.
 for out in out.zip out.arc; do
     proxytrack --convert "$dir/$out" "$dir/in.arc" >"$dir/convert.log" 2>&1 ||
         fail_dump "proxytrack --convert to $out failed" "$dir/convert.log"

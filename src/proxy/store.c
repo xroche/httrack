@@ -2552,7 +2552,7 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
             char *pos = strchr(contentType, ';');
             char charset[sizeof(r->charset)];
 
-            /* one token, because replies quote it; too long leaves it empty */
+            /* one token, as replies quote it, and none if too long */
             if (hts_header_param(contentType, ";", "charset",
                                  HTS_SIZED(charset))) {
               const char *const c = charset + strspn(charset, HTS_SPACES);
