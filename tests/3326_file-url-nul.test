@@ -1,0 +1,47 @@
+#!/bin/bash
+#
+# A file:// link holding %00 is refused, rather than saving a shorter file
+# under the longer name.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+bin=$(command -v httrack) || fail "httrack not found on PATH"
+case "$bin" in
+/*) ;;
+*) bin="$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" ;;
+esac
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_filenul.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+site="$tmp/site"
+mkdir -p "$site" "$tmp/out"
+printf '%s\n' '<a href="notes.txt%00.html">a</a> <a href="tail.txt%00">b</a>' \
+    '<a href="lit%2500.html">c</a> <a href="plain.html">d</a>' >"$site/index.html"
+echo 'NOTES-BODY' >"$site/notes.txt"
+echo 'TAIL-BODY' >"$site/tail.txt"
+echo 'LIT-BODY' >"$site/lit%00.html"
+echo 'PLAIN-BODY' >"$site/plain.html"
+
+(cd "$tmp/out" && "$bin" "file://$site/index.html" --quiet -n >.log 2>&1) ||
+    fail "crawl exited non-zero: $(tail -3 "$tmp/out/.log")"
+subshell_ok $?
+
+# found by name, because a Windows mirror path carries a drive letter
+test -n "$(find "$tmp/out" -name plain.html)" || fail "plain.html was not mirrored"
+# decoded once: %2500 names the file called lit%00.html
+lit=$(find "$tmp/out" -name 'lit%00.html')
+test -n "$lit" || fail "lit%2500.html was not fetched"
+grep -q LIT-BODY "$lit" || fail "lit%00.html holds the wrong file"
+for body in NOTES-BODY TAIL-BODY; do
+    if grep -rq "$body" "$tmp/out"; then
+        fail "a %00 link fetched the file holding $body"
+    fi
+done
+for name in notes.txt%00.html tail.txt%00; do
+    grep -qF "site/$name: it holds %00" "$tmp/out/hts-log.txt" ||
+        fail "no %00 refusal logged for $name"
+done

@@ -1,0 +1,15 @@
+#!/bin/bash
+#
+# An interrupted update that saved another URL under an old entry's file name:
+# the restored previous cache must not keep that entry (-#test=reconcile-save).
+
+set -eu
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+out=$(httrack -#test=reconcile-save "$dir")
+
+test "$out" = "cache-reconcile-save: OK" || fail "expected 'cache-reconcile-save: OK', got: $out"

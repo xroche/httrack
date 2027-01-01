@@ -28,14 +28,15 @@ with zipfile.ZipFile(out, "w") as z:
 PY
 }
 
-mkdir "$dir/example.com"
+# the body is a file of the mirror, which only a zip in its hts-cache reaches
+mkdir "$dir/example.com" "$dir/hts-cache"
 printf hello >"$dir/example.com/a.html"
-mkzip "$dir/kept.zip" 1
-mkzip "$dir/plain.zip" 0
+mkzip "$dir/hts-cache/kept.zip" 1
+mkzip "$dir/hts-cache/plain.zip" 0
 
 pt=$(cd "$(dirname "$(command -v proxytrack)")" && pwd)/proxytrack
 for n in kept plain; do
-    (cd "$dir" && "$pt" --convert "$n.arc" "$n.zip" >"$dir/$n.log" 2>&1) ||
+    (cd "$dir" && "$pt" --convert "$n.arc" "hts-cache/$n.zip" >"$dir/$n.log" 2>&1) ||
         fail "proxytrack died converting $n.zip"
     grep -q '(1 items added)' "$dir/$n.log" ||
         fail "$n.zip did not load: $(<"$dir/$n.log")"

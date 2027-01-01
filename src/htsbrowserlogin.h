@@ -72,6 +72,8 @@
 #define HTS_BL_TEXT_TLS_ERROR 5
 #define HTS_BL_TEXT_CRASH 6
 #define HTS_BL_TEXT_MESSAGE 7 /* a line above the page, for example for a re-login */
+#define HTS_BL_TEXT_OK 8     /* the OK button of a JavaScript alert, confirm or prompt */
+#define HTS_BL_TEXT_CANCEL 9 /* the Cancel button of a JavaScript confirm or prompt */
 
 /* same_site */
 #define HTS_BL_SAMESITE_UNKNOWN (-1)

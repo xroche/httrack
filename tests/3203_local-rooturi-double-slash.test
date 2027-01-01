@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# -K3 saves a link as its bare path. A path a browser would read as "//host"
+# must get "/." in front, so it stays on the host that serves the copy.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_rooturi.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start
+
+# Nearly every link of the page is a 404: the test reads how each is written.
+out="${tmpdir}/out"
+local_crawl --log "${out}.log" "${BASEURL}/rooturi.html" -O "$out" \
+    -r2 --robots=0 --quiet -K3 || fail_dump "the crawl failed" "${out}.log"
+page="${out}/127.0.0.1_${SRV_PORT}/rooturi.html"
+test -f "$page" || fail_dump "no rooturi.html" "${out}.log"
+
+has() { # has TEXT
+    grep -qF -- "$1" "$page" || fail_dump "rooturi.html lacks $1" "$page"
+}
+has 'src="/.//away.invalid/widget.js"'
+has 'src="/.//away.invalid/backslash.js"'
+has 'href="/.///away.invalid/page.html"'
+has 'url(/.//away.invalid/back.gif)'
+# in CSS and in a script the link stops at the escape, so the path is a bare /
+has 'url(/./\\away.invalid/escaped.gif)'
+has 'escaped = "/./\x2faway.invalid/escaped.js"'
+# a link to a redirect is saved with the path of its target
+has 'href="/./\away.invalid/moved.html"'
+has "href=\"/./$(printf '\t')/away.invalid/tabbed.html\""
+# controls: an ordinary path stays as it was, and so does a bare / before \" or \'
+has 'src="/rooturi-clock.js"'
+has 'href="/">home'
+has 'href=\"/\">home'
+has "href=\\'/\\'>q"
+# last, nothing but slashes, backslashes and blanks may lead to away.invalid
+if grep -qE '[="(]/[/\\[:space:]]*away\.invalid' "$page"; then
+    fail_dump "a path of the site is written as a host" "$page"
+fi
+
+ok "-K3 writes a path that starts with // so that it stays on the copy's host"
