@@ -593,6 +593,15 @@ void hts_wizard_apply_verdict(httrackp *opt, int n, const char *adr,
     *forbidden_url = 0;
 }
 
+/* Do a and b name the same scheme, host and port, whatever their login? */
+static hts_boolean same_address_any_login(const char *a, const char *b) {
+  char BIGSTK bare_a[HTS_URLMAXSIZE * 2];
+  char BIGSTK bare_b[HTS_URLMAXSIZE * 2];
+
+  return adr_drop_login(HTS_BUF(bare_a), a) &&
+         adr_drop_login(HTS_BUF(bare_b), b) && hts_streq_ci(bare_a, bare_b);
+}
+
 /* Copy the host of adr into dst, without scheme, login, port or path. */
 static hts_boolean travel_host(const char *adr, hts_buf dst) {
   const char *const host = jump_identification_const(adr);
@@ -751,7 +760,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   /* --host-alias makes the declared names one address, so a link to another
      name of the same site travels under the same-address rules */
   meme_adresse =
-      hts_streq_ci(adr, heap_adr(opt, ptr)) ||
+      same_address_any_login(adr, heap_adr(opt, ptr)) ||
       hts_host_same_alias(hts_host_alias_rules(opt), adr, heap_adr(opt, ptr),
                           hts_host_alias_collapse_www(opt));
   if (meme_adresse)
