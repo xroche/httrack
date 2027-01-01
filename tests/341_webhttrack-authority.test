@@ -49,10 +49,10 @@ for good in "127.0.0.1" "127.0.0.1:${HTS_PORT}" "localhost" "localhost:${HTS_POR
 done
 echo "ok: the panel answers at every authority it is reachable at"
 
-# A browser presents this name for `htsserver --bind <lan ip>`.
-selfname=$(htsserver_python -c 'import socket, sys
-sys.stdout.reconfigure(newline="\n")  # this name goes out in a Host header
-print(socket.gethostname())')
+# A `--bind <lan ip>` panel answers to this name, but the loopback default must not.
+read -r selfname fqdn <<<"$(htsserver_python -c 'import socket, sys
+sys.stdout.reconfigure(newline="\n")  # these names go out in a Host header
+print(socket.gethostname(), socket.getfqdn())')"
 # Succeeds for a name other rules accept, such as localhost or an address.
 covered_elsewhere() {
     case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
@@ -65,28 +65,13 @@ if covered_elsewhere "${selfname}"; then
     selfname=''
 fi
 test "${#selfname}" -lt 256 || selfname=''
-if test -n "${selfname}"; then
-    # Upper-cased too: the compare is case-insensitive, as it is for localhost.
-    for good in "${selfname}" "${selfname}:${HTS_PORT}" \
-        "$(printf '%s' "${selfname}" | tr '[:lower:]' '[:upper:]')"; do
-        grep -q '^Location: /accepted' <<<"$(post_as "${good}")" ||
-            fail "Host '${good}', this host's own name, was refused"
-    done
-    echo "ok: the panel answers at this host's own name"
-else
-    echo "skipped the own-name rows: '${selfname}' is a name another rule covers"
+if covered_elsewhere "${fqdn}" || [ "${#fqdn}" -ge 256 ] || [ "${fqdn}" = "${selfname}" ]; then
+    fqdn=''
 fi
 
 bad_hosts=("evil.example" "evil.example:${HTS_PORT}" "127.0.0.1.evil.example")
-if test -n "${selfname}"; then
-    # Near-misses on every side, because the match must cover the whole name.
-    bad_hosts+=("${selfname}.evil.example" "evil.${selfname}" "${selfname}x")
-    # Not every truncation is a near-miss: dropping the last character of
-    # "12764103200x" leaves an address literal the server accepts by design.
-    if [ "${#selfname}" -ge 2 ] && ! covered_elsewhere "${selfname%?}"; then
-        bad_hosts+=("${selfname%?}")
-    fi
-fi
+test -z "${selfname}" || bad_hosts+=("${selfname}" "${selfname}:${HTS_PORT}")
+test -z "${fqdn}" || bad_hosts+=("${fqdn}")
 for bad in "${bad_hosts[@]}"; do
     resp=$(post_as "${bad}")
     grep -q '^HTTP/1\.0 403 ' <<<"${resp}" ||
@@ -134,7 +119,69 @@ esac
 got=$(opens "${HTS_URL}")
 test "${got}" = 200 || fail "--bind 0.0.0.0 advertised ${HTS_URL}, which answered ${got}"
 echo "ok: a wildcard bind advertises a loopback URL"
+# A wider bind accepts the name that the loopback panel refused.
+if test -n "${selfname}"; then
+    # Upper-cased too: the compare is case-insensitive, as it is for localhost.
+    for good in "${selfname}" "${selfname}:${HTS_PORT}" \
+        "$(printf '%s' "${selfname}" | tr '[:lower:]' '[:upper:]')"; do
+        resp=$(htsserver_client --host "${good}" --path /server/index.html)
+        grep -q '^HTTP/1\.0 200 ' <<<"${resp}" ||
+            fail "--bind 0.0.0.0 refused '${good}', this host's own name: '$(firstline "${resp}")'"
+    done
+    # Near-misses on every side, because the match must cover the whole name.
+    near_hosts=("${selfname}.evil.example" "evil.${selfname}" "${selfname}x")
+    # Not every truncation is a near-miss: dropping the last character of
+    # "12764103200x" leaves an address literal the server accepts by design.
+    if [ "${#selfname}" -ge 2 ] && ! covered_elsewhere "${selfname%?}"; then
+        near_hosts+=("${selfname%?}")
+    fi
+    for bad in "${near_hosts[@]}"; do
+        resp=$(htsserver_client --host "${bad}" --path /server/index.html)
+        grep -q '^HTTP/1\.0 403 ' <<<"${resp}" ||
+            fail "--bind 0.0.0.0 took '${bad}' for this host's name: '$(firstline "${resp}")'"
+    done
+    echo "ok: this host's own name, and that name whole, opens a --bind panel only"
+else
+    echo "skipped the own-name rows: '${selfname}' is a name another rule covers"
+fi
 htsserver_stop
+
+# Every loopback bind refuses the host's own names, not only the default one.
+for lo in 127.0.0.2 ::1 ::ffff:127.0.0.1; do
+    if test -z "${selfname}${fqdn}" || ! htsserver_python - "${lo}" <<'PY'; then
+import socket, sys
+
+try:
+    s = socket.socket(socket.AF_INET6 if ":" in sys.argv[1] else socket.AF_INET)
+    s.bind((sys.argv[1], 0))
+    s.close()
+except OSError:
+    sys.exit(1)
+PY
+        echo "skipped the own-name refusal on --bind ${lo}: no own name, or no such address"
+        continue
+    fi
+    htsserver_start --home "${work}/lo" -- --bind "${lo}"
+    htsserver_python - "${lo}" "${HTS_PORT}" "${selfname}" "${fqdn}" <<'PY' ||
+import socket, sys
+
+addr, port, names = sys.argv[1], int(sys.argv[2]), [n for n in sys.argv[3:] if n]
+literal = "[%s]" % addr if ":" in addr else addr
+bad = 0
+for host, want in [(literal, b"200")] + [(n, b"403") for n in names]:
+    with socket.create_connection((addr, port), timeout=10) as s:
+        s.sendall(b"GET /server/index.html HTTP/1.0\r\nHost: %s\r\n\r\n" % host.encode())
+        status = s.makefile("rb").readline().split(b" ")[1:2]
+    if status != [want]:
+        print("FAIL: --bind %s answered %r to Host %s" % (addr, status, host))
+        bad = 1
+sys.exit(bad)
+PY
+        fail "a loopback bind took this host's own name"
+    htsserver_stop
+    rm -rf "${work}/lo"
+done
+echo "ok: every loopback bind refuses this host's own names"
 
 # The build has to speak IPv6 as well as the host: an IPv4-only httrack cannot
 # bind ::1 at all.

@@ -56,7 +56,7 @@ run_suite() {
     comma) lc=("LC_ALL=$comma_locale") ;;
     esac
     test "$5" = 0 || args+=(--skip-case popup)
-    (cd "$cwd" && run_with_timeout 300 env HOME="$home" \
+    (cd "$cwd" && run_with_timeout 420 env HOME="$home" \
         XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
         XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
         XDG_RUNTIME_DIR="$s/run" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \
@@ -72,6 +72,7 @@ failing_cases() {
 }
 
 # MUTANT|LEG|the cases that must fail, and nothing else|a line the output holds.
+# Cases * means any case may fail, and every FAIL line matches the last field.
 # An empty MUTANT is the reference fake. The setup rows move HOME or the
 # current folder out of the scratch tree, which the suite must refuse. The
 # report leg sends the lines through the GUI's report callback.
@@ -305,7 +306,7 @@ refused-open-traces|normal|bad-request,force-absent,forget-live,forget-live-keep
 refcookies-absent-late|normal|force-absent|^FAIL force-absent: cookies\(\): an on_cookie call came after it returned
 refcookies-absent-late|absent|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
 refcookies-absent-late|absent-qt|runtime-absent|^FAIL runtime-absent: cookies\(\): an on_cookie call came after it returned
-trace-late-far|normal|expired,popup|^FAIL expired: a trace came for session
+trace-late-far|normal|*|^FAIL [a-z-]+: a trace came for session [0-9]+ after its on_finished
 trace-ended-at-open|normal|reentrancy|^FAIL reentrancy: a trace came for session
 double-finish-late|normal|browser-gone,close-unknown-mode,configure,cross-origin,default-profile,discard,done,early-close,end-no-pump,expire,expired,force-absent,forget-live,forget-live-keep,fresh,host-close,http-to-https,keep,log,logout,memory,popup,popup-refused,queued-close,reentrancy,renderer-crash,request,screenshot,takes-no-more,two-sessions,window,window-size|^FAIL done: on_finished came for session
 refcookies-inline|normal|bad-request,force-absent,reentrancy,two-sessions|^FAIL bad-request: a cookies\(\) refused BAD_REQUEST made
@@ -390,14 +391,15 @@ grep -q 'unknown engine or --skip-case' "$tmp/skip-unknown.out" ||
         "$tmp/skip-unknown.out"
 
 # The popup case takes most of a run, so a mutant row of the normal leg leaves
-# it out unless the mutant is a popup one or a popup case must fail. A failed
-# abi case may end the run before the popup case says it was left out.
+# it out unless the mutant is a popup one, a popup case must fail, or any case
+# may fail. A failed abi case may end the run before the popup case says it
+# was left out.
 names=() mutants=() legs=() cases=() wants=() skips=()
 n=0
 while IFS='|' read -r mutant leg want_cases want; do
     skip=0
     case $leg/$mutant/,$want_cases, in
-    normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,*) ;;
+    normal//* | normal/popup-* | */*,popup,* | */*,popup-refused,* | */*,abi,* | */*/,\*,) ;;
     normal/*) skip=1 ;;
     esac
     skips+=("$skip")
@@ -479,8 +481,17 @@ for ((i = 0; i < n; i++)); do
     test "$note" = "${skips[i]}" ||
         fail_dump "suite run $label: popup left out $note, want ${skips[i]}" "$out"
     got=$(failing_cases "$out")
-    test "$got" = "${cases[i]}" ||
-        fail_dump "suite run $label failed in [$got], want [${cases[i]}]" "$out"
+    if [ "${cases[i]}" = "*" ]; then
+        # The late trace lands in whichever case runs then, which timing picks.
+        test -n "$got" || fail_dump "suite run $label failed in no case" "$out"
+        other=$(sed -n '/^FAIL /p' "$out" | sed '/^FAIL summary: /d' |
+            grep -Ev "${wants[i]}" || true)
+        test -z "$other" ||
+            fail_dump "suite run $label: a failure other than the late trace: $other" "$out"
+    else
+        test "$got" = "${cases[i]}" ||
+            fail_dump "suite run $label failed in [$got], want [${cases[i]}]" "$out"
+    fi
     if [ -z "${cases[i]}" ]; then
         grep -Eq '^PASS summary: 0 failure\(s\)' "$out" ||
             fail_dump "suite run $label did not reach a PASS summary" "$out"

@@ -12,8 +12,8 @@ python=$(find_python) || skip "python3 not found"
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_kareconnect.XXXXXX") || exit 1
 cleanup_push rm -rf "${tmpdir}"
 
-# Offer keep-alive on every answer. "fin" then closes cleanly and "rst"
-# resets. "part", "cr" and "cont" keep the connection, then end it inside
+# Offer keep-alive on every answer. On the next request, "fin" then closes
+# cleanly and "rst" resets, because a socket closed while idle is not reused. "part", "cr" and "cont" keep the connection, then end it inside
 # their second answer: mid-line, after a lone CR, or after a 100 Continue.
 cat >"${tmpdir}/server.py" <<'PY'
 import socket, struct, sys, threading
@@ -45,6 +45,8 @@ def serve(c):
         kind = b"text/html" if page else b"image/png"
         c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
                   b"Connection: keep-alive\r\n\r\n%s" % (kind, len(body), body))
+    if mode not in cut and not data:
+        c.recv(4096)
     if mode == "rst":
         c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
     c.close()

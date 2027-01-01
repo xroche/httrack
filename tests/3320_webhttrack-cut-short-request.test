@@ -1,0 +1,59 @@
+#!/bin/bash
+#
+# A request whose headers stop mid-line, as at the request deadline, is dropped
+# rather than served without the Host line the panel checks.
+
+set -euo pipefail
+
+# shellcheck source=tests/webhttracklib.sh
+. "${0%"${0##*/}"}./webhttracklib.sh"
+
+htsserver_require
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_cut.XXXXXX") || fail "no tmpdir"
+cleanup_push htsserver_cleanup_dir "${work}"
+
+htsserver_start --home "${work}"
+
+htsserver_python - "${HTS_PORT}" <<'PY' || fail "see above"
+import socket
+import sys
+
+port = int(sys.argv[1])
+
+
+def ask(raw):
+    """Send raw, stop writing (the deadline's effect), return the status line."""
+    with socket.create_connection(("127.0.0.1", port), timeout=30) as s:
+        s.sendall(raw)
+        s.shutdown(socket.SHUT_WR)
+        reply = b""
+        while True:
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            reply += chunk
+    return reply.split(b"\r\n", 1)[0].decode("latin-1")
+
+
+get = b"GET /server/index.html HTTP/1.0\r\n"
+checks = [
+    # controls: an absent Host is served, a foreign one refused
+    (get + b"\r\n", "HTTP/1.0 200 "),
+    (get + b"Host: evil.example\r\n\r\n", "HTTP/1.0 403 "),
+    # cut inside the Host line, after it, and inside the request line
+    (get + b"Host: evil.exa", ""),
+    (get + b"Ho", ""),
+    (get + b"Host: evil.example\r\n", ""),
+    (b"GET /server/index.ht", ""),
+    (get + b"\r\n", "HTTP/1.0 200 "),  # still serving
+]
+bad = 0
+for raw, want in checks:
+    got = ask(raw)
+    if not got.startswith(want) or (want == "" and got != ""):
+        print("FAIL: %r answered %r, expected %r" % (raw, got, want or "nothing"))
+        bad += 1
+sys.exit(bad != 0)
+PY
+ok "a request cut short is dropped, not served"

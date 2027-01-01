@@ -1,0 +1,92 @@
+#!/bin/bash
+#
+# A link's entities are decoded before its %XX escapes, as a browser does, so
+# "&%73ol;&%73ol;host/x" stays a path of the site and never becomes "//host/x".
+# A browser reads the scheme before any %XX, so "%68ttp://host/x" is a path too.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3202.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+root=$tmpdir/root
+mkdir -p "$root/b"
+printf 'var a;\n' >"$root/b/app.js"
+
+H=other.invalid/app.js
+A=http://$H
+pages=()
+wants=()
+page() { # page NAME SRC WANT: WANT is the link in the saved page
+    printf '<html><body><script src="%s"></script></body></html>\n' "$2" \
+        >"$root/b/$1.html"
+    pages+=("$1")
+    wants+=("$3")
+}
+# A path of the site: its "&" opens no entity. The twin page spells that "&"
+# as "&amp;", the same URL for a browser, and one that no escape can complete.
+site() { # site NAME SRC WANT
+    page "$1" "$2" "$3"
+    page "$1-amp" "$(printf '%s' "$2" | sed 's/&/\&amp;/g')" "$3"
+}
+S=%26sol%3b
+site pct-in-sol "&%73ol;&%73ol;$H" "$S${S}other.invalid/app.html"
+site pct-in-name "&s%6fl;&s%6fl;$H" "$S${S}other.invalid/app.html"
+site pct-in-colon "http&%63olon;//$H" "http%26colon%3b/other.invalid/app.html"
+site pct-in-quest "app.js&%71uest;v=1" "app.js%26quest%3bv%3d1.html"
+# twinless: "&amp;#" would open a fragment
+page pct-in-numeric "&#%34%37;&#x%32f;$H" \
+    "%26%2347%3b%26%23x2f%3bother.invalid/app.html"
+# an escaped letter makes no scheme, whether an entity spells the escape or not
+page pct-scheme "%68ttp://$H" "http_/other.invalid/app.html"
+page pct-scheme-s "h%74tps://$H" "https_/other.invalid/app.html"
+page pct-scheme-ftp "%66tp://$H" "ftp_/other.invalid/app.html"
+page pct-scheme-ent "h&#37;74tp://$H" "http_/other.invalid/app.html"
+page pct-scheme-colon "%68ttp&#58;//$H" "http_/other.invalid/app.html"
+page pct-scheme-opaque "%68ttp:app.js" "http_app.html"
+page pct-dot-ent "&#37;2e///$H" "other.invalid/app.html"
+# these do name the other host: a real entity is decoded, then a later escape
+page abs "$A" "$A"
+page abs-sol "&sol;&sol;$H" "$A"
+page abs-colon "http&colon;//$H" "$A"
+page abs-numeric "&#47;&#x2f;$H" "$A"
+page abs-pct "http://other.invalid/%61pp.js" "$A"
+page abs-entity-pct "http://other.invalid/&percnt;61pp.js" "$A"
+# a relative link still loses its escape, whether an entity spells it or not
+page rel "%61pp.js" "app.js"
+page rel-entity-pct "&#37;61pp.js" "app.js"
+# an entity-made control byte is escaped, like a written one
+page rel-tab "a&#9;pp.js" "a%2509pp.html"
+# a base spelled that way is a folder of the site
+printf '<html><head><base href="%s"></head><body><script src="app.js">%s' \
+    "%68ttp://other.invalid/" '</script></body></html>' >"$root/b/base.html"
+pages+=(base)
+wants+=("http_/other.invalid/app.html")
+for p in "${pages[@]}"; do
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/b/index.html"
+
+local_server_start --root "$root"
+mir=$tmpdir/out/127.0.0.1_$SRV_PORT/b
+# those paths exist nowhere on the site, so the crawl ends with errors
+local_crawl --log "$tmpdir/log" "$BASEURL/b/index.html" -O "$tmpdir/out" \
+    --quiet --robots=0 --timeout=30 --retries=0 || true
+test -f "$mir/index.html" || fail_dump "no index.html" "$tmpdir/log"
+
+bad=
+i=0
+for p in "${pages[@]}"; do
+    want=${wants[$i]}
+    i=$((i + 1))
+    got='(no page)'
+    if test -f "$mir/$p.html"; then
+        got=$(sed -n 's/.*<script src="\([^"]*\)">.*/\1/p' "$mir/$p.html")
+        test "$got" = "$want" && continue
+    fi
+    echo "$p: got '$got', want '$want'" >&2
+    bad="$bad $p"
+done
+test "$i" -eq 26 || fail "ran $i cases, want 26"
+test -z "$bad" || fail "wrong link in:$bad"
