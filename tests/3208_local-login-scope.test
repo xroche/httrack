@@ -214,3 +214,35 @@ check nojar a/sub/w.html 1 0 'a base on another host takes none'
 crawl down -d "$start"
 check down a/sub/in.html 1 1 'the start folder is mirrored'
 check down pub/hello.html 0 0 'down only still holds'
+
+# A login retry is no redirect hop, so six hops before the 401 leave it room.
+crawl hops "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/hops.html" \
+    "+127.0.0.1:${SRV_PORT}/*"
+check hops q/data 2 1 'a 401 after six redirects brings the login'
+printf '[hops: the file was saved] ..\t'
+grep -qs LS-q/data "${tmpdir}/hops/127.0.0.1_${SRV_PORT}/loginscope/q/data.png" ||
+    fail_dump "q/data was not saved" "${tmpdir}/hops/hts-log.txt"
+echo OK
+
+# A folder too long to file the login for keeps its old copy over a 401.
+echo 1 >"${tmpdir}/doc/loginscope.rev"
+long="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/long.html"
+crawl long "$long" "+127.0.0.1:${SRV_PORT}/*"
+echo 2 >"${tmpdir}/doc/loginscope.rev"
+crawl long --update "$long" "+127.0.0.1:${SRV_PORT}/*"
+printf '[long: the update kept the old copy] ..\t'
+grep -q "Kept existing file .*/p.html after error 401" "${tmpdir}/long/hts-log.txt" ||
+    fail_dump "no copy kept" "${tmpdir}/long/hts-log.txt"
+grep -qs "LS-long rev=1" "$(find "${tmpdir}/long" -name p.html)" ||
+    fail "the old copy was lost"
+echo OK
+
+# An FTP login covers the whole server, through a base too.
+mkdir "${tmpdir}/doc/fa" "${tmpdir}/doc/fb"
+printf '<base href="/fb/"><a href="q.html">q</a>' >"${tmpdir}/doc/fa/index.html"
+printf 'Q' >"${tmpdir}/doc/fb/q.html"
+crawl ftp -P "127.0.0.1:${SRV_PORT}" "ftp://bob:b@127.0.0.9/fa/index.html" '+*'
+printf '[ftp: a base link keeps the server-wide login] ..\t'
+test "$(count_matching_lines '^PROXY-FTP /fb/q.html login=yes$' "${tmpdir}/ftp.srv")" = 1 ||
+    fail_dump "q.html went without the login" "${tmpdir}/ftp.srv"
+echo OK

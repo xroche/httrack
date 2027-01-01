@@ -6920,10 +6920,22 @@ document.write('<a href=\'SITE/\'>q</a>');
         + '<a href="../v/keep.html">k</a><a href="../w/same.html">s</a>',
         "v/keep.html": "",
         "w/same.html": "",
+        "a/hops.html": '<a href="../x/r0">r</a>',
+        "q/data": "",
+        "a/long.html": '<a href="../U%(long)s/p.html">u</a>',
     }
+    # x/r0 to x/r5 redirect, six hops, to q/data, which wants the login
+    LOGINSCOPE_PAGES.update(("x/r%d" % i, "") for i in range(6))
     LOGINSCOPE_PAGES.update(("s/%d.html" % i, "S%d" % i) for i in range(1, 7))
     # k/flaky.html fails once with the login, so its login retry is not charged
     loginscope_flaky = [True]
+
+    def loginscope_rev(self):
+        try:
+            with open(os.path.join(self.directory, "loginscope.rev")) as f:
+                return f.read().strip()
+        except OSError:
+            return "1"
 
     def route_loginscope(self):
         name = urlsplit(self.path).path[len("/loginscope/") :]
@@ -6931,15 +6943,16 @@ document.write('<a href=\'SITE/\'>q</a>');
         if self.command == "HEAD" and self.headers.get("Authorization"):
             sys.stderr.write("LOGIN-SENT-TO /loginscope/%s HEAD\n" % name)
         sys.stderr.flush()
+        # U<long>/p.html: too long a folder to file a login for, public at rev 1
+        if re.match(r"Uu{995}/p\.html$", name):
+            if self.loginscope_rev() == "1":
+                return self.send_raw(b"LS-long rev=1", "text/html")
+            name = "d/never.html"
         if name not in self.LOGINSCOPE_PAGES and name != "m/moved.png":
             return self.send_error(404)
         want = "Basic " + base64.b64encode(b"user:secret").decode()
         folder = name.split("/", 1)[0]
-        try:
-            with open(os.path.join(self.directory, "loginscope.rev")) as f:
-                rev = f.read().strip()
-        except OSError:
-            rev = "1"
+        rev = self.loginscope_rev()
         if (
             folder in ("d", "y")
             or (name == "v/keep.html" and rev != "1")
@@ -6959,6 +6972,11 @@ document.write('<a href=\'SITE/\'>q</a>');
             return
         if name == "m/moved.png":
             return self.send_redirect("/loginscope/f/moved.png")
+        if re.match(r"x/r\d$", name):
+            hop = int(name[3:]) + 1
+            return self.send_redirect(
+                "/loginscope/" + ("x/r%d" % hop if hop < 6 else "q/data")
+            )
         if name == "k/flaky.html" and self.loginscope_flaky[0]:
             self.loginscope_flaky[0] = False
             return self.send_error(500)
@@ -6973,9 +6991,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         body = self.LOGINSCOPE_PAGES[name] % {
             "host": host,
             "port": host.rsplit(":", 1)[1],
-            "long": "u" * 800,
+            "long": "u" * (800 if name == "a/index.html" else 995),
         }
-        if name.endswith(".png") or name == "n/data":
+        if name.endswith(".png") or name in ("n/data", "q/data"):
             return self.send_raw(("LS-%s" % name).encode(), "image/png")
         self.send_raw(
             ("<html><body>LS-%s rev=%s %s</body></html>" % (name, rev, body)).encode(),
@@ -8408,6 +8426,16 @@ document.write('<a href=\'SITE/\'>q</a>');
         m = re.match(r"https?://[^/]*(/.*)?$", self.path)
         if m:
             self.path = m.group(1) or "/"
+            return
+        # an ftp:// URL through this server as a proxy: served from the root
+        m = re.match(r"ftp://([^/@]*@)?[^/]*(/.*)?$", self.path)
+        if m:
+            self.path = m.group(2) or "/"
+            sys.stderr.write(
+                "PROXY-FTP %s login=%s\n"
+                % (urlsplit(self.path).path, "yes" if m.group(1) else "no")
+            )
+            sys.stderr.flush()
 
     def do_GET(self):
         self.origin_form()

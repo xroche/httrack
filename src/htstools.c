@@ -464,7 +464,9 @@ hts_boolean adr_login_for_path(hts_buf out, const char *adr,
 
   while (folder > 0 && from_fil[folder - 1] != '/')
     folder--;
-  if (!link_has_authorization(adr) || strncmp(to_fil, from_fil, folder) == 0)
+  /* an FTP login covers the whole server */
+  if (!link_has_authorization(adr) || adr_scheme_is(adr, "ftp") ||
+      strncmp(to_fil, from_fil, folder) == 0)
     return hts_buf_try_cpy(out, adr);
   return adr_drop_login(out, adr);
 }

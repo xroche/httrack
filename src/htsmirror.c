@@ -1838,6 +1838,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             back_maydelete(opt, cache, sback, b);
             cache_forget_test(cache, afs->af.adr, afs->af.fil);
             b = -1;
+            loops--; /* a login retry is not a redirect hop */
             continue_loop = 1;
             continue;
           }
