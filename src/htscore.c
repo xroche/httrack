@@ -3497,7 +3497,8 @@ static hts_boolean structcheck_stat(const char *file, hts_boolean utf8,
   return HTS_TRUE;
 }
 
-/* Finds a free "<file>.txt" or "<file>.N.txt"; sets errno when none fits. */
+/* Finds a free "<file>~.txt" or "<file>~N.txt"; sets errno when none fits.
+   No link is saved under such a name (see url_savename), so none resumes it. */
 static hts_boolean structcheck_aside(hts_buf aside, const char *file,
                                      hts_boolean utf8) {
   int i;
@@ -3505,8 +3506,8 @@ static hts_boolean structcheck_aside(hts_buf aside, const char *file,
   for (i = 0; i < 100; i++) {
     int mode;
 
-    if (!(i == 0 ? hts_buf_printf(aside, "%s.txt", file)
-                 : hts_buf_printf(aside, "%s.%d.txt", file, i))) {
+    if (!(i == 0 ? hts_buf_printf(aside, "%s~.txt", file)
+                 : hts_buf_printf(aside, "%s~%d.txt", file, i))) {
       errno = ENAMETOOLONG;
       return HTS_FALSE;
     }
