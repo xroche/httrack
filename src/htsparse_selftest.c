@@ -2291,6 +2291,8 @@ static int st_robots(httrackp *opt, int argc, char **argv) {
     assertf(strcmp(adr, "https://h.test:8") == 0);
     assertf(adr_login_for_path(HTS_BUF(adr), "h.test", "/x/", "/robots.txt"));
     assertf(strcmp(adr, "h.test") == 0);
+    assertf(adr_login_for_path(HTS_BUF(adr), "ftp://u:p@h.test", "/x/", "/y"));
+    assertf(strcmp(adr, "ftp://u:p@h.test") == 0);
     assertf(!adr_login_for_path(HTS_BUF(small), "u:p@h.test", "/x/",
                                 "/robots.txt"));
     assertf(

@@ -176,6 +176,11 @@ static int st_identabs(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Is s non-NULL and equal to want? */
+static hts_boolean st_is(const char *s, const char *want) {
+  return s != NULL && strcmp(s, want) == 0;
+}
+
 /* Only a scheme's own default port is stripped (#638, #614, #627). */
 static int st_stripport(httrackp *opt, int argc, char **argv) {
   static const struct {
@@ -2297,15 +2302,61 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   assertf(bauth_check(cookie, "https://other.example.com", "/s/q.html") ==
           NULL);
 
-  /* bauth_known(): the same login, in any folder of the same scheme and host */
-  assertf(bauth_known(cookie, adr, "dXNlcjpwYXNz"));
-  assertf(bauth_known(cookie, "user:pass@www.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, adr, "aHR0cHM="));
-  assertf(!bauth_known(cookie, "https://www.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "www.example.co", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "www.example.com:81", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(cookie, "other.example.com", "dXNlcjpwYXNz"));
-  assertf(!bauth_known(NULL, adr, "dXNlcjpwYXNz"));
+  /* bauth_site_login(): the one login stored for a scheme and host */
+  assertf(st_is(bauth_site_login(cookie, adr), "dXNlcjpwYXNz"));
+  assertf(st_is(bauth_site_login(cookie, "user:pass@www.example.com"),
+                "dXNlcjpwYXNz"));
+  assertf(
+      st_is(bauth_site_login(cookie, "https://www.example.com"), "aHR0cHM="));
+  assertf(bauth_site_login(cookie, "www.example.co") == NULL);
+  assertf(bauth_site_login(cookie, "www.example.com:81") == NULL);
+  assertf(bauth_site_login(cookie, "other.example.com") == NULL);
+  assertf(bauth_site_login(NULL, adr) == NULL);
+  assertf(bauth_add(cookie, "one.example.com", "/a/", "QQ==") == 1);
+  assertf(bauth_add(cookie, "one.example.com", "/c/", "QQ==") == 1);
+  assertf(st_is(bauth_site_login(cookie, "one.example.com"), "QQ=="));
+  /* two different logins on one site: neither is offered */
+  assertf(bauth_add(cookie, "one.example.com", "/b/", "Qg==") == 1);
+  assertf(bauth_site_login(cookie, "one.example.com") == NULL);
+  /* even typed for one folder, where the first still answers */
+  assertf(bauth_add(cookie, "two.example.com", "/x/", "QQ==") == 1);
+  assertf(bauth_add(cookie, "two.example.com", "/x/p2", "Qg==") == 1);
+  assertf(bauth_site_login(cookie, "two.example.com") == NULL);
+  assertf(st_is(bauth_check(cookie, "two.example.com", "/x/p2"), "QQ=="));
+
+  /* hts_login_for_401(): only a 401 to a request that went out bare */
+  {
+    t_cookie *const kept = opt->cookie;
+    htsblk r401, r403, rsent;
+
+    hts_init_htsblk(&r401);
+    r401.statuscode = 401;
+    r401.sent_bare = 1;
+    r403 = r401;
+    r403.statuscode = 403;
+    rsent = r401;
+    rsent.sent_bare = 0;
+    assertf(bauth_add(cookie, "three.example.com", "/a/", "QQ==") == 1);
+    opt->cookie = cookie;
+    assertf(st_is(hts_login_for_401(opt, &r401, "three.example.com", "/b/x"),
+                  "QQ=="));
+    assertf(hts_login_for_401(opt, &r403, "three.example.com", "/b/x") == NULL);
+    assertf(hts_login_for_401(opt, &rsent, "three.example.com", "/b/x") ==
+            NULL);
+    assertf(hts_login_for_401(opt, &r401, "u:p@three.example.com", "/b/x") ==
+            NULL);
+    assertf(hts_login_for_401(opt, &r401, "three.example.com", "/robots.txt") ==
+            NULL);
+    assertf(hts_login_for_401(opt, &r401, "two.example.com", "/b/x") == NULL);
+    assertf(hts_file_login_for_401(opt, &r401, "three.example.com", "/b/x"));
+    assertf(st_is(bauth_check(cookie, "three.example.com", "/b/y"), "QQ=="));
+    /* a sibling sent bare before the folder was filed still gets its retry */
+    assertf(hts_file_login_for_401(opt, &r401, "three.example.com", "/b/y"));
+    assertf(!hts_file_login_for_401(opt, &rsent, "three.example.com", "/b/y"));
+    opt->cookie = NULL;
+    assertf(hts_login_for_401(opt, &r401, "three.example.com", "/c/x") == NULL);
+    opt->cookie = kept;
+  }
 
   /* bauth_prefix(): the key it keeps fills its buffer to the last byte, and
      #1561's guard then refuses to store a key wider than bauth_chain */

@@ -1472,19 +1472,11 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             if (typed != NULL) {
               strcpybuff(autorisation, typed);
             } else if (!merged) {
+              /* a login in the URL goes with this request only, never filed */
               const int got =
                   hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
-              if (got > 0) {
-                /* file a login only when the user typed it for this site */
-                if (cookie != NULL && !is_robots &&
-                    bauth_known(cookie, adr, autorisation) &&
-                    !bauth_add(cookie, adr, fil, autorisation))
-                  /* debug: it repeats on every request under this login */
-                  hts_log_print(
-                      opt, LOG_DEBUG,
-                      "authorization not kept for later requests to %s", a);
-              } else if (got < 0) {
+              if (got < 0) {
                 /* past the '@': logs the host, not the secret */
                 hts_log_print(
                     opt, LOG_WARNING,
@@ -1499,6 +1491,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             !http_headers_have_field(custom, "Authorization")) {
           print_buffer(&bstr, "Authorization: Basic %s"H_CRLF, autorisation);
         }
+        retour->sent_bare = !strnotempty(autorisation) &&
+                            !http_headers_have_field(custom, "Authorization");
       }
     }
 
@@ -4805,6 +4799,24 @@ void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
     hts_log_print(opt, LOG_DEBUG,
                   "authorization not kept for later requests to %s",
                   jump_identification_const(canon.adr));
+}
+
+/* See htslib.h. */
+const char *hts_login_for_401(httrackp *opt, const htsblk *r, const char *adr,
+                              const char *fil) {
+  /* the retry's request carries a login, so it gets no second one */
+  if (r->statuscode != 401 || !r->sent_bare || link_has_authorization(adr) ||
+      strcmp(fil, "/robots.txt") == 0)
+    return NULL;
+  return bauth_site_login(opt->cookie, adr);
+}
+
+/* See htslib.h. */
+hts_boolean hts_file_login_for_401(httrackp *opt, const htsblk *r,
+                                   const char *adr, const char *fil) {
+  const char *const auth = hts_login_for_401(opt, r, adr, fil);
+
+  return auth != NULL && bauth_add(opt->cookie, adr, fil, auth);
 }
 
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {

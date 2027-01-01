@@ -578,6 +578,20 @@ HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
    only on a URL the user typed, never on a page link or a redirect. */
 void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil);
 
+/* On a 401 r to adr+fil, return the one login typed for its scheme and host
+   when r's request went out with no Authorization, else NULL. It points into
+   the jar. */
+HTS_CHECK_RESULT const char *hts_login_for_401(httrackp *opt, const htsblk *r,
+                                               const char *adr,
+                                               const char *fil);
+
+/* File that login for the folder of fil, so a retry sends it. HTS_TRUE when
+   it is filed. */
+HTS_CHECK_RESULT hts_boolean hts_file_login_for_401(httrackp *opt,
+                                                    const htsblk *r,
+                                                    const char *adr,
+                                                    const char *fil);
+
 /* Copy the bare host name of a URL address into out for the TLS SNI
    extension: no scheme, userinfo or port. FALSE with out emptied when there is
    no DNS name to send (IP literal, empty, or too long), as RFC 6066 forbids
