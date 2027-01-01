@@ -265,8 +265,12 @@ int hts_unescapeUrlSpecial(const char *src, hts_buf dest, const int flags) {
         k = 0;
       }
 
-      /* Shortcut for ASCII (do not unescape non-printable) */
-      if ((cUtf < 0x80 && cUtf >= 32) && (flags & UNESCAPE_URL_NO_ASCII) == 0) {
+      /* Shortcut for ASCII (do not unescape non-printable), unless the byte
+         would complete a bare "%" or "%X" already written: "%2%65" */
+      if ((cUtf < 0x80 && cUtf >= 32) && (flags & UNESCAPE_URL_NO_ASCII) == 0 &&
+          !(hts_ehexh(ec) >= 0 && ((lastJ >= 1 && dest.p[lastJ - 1] == '%') ||
+                                   (lastJ >= 2 && dest.p[lastJ - 2] == '%' &&
+                                    hts_ehexh(dest.p[lastJ - 1]) >= 0)))) {
         /* Rollback new write position and character */
         j = lastJ;
         c = ec;
