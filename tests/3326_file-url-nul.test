@@ -30,10 +30,12 @@ echo 'PLAIN-BODY' >"$site/plain.html"
     fail "crawl exited non-zero: $(tail -3 "$tmp/out/.log")"
 subshell_ok $?
 
-mirror="$tmp/out/file$site"
-test -f "$mirror/plain.html" || fail "plain.html was not mirrored"
+# found by name, because a Windows mirror path carries a drive letter
+test -n "$(find "$tmp/out" -name plain.html)" || fail "plain.html was not mirrored"
 # decoded once: %2500 names the file called lit%00.html
-grep -q LIT-BODY "$mirror/lit%00.html" || fail "lit%2500.html was not fetched"
+lit=$(find "$tmp/out" -name 'lit%00.html')
+test -n "$lit" || fail "lit%2500.html was not fetched"
+grep -q LIT-BODY "$lit" || fail "lit%00.html holds the wrong file"
 for body in NOTES-BODY TAIL-BODY; do
     if grep -rq "$body" "$tmp/out"; then
         fail "a %00 link fetched the file holding $body"
