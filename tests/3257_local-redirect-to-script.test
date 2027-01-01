@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A redirect to a Location that is not an address (javascript:, data:,
-# mailto:) gets a moved page leading to the live URL, never to the Location.
+# A redirect to a Location that is not an address (javascript:, data:, file:,
+# an unknown scheme) gets a moved page leading to the live URL; mailto: is kept.
 
 set -euo pipefail
 
@@ -9,11 +9,12 @@ set -euo pipefail
 
 live='http://[^"]*/jsredir'
 args=()
-for d in js vb data mail; do
+for d in js vb data file foo empty long; do
     args+=(--file-matches "jsredir/$d/index.html" '<TITLE>Page has moved</TITLE>'
         --file-matches "jsredir/$d/index.html" "HREF=\"$live/$d/\""
-        --file-not-matches "jsredir/$d/index.html" 'alert|script:|data:')
+        --file-not-matches "jsredir/$d/index.html" 'alert|script:|data:|file:|foo:|aaaa')
 done
+args+=(--file-matches 'jsredir/mail/index.html' 'HREF="mailto:alert\(1\)@example\.com"')
 bash "$top_srcdir/tests/local-crawl.sh" "${args[@]}" \
     --file-matches 'jsredir/index.html' 'href="js/index.html"' \
     --file-matches 'jsredir/page/index.html' 'HREF="\.\./target\.html"' \

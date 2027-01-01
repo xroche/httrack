@@ -431,7 +431,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             }
           }
-        } else { // a Location such as javascript: is never linked
+        } else if (!hts_starts_with_ci(mov_url, "mailto:")) {
+          // a refused Location such as javascript: is never linked
           moved_to_live = HTS_TRUE;
         }
 
