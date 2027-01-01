@@ -143,163 +143,68 @@ usercmd 'printf %s "$01"' 'x.html'
 assert_eq 'printf %s "${1+"$1"}1"' "$CMD" 'digit after $0'
 
 # ---------------------------------------------------------------------------
-# Everything else refuses, because the shell reads those regions again.
+# With $0, every construct that makes the shell read text again refuses.
 # ---------------------------------------------------------------------------
 
-# Command substitution, both spellings. A parameter does survive them, which
-# the branch that allowed them proved, but $( ) cannot be told from $(( )) by
-# what it re-reads, so the allowlist keeps neither.
-refused_for 'printf %s "$(printf %s $0)"' 'plain word'
-refused_for 'printf %s "$( (printf %s $0) )"' 'plain word'
-refused_for 'printf %s "`cat $0`"' 'plain word'
-refused_for 'printf %s `cat $0`' 'plain word'
-
-# Arithmetic, in every spelling bash reaches its evaluator through. A name
-# holding x[$(cmd)] runs cmd there even as a parameter.
-refused_for 'echo $(($0))' 'plain word'
-refused_for 'echo $(( $0 ))' 'plain word'
-refused_for 'echo $((1+$0))' 'plain word'
-refused_for 'echo $(( ($0) ))' 'plain word'
-refused_for 'echo $[$0]' 'plain word'
-refused_for '((n=$0))' 'plain word'
-refused_for 'for ((i=0;i<$0;i++)); do :; done' 'plain word'
-refused_for 'echo $( ((printf %s $0)) )' 'plain word'
-
-# A parameter expansion re-reads its own text after quote removal, which is
-# what ${v:offset} does, and an array subscript is arithmetic whether it is
-# read or written. ${ } and any word-attached [ ] are regions of their own.
-refused_for 'v=abcdef; echo ${v:$0}' 'plain word'
-refused_for 'echo ${a[$0]}' 'plain word'
-refused_for 'echo "${a[$0]}"' 'plain word'
-refused_for 'a[$0]=1' 'plain word'
-refused_for 'a[$0]+=1' 'plain word'
-refused_for 'a=([$0]=x)' 'plain word'
-refused_for 'declare -A m; a[$0]=1' 'plain word'
-refused_for 'a=(1); unset a[$0]' 'plain word'
-refused_for 'a=(1 2 3); unset "a[$0]"' 'plain word'
-refused_for 'printf %s a[$0]' 'plain word'
-
-# Refuse a subscript inside '...' too, since the parameter rejoins its word.
-refused_for "a=(1); unset 'a[\$0]'" 'plain word'
-refused_for "echo 'a[\$0]'" 'plain word'
-refused_for "echo '[[ \$0 ]]'" 'plain word'
-
-# Inside [[ ]], bash evaluates -eq operands as arithmetic and =~ as a regex.
-refused_for '[[ -f $0 ]]' 'plain word'
-refused_for '[[ 1 -eq $0 ]]' 'plain word'
-
-# A ( nested inside a substitution must be counted, or the first ) closes the
-# frame and a $0 after it is taken for a plain word.
-refused_for 'echo $( (true) $0 )' 'plain word'
-refused_for 'echo $( (true) (true) $0 )' 'plain word'
-
-# The other refusal cause: a template nested deeper than the frame stack.
-deep=$(repeat_chars 17 '(')
-refused_for "echo ${deep//(/\$(}$0" 'nests substitutions'
-
-# In $'...' a backslash escapes the closing quote, so \' must not end it.
-refused_for $'echo $\'\\\'\' \' " \'; ((n=$0))' 'plain word'
-refused_for $'echo $\'$0\'' "\$'...'"
-roundtrip_bash $'printf %s $\'a\\\'b\' "$0"' 'a b.html' "a'ba b.html"
-# $$ and \$ open a plain '...', where a backslash escapes nothing.
-refused_for $'echo $$\'\\\' ((n=$0)) \'' 'plain word'
-roundtrip $'printf %s \\$\'\\\' "$0"' 'a b.html' '$\a b.html'
-
-# In "${x:-'...'}" bash reads ' as a quote and bash --posix as a character.
-refused_for $': "${x:-\'$(("${y:+\'}"+$0))}"' 'read differently'
-refused_for $'echo "${v:-\'a\'}" "$0"' 'read differently'
-roundtrip $'printf %s ${v:-\'a\'} "$0"' 'b.html' 'ab.html'
-roundtrip $'printf %s "$(printf %s ${v:-\'a\'})" "$0"' 'b.html' 'ab.html'
-usercmd $'echo "${v:-\'a\'}"' 'x.html'
-assert_eq OK "$VERDICT" 'a quote inside "${...}" without $0'
-
-# ${ } without a subscript is inert but refused too, to keep one rule.
-refused_for 'printf %s ${x:-$0}' 'plain word'
-
-# Each name carries the subscript gadget that reaches an evaluator.
-for t in 'echo $(($0))' 'echo $[$0]' '((n=$0))' 'echo ${a[$0]}' 'a[$0]=1' \
-    'a=([$0]=x)' 'a=(1); unset a[$0]' "a=(1); unset 'a[\$0]'" \
-    'v=abcdef; echo ${v:$0}' '[[ 1 -eq $0 ]]' \
-    'printf %s "$(printf %s $0)"' 'printf %s `cat $0`'; do
-    run_usercmd "$t" "x[\$(touch $canary)]"
-    assert_eq -1 "$EXIT" "refused template not spawned: $t"
-done
-
-# ---------------------------------------------------------------------------
-# Controls: a region that closes before the $0 must not refuse it.
-# ---------------------------------------------------------------------------
-
-usercmd 'echo $((1+2)) $0' 'a b.html'
-assert_eq 'echo $((1+2)) ${1+"$1"}' "$CMD" '$(( )) closed'
-usercmd 'n=0; ((n=1+2)); printf %s $0' 'a b.html'
-assert_eq 'n=0; ((n=1+2)); printf %s ${1+"$1"}' "$CMD" 'bare (( )) closed'
-usercmd 'echo $[1+2] $0' 'a b.html'
-assert_eq 'echo $[1+2] ${1+"$1"}' "$CMD" '$[ ] closed'
-usercmd 'echo ${HOME} $0' 'a b.html'
-assert_eq 'echo ${HOME} ${1+"$1"}' "$CMD" '${ } closed'
-# A } between quotes does not close it. If it did, the $0 after would be
-# emitted for a context the shell is not in, and the name would be split.
-usercmd 'echo ${v:-"}"} $0' 'a b.html'
-assert_eq 'echo ${v:-"}"} ${1+"$1"}' "$CMD" 'a quoted } does not close ${ }'
-usercmd 'echo "${v:-"x"}" $0' 'a b.html'
-assert_eq 'echo "${v:-"x"}" ${1+"$1"}' "$CMD" '${ } nested in "..."'
-usercmd 'a[1]=2; printf %s $0' 'a b.html'
-assert_eq 'a[1]=2; printf %s ${1+"$1"}' "$CMD" 'subscript closed'
-usercmd '[[ -f x ]] || printf %s $0' 'a b.html'
-assert_eq '[[ -f x ]] || printf %s ${1+"$1"}' "$CMD" '[[ ]] closed'
-usercmd 'echo $(true) $0' 'a b.html'
-assert_eq 'echo $(true) ${1+"$1"}' "$CMD" '$( ) closed'
-usercmd 'echo `true` $0' 'a b.html'
-assert_eq 'echo `true` ${1+"$1"}' "$CMD" '`...` closed'
-
-# A quote the scanner reads wrongly must still leave the name one word.
+# A name the shell splits, whose second word is a live gadget.
 split="a b;touch $canary;.html"
-roundtrip 'printf "\033[K" >/dev/null; [ -e /nonexistent ] || printf %s "$0"' "$split"
-refused_for ': "${HTS_X:-it'\''s}"; : '\''}'\''; printf %s "$0"' 'read differently'
-# shellcheck disable=SC1003 # the backslash belongs to the template
-roundtrip 'a="`echo \"'\''\"`"; b=`echo \'\''`; printf %s "$0"' "$split"
-roundtrip ': '\''{"t": ["'\''"${HTS_X%%[*}"'\''"]}'\''; printf %s "$0"' "$split"
-# A quoted subscript counts every bracket, as bash does after quote removal.
-refused_for 'declare -A a; unset "a["'\''['\''"x]"$0"]"' 'plain word'
-refused_for 'unset "a[[x]$0]"' 'plain word'
-refused_for 'unset "a[x"\ $0"]"' 'plain word'
-refused_for "unset 'a[x\\]'\"\$0]\"" 'plain word'
-roundtrip 'printf "\033[K";printf %s "$0"' "$split" "$(printf '\033[K')$split"
-roundtrip 'printf %s "[x]"$0' "$split" "[x]$split"
-roundtrip 'printf %s "[x"]$0' "$split" "[x]$split"
-roundtrip 'printf '\''\033[K'\'' >/dev/null; printf %s "$0"' "$split"
-# A quoted word ends at ; or a redirection, and "\[" opens no subscript.
+reread='must not use'
+for t in 'printf %s "$(printf %s $0)"' 'printf %s `cat $0`' \
+    'printf %s "`cat $0`"' 'echo $(( $0 ))' 'echo $[$0]' '((n=$0))' \
+    'for ((i=0;i<$0;i++)); do :; done' 'echo ${a[$0]}' 'echo "${a[$0]}"' \
+    'printf %s ${x:-$0}' 'v=abcdef; echo ${v:$0}' '[[ -f $0 ]]' \
+    '[[ 1 -eq $0 ]]' 'cat <(printf %s $0)' 'printf %s $0 >(cat)' \
+    "printf %s \$'x' \"\$0\"" 'printf %s $"x" "$0"' 'echo $((1+2)) $0' \
+    'echo ${HOME} $0' 'echo `true` $0' 'echo $(true) $0' \
+    'printf %s ${HOME:+}$0' 'printf %s "$0"; echo $(true)'; do
+    refused_for "$t" "$reread"
+done
+# Templates a nesting scanner misread, each of which ran code under bash.
+for t in $'echo $\'\\\'\' \' " \'; ((n=$0))' \
+    $': "${x:-\'$(("${y:+\'}"+$0))}"' \
+    '((n=$(case a in a) echo esac;; b) :;; c) :;; esac) + $0 ))' \
+    'echo a["]"; ((n=$0))' 'false && : $[ "]" ]; ((n=$0))' \
+    $': "`\'`"\'`\'; ((n=$0))' 'echo $(case x in x) printf %s $0;; esac)'; do
+    refused_for "$t" "$reread"
+done
+# Inside '...' they are text, inside "..." only the $ forms are live, and a
+# template without $0 keeps them all.
+roundtrip 'printf %s '\''$(a) ${b} `c` $'\''"'\''d'\''"'\'' (( [[ <('\'' "$0"' \
+    "$split" "\$(a) \${b} \`c\` \$'d' (( [[ <($split"
+roundtrip 'printf %s "(( [[ <(" "$0"' "$split" "(( [[ <($split"
+usercmd 'echo $(true) `true` $((1)) ${HOME} [[ x ]] $'\''x'\''' 'x.html'
+assert_eq OK "$VERDICT" 'a template without $0 keeps every construct'
+
+# Bash evaluates a subscript after quote removal, so a [ or ] in the word of
+# a $0 refuses whatever its quoting.
+subscript='share a word'
+for t in 'a[$0]=1' 'a[$0]+=1' 'a=([$0]=x)' 'a=( [$0]=yes )' \
+    'a=(1); unset a[$0]' 'a=(1 2 3); unset "a[$0]"' "a=(1); unset 'a[\$0]'" \
+    "echo 'a[\$0]'" "echo '[[ \$0 ]]'" 'printf %s a[$0]' '[ -v seen\[$0\] ]' \
+    'a\[$0]=1' 'a[x\[y]$0]=1' 'unset "a[x"$0"]"' 'unset "a[[x]$0]"' \
+    'unset "a[x"\ $0"]"' "unset 'a[x\\]'\"\$0]\"" 'printf %s "[x]"$0' \
+    'printf %s $0"]"' 'printf %s "[ $0"'; do
+    refused_for "$t" "$subscript"
+done
+# A word ends at a blank or an operator outside quotes, and only there.
+roundtrip '[ -n $0 ] && printf %s $0' "$split"
+roundtrip 'printf "\033[K" >/dev/null; printf %s "$0"' "$split"
+roundtrip 'printf %s "a [" $0' "$split" "a [$split"
 roundtrip 'x="[";y=$0;printf %s "$y"' "$split"
-roundtrip_bash 'tr -d "["<<<"$0"' "$split"
-roundtrip 'printf %s "a\[$0]"' "$split" "a\\[$split]"
-roundtrip_bash '[[ "]]'\''" != x ]] && printf %s $0' "$split"
-
-# Only bash knows which esac ends a case, so a case inside $( ) refuses $0.
-refused_for 'echo $(case x in x) printf %s $0;; esac)' 'nest a case'
-refused_for 'x="$(case a in a) printf %s "$0";; esac)"' 'nest a case'
-refused_for 'x=$(case a in a) echo y;; esac); printf %s $0' 'nest a case'
-refused_for '$(:;case a in a) printf %s $0;; esac)' 'nest a case'
-refused_for '((n=$(case a in a) echo esac;; b) :;; c) :;; esac) + $0 ))' 'nest a case'
-# A case at the top level, a quoted case or a template without $0 is accepted.
-roundtrip 'case a in a) printf %s $0;; esac' "$split"
-roundtrip 'x=$(echo "a case b" showcase cases cast); printf %s $0' "$split"
-roundtrip_bash '[[ x == case ]] || printf %s $0' "$split"
-usercmd 'x=$(case a in a) echo y;; esac)' 'x.html'
-assert_eq OK "$VERDICT" 'a case inside $( ) without $0'
-roundtrip 'printf "[%s" x >/dev/null; printf %s "$0"' "$split"
-
-# A subscript spelled with backslashes, or after a blank, is one too.
-refused_for '[ -v seen\[$0\] ]' 'plain word'
-refused_for 'a\[$0]=1' 'plain word'
-refused_for 'a[x\[y]$0]=1' 'plain word'
-refused_for 'a=( [$0]=yes )' 'plain word'
-refused_for 'a=(
-[$0]=yes)' 'plain word'
-refused_for 'unset "a[x"$0"]"' 'plain word'
-
-# The [ test command is a word of its own, unlike the [ of a subscript.
-roundtrip '[ -n $0 ] && printf %s $0' "a;touch $canary;.html"
-roundtrip 'printf %s ${HOME:+}$0' "a;touch $canary;.html"
+roundtrip 'x="["&&y=$0&&printf %s "$y"' "$split"
+roundtrip ': "["|y=$0;printf %s "$0"' "$split"
+roundtrip 'printf %s "a\"[" "$0"' "$split" "a\"[$split"
+roundtrip 'printf %s '\''"['\'' "$0"' "$split" "\"[$split"
+roundtrip 'case "[" in "[")x=$0;printf %s "$x";; esac' "$split"
+printf '' >"$work/[in"
+roundtrip "printf %s \$0<$work/[in" "$split"
+roundtrip "printf %s \$0>$work/[out" "$split" ''
+assert_eq "$split" "$(cat "$work/[out")" 'redirected roundtrip'
+# A quote the scanner must read as sh does: ' in "...", \ in '...', a final $.
+roundtrip 'printf %s "it'\''s $0"' "$split" "it's $split"
+# shellcheck disable=SC1003 # a backslash inside '...' is the case
+roundtrip 'printf %s '\''a\'\'' "$0"' "$split" "a\\$split"
+roundtrip 'printf %s "$0" x$' "$split" "${split}x\$"
 
 # The documented \$0 spelling must give the same command as $0.
 usercmd 'rm \$0' '/out/a b.html'
