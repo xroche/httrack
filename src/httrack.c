@@ -667,8 +667,8 @@ static BOOL WINAPI console_close(DWORD type) {
 
 static void sig_fatal(int code) {
   const char msg[] = "\nCaught signal ";
-  const char msgreport[] =
-    "\nPlease report the problem at http://forum.httrack.com\n";
+  const char msgreport[] = "\nPlease report the problem at "
+                           "https://github.com/xroche/httrack/issues\n";
   char buffer[256];
   unsigned int size;
 
