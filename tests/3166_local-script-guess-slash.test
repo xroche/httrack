@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # A trailing-slash script guess keeps its text on a 404, and its default -u1 name
-# index.html on any other reply, whatever its type or redirect.
+# index.html on any other reply, whatever its type or redirect. -u2 names it
+# after its reply: index.json for JSON, a redirect's target.
 
 set -euo pipefail
 
@@ -33,3 +34,11 @@ asked 1
 crawl "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'
 asked 2 # an update asks each again, as master does
 crawl --rerun "${slash[@]}" "${counts[@]}" httrack 'BASEURL/jsslash/index.html'
+
+typed=(--file-matches 'jsslash/index.html' 'f\("api/missing/"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/html/index\.html"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/json/index\.json"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/file\.json"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/redir-html/target\.html"\);'
+    --found 'jsslash/api/json/index.json' --not-found 'jsslash/api/json/index.html')
+crawl "${typed[@]}" httrack 'BASEURL/jsslash/index.html' -u2

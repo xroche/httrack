@@ -487,6 +487,8 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       tplpad = atoi(a + 7);
     else if (strncmp(a, "padunit=", 8) == 0 && a[8] != '\0')
       padunit = a + 8;
+    else if (strncmp(a, "u=", 2) == 0) /* -u */
+      opt->check_type = atoi(a + 2);
     else if (strncmp(a, "delayed=", 8) == 0) /* -%N */
       opt->savename_delayed = (hts_savename_delayed) atoi(a + 8);
     else if (strncmp(a, "htmlpad=", 8) == 0) /* an -O path longer than argv */

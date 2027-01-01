@@ -217,7 +217,7 @@ Build options:
 
 Spider options:
   bN accept cookies in cookies.txt (0=do not accept,* 1=accept) (--cookies[=N])
-  u  check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but /, u2 check always) (--check-type[=N])
+  u  check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but / (saved as index.html), u2 check always (a / named by its type)) (--check-type[=N])
   j *parse scripts (j0 don't parse) (--parse-java[=N])
   sN follow robots.txt and meta robots tags (0=never,1=sometimes,* 2=always) (--robots[=N])
  %h  force HTTP/1.0 requests (reduce update features, only for old servers or proxies) (--http-10)
@@ -391,7 +391,7 @@ site. Specifically, the defauls are:
   o *save the server's error pages (404..) (o0 discard them)
   X *purge old files after update (X0 keep delete)
   bN  accept cookies in cookies.txt (0=do not accept,* 1=accept)
-  u check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but /, u2 check always)
+  u check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but / (saved as index.html), u2 check always (a / named by its type))
   j *parse scripts (j0 don't parse)
   sN  follow robots.txt and meta robots tags (0=never,1=sometimes,* 2=always)
   C  create/use a cache for updates and retries (C0 no cache,C1 cache is prioritary,C2 test update before; the default is C1, or C2 when a finished mirror is in the folder)
@@ -467,7 +467,7 @@ requested.  This is required for many sites to function.  These cookies
 are only kept relative to the specific site, so you don't have to worry
 about your browser retaining them.
 
-<pre><b><i>  u check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but /, u2 check always) </i></b></pre>
+<pre><b><i>  u check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but / (saved as index.html), u2 check always (a / named by its type)) </i></b></pre>
 
 <p align=justify> This causes different document types to be analyzed
 differently.
@@ -1152,7 +1152,7 @@ accepted and sent back in order to allow access.
 <pre><b><i>
 Spider options:
  bN  accept cookies in cookies.txt (0=do not accept,* 1=accept)
- u   check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but /, u2 check always)
+ u   check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but / (saved as index.html), u2 check always (a / named by its type))
  j   *parse scripts (j0 don't parse)
  sN  follow robots.txt and meta robots tags (0=never,1=sometimes,* 2=always)
  %h  force HTTP/1.0 requests (reduce update features, only for old servers or proxies)
@@ -1174,8 +1174,8 @@ httrack http://www.shoesizes.com -O /tmp/shoesizes -b0
 html), while others have unknown types (e.g., iuh87Zs) and others may
 have misleading types (e.g., an html file with a 'gif' file extension. 
 These options provide for (0) not checking file types, (1) checking all
-file types except directories, and (2) checking all file types including
-directories. Choose from these options:
+file types except directories, which are saved as index.html, and (2)
+checking all file types including directories, each named after its type. Choose from these options:
 
 <pre><b><i>
 httrack http://www.shoesizes.com -O /tmp/shoesizes -u0
