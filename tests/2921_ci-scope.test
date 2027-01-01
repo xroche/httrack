@@ -51,6 +51,10 @@ expect false "an edited tool" "[{\"filename\": \"tools/x.py\", \"status\": \"mod
 expect false "a new parser-corpus page" "[{\"filename\": \"tools/parser-corpus/x.html\", \"status\": \"added\", $c}]"
 expect true "a new test fixture" "[{\"filename\": \"tests/server-root/d/x.html\", \"status\": \"added\", $c}]"
 expect false "a new numbered test" "[{\"filename\": \"tests/3999_x.test\", \"status\": \"added\", $c}]"
+expect true "a numbered script in a subdirectory" "[{\"filename\": \"tests/server-root/3999_x.test\", \"status\": \"added\", $c}]"
+expect true "a file in a numbered directory" "[{\"filename\": \"tests/3999_d/x.html\", \"status\": \"added\", $c}]"
+expect true "a new header" "[{\"filename\": \"src/htsx.h\", \"status\": \"added\", $c}]"
+expect false "an edited header" "[{\"filename\": \"src/htsx.h\", \"status\": \"modified\", $c}]"
 expect false "an edited test fixture" "[{\"filename\": \"tests/server-root/d/x.html\", \"status\": \"modified\", $c}]"
 expect true "an added SSL_ line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n-a\n+  SSL_free(s);"}]'
 expect true "a removed SSL_ line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n-  SSL_free(s);\n+a"}]'
