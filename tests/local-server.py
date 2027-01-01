@@ -6879,7 +6879,8 @@ document.write('<a href=\'SITE/\'>q</a>');
         '<a href="http://wrong:w@%(host)s/loginscope/e/x.html">e</a>'
         '<a href="../h/page.html">h</a><a href="../k/flaky.html">k</a>'
         '<a href="../n/data">n</a><a href="../t/probe.html">t</a>'
-        '<a href="../y/data">y</a>',
+        '<a href="../y/data">y</a>'
+        '<a href="http://%(long)s:x@%(host)s/loginscope/l/long.html">l</a>',
         "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
         "a/sub/in.html": "IN",
         "a/sub/based.html": '<base href="/loginscope/a/sub/">'
@@ -6895,6 +6896,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "a/sub/i.png": "",
         "b/page.html": "B",
         "b/other.html": "O",
+        "l/long.html": "L",
         "d/never.html": "D",
         "y/data": "",
         "f/moved.png": "",
@@ -6971,6 +6973,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         body = self.LOGINSCOPE_PAGES[name] % {
             "host": host,
             "port": host.rsplit(":", 1)[1],
+            "long": "u" * 800,
         }
         if name.endswith(".png") or name == "n/data":
             return self.send_raw(("LS-%s" % name).encode(), "image/png")
