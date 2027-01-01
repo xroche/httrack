@@ -141,10 +141,16 @@ HTS_CHECK_RESULT hts_boolean cookie_set_making_room(
 HTS_CHECK_RESULT const char *cookie_flat_bind(const char *url, hts_buf host,
                                               cookie_attr *attr);
 
-/* Store the pair "name=value" at pair as a cookie of domain. HTS_FALSE when it
-   is not stored, counted in *ignored. */
+/* Is a pasted cookie of this name for the host alone? A browser accepts a
+   "__Host-" name only on a cookie set with no Domain (RFC 6265bis 4.1.3.2). */
+HTS_CHECK_RESULT hts_boolean cookie_flat_host_only(const char *cook_name);
+
+/* Store the pair "name=value" at pair as a cookie of domain, or of host alone
+   when cookie_flat_host_only() holds for its name. HTS_FALSE when it is not
+   stored, counted in *ignored. */
 HTS_CHECK_RESULT hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie,
-                                              char *pair, const char *domain,
+                                              char *pair, const char *host,
+                                              const char *domain,
                                               const cookie_attr *attr,
                                               const char *given, int *ignored);
 

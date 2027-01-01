@@ -125,6 +125,14 @@ void st_cache_close(httrackp *opt, cache_back *cache);
 HTS_CHECK_RESULT hts_boolean st_mkdir_at(const char *path, size_t n,
                                          const char *who);
 
+/* Connect sv[0] and sv[1] over loopback, since Windows has no socketpair().
+   A non-zero bufsize pins both buffers, the receive one before connect() so
+   the window starts small. HTS_FALSE leaves nothing open. */
+HTS_CHECK_RESULT hts_boolean st_socketpair_sized(T_SOC sv[2], int bufsize);
+
+/* st_socketpair_sized() with the system's buffer sizes. */
+HTS_CHECK_RESULT hts_boolean st_socketpair(T_SOC sv[2]);
+
 /* Print "<label>: FAIL" if err is non-zero, else "<label>: OK", and return err
    as the self-test exit code. */
 int st_verdict(const char *label, int err);

@@ -1741,8 +1741,8 @@ static void cmdl_print_cache_entry(httrackp *opt, cache_back *cache,
   }
   fprintf(stdout, "X-Content-Length: " LLintP "\r\n",
           (r.size >= 0) ? r.size : (-r.size));
-  if (r.contenttype[0]) {
-    fprintf(stdout, "Content-Type: %s\r\n", hts_effective_mime(r.contenttype));
+  if (hts_mime_declared(r.contenttype)) {
+    fprintf(stdout, "Content-Type: %s\r\n", r.contenttype);
   }
   if (r.cdispo[0]) {
     fprintf(stdout, "Content-Disposition: %s\r\n", r.cdispo);

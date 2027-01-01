@@ -1,0 +1,10 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# See the tlssplit self-test.
+out=$(httrack -O /dev/null -#test=tlssplit run)
+grep -q "tlssplit self-test OK" <<<"$out"
+out=$(httrack -O /dev/null -#test=copycheckcert run)
+grep -q "copy-check-cert: OK" <<<"$out"
