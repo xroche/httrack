@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<!-- a page with no head, body or meta -->
+<html lang="zh">
+<title>ƒ\</title>
+<script>var u = {n: "ƒ\", b: "-alert(1)};//"};</script>
+<p><a href="a-abs.html">link</a></p>
+</html>

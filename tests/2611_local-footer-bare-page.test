@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# An HTML page with </html> but no <head>, <body> or <meta> gets the -%F footer
-# once, at its very end and without the charset meta. Other pages are as before.
+# An HTML page with </html> but no <head>, <body> or <meta>, and text before
+# any tag, gets the -%F footer once, at its very end and without the charset
+# meta. Other pages are as before.
 
 set -e
 # shellcheck source=tests/crawllib.sh
@@ -67,7 +68,8 @@ f() { # f FILE: the footer of FILE (.html unless named)
 }
 expect bare "<html>hello</html>\n$(f bare)"
 expect notags 'just text\n'
-expect frag '<p>para</p>\n'
+# a first tag takes the footer and the charset meta (3211)
+expect frag "$(f frag)$charset<p>para</p>\n"
 expect normal "<!DOCTYPE html>\n<html>$(f normal)$charset<head><title>t</title></head><body>x</body>$(f normal)</html>\n"
 expect upper "<HTML>$(f upper)$charset<HEAD><TITLE>t</TITLE></HEAD><BODY>x</BODY>$(f upper)</HTML>\n"
 expect hidden "<html><!-- <head> --><script>var s=\"<head></html>\";</script>x</html>\n$(f hidden)"
@@ -78,15 +80,15 @@ expect crlf '<html>a\r\n</html>\r\n\r\n<!-- F /footer/crlf.html -->\r\n'
 # A <head> after a stray </html> still takes the footer and the charset meta.
 expect stray "</html>\n<!DOCTYPE html>\n<html>$(f stray)$charset<head></head><body>x</body>$(f stray)</html>\n"
 expect late "<html>a</html>\n<html>$(f late)$charset<head><title>t</title></head><body>x</body>$(f late)</html>\n"
-expect textarea "<html><textarea></html></textarea>x</html>\n$(f textarea)"
-expect frameset "<html><frameset><frame name=\"a\"></frameset></html>\n$(f frameset)"
+expect textarea "<html>$(f textarea)$charset<textarea></html></textarea>x$(f textarea)</html>\n"
+expect frameset "<html>$(f frameset)$charset<frameset><frame name=\"a\"></frameset>$(f frameset)</html>\n"
 fixture_unchanged "$root/footer" "$mir" feed.atom feed.rss pic.svg
 expect page.xhtml "<html>x</html>\n$(f page.xhtml)"
 # no Content-Type: is_html_mime_type takes it for HTML, saved with .html
 expect notype.untyped.html "<html>x</html>\n$(f notype.untyped)"
 # </htmlx> and </html-foo> are other elements
 expect htmlx '<html>a<htmlx>y</htmlx>b\n'
-expect include '<html><html-include></html-include>\n'
+expect include "<html>$(f include)$charset<html-include></html-include>\n"
 expect custom "<html>$(f custom)$charset<head></head><body><html-foo></html-foo>x</body>$(f custom)</html>\n"
 # ends inside a tag: the cut href= is copied as it is, and no footer is added
 expect opentag '<html>x</html><a href="foo'
