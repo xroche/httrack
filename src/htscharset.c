@@ -785,33 +785,74 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
+/* Return the offset in PAGE of the first "</NAME" end tag found at or after
+   FROM, or page.len if PAGE has none. */
+static size_t find_end_tag(hts_span page, size_t from, hts_span name) {
+  const char *const html = page.p;
+  const size_t size = page.len;
+  size_t i;
+
+  for (i = from; i + 2 + name.len < size; i++) {
+    const char end = html[i + 2 + name.len];
+
+    if (html[i] == '<' && html[i + 1] == '/' &&
+        hts_span_eq_ci(hts_span_at(&html[i + 2], name.len), name) &&
+        (hts_is_html_space(end) || end == '/' || end == '>')) {
+      return i;
+    }
+  }
+  return size;
+}
+
+char *hts_getCharsetFromMeta(hts_span page) {
+  /* elements whose content is raw text until their end tag, not markup */
+  static const char *const text_elements[] = {
+      HTS_SPAN_WORDS("script", "style", "title", "textarea", "xmp", "iframe",
+                     "noembed", "noframes")};
   const char *const html = page.p;
   const size_t size = page.len;
   size_t i;
 
   /* HTML5 <meta charset=X> or legacy
      <meta http-equiv="Content-Type" content="text/html; charset=X">,
-     attributes in any order; first resolvable tag wins. */
+     attributes in any order; first resolvable tag wins. It has to be a real
+     tag, as a browser sees it: the bytes "<meta " in a comment, in a quoted
+     attribute of another tag or in the text of a script are content, and
+     content can come from someone other than the page's author. */
   for (i = 0; i + 6 < size; i++) {
-    size_t j;
-    hts_span equiv = {NULL, 0}, content = {NULL, 0};
+    size_t j, tag;
+    hts_boolean is_meta;
+    hts_span tag_name, equiv = {NULL, 0}, content = {NULL, 0};
 
-    if (skip_comments && memcmp(&html[i], "<!--", 4) == 0) {
-      // the comment ends at the first "-->", which may reuse its "<!--"
+    if (html[i] != '<') {
+      continue;
+    }
+    /* Comment: jump to its "-->", which may share its dashes with "<!--".
+       One that never closes swallows the rest of the page. */
+    if (memcmp(&html[i], "<!--", 4) == 0) {
       for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
         ;
-      if (j + 2 >= size)
-        return NULL;
       i = j + 2;
       continue;
     }
-    if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
-        !hts_is_html_space(html[i + 5])) {
+    tag = html[i + 1] == '/' ? i + 2 : i + 1;
+    if (!hts_isalpha((unsigned char) html[tag])) {
+      /* "<!", "</" and "<?" extend to the next '>'; another '<' is text */
+      if (tag != i + 1 || html[tag] == '!' || html[tag] == '?') {
+        i = tag + hts_span_find(hts_span_skip(page, tag), '>');
+      }
       continue;
     }
-    /* Attribute scan, strictly bounded by size. */
-    for (j = i + 6; j < size && html[j] != '>';) {
+    for (j = tag; j < size && html[j] != '/' && html[j] != '>' &&
+                  !hts_is_html_space(html[j]);
+         j++)
+      ;
+    tag_name = hts_span_at(&html[tag], j - tag);
+    is_meta = tag == i + 1 && j < size && hts_is_html_space(html[j]) &&
+              hts_span_eq_ci(tag_name, hts_span_of("meta"));
+    /* Attribute scan, strictly bounded by size. Every tag goes through it, not
+       only <meta>, so that the quoted values of the others are stepped over. */
+    while (j < size && html[j] != '>') {
       size_t name, name_len, val = 0, val_len = 0;
 
       if (hts_is_html_space(html[j]) || html[j] == '/') {
@@ -850,7 +891,7 @@ static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
         }
       }
       /* first occurrence of each attribute wins, as in browsers */
-      if (val_len != 0) {
+      if (is_meta && val_len != 0) {
         if (name_len == 7 && hts_strncasecmp(&html[name], "charset", 7) == 0) {
           return hts_span_dup(hts_span_at(&html[val], val_len));
         } else if (equiv.len == 0 && name_len == 10 &&
@@ -870,17 +911,17 @@ static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
         return s;
       }
     }
+    /* What follows such a start tag is text, so resume at its end tag. */
+    if (tag == i + 1 && hts_span_index_ci(tag_name, text_elements) >= 0) {
+      j = find_end_tag(page, j, tag_name);
+      if (j >= size) {
+        break;
+      }
+      j--;
+    }
     i = j;
   }
   return NULL;
-}
-
-char *hts_getCharsetFromMeta(hts_span page) {
-  return charset_from_meta(page, HTS_FALSE);
-}
-
-char *hts_getCharsetFromMetaPrescan(hts_span page) {
-  return charset_from_meta(page, HTS_TRUE);
 }
 
 /* UTF-8 helpers */

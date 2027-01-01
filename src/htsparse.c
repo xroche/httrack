@@ -2402,7 +2402,7 @@ static hts_boolean page_is_iso2022jp(const htsblk *const r) {
     return HTS_FALSE;
 
   char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
-                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
+                   ? hts_getCharsetFromMeta(hts_blk_body(r))
                    : NULL;
   const char *const charset = meta != NULL ? meta : r->charset;
   const hts_span label =

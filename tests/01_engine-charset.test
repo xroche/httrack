@@ -115,6 +115,33 @@ meta "<meta http-equiv=content-type${FF}content=\"text/html; charset=latin1\">" 
 meta '<meta charset=ut"f8>' 'ut"f8'
 meta "<meta charset=ut'f8>" "ut'f8"
 
+# The declaration has to be a tag, as a browser sees it. "<meta " inside the
+# quoted attribute of another tag, a comment or the text of an element is
+# content that a visitor of the site may have typed: it must not set a charset.
+meta '<img alt="<meta charset=ibm037>">' '(none)'
+meta "<img alt='<meta charset=ibm037>'>" '(none)'
+meta '<img alt="<meta charset=ibm037>"><meta charset=utf-8>' 'utf-8'
+meta '</a title="<meta charset=ibm037>"><meta charset=utf-8>' 'utf-8'
+meta '<!-- <meta charset=koi8-r> -->' '(none)'
+meta '<!-- <meta charset=koi8-r> --><meta charset=utf-8>' 'utf-8'
+meta '<!--><meta charset=utf-8>' 'utf-8'
+meta '<!-- <meta charset=koi8-r>' '(none)'
+meta '<!DOCTYPE html "<meta charset=ibm037>"><meta charset=utf-8>' 'utf-8'
+meta '<script>var s = "<meta charset=ibm037>";</script>' '(none)'
+meta '<script>var s = "<meta charset=ibm037>";</SCRIPT ><meta charset=utf-8>' 'utf-8'
+meta '<script>var s = "</scripts><meta charset=ibm037>";</script><meta charset=utf-8>' 'utf-8'
+meta '<title>a <meta charset=ibm037> b</title><meta charset=utf-8>' 'utf-8'
+meta '<textarea><meta charset=ibm037></textarea>' '(none)'
+meta '<style>p:after { content: "<meta charset=ibm037>" }</style>' '(none)'
+meta '<script>var s = "<meta charset=ibm037>";' '(none)'
+meta '</meta charset=ibm037>' '(none)'
+meta '<metadata charset=ibm037>' '(none)'
+# a real declaration stays visible behind other tags and non-tags
+meta '<!DOCTYPE html><html lang="en"><head><title>x</title><meta charset=utf-8>' 'utf-8'
+meta '<?xml version="1.0"?><p>1 < 2</p><br/><meta charset=utf-8>' 'utf-8'
+meta '<a href=x>y</a></><noscript><meta charset=utf-8></noscript>' 'utf-8'
+meta '<script src=a.js></script><style>a>b{}</style><meta charset=utf-8>' 'utf-8'
+
 # hostile truncations: no crash, no match
 meta '<meta charset="utf-8' '(none)'
 meta '<meta charset=' '(none)'
