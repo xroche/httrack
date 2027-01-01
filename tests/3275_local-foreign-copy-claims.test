@@ -113,24 +113,26 @@ test "$(head -c 7 "${out}/${host}/x.bin")" = "RANGED-" ||
 ok "splice: another link's file was not resumed"
 
 # cachehit <kind> <route> <GETs> <name> [args...]: run 1 leaves another link's
-# cut file and resume reference at x.bin, run 2 caches /diskcopy/<route>/x.bin
-# there, and run 3, with both put back, must save the route's own body as name.
+# cut file and resume reference at $CLAIM (x.bin), run 2 caches
+# /diskcopy/<route>/x.bin at x.bin, and run 3, with both put back and any other
+# x.bin gone, must save the route's own body as name.
 # Runs 2 and 3 take args, and ${kind}-more holds extra references for run 3.
 cachehit() {
     local kind=$1 route=$2 gets=$3 name=$4 out="${tmpdir}/${1}"
-    local url="${BASEURL}/diskcopy/${2}/x.bin"
+    local url="${BASEURL}/diskcopy/${2}/x.bin" claim=${CLAIM:-x.bin}
     shift 4
     crawl "${kind}-1" "$out" "${BASEURL}/diskcopy/cut/data.bin" -R0 \
-        -N '%h/x.bin'
+        -N "%h/${claim}"
     assert_eq "1" "$(refs "$out")" "${kind}: resume references"
     cp -R "${out}/hts-cache/ref" "${tmpdir}/${kind}-ref"
-    head -c 100 "${out}/${host}/x.bin" >"${tmpdir}/${kind}-x.bin"
+    head -c 100 "${out}/${host}/${claim}" >"${tmpdir}/${kind}-x.bin"
     crawl "${kind}-2" "$out" "$url" -N '%h/x.bin' "$@"
     rm -rf "${out}/hts-cache/ref"
     cp -R "${tmpdir}/${kind}-ref" "${out}/hts-cache/ref"
     test ! -d "${tmpdir}/${kind}-more" ||
         cp "${tmpdir}/${kind}-more/"* "${out}/hts-cache/ref/"
-    cp "${tmpdir}/${kind}-x.bin" "${out}/${host}/x.bin"
+    rm -f "${out}/${host}/x.bin"
+    cp "${tmpdir}/${kind}-x.bin" "${out}/${host}/${claim}"
     test "$route" != n304 || : >"${root}/n304-once"
     : >"$SRV_LOG"
     crawl "${kind}-3" "$out" "$url" -N "%h/${name}" "$@"
@@ -147,6 +149,11 @@ cachehit() {
 cachehit cachehit a 1 x.bin -C1
 cachehit renamedhit a 1 y.bin -C1
 cachehit n304 n304 2 x.bin
+# With its cached file gone, the reader takes the body from the new name.
+CLAIM=y.bin cachehit gonehit a 1 y.bin -C1
+CLAIM=y.bin cachehit gone304 n304 2 y.bin
+# A revalidation would let a 304 vouch for the file.
+cachehit lmhit lm 1 x.bin -C2
 HTTRACK_DEBUG_INMEM_MAX=50 cachehit bigpage h 1 x.bin -C1
 # the reference names the file by its path, so it is made in the same folder
 crawl twohit-0 "${tmpdir}/twohit" "${BASEURL}/diskcopy/cutonce.bin" -R0 \
@@ -157,6 +164,23 @@ cachehit twohit a 1 x.bin -C1
 # A body kept in the zip is served whatever claims its name.
 cachehit kzip a 0 x.bin -C1 -k
 cachehit page h 0 x.bin -C1
+
+# The link's own resume reference does not make its cached file foreign, even
+# under a new name.
+out="${tmpdir}/ownref"
+crawl ownref-1 "$out" "${BASEURL}/diskcopy/cutonce.bin" -R0 -N '%h/x.bin'
+assert_eq "1" "$(refs "$out")" "ownref: resume references"
+cp -R "${out}/hts-cache/ref" "${tmpdir}/ownref-ref"
+crawl ownref-2 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/x.bin'
+assert_eq "0" "$(refs "$out")" "ownref: resume references after the resume"
+cp -R "${tmpdir}/ownref-ref" "${out}/hts-cache/ref"
+: >"$SRV_LOG"
+crawl ownref-3 "$out" "${BASEURL}/diskcopy/cutonce.bin" -N '%h/y.bin' -C1
+assert_eq "0" "$(count_matching_lines -F "GET /diskcopy/cutonce.bin" \
+    "$SRV_LOG")" "ownref: requests"
+test "$(head -c 7 "${out}/${host}/y.bin")" = "RANGED-" ||
+    fail "ownref: y.bin does not hold the link's own body"
+ok "ownref: a file only the link's own reference names was served from the cache"
 
 # Another zip entry naming the file claims a whole file, not a cut one.
 out="${tmpdir}/zipclaim"

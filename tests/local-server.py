@@ -2360,14 +2360,24 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_redirect("/ranged/asset.gif")
 
     # 3275: files under one name. b drops every connection before a reply, h
-    # is a page, n304 answers 304 once while the root holds n304-once.
+    # is a page, n304 answers 304 once while the root holds n304-once, lm
+    # sends a date and answers 304 to any If-Modified-Since.
     def route_diskcopy_splice(self):
         part = self.path.split("/")[2]
         once = os.path.join(self.directory, "n304-once")
-        if part == "n304" and os.path.exists(once):
-            os.unlink(once)
+        if (part == "n304" and os.path.exists(once)) or (
+            part == "lm" and self.headers.get("If-Modified-Since")
+        ):
+            if part == "n304":
+                os.unlink(once)
             self.send_response(304)
             self.end_headers()
+        elif part == "lm":
+            self.send_raw(
+                b"A" * 100,
+                "application/octet-stream",
+                (("Last-Modified", "Mon, 01 Jan 2024 00:00:00 GMT"),),
+            )
         elif part in ("a", "n304"):
             self.send_raw(b"A" * 100, "application/octet-stream")
         elif part == "h":
@@ -7615,6 +7625,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/c/x.bin": route_diskcopy_splice,
         "/diskcopy/h/x.bin": route_diskcopy_splice,
         "/diskcopy/n304/x.bin": route_diskcopy_splice,
+        "/diskcopy/lm/x.bin": route_diskcopy_splice,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,
