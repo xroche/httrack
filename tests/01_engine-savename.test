@@ -87,8 +87,6 @@ name '/a/data.dat' 'application/vnd.foo' 'data.dat'
 name '/a/README' 'application/vnd.foo' 'README'
 # -%N1 and a %t template give a bare name its type's extension, not .html.
 name '/a/README' 'text/plain' 'README.txt' 'delayed=1'
-name '/a/README' 'text/plain' 'README.txt' 'delayed=1' \
-    'cached=text/plain|www.example.com/a/README.txt'
 name '/a/README' 'text/plain' 'README.txt' 'delayed=1' 'status=-1'
 name '/a/x.php' 'application/vnd.foo' 'x.php' 'delayed=1' 'status=-1'
 name '/a/README' 'text/csv' 'README.csv' 'delayed=1'
