@@ -206,6 +206,27 @@ roundtrip 'printf %s "it'\''s $0"' "$split" "it's $split"
 roundtrip 'printf %s '\''a\'\'' "$0"' "$split" "a\\$split"
 roundtrip 'printf %s "$0" x$' "$split" "${split}x\$"
 
+# A $ right before $0 would read it as $$ or ${, and bash expands a >& target
+# again.
+for t in 'printf %s "$$0"' 'printf %s $$0' 'printf %s "$\$0"'; do
+    refused_for "$t" 'must not follow a $'
+done
+for t in 'echo x >&$0' 'echo x >& $0' 'echo x >&"$0"' "echo x >&'\$0'" \
+    'echo x >&x$0' 'echo x 1>&$0' 'echo x <&$0'; do
+    refused_for "$t" 'target of >&'
+done
+roundtrip 'printf %s \$$0' "$split" "\$$split"
+roundtrip 'printf %s "$"$0' "$split" "\$$split"
+roundtrip 'printf %s $0 2>&1' "$split"
+roundtrip 'printf %s 2>&1 $0' "$split"
+roundtrip 'printf %s 2>&1;printf %s $0' "$split"
+roundtrip ': & printf %s $0' "$split"
+roundtrip ': >/dev/null&y=$0;printf %s "$y"' "$split"
+roundtrip 'printf %s 2>&\1 $0' "$split"
+roundtrip 'printf %s '\''$$0'\''' "$split" "\$$split"
+usercmd 'printf %s $$$0' 'x.html'
+assert_eq OK "$VERDICT" '$$ then $0'
+
 # The documented \$0 spelling must give the same command as $0.
 usercmd 'rm \$0' '/out/a b.html'
 escaped=$CMD

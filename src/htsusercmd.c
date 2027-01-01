@@ -243,6 +243,12 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
   /* does the current shell word hold $0, and a [ or ] */
   hts_boolean word_param = HTS_FALSE;
   hts_boolean word_bracket = HTS_FALSE;
+  /* did an unquoted $ just open a parameter, which a $0 would then extend */
+  hts_boolean live_dollar = HTS_FALSE;
+  /* is the current word the target of >& or <&, which bash expands again */
+  hts_boolean dup_target = HTS_FALSE;
+  hts_boolean word_empty = HTS_TRUE;
+  hts_boolean after_redir = HTS_FALSE;
   const hts_boolean has_param = strstr(cmd, "$0") != NULL;
   size_t pos = 0;
   size_t i;
@@ -256,8 +262,17 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
     return usercommand_refuse(why, "a template using $0 must fit on one line");
   for (i = 0; cmd[i] != '\0'; i++) {
     const char c = cmd[i];
+    const hts_boolean was_escaped = escaped;
+    const hts_boolean was_live = live_dollar;
+    const hts_boolean was_redir = after_redir;
 
     if (c == '$' && cmd[i + 1] == '0') {
+      if (live_dollar)
+        return usercommand_refuse(why, "$0 must not follow a $, which would "
+                                       "read it as another parameter");
+      if (dup_target)
+        return usercommand_refuse(why, "$0 must not be the target of >& or "
+                                       "<&, which bash expands again");
       /* Drop a backslash an outer shell left, or it eats the parameter's first
          character. This keeps the documented -V "rm \$0" working. */
       if (escaped) {
@@ -269,14 +284,17 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         return USERCOMMAND_EXPAND_TOOLONG;
       escaped = HTS_FALSE;
       word_param = HTS_TRUE;
+      word_empty = HTS_FALSE;
       if (word_bracket)
         return usercommand_refuse(why, bracket);
       i++;
       continue;
     }
 
+    after_redir = HTS_FALSE;
     if (escaped) {
       escaped = HTS_FALSE;
+      word_empty = HTS_FALSE;
     } else if (ctx == SHELL_CTX_SINGLE) {
       if (c == '\'')
         ctx = SHELL_CTX_PLAIN;
@@ -294,11 +312,23 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
       else if (ctx == SHELL_CTX_PLAIN && c == '\'')
         ctx = SHELL_CTX_SINGLE;
       else if (ctx == SHELL_CTX_PLAIN && strchr(" \t;&|<>()", c) != NULL) {
-        /* the shell word ends */
+        /* the shell word ends; a blank before a word keeps its redirection */
         word_param = HTS_FALSE;
         word_bracket = HTS_FALSE;
+        if (c != ' ' && c != '\t')
+          dup_target = c == '&' && was_redir;
+        else if (!word_empty)
+          dup_target = HTS_FALSE;
+        word_empty = HTS_TRUE;
+        after_redir = c == '<' || c == '>';
       }
+      if (strchr(" \t;&|<>()", c) == NULL || ctx != SHELL_CTX_PLAIN)
+        word_empty = HTS_FALSE;
     }
+    /* a backslash leaves the $ before it live, so "$\$0" is caught too */
+    if (!(escaped && !was_escaped))
+      live_dollar =
+          c == '$' && !was_escaped && !was_live && ctx != SHELL_CTX_SINGLE;
     /* bash reads a subscript after quote removal, so any quoting counts */
     if (c == '[' || c == ']') {
       word_bracket = HTS_TRUE;
