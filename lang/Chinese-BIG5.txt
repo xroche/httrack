@@ -1626,3 +1626,5 @@ Messages to show
 要顯示的日誌消息
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 此專案的部分檔案無法移除。請檢查您是否有權限修改此資料夾，然後再試一次。\n%1
+Show project tree
+顯示專案樹

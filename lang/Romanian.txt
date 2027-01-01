@@ -1626,3 +1626,5 @@ Messages to show
 Mesaje de afişat
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Unele fişiere ale acestui proiect nu au putut fi şterse. Verificaţi dacă aveţi permisiunea de a modifica acest dosar, apoi încercaţi din nou.\n%1
+Show project tree
+Afişează arborele proiectului

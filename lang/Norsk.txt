@@ -1626,3 +1626,5 @@ Messages to show
 Meldinger som skal vises
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Noen filer i dette prosjektet kunne ikke fjernes. Kontroller at du har tillatelse til å endre denne mappen, og prøv igjen.\n%1
+Show project tree
+Vis prosjekttre

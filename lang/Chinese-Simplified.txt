@@ -1626,3 +1626,5 @@ Messages to show
 要显示的日志消息
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 此工程的部分文件无法删除。请检查您是否有权限修改此文件夹，然后重试。\n%1
+Show project tree
+显示工程树

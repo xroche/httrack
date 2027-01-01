@@ -1626,3 +1626,5 @@ Messages to show
 Mensajes que mostrar
 Some files of this project could not be removed. Check that you are allowed to change this folder, then try again.\n%1
 Algunos ficheros de este proyecto no se han podido borrar. Compruebe que tiene permiso para modificar esta carpeta y vuelva a intentarlo.\n%1
+Show project tree
+Mostrar árbol del proyecto
