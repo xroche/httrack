@@ -2340,17 +2340,18 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_truncated(self.RANGED_BIN, "application/octet-stream")
 
+    # 3275: a redirect to a file that does not fit its name, so the moved page
+    # takes that name.
+    def route_diskcopy_moved(self):
+        self.send_redirect("/ranged/asset.gif")
+
     # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
-    # stops it midway. slow/data is the same body sent plain.
+    # stops it midway.
     def route_diskcopy_gzip(self):
-        coded = "/gzip/" in self.path
-        body = os.urandom(1 << 20)  # random, so gzip keeps it large
-        if coded:
-            body = gzip.compress(body)
+        body = gzip.compress(os.urandom(1 << 20))  # random, so it stays large
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        if coded:
-            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         try:
@@ -7519,7 +7520,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
         "/diskcopy/owncut.bin": route_uptrunc_file,
         "/diskcopy/gzip/data": route_diskcopy_gzip,
-        "/diskcopy/slow/data": route_diskcopy_gzip,
+        "/diskcopy/r/cutonce.bin": route_diskcopy_moved,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,

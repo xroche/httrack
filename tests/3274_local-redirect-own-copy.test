@@ -16,7 +16,7 @@ cleanup_push cleanup
 
 require_httrack
 
-local_server_start
+local_server_start --env LOCAL_SERVER_VERBOSE=1
 theirs="localhost_${SRV_PORT}/ownredir"
 
 crawl() { # crawl <label> <outdir> [args...]
@@ -37,9 +37,13 @@ for name in upd updz; do
     cp "${out}/${theirs}/${name}.png" "${tmpdir}/${name}.png"
 done
 
+: >"$SRV_LOG"
 crawl update "$out" --update
 lost=
 for name in upd updz; do
+    # the target answers every fetch after its first with a cut body
+    test "$(count_matching_lines -F "GET /ownredir/ours-${name}.png HTTP/1.1\" 200" \
+        "$SRV_LOG")" -ge 1 || fail "${name}.png: the update did not fetch the target"
     if cmp -s "${out}/${theirs}/${name}.png" "${tmpdir}/${name}.png"; then
         ok "${name}.png: a cut update kept the target's own file"
     else
