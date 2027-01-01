@@ -431,7 +431,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             }
           }
-        } // ident_url_xx
+        } else { // a Location such as javascript: is never linked
+          moved_to_live = HTS_TRUE;
+        }
 
         // an HTML page cannot move as is, because of its relative links
         if (get_it == 0) {

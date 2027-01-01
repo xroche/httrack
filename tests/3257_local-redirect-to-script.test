@@ -1,0 +1,28 @@
+#!/bin/bash
+#
+# A redirect to a Location that is not an address (javascript:, data:,
+# mailto:) gets a moved page leading to the live URL, never to the Location.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+live='http://[^"]*/jsredir'
+args=()
+for d in js vb data mail; do
+    args+=(--file-matches "jsredir/$d/index.html" '<TITLE>Page has moved</TITLE>'
+        --file-matches "jsredir/$d/index.html" "HREF=\"$live/$d/\""
+        --file-not-matches "jsredir/$d/index.html" 'alert|script:|data:')
+done
+bash "$top_srcdir/tests/local-crawl.sh" "${args[@]}" \
+    --file-matches 'jsredir/index.html' 'href="js/index.html"' \
+    --file-matches 'jsredir/page/index.html' 'HREF="\.\./target\.html"' \
+    --found 'jsredir/target.html' \
+    --file-matches 'jsredir/late.html' 'jsredir late' \
+    httrack 'BASEURL/jsredir/index.html'
+
+# A page saved by the first crawl that now redirects to javascript:.
+bash "$top_srcdir/tests/local-crawl.sh" --rerun-args '--update' \
+    --file-matches 'jsredir/late.html' "HREF=\"$live/late\\.html\"" \
+    --file-not-matches 'jsredir/late.html' 'alert|script:' \
+    httrack 'BASEURL/jsredir/index.html'
