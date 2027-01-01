@@ -128,12 +128,12 @@ test -f "$tmpdir/npat/node/12/index.html" || fail "npat: no node/12/index.html"
 assert_eq 'href="../node/12/" href="../index-2.html" href="./" href="../blog/#top" href="../docs/#top" href="../forum4658.html?page=2" href="../logo.png" ' \
     "$(ROOT=. hrefs npat about/index.html)" "npat about"
 
-# -%t: a file at /t beside pages under /t/ keeps today's clash
+# -%t: a file at /t keeps its name, and the pages under /t/ go to t_/
 crawl clash /clash/ --clean-urls -%t "+*/t*"
 assert_eq './clash/index.html
-./t/page/index.html
-./t~.txt' "$(files "$tmpdir/clash/$host")" "clash files"
-assert_eq 'href="../t" href="../t/page/" ' "$(hrefs clash clash/index.html)" "clash links"
+./t
+./t_/page/index.html' "$(files "$tmpdir/clash/$host")" "clash files"
+assert_eq 'href="../t" href="../t_/page/" ' "$(hrefs clash clash/index.html)" "clash links"
 
 # The ':' warning comes once a mirror; "myindex.html" keeps its name in a link
 crawl colon /colon/ --clean-urls

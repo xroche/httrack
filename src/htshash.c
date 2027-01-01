@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbase.h"
 #include "htsglobal.h"
 #include "htscore.h"
+#include "htsctype.h"
 #include "coucal.h"
 /* END specific definitions */
 
@@ -360,6 +361,9 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->guess_miss_saves = coucal_new(0);
   hts_set_hash_handler(hash->guess_miss_saves, opt);
   coucal_set_name(hash->guess_miss_saves, "hash->guess_miss_saves");
+  hash->sav_folded = coucal_new(0);
+  hts_set_hash_handler(hash->sav_folded, opt);
+  coucal_set_name(hash->sav_folded, "hash->sav_folded");
   hash->ban_rules = coucal_new(0);
   hts_set_hash_handler(hash->ban_rules, opt);
   coucal_set_name(hash->ban_rules, "hash->ban_rules");
@@ -413,6 +417,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->savename_next);
     coucal_delete(&hash->guess_misses);
     coucal_delete(&hash->guess_miss_saves);
+    coucal_delete(&hash->sav_folded);
     coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
     freet(hash->host_alias);
@@ -451,6 +456,40 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
 hts_boolean hash_savename_taken(const hash_struct *hash, const char *save) {
   return hash_read(hash, save, NULL, HASH_STRUCT_FILENAME) >= 0 ||
          hash_savename_held_by_miss(hash, save);
+}
+
+/* see htshash.h */
+uint64_t hash_savename_fold(uint64_t h, hts_span s) {
+  size_t i;
+
+  /* FNV-1a */
+  for (i = 0; i < s.len; i++) {
+    h ^= (uint64_t) hts_tolower((unsigned char) s.p[i]);
+    h *= (uint64_t) 1099511628211u;
+  }
+  return h;
+}
+
+/* KEY is the hex text of H. */
+static void sav_folded_key(hts_buf key, uint64_t h) {
+  (void) !hts_buf_printf(key, "%08lx%08lx", (unsigned long) (h >> 32),
+                         (unsigned long) (h & 0xffffffffu));
+}
+
+static void sav_folded_add(hash_struct *hash, const char *save) {
+  char key[20];
+
+  sav_folded_key(HTS_BUF(key),
+                 hash_savename_fold(HASH_SAVENAME_SEED, hts_span_of(save)));
+  coucal_write(hash->sav_folded, key, 1);
+}
+
+/* see htshash.h */
+hts_boolean hash_savename_may_exist(const hash_struct *hash, uint64_t h) {
+  char key[20];
+
+  sav_folded_key(HTS_BUF(key), h);
+  return coucal_exists(hash->sav_folded, key) != 0;
 }
 
 /* see htshash.h */
@@ -568,6 +607,7 @@ void hash_guess_miss_add(hash_struct *hash, const hts_guess_miss *miss) {
 
   convtolower(HTS_BUF(key), miss->afs.save);
   coucal_write(hash->guess_miss_saves, key, 1);
+  sav_folded_add(hash, key);
   guess_miss_write(hash, &miss->guess, miss);
   // a redirect target is a second key
   if (strcmp(miss->guess.adr, miss->afs.af.adr) != 0 ||
@@ -583,6 +623,7 @@ void hash_write_probe(hash_struct *hash, size_t lpos) {
 void hash_write(hash_struct *hash, size_t lpos) {
   /* first entry: destination filename (lowercased) */
   coucal_write(hash->sav, (*hash->liens)[lpos]->sav, lpos);
+  sav_folded_add(hash, (*hash->liens)[lpos]->sav);
 
   /* second entry: URL address and path */
   coucal_write(hash->adrfil, (*hash->liens)[lpos], lpos);

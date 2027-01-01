@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #ifdef HTS_INTERNAL_BYTECODE
 
 #include "htsbuf.h"
+#include "htsurlport.h"
 #include "coucal/coucal.h"
 
 /* Forward definitions */
@@ -96,6 +97,14 @@ void hash_guess_miss_add(hash_struct *hash, const struct hts_guess_miss *miss);
 /* Is SAVE recorded, or held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_taken(const hash_struct *hash,
                                                  const char *save);
+/* hash_savename_fold() starts from this value. */
+#define HASH_SAVENAME_SEED ((uint64_t) 14695981039346656037u)
+/* Fold S, lowercased, into H, so one pass over a name hashes each prefix. */
+uint64_t hash_savename_fold(uint64_t h, hts_span s);
+/* May a name recorded by hash_write() or hash_guess_miss_add() fold to H? A
+   false answer is certain, a true one needs hash_savename_taken(). */
+HTS_CHECK_RESULT hts_boolean hash_savename_may_exist(const hash_struct *hash,
+                                                     uint64_t h);
 /* Is SAVE held by a failed script guess? */
 HTS_CHECK_RESULT hts_boolean hash_savename_held_by_miss(const hash_struct *hash,
                                                         const char *save);
