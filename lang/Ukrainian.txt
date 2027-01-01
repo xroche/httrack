@@ -1628,3 +1628,7 @@ Some files of this project could not be removed. Check that you are allowed to c
 Деякі файли цього проекту не вдалося видалити. Перевірте, чи маєте ви право змінювати цю папку, потім спробуйте ще раз.\n%1
 Show project tree
 Показати дерево проекту
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack не може створити дзеркало для цієї адреси. Перевірте її або вилучіть рядок:\n%1
+Enter a number from %1 to %2.
+Введіть число від %1 до %2.

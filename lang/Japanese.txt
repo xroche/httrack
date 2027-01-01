@@ -1628,3 +1628,7 @@ Some files of this project could not be removed. Check that you are allowed to c
 このプロジェクトの一部のファイルを削除できませんでした。このフォルダを変更する権限があることを確認してから、もう一度試してください。\n%1
 Show project tree
 プロジェクトツリーを表示
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack はこのアドレスをミラーできません。アドレスを確認するか、次の行を削除してください:\n%1
+Enter a number from %1 to %2.
+%1 から %2 までの数値を入力してください。

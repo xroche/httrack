@@ -1628,3 +1628,7 @@ Some files of this project could not be removed. Check that you are allowed to c
 Některé soubory tohoto projektu se nepodařilo odstranit. Zkontroluj, že máš oprávnění měnit tuto složku, a pak to zkus znovu.\n%1
 Show project tree
 Zobrazit strom projektu
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack nemůže tuto adresu stáhnout. Zkontroluj ji, nebo odstraň řádek:\n%1
+Enter a number from %1 to %2.
+Zadej číslo od %1 do %2.

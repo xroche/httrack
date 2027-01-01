@@ -1628,3 +1628,7 @@ Some files of this project could not be removed. Check that you are allowed to c
 Einige Dateien dieses Projekts konnten nicht entfernt werden. Prüfen Sie, ob Sie diesen Ordner ändern dürfen, und versuchen Sie es dann erneut.\n%1
 Show project tree
 Projektbaum anzeigen
+HTTrack cannot copy this address. Check it, or remove the line:\n%1
+HTTrack kann diese Adresse nicht kopieren. Prüfen Sie sie oder entfernen Sie die Zeile:\n%1
+Enter a number from %1 to %2.
+Geben Sie eine Zahl von %1 bis %2 ein.
