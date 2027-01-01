@@ -4986,10 +4986,16 @@ const char *adr_jump_protocol(const char *adr) {
 }
 
 hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
+  const hts_span s = hts_span_of(adr);
   hts_url_view v;
 
-  (void) adr_view_parse(hts_span_of(adr), &v);
-  return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
+  (void) adr_view_parse(s, &v);
+  // back_add() fetches "ftp:host" over http: only "scheme://" leaves http
+  return hts_span_eq_ci(v.scheme, hts_span_of(scheme)) &&
+                 hts_span_starts_with(hts_span_skip(s, v.scheme.len),
+                                      hts_span_of("://"))
+             ? HTS_TRUE
+             : HTS_FALSE;
 }
 
 size_t hts_fetched_scheme_len(hts_span link) {

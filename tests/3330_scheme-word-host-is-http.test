@@ -1,0 +1,33 @@
+#!/bin/bash
+# A link "http://ftp:h/" is fetched over http from "h", so it is named and
+# sent as http too (ANT-2026-NJY1X5TN).
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+sn() { selftest_queue "savename: /dev/null/$2" savename /a text/html "adr=$1" 'userdef=%R/%h%p/%n.%t'; }
+typed() { selftest_queue "savename: /dev/null/$2" savename /a.html application/json "adr=$1"; }
+
+selftest_queue 'adr=ftp:h fil=/a.html' identurl 'http://ftp:h/a.html'
+selftest_queue 'adr=file:h fil=/a.html' identurl 'http://file:h/a.html'
+sn 'ftp:h' 'http/h/a.html'
+sn 'file:h' 'http/h/a.html'
+sn 'https:h' 'http/h/a.html'
+sn 'ftp:h:8000' 'http/h_8000/a.html'
+# the reply's type names the file, as for a plain http link
+typed 'ftp:h' 'h/a.json'
+typed 'file:h' 'h/a.json'
+typed 'ftp:localhost:8124' 'localhost_8124/a.json'
+selftest_queue 'no' fetchtrust 'https:h'
+selftest_queue 'http://h' fetchorigin 'https:h'
+
+# controls: a stored "scheme://" keeps its scheme, and plain http is typed
+sn 'ftp://h' 'ftp/h/a.html'
+sn 'https://h' 'https/h/a.html'
+typed 'h' 'h/a.json'
+typed 'ftp://h' 'h/a.html'
+selftest_queue 'yes' fetchtrust 'https://h'
+selftest_queue 'https://h' fetchorigin 'https://h'
+
+selftest_run_queued
