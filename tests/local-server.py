@@ -2322,11 +2322,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.close_connection = True
 
     # A redirect on the retry saves its target under the source's name, so
-    # later errors meet that copy. updmov.png redirects only on the update,
-    # to a target that fails, so its old bytes are not the target's.
+    # later errors meet that copy, after two hops for upd2.png. updmov.png
+    # redirects only on the update, to a target that fails, so its old bytes
+    # are not the target's.
     def route_leftover_updindex(self):
         there = "http://localhost:%d/leftover/" % self.server.server_address[1]
-        names = ("upd.png", "upd404.png", "updmov.png", "updctl.png")
+        names = ("upd.png", "upd404.png", "updmov.png", "updctl.png", "upd2.png")
         self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
 
     def route_leftover_upd(self):
@@ -2339,6 +2340,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if name == "updmov.png" and seen == 1:
             self.send_ranged(self.LEFTOVER_THEIRS, "image/png")
+            return
+        if name == "upd2.png" and seen == 2:
+            self.send_redirect(here + "updmid.png")
+            return
+        if name == "updmid.png":
+            self.send_redirect(here + "ours-upd2.png")
             return
         if name in ("upd.png", "upd404.png", "updmov.png") and seen == 2:
             self.send_redirect(here + "ours-" + name)
@@ -7247,6 +7254,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-upd.png": route_leftover_ours,
         "/leftover/ours-upd404.png": route_leftover_ours,
         "/leftover/ours-updmov.png": route_leftover_upd,
+        "/leftover/upd2.png": route_leftover_upd,
+        "/leftover/updmid.png": route_leftover_upd,
+        "/leftover/ours-upd2.png": route_leftover_ours,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,
