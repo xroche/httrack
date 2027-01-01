@@ -2219,6 +2219,9 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
     "prn", "con", "aux", "nul",
     "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
     "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+    "com0", "lpt0",
+    "com\xc2\xb9", "com\xc2\xb2", "com\xc2\xb3",
+    "lpt\xc2\xb9", "lpt\xc2\xb2", "lpt\xc2\xb3",
     "conin$", "conout$", "clock$",
     "emmxxxx0", "xmsxxxx0", "setverxx",
     "hts-cache", "hts-tmp", "hts-bundles"
@@ -2236,6 +2239,10 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/con/", "d/con_/"},
       {0, "a//con", "a//con_"},
       {0, "con", "con_"},
+      {0, "d/lpt0.txt", "d/lpt0_.txt"},
+      {0, "com\xc2\xb2/d", "com\xc2\xb2_/d"},
+      {0, "d/com\xc2\xb9\xc2\xb9", "d/com\xc2\xb9\xc2\xb9"},
+      {9, "d/com\xc2\xb9.", "d/com_."},
       {0, "con/d", "con_/d"},
       {0, "aux.example.com/d", "aux.example.com/d"},
       {0, "/aux.example.com/d", "/aux.example.com/d"},
@@ -2255,8 +2262,6 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/con  .x", "d/con_  .x"},
       {0, "d/cons", "d/cons"},
       {0, "d/com10", "d/com10"},
-      {0, "d/com0", "d/com0"},
-      {0, "d/com\xc2\xb9", "d/com\xc2\xb9"},
       {0, "d/xcon", "d/xcon"},
       {0, "d/lpt", "d/lpt"},
       {0, "d/auxx", "d/auxx"},
@@ -2345,9 +2350,13 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {"aux.example.com/d", "aux_.example.com/d"},
       {"com10.bin", "com10.bin"},
       {"cons.html", "cons.html"},
+      {"com0.txt", "com0_.txt"},
+      {"lpt\xc2\xb9.x", "lpt\xc2\xb9_.x"},
+      {"COM\xc2\xb3", "COM\xc2\xb3_"},
   };
 
   char in[RS_ROOM], want[RS_ROOM];
+  char *last;
   unsigned long cases = 0, failures = 0;
   size_t i;
 
@@ -2358,8 +2367,13 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
     snprintf(in, sizeof(in), "d/%s", names[i]);
     snprintf(want, sizeof(want), "d/%s_", names[i]);
     failures += rs_check(in, RS_ROOM, want, HTS_TRUE) ? 0 : 1;
+    /* a full buffer swaps the last character, all its bytes, for '_' */
     strcpybuff(want, in);
-    *hts_lastcharptr(want) = '_';
+    last = hts_lastcharptr(want);
+    while (((unsigned char) *last & 0xC0) == 0x80)
+      last--;
+    last[0] = '_';
+    last[1] = '\0';
     failures += rs_check(in, strlen(in) + 1, want, HTS_TRUE) ? 0 : 1;
     cases += 2;
   }

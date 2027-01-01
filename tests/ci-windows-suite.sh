@@ -347,6 +347,8 @@ ci_suite_heartbeat() {
 # clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 # engine-tag-read-oracle hands POSIX paths to python, which a Windows python
 # cannot open.
+# local-update-purge-device-names needs a file named com1.bin, which Windows
+# reads as a device.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -409,6 +411,7 @@ expected_skips_msys="01_engine-usercommand.test
 2831_local-robots-wait-callbacks.test
 2844_local-challenge-target.test
 3193_local-quit-in-probe-wait.test
+3108_local-update-purge-device-names.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -477,6 +480,8 @@ expected_skips_msys="01_engine-usercommand.test
 # clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 # engine-tag-read-oracle hands POSIX paths to python, which a Windows python
 # cannot open.
+# local-update-purge-device-names needs a file named com1.bin, which Windows
+# reads as a device.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -539,6 +544,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2831_local-robots-wait-callbacks.test
 2844_local-challenge-target.test
 3193_local-quit-in-probe-wait.test
+3108_local-update-purge-device-names.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test

@@ -77,6 +77,10 @@ static const char *const hts_tbdev[] = {
   "prn", "con", "aux", "nul",
   "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
   "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+  "com0", "lpt0",
+  /* superscript 1, 2 and 3 */
+  "com\xc2\xb9", "com\xc2\xb2", "com\xc2\xb3",
+  "lpt\xc2\xb9", "lpt\xc2\xb2", "lpt\xc2\xb3",
   "conin$", "conout$", "clock$",
   "emmxxxx0", "xmsxxxx0", "setverxx",
   ""
@@ -160,12 +164,17 @@ static size_t reservedNameAt(const char *c, const char *const *names,
 static void escapeNameAt(hts_buf save, char *c, size_t len) {
   const size_t total = strlen(save.p);
 
-  /* a full buffer loses the name's last byte, never the path's tail */
+  /* a full buffer loses the name's last character, never the path's tail */
   if (total < save.size - 1) {
     memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
     c[len] = '_';
   } else {
-    c[len - 1] = '_';
+    size_t last = len - 1;
+
+    while (last > 0 && ((unsigned char) c[last] & 0xC0) == 0x80)
+      last--;
+    c[last] = '_';
+    memmove(c + last + 1, c + len, total - (size_t) (c - save.p) - len + 1);
   }
 }
 
@@ -231,7 +240,8 @@ size_t hts_engine_name_len(const char *c) {
   return 0;
 }
 
-hts_boolean url_savename_host_first(const httrackp *opt) {
+/* Does opt's naming put the host directory first in every save name? */
+static hts_boolean url_savename_host_first(const httrackp *opt) {
   if (opt->savename_type == -1) {
     const char *a = StringBuff(opt->savename_userdef);
 
@@ -252,7 +262,7 @@ hts_boolean url_savename_host_first(const httrackp *opt) {
   return (opt->savename_type / 100) % 2 != 0;
 }
 
-void url_savename_escape_reserved(hts_buf save, hts_boolean host_first) {
+static void escapeEngineNames(hts_buf save, hts_boolean host_first) {
   if (save.size != 0) {
     const size_t len = hts_engine_name_len(save.p);
 
@@ -260,6 +270,14 @@ void url_savename_escape_reserved(hts_buf save, hts_boolean host_first) {
       escapeNameAt(save, save.p, len);
   }
   escapeReservedNames(save, hts_tbreserved, host_first);
+}
+
+void url_savename_escape_engine(hts_buf save) {
+  escapeEngineNames(save, HTS_TRUE);
+}
+
+void url_savename_escape_reserved(hts_buf save, hts_boolean host_first) {
+  escapeEngineNames(save, host_first);
   escapeReservedNames(save, hts_tbdev, host_first);
 }
 
