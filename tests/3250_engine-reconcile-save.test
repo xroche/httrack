@@ -2,6 +2,7 @@
 #
 # An interrupted update that saved another URL under an old entry's file name:
 # the restored previous cache must not keep that entry (-#test=reconcile-save).
+# Then the same through a run whose cache is beyond repair.
 
 set -eu
 # shellcheck source=tests/testlib.sh
@@ -13,3 +14,47 @@ cleanup_push rm -rf "$dir"
 out=$(httrack -#test=reconcile-save "$dir")
 
 test "$out" = "cache-reconcile-save: OK" || fail "expected 'cache-reconcile-save: OK', got: $out"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+root=$dir/root
+mirror=$dir/mirror
+mkdir -p "$root/files" "$mirror"
+
+LOCAL_SERVER_VERBOSE=1 "$python" "$top_srcdir/tests/local-server.py" --root "$root" \
+    >"$dir/server.out" 2>"$dir/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$dir/server.out" "$spid") || exit 1
+url="http://127.0.0.1:$port/"
+saved=$mirror/127.0.0.1_$port/files/setup_1.zip
+
+# page LINK STAMP: the front page links LINK and kept.bin, dated STAMP so each
+# run refetches it
+page() {
+    printf '<a href="files/%s">get</a><a href="files/kept.bin">k</a>\n' "$1" >"$root/index.html"
+    touch -t "$2" "$root/index.html"
+}
+mirror() {
+    "$httrack_bin" "$url" -O "$mirror" -q "$@" >/dev/null 2>&1 || true
+}
+
+printf '%01000d' 1 | tr 0 R >"$root/files/setup_1.zip"
+printf '%01000d' 1 >"$root/files/kept.bin"
+touch -t 201901010000 "$root/files/setup_1.zip" "$root/files/kept.bin"
+page setup_1.zip 202001010000
+mirror
+# setup~1.zip takes the same save name, and the cache of that run is then lost
+printf '%01000d' 1 | tr 0 U >"$root/files/setup~1.zip"
+page 'setup~1.zip' 202101010000
+mirror --update
+grep -q '^U' "$saved" || fail "the second URL was not saved under setup_1.zip"
+: >"$mirror/hts-cache/new.zip"
+rm "$root/files/setup~1.zip"
+page setup_1.zip 202201010000
+: >"$dir/server.err"
+mirror --update
+grep -q 'beyond repair' "$mirror/hts-log.txt" || fail "the previous cache was not used"
+grep -q '^R' "$saved" || fail "setup_1.zip kept the other URL's bytes"
+# an entry whose file still holds its own URL stays
+grep -q '"GET /files/kept.bin HTTP/1.[01]" 304' "$dir/server.err" || fail "kept.bin was fetched again"
