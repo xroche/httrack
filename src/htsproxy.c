@@ -76,6 +76,20 @@ static const char *hts_host_port(const char *adr, const char *host) {
   return port != NULL && port >= host ? port : NULL;
 }
 
+/* Is host[:port] one word of visible ASCII? A proxy that cuts at a space dials
+   another host than the cookies were matched for; IDN hosts are punycode. */
+static hts_boolean proxy_origin_is_visible(hts_span origin) {
+  size_t i;
+
+  for (i = 0; i < origin.len; i++) {
+    const unsigned char c = (unsigned char) origin.p[i];
+
+    if (c <= ' ' || c >= 127)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 hts_boolean http_proxy_tunnel(httrackp *opt, htsblk *retour, const char *adr,
                               int timeout) {
   const T_SOC soc = retour->soc;
@@ -99,9 +113,8 @@ hts_boolean http_proxy_tunnel(httrackp *opt, htsblk *retour, const char *adr,
     snprintf(authority, sizeof(authority), "%s:%d", host, defport);
   }
 
-  // backstop: never let a stray CR/LF in the host smuggle a second line into
-  // the CONNECT request (the host is already sanitized upstream)
-  if (!hts_is_control_free(authority)) {
+  // a CR/LF would add a line to the CONNECT request, and a space a word
+  if (!proxy_origin_is_visible(hts_span_of(authority))) {
     strcpybuff(retour->msg, "proxy CONNECT: invalid host");
     return HTS_FALSE;
   }
@@ -457,7 +470,7 @@ static hts_boolean socks5_handshake_stream(httrackp *opt, socks5_stream *st,
     return socks5_fail(msg, "SOCKS5: invalid origin host");
   if (host.p[0] == '[') // ATYP=domain cannot carry an IPv6 literal
     return socks5_fail(msg, "SOCKS5: IPv6 literal origin is not supported");
-  if (!hts_span_is_control_free(host))
+  if (!proxy_origin_is_visible(host))
     return socks5_fail(msg, "SOCKS5: invalid origin host");
   // An empty "host:" is refused here, unlike on the direct path.
   if (portsep != NULL && !hts_parse_url_port(portsep + 1, &port))
