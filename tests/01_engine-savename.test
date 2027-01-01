@@ -126,6 +126,8 @@ name '/api/5/' 'text/plain' 'index.txt' status=-1 u=2
 name '/api/5/' 'unknown/unknown' 'index.html' 'body=hi' u=2
 name '/api/5/' 'application/vnd.api+json' 'index.json' u=2
 name '/api/5/' 'application/vnd.foo' 'index.bin' u=2
+name '/api/5/' 'application/octet-stream' 'index.bin' status=-1 u=2
+name '/api/5/' 'application/json' 'index.html' 'body={' clean=1
 name '/api/5/' 'application/json' 'index.json' 'body={' u=2 clean=1
 name '/api/5/' 'application/json' 'index.json' 'body={' u=2 delayed=1
 # -%N0 names it before any reply.

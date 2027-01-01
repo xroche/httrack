@@ -1461,12 +1461,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
                 mime_from_file[0] = 0;
                 get_httptype_sized(opt, mime_from_file, sizeof(mime_from_file),
                                    fil, 1);
-                if (!strnotempty(mime_from_file) ||
-                    hts_strcasecmp(mime_type, mime_from_file) !=
-                        0) { /* different mime for this type */
+                if (url_path_is_dir(fil)) { /* index.html is no type's */
+                  ext_chg = 1;
+                } else if (!strnotempty(mime_from_file) ||
+                           hts_strcasecmp(mime_type, mime_from_file) !=
+                               0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
-                  if (!may_unknown2(opt, mime_type, fil) ||
-                      url_path_is_dir(fil)) {
+                  if (!may_unknown2(opt, mime_type, fil)) {
                     ext_chg = 1;
                   }
                 } else {
