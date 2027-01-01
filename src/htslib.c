@@ -1447,7 +1447,9 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                 hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
             if (got > 0) {
+              /* file a login only when the user typed it for this site */
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
+                  bauth_known(cookie, adr, autorisation) &&
                   !bauth_add(cookie, adr, fil, autorisation))
                 /* debug: it repeats on every request under this login */
                 hts_log_print(opt, LOG_DEBUG,
@@ -4708,6 +4710,30 @@ int hts_adr_basic_auth_value(httrackp *opt, const char *adr, hts_buf out) {
 
   (void) adr_view_parse(hts_span_of(adr), &v);
   return basic_auth_of(opt, adr, &v, out);
+}
+
+/* See htslib.h. */
+void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
+  char autorisation[1100];
+  lien_adrfil BIGSTK canon;
+
+  /* an FTP login is not a Basic login */
+  if (opt->cookie == NULL || !link_has_authorization(adr) ||
+      adr_scheme_is(adr, "ftp") ||
+      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) <= 0)
+    return;
+  if (!bauth_add(opt->cookie, adr, fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(adr));
+  /* requests go to the --host-alias canonical host, so keep it there too */
+  strcpybuff(canon.adr, adr);
+  strcpybuff(canon.fil, fil);
+  if (strcmp(hts_host_alias_fold(opt, &canon), adr) != 0 &&
+      !bauth_add(opt->cookie, canon.adr, canon.fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(canon.adr));
 }
 
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {

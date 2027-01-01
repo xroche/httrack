@@ -878,6 +878,8 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
+  /* the user typed this login, so keep it for its folder */
+  hts_keep_typed_login(opt, add.af.adr, add.af.fil);
   hts_skip_begin(opt);
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
                       numero_passe, NULL);
