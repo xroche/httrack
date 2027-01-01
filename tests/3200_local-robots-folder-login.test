@@ -88,10 +88,9 @@ for path in folder/page.html page.html; do
         --timeout=30 -s2 -z "$BASEURL/index.html" "+*"
     grep -q 'Reading robots.txt of .*localhost' "$tmpdir/out/hts-log.txt" ||
         fail "robots.txt was not read before $path"
-    srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+    srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log" | tr -d '\r')
     test "$(grep -c "LOGIN-SENT-TO /${path//./\\.}\$" <<<"$srv")" = 1 ||
-        fail_dump "$path did not carry the login, server saw: $srv" \
-            "$tmpdir/out/hts-log.txt"
+        fail "$path did not carry the login, server saw: $srv"
     test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
         fail "robots.txt of localhost was not read once without the login for $path"
     test "$(grep -c 'ROBOTS-GET localhost:' <<<"$srv")" = 1 ||
@@ -107,7 +106,7 @@ before=$(wc -l <"$tmpdir/srv.log")
 rm -rf "$tmpdir/out"
 local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
     -s2 "http://user:secret@localhost:$SRV_PORT/folder/index.html" "+*"
-srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log" | tr -d '\r')
 test -f "$tmpdir/out/localhost_$SRV_PORT/top.html" ||
     fail "/top.html was not crawled"
 test -f "$tmpdir/out/localhost_$SRV_PORT/up.html" ||
@@ -125,7 +124,7 @@ rm -rf "$tmpdir/out"
 local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
     -s2 --assume l1=application/zip \
     "http://user:secret@localhost:$SRV_PORT/folder/page.l1" "+*"
-srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log" | tr -d '\r')
 test -f "$tmpdir/out/localhost_$SRV_PORT/top.html" ||
     fail "/top.html was not crawled from the lone file"
 test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
@@ -136,7 +135,7 @@ before=$(wc -l <"$tmpdir/srv.log")
 rm -rf "$tmpdir/out"
 local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --timeout=30 \
     -s2 "http://user:secret@localhost:$SRV_PORT/hops/up.html" "+*"
-srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log")
+srv=$(tail -n +"$((before + 1))" "$tmpdir/srv.log" | tr -d '\r')
 test -f "$tmpdir/out/localhost_$SRV_PORT/top.html" ||
     fail "the redirect to /top.html was not followed"
 test "$(grep -c 'ROBOTS-GET localhost:[0-9]* login=no$' <<<"$srv")" = 1 ||
