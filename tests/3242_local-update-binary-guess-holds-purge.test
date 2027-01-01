@@ -196,3 +196,37 @@ u16case uthirtytwo '' 'text/html; charset=utf-32le' false
 # An SVG that is not XML is retyped before any decoding, whatever its label.
 u16case usvg '' 'image/svg+xml; charset=utf-16le' false svg
 ok "a page binary from the start still does not hold the purge"
+
+# --- a page retyped by its Content-Disposition held nothing -----------------
+# Served text/html but named p.jpg, so the first crawl never parsed it.
+out="${tmpdir}/cd"
+site="${out}/127.0.0.1_${SRV_PORT}"
+mkdir -p "$out"
+printf '<html><body>CHILD-cd</body></html>\n' >"${docroot}/cdk.html"
+printf '<html><body><a href="cdk.html">k</a></body></html>\n' >"${docroot}/cd.html"
+printf 'text/html\n' >"${docroot}/cd.html.ctype"
+printf 'attachment; filename="p.jpg"\n' >"${docroot}/cd.html.cdispo"
+printf '<html><body><a href="cd.html">p</a> <a href="cdk.html">k</a></body></html>\n' \
+    >"${docroot}/cdh.html"
+touch -t 202601010000 "${docroot}"/cd*
+local_crawl --log "${tmpdir}/cd1" "${common[@]}" -O "$out" \
+    "${BASEURL}/cdh.html"
+assert_alive "${site}/cdk.html" CHILD-cd
+assert_logged "$out" 'without scan: .*/p\.jpg' \
+    "the first crawl parsed cd.html, so the control tested nothing"
+
+printf '<html><body><a href="cd.html">p</a></body></html>\n' >"${docroot}/cdh.html"
+rm "${docroot}/cd.html.cdispo"
+{
+    printf '<body><a href="cdk.html">k</a><p>'
+    ctl 400
+} >"${docroot}/cd.html"
+touch -t 202602010000 "${docroot}/cdh.html" "${docroot}/cd.html"
+local_crawl --log "${tmpdir}/cd2" "${common[@]}" -O "$out" --update \
+    "${BASEURL}/cdh.html"
+assert_logged "$out" 'looks like binary: .*/cd\.html' \
+    "the update parsed cd.html, so nothing was tested"
+test ! -e "${site}/cdk.html" ||
+    fail "cdk.html was only linked from a retyped page and the update kept it"
+assert_purged true "$out"
+ok "a page retyped by its Content-Disposition does not hold the purge"

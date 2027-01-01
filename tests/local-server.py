@@ -701,6 +701,22 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             return super().guess_type(path)
 
+    # A docroot file NAME.cdispo gives the Content-Disposition of NAME.
+    def send_head(self):
+        try:
+            cdispo_path = self.translate_path(self.path) + ".cdispo"
+            with open(cdispo_path, encoding="ascii") as f:
+                self.cdispo = f.read().strip()
+        except OSError:
+            self.cdispo = None
+        return super().send_head()
+
+    def end_headers(self):
+        if getattr(self, "cdispo", None):
+            self.send_header("Content-Disposition", self.cdispo)
+            self.cdispo = None
+        super().end_headers()
+
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
         if os.environ.get("LOCAL_SERVER_VERBOSE"):
