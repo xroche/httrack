@@ -53,13 +53,20 @@ assert_file "$want" "reference copy"
 size=$(wc -c <"$want")
 
 # Another link's file, shorter than the ranged one (206) or as long (416).
+# "broken" is short with a cache entry the cache refuses to use, yet which
+# still names the file.
 head -c $((size / 2)) /dev/zero | tr '\0' 'S' >"${root}/diskcopy/short/asset.bin"
 head -c "$size" /dev/zero | tr '\0' 'E' >"${root}/diskcopy/same/asset.bin"
-for kind in short same; do
+for kind in short same broken; do
     out="${tmpdir}/${kind}"
-    crawl "${kind}-1" "$out" "${BASEURL}/diskcopy/${kind}/asset.bin"
-    cmp -s "${out}/${host}/asset.bin" "${root}/diskcopy/${kind}/asset.bin" ||
+    src=$kind
+    test "$kind" != broken || src=short
+    crawl "${kind}-1" "$out" "${BASEURL}/diskcopy/${src}/asset.bin"
+    cmp -s "${out}/${host}/asset.bin" "${root}/diskcopy/${src}/asset.bin" ||
         fail "${kind}: the first run did not save asset.bin"
+    test "$kind" != broken || LC_ALL=C perl -0777 -pi -e \
+        's{X-StatusCode: 200((?:(?!X-StatusCode).)*?X-Fil: /diskcopy/short/)}{X-StatusCode: -99$1}s or die' \
+        "${out}/hts-cache/new.zip"
     : >"$reqlog"
     crawl "${kind}-2" "$out" "${BASEURL}/ranged/asset.bin"
     cmp -s "${out}/${host}/asset.bin" "$want" ||
@@ -77,6 +84,7 @@ for kind in own upgrade; do
     out="${tmpdir}/${kind}"
     crawl "${kind}-1" "$out" "${BASEURL}/own.html" -R0
     assert_eq "1" "$(refs "$out")" "${kind}: resume references"
+    cp -R "${out}/hts-cache/ref/." "${tmpdir}/${kind}-ref"
     test "$kind" = own || rm -rf "${out}/hts-cache/ref"
     : >"$reqlog"
     crawl "${kind}-2" "$out" "${BASEURL}/own.html" -R0 --update
@@ -86,6 +94,17 @@ for kind in own upgrade; do
         fail "${kind}: cutonce.bin is not whole"
     ok "${kind}: a partial cut by the server resumed on the next run"
 done
+
+# A killed run can leave the link's cache entry and its resume reference both
+# naming its file. They are one claim, so a cut update still restores it.
+out="${tmpdir}/own"
+mkdir -p "${out}/hts-cache/ref"
+cp "${tmpdir}/own-ref/"* "${out}/hts-cache/ref/"
+assert_eq "1" "$(refs "$out")" "killed: resume references"
+crawl own-3 "$out" "${BASEURL}/own.html" -R0 --update
+cmp -s "${out}/${host}/cutonce.bin" "$want" ||
+    fail "killed: a cut update lost the link's own cutonce.bin"
+ok "killed: an entry and a reference of one link count once"
 
 # The file at a link's save name belongs to another link, even though the
 # cache holds the first link under its old name.
@@ -186,20 +205,24 @@ cmp -s "${out}/${host}/owncut.bin" "${tmpdir}/owncut.bin" ||
     fail "owncut: a cut update lost the link's own file"
 ok "owncut: a cut update restored the link's own file"
 
-# A partial that only another link's resume reference claims is not resumed.
+# A partial that only another link's resume reference claims is not resumed,
+# even with no previous cache ("nozip").
 crawl refgif "${tmpdir}/refgif" "${BASEURL}/ranged/asset.gif"
 gif=$(find "${tmpdir}/refgif/${host}" -type f)
-out="${tmpdir}/refclaim"
 page refclaim cut/data.bin
-crawl refclaim-1 "$out" "${BASEURL}/refclaim.html" -R0
-assert_eq "1" "$(refs "$out")" "refclaim: resume references"
-: >"$reqlog"
-crawl refclaim-2 "$out" "${BASEURL}/ranged/asset.gif" -N '%h/data.bin'
-cmp -s "${out}/${host}/data.bin" "$gif" ||
-    fail "refclaim: another link's partial was resumed as /ranged/asset.gif"
-assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
-    "refclaim: Range requests"
-ok "refclaim: another link's partial was fetched over whole"
+for kind in refclaim nozip; do
+    out="${tmpdir}/${kind}"
+    crawl "${kind}-1" "$out" "${BASEURL}/refclaim.html" -R0
+    assert_eq "1" "$(refs "$out")" "${kind}: resume references"
+    test "$kind" = refclaim || rm -f "${out}/hts-cache/"*.zip
+    : >"$reqlog"
+    crawl "${kind}-2" "$out" "${BASEURL}/ranged/asset.gif" -N '%h/data.bin'
+    cmp -s "${out}/${host}/data.bin" "$gif" ||
+        fail "${kind}: another link's partial was resumed as /ranged/asset.gif"
+    assert_eq "0" "$(count_matching_lines -F 'bytes=' "$reqlog")" \
+        "${kind}: Range requests"
+    ok "${kind}: another link's partial was fetched over whole"
+done
 
 # A link's old resume reference does not outweigh the cache giving its name
 # to another link since. cut/data.bin keeps hts-cache/ref on the second run.

@@ -41,6 +41,8 @@ grep -aqE 'Error:.*"FTP file incomplete".*b/data\.bin' "${out}/hts-log.txt" ||
 if cmp -s "${out}/data.bin" "${root}/a/data.bin"; then
     fail "a failed FTP transfer restored another link's file"
 fi
+test "$(head -c 4 "${out}/data.bin")" = "OWN-" ||
+    fail "data.bin does not hold the cut /b/data.bin"
 ok "a failed FTP transfer left no other link's file behind"
 
 # With REST on and equal dates, /b/data.bin is still fetched whole over the

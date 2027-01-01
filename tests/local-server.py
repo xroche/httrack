@@ -2175,12 +2175,16 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_truncated(self.RANGED_BIN, "application/octet-stream")
 
     # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
-    # stops it midway.
+    # stops it midway. slow/data is the same body sent plain.
     def route_diskcopy_gzip(self):
-        body = gzip.compress(os.urandom(1 << 20))  # random, so gzip keeps it large
+        coded = "/gzip/" in self.path
+        body = os.urandom(1 << 20)  # random, so gzip keeps it large
+        if coded:
+            body = gzip.compress(body)
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Encoding", "gzip")
+        if coded:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         try:
@@ -2382,6 +2386,40 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
+    # 3274: a source that fails, then redirects to a target saved under the
+    # source's name. The target arrives whole once, then always cut short.
+    def route_ownredir_index(self):
+        there = "http://localhost:%d/ownredir/" % self.server.server_address[1]
+        self.send_html(
+            "".join('<img src="%s%s">\n' % (there, n) for n in ("upd.png", "updz.png"))
+        )
+
+    def route_ownredir_source(self):
+        if self.refetch_pass() % 2 == 1:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        here = "http://127.0.0.1:%d/ownredir/" % self.server.server_address[1]
+        self.send_redirect(here + "ours-" + self.path.rsplit("/", 1)[-1])
+
+    def route_ownredir_target(self):
+        body = self.LEFTOVER_OURS
+        coded = self.path.endswith("updz.png")
+        if coded:
+            body = gzip.compress(body)
+        first = self.refetch_pass() == 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        if coded:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(
+            body if first else body[: 100 if not coded else len(body) // 2]
+        )
+        self.close_connection = True
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
@@ -7235,6 +7273,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
         "/diskcopy/owncut.bin": route_uptrunc_file,
         "/diskcopy/gzip/data": route_diskcopy_gzip,
+        "/diskcopy/slow/data": route_diskcopy_gzip,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,
@@ -7263,6 +7302,11 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-cutc.png": route_leftover_ours,
         "/leftover/ours-nocut.png": route_leftover_ours,
         "/leftover/ours-plain.png": route_leftover_ours,
+        "/ownredir/index.html": route_ownredir_index,
+        "/ownredir/upd.png": route_ownredir_source,
+        "/ownredir/updz.png": route_ownredir_source,
+        "/ownredir/ours-upd.png": route_ownredir_target,
+        "/ownredir/ours-updz.png": route_ownredir_target,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,

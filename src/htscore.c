@@ -2231,6 +2231,7 @@ static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
     hts_note_stop(&opt->state.exit_xh);
   }
   cache_init(cache, opt);
+  back_claims_snapshot(opt, cache);
   hts_changes_previous_cache(opt, cache);
   opt->state._hts_in_html_parsing = 0;
 }
