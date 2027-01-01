@@ -577,7 +577,8 @@ static int st_utf8_strict(httrackp *opt, int argc, char **argv) {
       {"/%2%65%2%65/", "/%2%65%2%65/"},
       {"/%%32e/", "/%%32e/"},
       {"/%25%32%65/", "/%%32e/"},
-      {"/%2%2e/", "/%2./"}};
+      {"/%2%2e/", "/%2./"},
+      {"/%a%62/", "/%a%62/"}};
   static const char *const ents[][2] = {{"a&#xD800;b", "a&#xD800;b"},
                                         {"a&#xDFFF;b", "a&#xDFFF;b"},
                                         {"a&#xE9;b", "a\xc3\xa9"
