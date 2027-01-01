@@ -20,7 +20,7 @@ records() { # records DOMAIN COUNT -- COUNT jar lines of about 130 bytes
             "$tab" "$tab" "$i" "$tab" "$value"
     done
 }
-# 300 records pass the 30000 bytes the jar holds, which keeps C1 to C224
+# 300 records pass the 30000 bytes the jar holds, which keeps C1 to C226
 records other.test 300 >"$tmpdir/cookies.txt"
 # a 500-byte cookie does not fit in what the full jar has left
 sid=".alpha.test${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}SID${tab}$(repeat_chars 500 s)"
@@ -40,12 +40,12 @@ full() { # full JAR -- load full.hts over JAR, and check its cookie got in
         fail_dump "the bundle cookie is not in the full jar: $out" "$tmpdir/err"
 }
 full cookies.txt
-grep -q '^cookie \.other\.test C224=' <<<"$out" || fail "the jar was not loaded"
-grep -q '^cookie \.other\.test C4=' <<<"$out" &&
+grep -q '^cookie \.other\.test C226=' <<<"$out" || fail "the jar was not loaded"
+grep -q '^cookie \.other\.test C6=' <<<"$out" &&
     fail "the earliest record of the shortest path was kept: $out"
-grep -q '^cookie \.other\.test C5=' <<<"$out" ||
+grep -q '^cookie \.other\.test C7=' <<<"$out" ||
     fail "more records were dropped than needed: $out"
-grep -q 'full.hts: the cookie jar was full, so 4 older cookie(s) were dropped' \
+grep -q 'full.hts: the cookie jar was full, so 6 older cookie(s) were dropped' \
     "$tmpdir/err" || fail_dump "no warning for the dropped cookies" "$tmpdir/err"
 # a same-name cookie planted in the full jar does not stand in for the bundle's
 {
@@ -95,9 +95,9 @@ out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
     2>"$tmpdir/err" | tr -d '\r')
 grep -q '^cookie \.other\.test C1=' <<<"$out" &&
     fail "a key on another host kept C1: $out"
-# dom.hts drops C5 to C8 for its own records
-grep -q '^cookie \.other\.test C9=' <<<"$out" ||
-    fail_dump "C9 was dropped in place of C1: $out" "$tmpdir/err"
+# dom.hts drops C7 to C10 for its own records
+grep -q '^cookie \.other\.test C11=' <<<"$out" ||
+    fail_dump "C11 was dropped in place of C1: $out" "$tmpdir/err"
 # a record a newer bundle replaces may go, in either load order
 for i in $(seq 1 7); do
     printf '.big.test%sTRUE%s/%sFALSE%s0%sK%d%s%s\n' "$tab" "$tab" "$tab" \

@@ -418,21 +418,46 @@ hts_boolean hts_record_probe(httrackp *opt, const char *address,
   return HTS_TRUE;
 }
 
-hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
-                                  int numero_passe) {
+hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr,
+                                  const char *fil, int ptr, int numero_passe,
+                                  const char *typed_adr,
+                                  const char *typed_fil) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+  char BIGSTK probe[HTS_URLMAXSIZE * 2];
+  char BIGSTK typed_host[HTS_URLMAXSIZE * 2];
+  hts_boolean typed, upgraded = HTS_FALSE;
 
-  /* a known host has its robots.txt queued already */
-  if (checkrobots(robots, adr, "") == -1)
-    return HTS_TRUE;
-  robots_claim(opt, robots, adr);
-  if (checkrobots(robots, adr, "") != -1) {
-    hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
-                  __LINE__);
+  if (!adr_drop_login(HTS_BUF(probe), adr))
+    return HTS_FALSE;
+  /* a start URL that moved to another host typed no login for it */
+  typed = typed_adr != NULL && adr_drop_login(HTS_BUF(typed_host), typed_adr) &&
+          hts_streq_ci(typed_host, probe);
+  if (typed &&
+      !adr_login_for_path(HTS_BUF(probe), typed_adr, typed_fil, "/robots.txt"))
+    return HTS_FALSE;
+  if (checkrobots(robots, adr, "") == -1) {
+    if (!typed || !robots_upgrade_probe(robots, probe))
+      return HTS_TRUE;
+    upgraded = HTS_TRUE;
+  } else {
+    robots_claim(opt, robots, probe);
+    if (checkrobots(robots, adr, "") != -1) {
+      hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
+                    __LINE__);
+      return HTS_TRUE;
+    }
+  }
+  if (!hts_record_link(opt, probe, "/robots.txt", "", "", "", NULL))
+    return HTS_FALSE;
+  /* Like the sitemap seed's probe, so a failed answer still reaches
+     hts_sitemap_robots() and its /sitemap.xml fallback. */
+  if (upgraded) {
+    hts_link_set_self_parented(opt, 0, hts_max_int(0, numero_passe));
+    heap_top(opt)->retry = 0; /* as the first probe: one try */
+    hts_log_print(opt, LOG_DEBUG, "robots.txt added again at %s",
+                  adr_nologin(opt, adr));
     return HTS_TRUE;
   }
-  if (!hts_record_link(opt, adr, "/robots.txt", "", "", "", NULL))
-    return HTS_FALSE;
   heap_top(opt)->testmode = 0;
   heap_top(opt)->premier = heap_top_index(opt);
   heap_top(opt)->precedent = ptr;
@@ -1253,9 +1278,7 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc,
    Returns the first link left to fetch, or lien_tot. */
 static int mirror_skip_ready(httrackp *opt, int ptr) {
   while (ptr < opt->lien_tot && (heap_at(opt, ptr)) &&
-         ((((heap_adr(opt, ptr) != NULL) ? (heap_adr(opt, ptr)) : (" "))[0] ==
-           '!') ||
-          (((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
+         ((((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
            '\0') ||
           ((heap_at(opt, ptr)->pass2 == -1)))) { // cancelled, or empty path
     if (heap_at(opt, ptr) != NULL && heap_at(opt, ptr)->pass2 == -1) {
@@ -1336,10 +1359,39 @@ static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
   }
 }
 
+hts_boolean hts_body_guessed_binary(hts_span body, const unsigned int *map,
+                                    const char *contenttype) {
+  hts_boolean swap;
+
+  if (hts_utf16_bom_converts(body, map, &swap))
+    return HTS_FALSE;
+  /* NULs also count with no server type, or the NUL replacement corrupts an
+     untyped binary (#1415). */
+  return map_looks_binary(map, body.len) ||
+                 (map[0] > body.len / 100 && map[0] > 10 &&
+                  hts_streq_ci(contenttype, HTS_UNKNOWN_MIME))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list) {
+  const char with = media_list ? ' ' : '\x7f';
+  LLint i;
+
+  if (r->adr == NULL)
+    return;
+  for (i = 0; i < r->size; i++) {
+    if (r->adr[i] == '\0')
+      r->adr[i] = with;
+  }
+}
+
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
-   binary one, and blank the NULs the parser cannot handle. Returns is_binary,
-   or HTS_TRUE when the body turns out binary. */
-static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
+   binary one, and replace the NULs the parser cannot handle. A binary guess on
+   a former page sets opt->links_unqueued. Returns is_binary, or HTS_TRUE when
+   the body turns out binary. */
+static hts_boolean normalize_body_chars(httrackp *opt, cache_back *cache,
+                                        int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
   if (HTTP_IS_OK(r->statuscode) &&
       (is_hypertext_mime(opt, r->contenttype,
@@ -1354,7 +1406,6 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
     /* Check bogus chars */
     if ((r->adr) && (r->size)) {
       unsigned int map[256];
-      int i;
 
       map_characters(hts_blk_body(r), &map[0]);
       hts_boolean ucs2_swap;
@@ -1383,24 +1434,23 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
           r->adr = new_adr;
           r->size = (LLint) new_size;
         }
-        /* NULs also count with no server type, or the blanking below
-           corrupts an untyped binary (#1415). */
-      } else if (map_looks_binary(map, (size_t) r->size) ||
-                 ((map[0] > r->size / 100) && (map[0] > 10) &&
-                  hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME))) {
+      } else if (hts_body_guessed_binary(hts_blk_body(r), map,
+                                         r->contenttype)) {
         is_binary = HTS_TRUE;
         strcpybuff(r->contenttype, "application/octet-stream");
         hts_log_print(opt, LOG_WARNING,
                       "File not parsed, looks like binary: %s%s",
                       adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+        /* A guess, so a former page's links are unread, not gone (#1390). */
+        if (hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
+                                     heap_fil(opt, ptr), heap_sav(opt, ptr)))
+          opt->links_unqueued = HTS_TRUE;
       }
 
-      /* This hack allows you to avoid problems with parsing '\0' characters  */
+      /* the parser reads C strings */
       if (!is_binary && !*error) {
-        for (i = 0; i < r->size; i++) {
-          if (r->adr[i] == '\0')
-            r->adr[i] = ' ';
-        }
+        hts_blk_replace_nuls(
+            r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       }
     }
   }
@@ -1726,8 +1776,8 @@ static hts_boolean saves_all_types(const httrackp *opt) {
 }
 
 hts_boolean hts_purge_deletes(const httrackp *opt) {
-  /* A page that gave up before parsing keeps its own links out of new.lst,
-     so their absence says nothing about the site. */
+  /* A page that gave up before parsing, or a banned host, keeps links out of
+     new.lst, so their absence says nothing about the site. */
   return opt->delete_old && !opt->links_unqueued && saves_all_types(opt);
 }
 
@@ -1740,12 +1790,124 @@ static hts_boolean engine_reserved_path(const char *rel) {
   return strcmp(esc, rel) != 0 ? HTS_TRUE : HTS_FALSE;
 }
 
+/* new.lst's lines, sorted twice so each purge lookup is a binary search. */
+typedef struct listed_index {
+  const char **exact;  /* by strcmp() */
+  const char **folded; /* by hts_strcasecmp() */
+  size_t count;
+} listed_index;
+
+static int listed_cmp(const void *a, const void *b) {
+  return strcmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+static int listed_cmp_ci(const void *a, const void *b) {
+  return hts_strcasecmp(*(const char *const *) a, *(const char *const *) b);
+}
+
+/* Split lst, NUL-terminated, into its lines in place and index them.
+   HTS_FALSE when out of memory. */
+static hts_boolean listed_index_build(listed_index *ix, char *lst) {
+  size_t n = 0, i = 0;
+  char *p;
+
+  memset(ix, 0, sizeof(*ix));
+  for (p = lst; *p != '\0'; p++)
+    if (*p == '\n')
+      n++;
+  n++;
+  ix->exact = calloct(n, sizeof(*ix->exact));
+  ix->folded = calloct(n, sizeof(*ix->folded));
+  if (ix->exact == NULL || ix->folded == NULL) {
+    freet(ix->exact);
+    freet(ix->folded);
+    return HTS_FALSE;
+  }
+  for (p = lst; *p != '\0';) {
+    char *const eol = strchr(p, '\n');
+    char *const next = eol != NULL ? eol + 1 : p + strlen(p);
+    char *end = eol != NULL ? eol : next;
+
+    if (end > p && end[-1] == '\r')
+      end--;
+    *end = '\0';
+    if (*p != '\0')
+      ix->exact[i++] = p;
+    p = next;
+  }
+  ix->count = i;
+  memcpy(ix->folded, ix->exact, i * sizeof(*ix->exact));
+  qsort(ix->exact, i, sizeof(*ix->exact), listed_cmp);
+  qsort(ix->folded, i, sizeof(*ix->folded), listed_cmp_ci);
+  return HTS_TRUE;
+}
+
+static void listed_index_free(listed_index *ix) {
+  freet(ix->exact);
+  freet(ix->folded);
+}
+
+/* First index in sorted lines[0..n) not below key. */
+static size_t listed_lower(const char *const *lines, size_t n, const char *key,
+                           int (*cmp)(const char *, const char *)) {
+  size_t lo = 0, hi = n;
+
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+
+    if (cmp(lines[mid], key) < 0)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return lo;
+}
+
+/* Does a line of the index start with prefix? */
+static hts_boolean listed_has_prefix(const listed_index *ix,
+                                     const char *prefix) {
+  const size_t i = listed_lower(ix->exact, ix->count, prefix, strcmp);
+
+  return i < ix->count && strncmp(ix->exact[i], prefix, strlen(prefix)) == 0;
+}
+
+static hts_boolean listed_has(const listed_index *ix, const char *line) {
+  const size_t i = listed_lower(ix->exact, ix->count, line, strcmp);
+
+  return i < ix->count && strcmp(ix->exact[i], line) == 0;
+}
+
+/* Is file, listed in old.lst only, the very file that new.lst lists under a
+   name in another case? On a volume that ignores case they are one file. */
+static hts_boolean listed_in_other_case(httrackp *opt, const listed_index *ix,
+                                        const char *line, const char *file) {
+  const size_t root = StringLength(opt->path_html);
+  size_t i;
+
+  for (i = listed_lower(ix->folded, ix->count, line, hts_strcasecmp);
+       i < ix->count && hts_strcasecmp(ix->folded[i], line) == 0; i++) {
+    const char *const other = ix->folded[i];
+    const size_t len = strlen(other);
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+
+    if (len < 2 || root >= sizeof(path) || len - 2 >= sizeof(path) - root)
+      continue;
+    memcpy(path, StringBuff(opt->path_html), root);
+    memcpy(path + root, other + 1, len - 2);
+    path[root + len - 2] = '\0';
+    if (fexist_utf8(path) && hts_same_file(file, path))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 /* --changes and --purge-old: compare old.lst with new.lst, report the files
    this run dropped, and with --purge-old delete them. */
 static void mirror_purge_old(httrackp *opt) {
   char *old_lst, *new_lst;
   LLint old_sz = 0;
   const hts_boolean purge_files = hts_purge_deletes(opt);
+  listed_index listed;
 
   hts_changes_indexed(opt);
   hts_changes_index_refusals(opt);
@@ -1757,17 +1919,20 @@ static void mirror_purge_old(httrackp *opt) {
     mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
     if (opt->delete_old && opt->links_unqueued) {
       hts_log_print(opt, LOG_WARNING,
-                    "A page could not be fetched and the links it carries "
-                    "were never scanned: keeping all previously mirrored "
-                    "files");
+                    "A page could not be fetched or parsed, or -H gave up on a "
+                    "host, so some links were never scanned: keeping all "
+                    "previously mirrored files");
     } else if (opt->delete_old && !saves_all_types(opt)) {
       hts_log_print(opt, LOG_WARNING,
                     "-p%d does not save every file type: keeping all "
                     "previously mirrored files",
                     opt->getmode);
     }
-    /* new.lst is NUL-terminated for the strstr() lookups below. */
     new_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/new.lst"), NULL);
+    if (new_lst != NULL && !listed_index_build(&listed, new_lst)) {
+      hts_log_print(opt, LOG_ERROR, "Not enough memory to purge old files");
+      freet(new_lst);
+    }
     if (new_lst != NULL) {
       const size_t root = StringLength(opt->path_html);
       const hts_span old = hts_span_at(old_lst, (size_t) old_sz);
@@ -1783,8 +1948,9 @@ static void mirror_purge_old(httrackp *opt) {
         /* an older mirror's page there is now a login bundle or the cache */
         if (engine_reserved_path(file + root))
           continue;
-        if (!strstr(new_lst, line)) { // not found in the new list?
-          if (fexist_utf8(file)) {    // still on disk
+        if (!listed_has(&listed, line)) { // not found in the new list?
+          if (fexist_utf8(file) &&        // still on disk
+              !listed_in_other_case(opt, &listed, line, file)) {
             /* A transfer killed mid-flight also drops out of new.lst.
                Unless purged, its previous copy stands. */
             const hts_boolean kept =
@@ -1808,8 +1974,9 @@ static void mirror_purge_old(httrackp *opt) {
           dir = strlen(file);
           if (!chop_to_parent(file, root, &dir))
             continue;
-          line[dir - root + 1] = '\0';
-          if (strstr(new_lst, line)) // still in new.lst
+          /* with the separator, a file named like the directory is not in it */
+          line[dir - root + 2] = '\0';
+          if (listed_has_prefix(&listed, line)) // a file under it is listed
             continue;
           while (RMDIR(file) == 0) { // it existed and was empty
             purge = 1;
@@ -1823,6 +1990,7 @@ static void mirror_purge_old(httrackp *opt) {
       if (purge_files && !purge) {
         hts_log_print(opt, LOG_INFO, "No files purged");
       }
+      listed_index_free(&listed);
       freet(new_lst);
     }
     freet(old_lst);
@@ -2524,7 +2692,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         if (opt->manifest && r.adr != NULL)
           (void) !hts_sha256_hex_mem(hts_blk_body(&r),
                                      HTS_BUF(end.payload_sha256));
-        is_binary = normalize_body_chars(opt, ptr, &r, is_binary, &error);
+        is_binary =
+            normalize_body_chars(opt, &cache, ptr, &r, is_binary, &error);
       }
 
       /*
@@ -2899,15 +3068,12 @@ hts_boolean engine_stats_tick(unsigned int *calls) {
 #define _ROBOTS      ((robots_wizard*)opt->robotsptr)
 
 // bannir host (trop lent etc)
-void host_ban(httrackp * opt, int ptr,
-              struct_back * sback, const char *host) {
+void host_ban(httrackp *opt, cache_back *cache, int ptr, struct_back *sback,
+              const char *host) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
 
   int i;
-
-  if (host[0] == '!')
-    return;                     // erreur.. déja cancellé.. bizarre.. devrait pas arriver
 
   filters_make_room(opt, 1);
   // ban the host
@@ -2923,6 +3089,9 @@ void host_ban(httrackp * opt, int ptr,
         opt->hash != NULL)
       coucal_write(opt->hash->ban_rules, rule, 1);
   }
+  /* new.lst will lack this host's links, which says nothing about the site */
+  if (!opt->links_unqueued && cache_may_hold_host(cache, host))
+    opt->links_unqueued = HTS_TRUE;
   // oups
   if (strlen(host) <= 1) {      // euhh?? longueur <= 1
     if (strcmp(host, "file://")) {
@@ -3577,7 +3746,12 @@ FILE *filecreate(filenote_strc * strc, const char *s) {
     if (structcheck_utf8(s) != 0) {
       last_errno = errno;
     } else {
+      const size_t len = strlen(fname);
+
       last_errno = 0;
+      /* rmdir clears an empty directory left at the name, never a full one */
+      if (len != 0 && fname[len - 1] != PATH_SEPARATOR)
+        (void) RMDIR(fname);
     }
     fp = FOPEN(fname, "wb");
   }
@@ -4041,19 +4215,22 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
                                  cache_back *cache, int ptr, const char *adr,
                                  hts_mono deadline) {
   lien_back *const back = sback->lnk;
+  /* robots.txt goes to the address the host was claimed under */
+  const char *const probe =
+      robots_probe((const robots_wizard *) opt->robotsptr, adr);
   int b;
 
-  if (!hts_wait_available_socket(sback, opt, cache, ptr) ||
+  if (probe == NULL || !hts_wait_available_socket(sback, opt, cache, ptr) ||
       hts_run_is_ending(opt) ||
-      back_add_if_not_exists(sback, opt, cache, adr, "/robots.txt", "",
+      back_add_if_not_exists(sback, opt, cache, probe, "/robots.txt", "",
                              heap_adr(opt, ptr), heap_fil(opt, ptr), 0,
                              NULL) == -1)
     return;
-  b = back_index(opt, sback, adr, "/robots.txt", "");
+  b = back_index(opt, sback, probe, "/robots.txt", "");
   if (b < 0)
     return;
   hts_log_print(opt, LOG_INFO, "Reading robots.txt of %s first",
-                adr_nologin(opt, adr));
+                adr_nologin(opt, probe));
   back_set_locked(sback, b);
   while (back_in_flight(&back[b])) {
     back_wait(sback, opt, cache, 0);
@@ -4085,7 +4262,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   } else if (robots_status_sets_none(back[b].r.statuscode)) {
     robots_mark_loaded(opt, (robots_wizard *) opt->robotsptr, adr);
   }
-  robots_answered((robots_wizard *) opt->robotsptr, adr);
+  robots_answered((robots_wizard *) opt->robotsptr, probe);
 }
 
 /* A page's links wait this long for robots.txt files when -T is 0. */
@@ -4137,7 +4314,7 @@ hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
   if (checkrobots(robots, adr, "") != -1) {
     /* no robots.txt is queued for a lone file */
     if (ishtml(opt, fil) == 0 ||
-        !hts_record_robots_txt(opt, adr, ptr, numero_passe))
+        !hts_record_robots_txt(opt, adr, fil, ptr, numero_passe, NULL, NULL))
       return HTS_FALSE;
   }
   if (!robots_awaitable(robots, adr))
@@ -4227,6 +4404,7 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
                        heap_at(opt, heap_at(opt, p)->precedent)->fil,
                        heap_at(opt, p)->testmode,
                        heap_at(opt, p)->refetch_whole,
+                       heap_at(opt, p)->disk_copy_foreign,
                        &heap_at(opt, p)->fetch) == -1) {
             hts_log_print(opt, LOG_DEBUG,
                           "error: unable to add more links through back_add "

@@ -38,7 +38,7 @@ page http-equiv \
 page label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
 page padded '<meta charset=" iso-2022-jp\t">' "<p>$jb$tag$ascii</p>"
 # a <meta> in a comment declares nothing, either way
-page commented-utf8 "<!-- <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
+page commented-utf8 "<!-- a > <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
 page commented-jis "<!-- $meta -->" "<p>$jb text</p><a href=\"later2.html\">x</a>"
 # the characters go on until ESC ( B or ESC ( J, and no other escape ends them
 page mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
@@ -107,7 +107,7 @@ expect http-equiv \
     "<p>$jb$tag$ascii</p>"
 expect label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
 expect padded '<meta charset=" iso-2022-jp\t">' "<p>$jb$tag$ascii</p>"
-expect commented-utf8 "<!-- <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
+expect commented-utf8 "<!-- a > <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
 expect mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
 expect unended "$meta" "<p>$jb$tag</p>" '</body></html>' # all text from there
 expect value "$meta" "<p title=\"$jb\">$tag$ascii\">x</p>"

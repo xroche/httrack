@@ -1265,7 +1265,6 @@ int hts_acceptmime(httrackp * opt, int ptr,
 
 hts_boolean hts_link_is_foreign_asset(httrackp *opt, int ptr) {
   int parent;
-  const char *host;
 
   if (ptr <= 0)
     return HTS_FALSE;
@@ -1275,11 +1274,7 @@ hts_boolean hts_link_is_foreign_asset(httrackp *opt, int ptr) {
     return HTS_FALSE;
   if (ishtml(opt, heap_at(opt, ptr)->fil) != 0) /* hypertext, or no telling */
     return HTS_FALSE;
-  /* adr carries the scheme and any user:pw@, so compare bare authorities. */
-  host = jump_identification_const(heap_at(opt, ptr)->adr);
-  /* an empty host matches no parent, not even an empty one */
-  return *host == '\0' || !hts_streq_ci(host, jump_identification_const(
-                                                  heap_at(opt, parent)->adr));
+  return !hts_adr_same_host(heap_at(opt, ptr)->adr, heap_at(opt, parent)->adr);
 }
 
 hts_boolean hts_size_rules_refuse(httrackp *opt, const char *adr,

@@ -11,10 +11,10 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on the same branch or PR.
+# Cancel superseded PR runs. On master a run finishes, and only the newest push waits.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Tests mostly sleep, so the width exceeds the core count.
 env:

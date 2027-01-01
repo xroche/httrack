@@ -256,6 +256,13 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
         hts_local_file_path(unescape_http(tempo_fil, sizeof(tempo_fil), fil));
 
     retour->is_file = 1;
+    // %00 decodes to a NUL, opening a shorter name than the copy is saved under
+    if (strstr(fil, "%00") != NULL) {
+      hts_log_print(opt, LOG_ERROR, "Refused file: URL %s: it holds %%00", fil);
+      strcpybuff(retour->msg, "Refused file: URL holding %00");
+      retour->soc = INVALID_SOCKET;
+      return INVALID_SOCKET;
+    }
     if (local == NULL) {
       hts_log_print(opt, LOG_ERROR,
                     "Refused file: URL %s: it names another host", fil);
@@ -1143,7 +1150,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         !hts_proxy_is_socks(retour->req.proxy.name) &&
         !hts_proxy_is_connect(retour->req.proxy.name) &&
         (strncmp(adr, "https://", 8) != 0)) {
-      if (!link_has_authority(adr)) { // default http
+      // a host alias can spell plain http with its scheme
+      if (!link_has_authority(adr) || hts_starts_with_ci(adr, "http://")) {
         print_buffer(&bstr, "http://%s",
                      escape_check_url_addr(jump_identification_const(adr),
                                            HTS_BUF(esc)));
@@ -1447,7 +1455,9 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                 hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
             if (got > 0) {
+              /* file a login only when the user typed it for this site */
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
+                  bauth_known(cookie, adr, autorisation) &&
                   !bauth_add(cookie, adr, fil, autorisation))
                 /* debug: it repeats on every request under this login */
                 hts_log_print(opt, LOG_DEBUG,
@@ -1460,7 +1470,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                   "authorization dropped, credentials too long for %s", a);
             }
           }
-        } else if ((a = bauth_check(cookie, adr, fil)))
+        } else if (strcmp(fil, "/robots.txt") != 0 && // its probe decides
+                   (a = bauth_check(cookie, adr, fil)))
           strcpybuff(autorisation, a);
         if (strnotempty(autorisation) &&
             !http_headers_have_field(custom, "Authorization")) {
@@ -1907,22 +1918,8 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
     }
   } else if (HEADER_IS(name, "Content-Encoding")) {
     if (retour) {
-      char tempo[1100];
-      char *a = value;
-
-      while(is_space(*a))
-        a++;
-      {
-        char *a = strchr(value, ';');
-
-        if (a)
-          *a = '\0';
-      }
-      // Bound to tempo[1100]; no token => leave empty, don't read uninit tempo.
-      if (sscanf(a, "%1099s", tempo) == 1 && strlen(tempo) < 64)
-        strcpybuff(retour->contentencoding, tempo);
-      else
-        retour->contentencoding[0] = '\0';
+      /* RFC 9110 5.3: a repeated line extends the list */
+      hts_codec_list_add(HTS_BUF(retour->contentencoding), value);
       /* A coding to undo (or one we can not undo, which must fail the fetch
          rather than save the coded bytes as the page) */
       if (hts_codec_parse(retour->contentencoding) != HTS_CODEC_IDENTITY)
@@ -2993,9 +2990,9 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
 
     SOCaddr_clear(server);
 
-    // tester un éventuel port
     if (port == -1) {
-      const char *a = jump_toport_const(iadr);
+      // search all of it, since "ftp:x" without its login parses as a scheme
+      const char *a = jump_toport_const(_iadr);
 
 #if HTS_USEOPENSSL
       if (retour->ssl)
@@ -4149,24 +4146,43 @@ HTSEXT_API const char *jump_identification_const(const char *source) {
 /* clang-format off */
 HTSEXT_API DECLARE_NON_CONST_VERSION(jump_identification)
 
+/* Does the host at SOURCE, up to its port, path or query, hold a registrable
+   domain? A www name right under a suffix, as in www2.com, is another site. */
+static hts_boolean host_has_registrable_domain(const char *source) {
+  char host[COOKIE_MAX_DOMAIN];
+  size_t len = strcspn(source, ":/?#\\");
+
+  if (len != 0 && source[len - 1] == '.')
+    len--;
+  // refuse a name too long for DNS, because a clipped one is another host
+  if (!hts_buf_put_span(HTS_BUF(host), hts_span_at(source, len)))
+    return HTS_FALSE;
+  hts_lowcase(host);
+  return hts_psl_registrable_domain(host) != NULL;
+}
+
+/* Where does the host at SOURCE start once its www, wwwN or www-N label is
+   cut? SOURCE when it has none. */
+static const char *skip_www_label(const char *source) {
+  if (hts_starts_with_ci(source, "www") && source[3] != '\0') {
+    const char *a = source + 3; // www.foo.com or www-4.foo.com -> foo.com
+
+    while (*a && (hts_isdigit((unsigned char) *a) || *a == '-'))
+      a++;
+    if (*a == '.')
+      return a + 1;
+  }
+  return source;
+}
+
 const char *jump_normalized_const(const char *source) {
+  const char *rest;
+
   if (strcmp(source, "file://") == 0)
     return source;
   source = jump_identification_const(source);
-  if (hts_starts_with_ci(source, "www") && source[3] != '\0') {
-    if (source[3] == '.') {     // www.foo.com -> foo.com
-      source += 4;
-    } else {                    // www-4.foo.com -> foo.com
-      const char *a = source + 3;
-
-      while (*a && (hts_isdigit((unsigned char) *a) || *a == '-'))
-        a++;
-      if (*a == '.') {
-        source = a + 1;
-      }
-    }
-  }
-  return source;
+  rest = skip_www_label(source);
+  return rest != source && host_has_registrable_domain(rest) ? rest : source;
 }
 
 /* clang-format on */
@@ -4383,6 +4399,16 @@ static hts_boolean hts_host_alias_split(hts_span rule, hts_span *aliases,
          !hts_span_empty(*aliases) && !hts_span_empty(*canon);
 }
 
+/* Does alias pattern GLOB, whose host part starts at GHOST, match? A rule that
+   names no scheme keeps matching every scheme. */
+static hts_boolean host_alias_hits(const char *glob, const char *ghost,
+                                   const char *host, const char *full) {
+  const hts_boolean scheme = strstr(glob, "://") != NULL;
+
+  return strjoker(scheme ? full : host, scheme ? glob : ghost, NULL, NULL) !=
+         NULL;
+}
+
 /* see htscore.h */
 const char *hts_host_alias_match(const char *rules, const char *host,
                                  const char *full, hts_boolean collapse_www,
@@ -4402,21 +4428,22 @@ const char *hts_host_alias_match(const char *rules, const char *host,
       /* A trailing slash is not part of a path. */
       alias = hts_span_trim(alias, " \t", " \t/");
       if (!hts_span_empty(alias) && hts_span_copy(alias, HTS_SIZED(glob))) {
-        char *ghost;
+        char *ghost = glob + (jump_protocol_const(glob) - glob);
+        // a glob names no host the suffix list could judge, so try it whole too
+        const hts_boolean whole = collapse_www && strpbrk(ghost, "*[") != NULL;
+        hts_boolean hit = whole && host_alias_hits(glob, ghost, host, full);
 
         /* the collapse applies to the pattern too, so a rule may spell either
            www.example.com or example.com under -%u */
-        ghost = glob + (jump_protocol_const(glob) - glob);
-        if (collapse_www) {
-          const char *const bare = jump_normalized_const(ghost);
+        if (!hit && collapse_www) {
+          const char *const bare =
+              whole ? skip_www_label(jump_identification_const(ghost))
+                    : jump_normalized_const(ghost);
 
           if (bare != ghost)
             memmove(ghost, bare, strlen(bare) + 1);
         }
-        /* a rule that names no scheme keeps matching every scheme */
-        if (strjoker(strstr(glob, "://") != NULL ? full : host,
-                     strstr(glob, "://") != NULL ? glob : ghost, NULL,
-                     NULL) != NULL) {
+        if (hit || host_alias_hits(glob, ghost, host, full)) {
           /* Trim here, because the resolver compares each match with the
              next to see a chain settle. */
           canon = hts_span_trim(canon, " \t", " \t/");
@@ -4502,6 +4529,7 @@ static const char *hts_host_alias_resolve_rules(const char *rules,
       if (!hts_buf_put_span(HTS_BUF(schemebuf),
                             hts_span_between(canonbuf, cproto)))
         return NULL;
+      hts_lowcase(schemebuf); /* the engine reads schemes in lower case */
       schemelen = (size_t) (cproto - canonbuf);
     }
     credlen = (size_t) (host - proto);
@@ -4724,6 +4752,30 @@ int hts_adr_basic_auth_value(httrackp *opt, const char *adr, hts_buf out) {
   return basic_auth_of(opt, adr, &v, out);
 }
 
+/* See htslib.h. */
+void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
+  char autorisation[1100];
+  lien_adrfil BIGSTK canon;
+
+  /* an FTP login is not a Basic login */
+  if (opt->cookie == NULL || !link_has_authorization(adr) ||
+      adr_scheme_is(adr, "ftp") ||
+      hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation)) <= 0)
+    return;
+  if (!bauth_add(opt->cookie, adr, fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(adr));
+  /* requests go to the --host-alias canonical host, so keep it there too */
+  strcpybuff(canon.adr, adr);
+  strcpybuff(canon.fil, fil);
+  if (strcmp(hts_host_alias_fold(opt, &canon), adr) != 0 &&
+      !bauth_add(opt->cookie, canon.adr, canon.fil, autorisation))
+    hts_log_print(opt, LOG_DEBUG,
+                  "authorization not kept for later requests to %s",
+                  jump_identification_const(canon.adr));
+}
+
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {
   hts_url_view v;
 
@@ -4934,10 +4986,16 @@ const char *adr_jump_protocol(const char *adr) {
 }
 
 hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
+  const hts_span s = hts_span_of(adr);
   hts_url_view v;
 
-  (void) adr_view_parse(hts_span_of(adr), &v);
-  return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
+  (void) adr_view_parse(s, &v);
+  /* back_add() fetches "ftp:host" over http, so only "scheme://" counts. */
+  return hts_span_eq_ci(v.scheme, hts_span_of(scheme)) &&
+                 hts_span_starts_with(hts_span_skip(s, v.scheme.len),
+                                      hts_span_of("://"))
+             ? HTS_TRUE
+             : HTS_FALSE;
 }
 
 size_t hts_fetched_scheme_len(hts_span link) {
@@ -5278,7 +5336,13 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
         || ( ( no_high & 1 ) && CHAR_HIG(nchar) )
         ;
 
-      if (!test && nchar >= 0) {  /* can safely unescape */
+      // a hex digit must not complete a bare "%" or "%X": "%2%65" is no "%2e"
+      const hts_boolean joins =
+          nchar >= 0 && hts_ehexh((char) nchar) >= 0 &&
+          ((j >= 1 && catbuff[j - 1] == '%') ||
+           (j >= 2 && catbuff[j - 2] == '%' && hts_ehexh(catbuff[j - 1]) >= 0));
+
+      if (!test && nchar >= 0 && !joins) { /* can safely unescape */
         catbuff[j++] = (char) nchar;
         i += 2;
       } else {

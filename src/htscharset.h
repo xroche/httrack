@@ -66,6 +66,7 @@ HTS_OWNED extern char *hts_convertStringFromUTF8Strict(hts_span s,
 
 /**
  * Convert an UTF-8 string to an IDNA (RFC 3492) string.
+ * NULL if a non-ASCII label is bad UTF-8 or has over 59 code points.
  **/
 HTS_OWNED extern char *hts_convertStringUTF8ToIDNA(hts_span s);
 
@@ -88,12 +89,10 @@ extern HTS_CHECK_RESULT hts_boolean hts_isStringIDNA(hts_span s);
 
 /**
  * Extract the <meta> charset from the HTML in page (HTML5 charset= or legacy
- * http-equiv form). Returns a malloc'ed string, or NULL if none.
+ * http-equiv form), reading real tags only, as a browser does. Returns a
+ * malloc'ed string, or NULL if none.
  **/
 HTS_OWNED extern char *hts_getCharsetFromMeta(hts_span page);
-
-/* hts_getCharsetFromMeta, skipping <!-- --> comments as a browser does. */
-HTS_OWNED extern char *hts_getCharsetFromMetaPrescan(hts_span page);
 
 /**
  * Is the given string an ASCII string ?
@@ -166,6 +165,15 @@ extern size_t hts_readUTF8(hts_span src, hts_UCS4 *puc);
  * Return 0 when it cannot start a valid sequence (C0, C1, F5..FF included).
  **/
 extern size_t hts_getUTF8SequenceLength(const char lead);
+
+/* Consume one code point or non-UTF-8 byte from the non-empty *rest. Return
+   how a case-folding file system reads it: ASCII, "" if dropped, else as is. */
+hts_span hts_fsfold_next(hts_span *rest);
+
+/* Return how many bytes at the start of s read as the ASCII name through
+   hts_fsfold_next(), case-insensitively, or 0 if s does not begin with it.
+   Dropped code points after the name are left out of the count. */
+size_t hts_fsfold_prefix(hts_span s, hts_span name);
 
 /* Append s to out as a quoted JSON string. Byte sequences that are not valid
    UTF-8 become U+FFFD, so a legacy-charset URL still gives parseable JSON. */
