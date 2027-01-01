@@ -1498,7 +1498,7 @@ static int cookie_load_records(httrackp *opt, t_cookie *cookie, text_src *src,
   return keep ? COOKIE_LOAD_KEEP : refused;
 }
 
-/* cookie_load_from without the IE jars. *why receives the verdict. */
+/* cookie_load_from for the file given. *why receives the verdict. */
 static int cookie_load_file(httrackp *opt, t_cookie *cookie, const char *given,
                             const char *start_url, hts_cookies_verdict *why) {
   char file[CATBUFF_SIZE];
@@ -1559,97 +1559,15 @@ int cookie_load(httrackp *opt, t_cookie *cookie, const char *fpath,
 int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *fpath,
                      const char *name, const char *start_url) {
   char catbuff[CATBUFF_SIZE];
+  hts_cookies_verdict why;
 
-  // Merge any IE cookies first
-#ifdef _WIN32
-  {
-    WIN32_FIND_DATAW find;
-    HANDLE h;
-    char pth[HTS_URLMAXSIZE];
-    LPWSTR wpth;
-
-    strcpybuff(pth, fpath);
-    strcatbuff(pth, "*@*.txt");
-    // Wide glob so a long or non-ASCII IE-cookie folder is scanned (#133).
-    wpth = hts_pathToUCS2(pth);
-    h = wpth != NULL ? FindFirstFileW(wpth, &find) : INVALID_HANDLE_VALUE;
-    freet(wpth);
-    if (h != INVALID_HANDLE_VALUE) {
-      do {
-        if (!(find.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-          if (!(find.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM)) {
-            // cFileName is UTF-16: convert to UTF-8 so the mirror path and
-            // file wrappers stay UTF-8 (no CP_ACP mojibake).
-            char *u = hts_convertUCS2StringToUTF8(find.cFileName, -1);
-            FILE *fp = u != NULL && hts_fpath_join(HTS_BUF(catbuff), fpath, u)
-                           ? FOPEN(catbuff, "rb")
-                           : NULL;
-
-            if (fp) {
-              char cook_name[256];
-              char cook_value[1000];
-              char domainpathpath[512];
-              char dummy[512];
-
-              lien_adrfil af; // host + path (/)
-              int cookie_merged = 0;
-
-              // Read all cookies
-              while(!feof(fp)) {
-                cook_name[0] = cook_value[0] = domainpathpath[0]
-                = dummy[0] = af.adr[0] = af.fil[0] = '\0';
-                linput(fp, HTS_BUF_N(cook_name, 250));
-                if (!feof(fp)) {
-                  linput(fp, HTS_BUF_N(cook_value, 250));
-                  if (!feof(fp)) {
-                    int i;
-
-                    linput(fp, HTS_BUF_N(domainpathpath, 500));
-                    /* Read 6 other useless values */
-                    for(i = 0; !feof(fp) && i < 6; i++) {
-                      linput(fp, HTS_BUF_N(dummy, 500));
-                    }
-                    if (strnotempty(cook_name)
-                        && strnotempty(cook_value)
-                        && strnotempty(domainpathpath)) {
-                      if (ident_url_absolute(domainpathpath, &af) >= 0) {
-                        if (cookie_add(cookie, cook_name, cook_value, af.adr,
-                                       af.fil) != 0) {
-                          hts_log_print(opt, LOG_WARNING,
-                                        "Cookies: the jar did not store "
-                                        "'%.64s' from %s",
-                                        cook_name, u);
-                        }
-                        cookie_merged = 1;
-                      }
-                    }
-                  }
-                }
-              }
-              fclose(fp);
-              if (cookie_merged) /* catbuff still holds the path read */
-                UNLINK(catbuff);
-            }                   // if fp
-            freet(u);
-          }
-      } while (FindNextFileW(h, &find));
-      FindClose(h);
-    }
+  /* keep the jar: a save must not overwrite a file we could not open */
+  if (!hts_fpath_join(HTS_BUF(catbuff), fpath, name)) {
+    hts_log_print(opt, LOG_WARNING, "Cookies: the path %s%s is too long", fpath,
+                  name);
+    return COOKIE_LOAD_KEEP;
   }
-#endif
-
-  // then cookies.txt
-  {
-    hts_cookies_verdict why;
-
-    /* keep the jar: a save must not overwrite a file we could not open */
-    if (!hts_fpath_join(HTS_BUF(catbuff), fpath, name)) {
-      hts_log_print(opt, LOG_WARNING, "Cookies: the path %s%s is too long",
-                    fpath, name);
-      return COOKIE_LOAD_KEEP;
-    }
-    return cookie_load_file(opt, cookie, catbuff, start_url, &why);
-  }
+  return cookie_load_file(opt, cookie, catbuff, start_url, &why);
 }
 
 HTSEXT_API hts_cookies_verdict hts_cookies_file_verdict(const char *path,
