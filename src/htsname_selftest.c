@@ -436,6 +436,11 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       opt->savename_83 = atoi(a + 4);
     else if (strncmp(a, "type=", 5) == 0)
       opt->savename_type = atoi(a + 5);
+    else if (strncmp(a, "proxy=", 6) == 0) { /* -P */
+      StringCopy(opt->proxy.name, a + 6);
+      opt->proxy.active = 1;
+    } else if (strncmp(a, "ftpproxy=", 9) == 0) /* -%f */
+      opt->ftp_proxy = atoi(a + 9) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "clean=", 6) == 0) /* --clean-urls */
       opt->clean_urls = atoi(a + 6) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "body=", 5) == 0)
