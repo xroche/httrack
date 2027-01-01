@@ -116,6 +116,14 @@ void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
   // ---fin stockage en cache---
 }
 
+/* See htscache.h. */
+void cache_forget_test(cache_back *cache, const char *adr, const char *fil) {
+  char BIGSTK key[CACHE_KEY_SIZE];
+
+  if (cache->cached_tests != NULL && cache_url_key(HTS_BUF(key), adr, fil))
+    coucal_remove(cache->cached_tests, key);
+}
+
 /* Cache write failed: a fatal errno or a failure streak aborts the mirror
    (exit_xh); an isolated failure only drops the current entry. */
 static void cache_zip_write_failed(httrackp *opt, cache_back *cache,
@@ -1202,25 +1210,39 @@ static hts_boolean reconcile_open_entry(httrackp *opt, unzFile zip,
 }
 
 /* The key of the (save, URL) pair, for the table of pairs. */
-static hts_boolean reconcile_pair_key(hts_buf key, const reconcile_entry *e) {
+static hts_boolean reconcile_pair_key(hts_buf key, const char *save,
+                                      const char *name) {
   size_t used = 0;
 
-  return slcatprintfbuff(key.p, key.size, &used, "%s\n%s", e->save, e->name);
+  return slcatprintfbuff(key.p, key.size, &used, "%s\n%s", save, name);
 }
 
-/* Does an on-disk entry of old.zip name a file the stopped run saved for
-   another URL? */
+/* Does an on-disk entry of old.zip name a file the newer run saved for
+   another URL? With escaped, the table holds the newer run's escaped log. */
 static hts_boolean reconcile_save_taken(coucal saves, coucal pairs,
-                                        const reconcile_entry *e) {
-  char BIGSTK key[HTS_URLMAXSIZE * 2 + CACHE_ENTRYNAME_SIZE + 2];
+                                        const reconcile_entry *e,
+                                        hts_boolean escaped) {
+  char BIGSTK esave[sizeof(e->save) * 3];
+  char BIGSTK ename[sizeof(e->name) * 3];
+  char BIGSTK key[sizeof(esave) + sizeof(ename) + 2];
+  const char *save = e->save;
+  const char *name = e->name;
   intptr_t claims = 0;
   intptr_t own = 0;
 
-  if (!e->on_disk || e->save[0] == '\0' ||
-      !coucal_read(saves, e->save, &claims))
+  if (!e->on_disk || e->save[0] == '\0')
+    return HTS_FALSE;
+  if (escaped) {
+    (void) escape_check_url(e->save, esave, sizeof(esave));
+    hts_lowcase(esave);
+    (void) escape_check_url(e->name, ename, sizeof(ename));
+    save = esave;
+    name = ename;
+  }
+  if (!coucal_read(saves, save, &claims))
     return HTS_FALSE;
   /* a key too long to build is not in the table, so it counts as foreign */
-  if (reconcile_pair_key(HTS_BUF(key), e))
+  if (reconcile_pair_key(HTS_BUF(key), save, name))
     (void) !coucal_read(pairs, key, &own);
   return claims > own;
 }
@@ -1274,7 +1296,7 @@ static hts_boolean reconcile_index_saves(httrackp *opt, reconcile_entry *e,
     unzCloseCurrentFile(zip);
     if (e->save[0] != '\0') {
       (void) coucal_inc(saves, e->save);
-      if (reconcile_pair_key(HTS_BUF(key), e))
+      if (reconcile_pair_key(HTS_BUF(key), e->save, e->name))
         (void) coucal_inc(pairs, key);
     }
   }
@@ -1282,10 +1304,55 @@ static hts_boolean reconcile_index_saves(httrackp *opt, reconcile_entry *e,
   return err == UNZ_END_OF_LIST_OF_FILE;
 }
 
-/* Copy old.zip without its entries whose file the stopped run saved for
+/* Index the (save, URL) pairs of damaged.txt, the log of a run whose cache is
+   beyond repair, escaped as that log writes them. */
+static hts_boolean reconcile_index_log(httrackp *opt, coucal saves,
+                                       coucal pairs) {
+  char BIGSTK root[HTS_URLMAXSIZE * 2 * 3];
+  char BIGSTK line[HTS_URLMAXSIZE * 16];
+  char BIGSTK key[sizeof(line) + 2];
+  FILE *const fp = FOPEN(hts_logpath(opt, "hts-cache/damaged.txt"), "rb");
+  hts_boolean ok;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  (void) escape_check_url(StringBuff(opt->path_html_utf8), root, sizeof(root));
+  /* a read error never sets EOF */
+  while (!feof(fp) && !ferror(fp)) {
+    /* fields 8 and 9 are the URL and file, whole only if a 10th follows */
+    char *field[10];
+    char *save;
+    size_t n = 0;
+    char *p = line;
+
+    (void) hts_readline(fp, HTS_BUF(line), 0);
+    while (n < sizeof(field) / sizeof(field[0]) && p != NULL) {
+      field[n++] = p;
+      if ((p = strchr(p, '\t')) != NULL)
+        *p++ = '\0';
+    }
+    if (n < 10 || strcmp(field[0], "date") == 0)
+      continue;
+    save = field[8];
+    if (root[0] != '\0' && strncmp(save, root, strlen(root)) == 0)
+      save += strlen(root);
+    if (save[0] == '\0')
+      continue;
+    hts_lowcase(save);
+    (void) coucal_inc(saves, save);
+    if (reconcile_pair_key(HTS_BUF(key), save, field[7]))
+      (void) coucal_inc(pairs, key);
+  }
+  ok = !ferror(fp);
+  fclose(fp);
+  return ok;
+}
+
+/* Copy old.zip without its entries whose file the newer run saved for
    another URL. Returns the count dropped, or -1 on error. */
 static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
-                                coucal pairs, hts_boolean write) {
+                                coucal pairs, hts_boolean escaped,
+                                hts_boolean write) {
   char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   unzFile zip = hts_unzOpen_utf8(hts_logpath(opt, "hts-cache/old.zip"));
   zipFile out = NULL;
@@ -1309,7 +1376,7 @@ static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
     /* a damaged entry is skipped, as the index load does */
     if (!reconcile_open_entry(opt, zip, e))
       continue;
-    if (reconcile_save_taken(saves, pairs, e)) {
+    if (reconcile_save_taken(saves, pairs, e, escaped)) {
       dropped++;
       if (write)
         hts_log_print(opt, LOG_NOTICE,
@@ -1335,21 +1402,24 @@ static int reconcile_filter_old(httrackp *opt, reconcile_entry *e, coucal saves,
   return ok ? dropped : -1;
 }
 
-/* May old.zip be promoted over the stopped run's new.zip? Its on-disk entries
-   whose file the stopped run saved for another URL are dropped first, so no
-   entry names a file holding another URL's bytes. */
-static hts_boolean reconcile_old_may_promote(httrackp *opt) {
+/* Drop the on-disk entries of old.zip whose file a newer run saved for another
+   URL, so none names a file holding another URL's bytes. The newer run is
+   new.zip, or with from_log the damaged.txt of a cache beyond repair. */
+static hts_boolean reconcile_drop_taken(httrackp *opt, hts_boolean from_log) {
   reconcile_entry *e = malloct(sizeof(*e));
   coucal saves = coucal_new(0);
   coucal pairs = coucal_new(0);
   hts_boolean ok = e != NULL && saves != NULL && pairs != NULL &&
-                   reconcile_index_saves(opt, e, saves, pairs);
+                   (from_log ? reconcile_index_log(opt, saves, pairs)
+                             : reconcile_index_saves(opt, e, saves, pairs));
 
   if (ok) {
-    const int taken = reconcile_filter_old(opt, e, saves, pairs, HTS_FALSE);
+    const int taken =
+        reconcile_filter_old(opt, e, saves, pairs, from_log, HTS_FALSE);
 
-    ok = taken == 0 || (taken > 0 && reconcile_filter_old(opt, e, saves, pairs,
-                                                          HTS_TRUE) == taken);
+    ok = taken == 0 ||
+         (taken > 0 && reconcile_filter_old(opt, e, saves, pairs, from_log,
+                                            HTS_TRUE) == taken);
   }
   if (pairs != NULL)
     coucal_delete(&pairs);
@@ -1383,7 +1453,7 @@ void hts_cache_reconcile(httrackp *opt, hts_cache_reconcile_mode mode) {
       if (kept >= 0 && reconcile_entries(opt, "hts-cache/old.zip") > kept) {
         /* on failure promote anyway: a refetch of every URL the stopped run
            missed costs more than a rare stale pairing */
-        if (!reconcile_old_may_promote(opt))
+        if (!reconcile_drop_taken(opt, HTS_FALSE))
           hts_log_print(opt, LOG_WARNING,
                         "Cache: could not check the previous cache against "
                         "this run's files, some old entries may name files "
@@ -1463,25 +1533,31 @@ static hts_boolean cache_new_generation_usable(httrackp *opt) {
   return HTS_TRUE;
 }
 
-/* Move the damaged generation aside, so old.* stay one consistent set. */
-static void cache_set_aside_damaged(httrackp *opt) {
+/* Move the damaged generation aside, so old.* stay one consistent set.
+   Returns whether damaged.txt now holds that generation's log. */
+static hts_boolean cache_set_aside_damaged(httrackp *opt) {
   static const char *const names[][2] = {
       {"hts-cache/new.zip", "hts-cache/damaged.zip"},
       {"hts-cache/new.lst", "hts-cache/damaged.lst"},
       {"hts-cache/new.txt", "hts-cache/damaged.txt"}};
   char BIGSTK dst[HTS_URLMAXSIZE * 2];
+  hts_boolean moved = HTS_FALSE;
   size_t i;
 
   for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    const hts_boolean present = fexist_utf8(hts_logpath(opt, names[i][0]));
+
     strcpybuff(dst, hts_logpath(opt, names[i][1]));
-    if (fexist_utf8(hts_logpath(opt, names[i][0])) &&
-        !hts_rename_over(opt, hts_logpath(opt, names[i][0]), dst))
+    moved = present && hts_rename_over(opt, hts_logpath(opt, names[i][0]), dst);
+    if (present && !moved)
       hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
                     "Cache: could not set %s aside", names[i][0]);
   }
   hts_log_print(opt, LOG_WARNING,
                 "Cache: the last cache is beyond repair, so the previous "
                 "cache is used instead");
+  /* the log is the last pair */
+  return moved;
 }
 
 hts_boolean cache_may_hold_host(cache_back *cache, const char *host) {
@@ -1537,7 +1613,14 @@ void cache_init(cache_back * cache, httrackp * opt) {
       if (fexist_utf8(hts_logpath(opt, "hts-cache/new.zip"))) {
         if (!cache_new_generation_usable(opt)) {
           keep_old = HTS_TRUE;
-          cache_set_aside_damaged(opt);
+          /* the damaged run may have saved another URL under an old file,
+             and an older run's damaged.txt does not tell which */
+          if (!cache_set_aside_damaged(opt) ||
+              !reconcile_drop_taken(opt, HTS_TRUE))
+            hts_log_print(opt, LOG_WARNING,
+                          "Cache: could not check the previous cache against "
+                          "the last run's files, some old entries may name "
+                          "files that run replaced");
         } else if (!hts_rename_over(opt, hts_logpath(opt, "hts-cache/new.zip"),
                                     hts_logpath(opt, "hts-cache/old.zip"))) {
           hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
