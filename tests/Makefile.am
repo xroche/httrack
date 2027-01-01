@@ -32,6 +32,10 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	server-root/quoteurl/index.html server-root/quoteurl/page.html \
 	server-root/appletscheme/index.html \
 	server-root/abslogin/index.html \
+	server-root/entfrag/index.html server-root/entfrag/a.txt server-root/entfrag/b.txt server-root/entfrag/c.txt \
+	server-root/entfrag/d.txt server-root/entfrag/e.txt server-root/entfrag/f-1.txt server-root/entfrag/g.txt \
+	server-root/entfrag/h.txt server-root/entfrag/i.txt server-root/entfrag/j.txt server-root/entfrag/k.txt \
+	server-root/entfrag/l.txt \
 	fixtures/cache-golden/hts-cache/new.zip \
 	install-manifest.txt \
 	3157_installed-header-macros.txt \

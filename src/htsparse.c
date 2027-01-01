@@ -372,6 +372,23 @@ static char html_ref_char(const hts_span v, const hts_boolean bare,
   return n != 0 && (unsigned char) out[0] < 0x80 ? out[0] : '\0';
 }
 
+/* Does the reference at "s" decode to '#', as hts_unescapeEntities reads it?
+   A numeric one ends at its last digit, ';' or not. */
+static hts_boolean html_ref_is_hash(const char *s) {
+  if (s[0] == '&' && s[1] == '#') {
+    const hts_boolean hex = s[2] == 'x' || s[2] == 'X';
+    const char *d = s + (hex ? 3 : 2);
+
+    while (*d == '0')
+      d++;
+    if (hex)
+      return d[0] == '2' && d[1] == '3' && !hts_isxdigit((unsigned char) d[2]);
+    return d[0] == '3' && d[1] == '5' && !hts_isdigit((unsigned char) d[2]);
+  }
+  return html_ref_char(hts_span_at(s, strnlen(s, HTML_REF_MAX)), HTS_FALSE,
+                       NULL) == '#';
+}
+
 /* Return the automaton's next state from "pos" on byte "c". */
 static INSCRIPT inscript_next(const INSCRIPT pos, const unsigned char c) {
   const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
@@ -5872,6 +5889,11 @@ static capture_link_status capture_link(parse_state *const ps,
             if (eadr == r->adr || *(eadr - 1) != '&' || raw_text)
               ok = 0;
             break;
+          case '&':
+            /* a browser decodes "&#35;" before it splits off the fragment */
+            if (!raw_text && html_ref_is_hash(eadr))
+              ok = 0;
+            break;
             // case '?': non!
           case '\\':
             if (ps->script.inscript) {
@@ -5911,7 +5933,8 @@ static capture_link_status capture_link(parse_state *const ps,
     if (eadr - ps->html <= 1) { // link empty
       ok = -1;                  // No
       // "#" would land before an unflushed base's name
-      if (*ps->html != '#' && quote && !gen_cut && !escaped_slash &&
+      if (*ps->html != '#' && (raw_text || !html_ref_is_hash(ps->html)) &&
+          quote && !gen_cut && !escaped_slash &&
           !link_role_is_base(lk->p_type)) {
         sink_add(&ps->sink, "#"); // We add this for a <href="">
       }
