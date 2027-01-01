@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 LE = b"<script>alert(1)</script> ".decode("utf-16-le")
 BE = b"<script>alert(1)</script> ".decode("utf-16-be")
 LINKS = ("le", "be", "bare", "ucs2", "fffe", "feff", "csu", "iso", "css-page", "u32", "nonul", "js-page", "bom", "u8bom",
-         "latin", "meta16", "meta8", "missing", "media.ram")
+         "latin", "meta16", "meta8", "missing", "media.ram", "bombe", "l1", "u32l1", "meta32")
 
 
 def page(text, name, head=""):
@@ -55,6 +55,12 @@ ROUTES = {
     "/latin": (200, "text/html; charset=iso-8859-1", page("latin", "latin").encode()),
     "/meta16": (200, "text/html", page("m", "meta16\xe9\xe9", '<meta charset="utf-16">').encode("latin-1")),
     "/meta8": (200, "text/html", page("m", "meta8\xe9\xe9", '<meta charset="utf-8">').encode("latin-1")),
+    # a mark wins over the label's byte order too
+    "/bombe": (200, "text/html; charset=utf-16le", b"\xfe\xff" + page(BE, "bombe").encode("utf-16-be")),
+    # browsers know no UTF-32, so the meta or the default decodes the links
+    "/l1": (200, "text/html; charset=iso-8859-1", page("l", "l1x\xe9\xe9").encode("latin-1")),
+    "/u32l1": (200, "text/html; charset=utf-32", page("m", "u32l1x\xe9\xe9", '<meta charset="iso-8859-1">').encode("latin-1")),
+    "/meta32": (200, "text/html", page("m", "meta32x\xe9\xe9", '<meta charset="utf-32">').encode("latin-1")),
     "/missing": (404, "text/html; charset=utf-16le", page(LE, "missing").encode("utf-16-le")),
     "/media.ram": (200, "audio/x-pn-realaudio; charset=utf-16le", bytes(range(256)) * 4),
 }
@@ -127,6 +133,9 @@ check("u8bom: bytes kept", b"<p>u8</p>" in rd("u8bom.html") and b"charset=utf-16
 css = rd("s.css")
 check("css: UTF-8 behind a mark", css.startswith(b"\xef\xbb\xbf") and LE.encode() in css)
 check("u32: bytes kept", rd("u32.html").startswith(b"<html>") and b"<p>u32</p>" in rd("u32.html"))
+bombe = rd("bombe.html")
+check("bombe: read as the mark's UTF-16BE", BE.encode() in bombe and b"<script>" not in bombe)
+check("bombe: link followed", os.path.exists(os.path.join(mirror, "bombe-next.html")))
 check("latin: no mark added", rd("latin.html").startswith(b"<html>"))
 check("media: saved as served", rd("media.ram") == bytes(range(256)) * 4)
 
@@ -137,6 +146,10 @@ m8 = [r[len("/meta8"):] for r in reqs if r.startswith("/meta8") and r != "/meta8
 # even length, so iconv would take it as UTF-16
 u8 = [r[len("/u8bomx"):] for r in reqs if r.startswith("/u8bomx")]
 check("meta utf-16 reads as utf-8", len(m8) == 1 and m16 == m8)
+l1 = [r[len("/l1x"):] for r in reqs if r.startswith("/l1x")]
+check("l1: link converted", len(l1) == 1 and l1 != m8)
+check("u32: header ignored for links", [r[len("/u32l1x"):] for r in reqs if r.startswith("/u32l1x")] == l1)
+check("u32: meta ignored for links", [r[len("/meta32x"):] for r in reqs if r.startswith("/meta32x")] == l1)
 # a UTF-8 mark wins, so the header's UTF-16 label must not decode its links
 check("u8bom: link read as utf-8", u8 == m8)
 sys.exit(1 if failed else 0)

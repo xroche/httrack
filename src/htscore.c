@@ -650,6 +650,16 @@ static int utf16_label(const char *charset) {
   return charset != NULL ? hts_span_index_ci(hts_span_of(charset), labels) : -1;
 }
 
+/* Is charset a UTF-32 label? The Encoding Standard has none, so browsers
+   ignore it. */
+static hts_boolean utf32_label(const char *charset) {
+  static const char *const labels[] = {"utf-32", "utf-32be", "utf-32le",
+                                       "ucs-4", NULL};
+
+  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
+                                                              : HTS_FALSE;
+}
+
 /* Does charset, a Content-Type label, make src UTF-16 although it opens with
    no byte order mark? Browsers then decode it so, whatever its bytes. *swap
    is set on a yes only, true for little-endian. charset may be NULL. */
@@ -1530,20 +1540,20 @@ static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
 }
 
 /* With -%T, store the page charset in page_charset: the HTTP one, else the
-   meta one, else empty. */
+   meta one, else empty. A UTF-32 label counts as none. */
 static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
     /* HTTP charset is prioritary over meta; one too long stays unset */
-    if (r->charset[0] != '\0') {
+    if (r->charset[0] != '\0' && !utf32_label(r->charset)) {
       (void) !hts_buf_try_cpy(page_charset, r->charset);
     }
     /* Attempt to find a meta charset */
     else if (is_html_mime_type(r->contenttype)) {
       char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
 
-      if (charset != NULL) {
+      if (charset != NULL && !utf32_label(charset)) {
         (void) !hts_buf_try_cpy(page_charset, charset);
       }
       freet(charset);
