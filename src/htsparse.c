@@ -2021,6 +2021,14 @@ static hts_boolean escape_link_controls(httrackp *opt,
   return HTS_TRUE;
 }
 
+/* Does LINK open with letters and a ':', which ident_url_resolve() reads as a
+   scheme? */
+static hts_boolean link_has_scheme(const char *link) {
+  while (hts_isalpha((unsigned char) *link))
+    link++;
+  return *link == ':';
+}
+
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
    re-escape its query. Returns HTS_FALSE, with *stre->error_ set, when the
    link no longer fits. */
@@ -2035,6 +2043,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   const char *const charset = page_charset(str, &declared);
   const int hasCharset = charset != NULL;
   char BIGSTK query[HTS_URLMAXSIZE * 2];
+  hts_boolean had_scheme;
 
   // cut query string
   {
@@ -2079,13 +2088,24 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
                   url_nologin(opt, lien));
   }
 
+  // a browser reads the scheme here, before any %XX is decoded
+  had_scheme = link_has_scheme(lien);
+
   // Unescape %XX, but not yet high-chars, after the entities as a browser
   // does: "&%73ol;" is no entity, and must not become "&sol;" then '/'
   hts_buf_cpy(link,
               unescape_http_unharm(catbuff.p, catbuff.size, lien,
                                    1 | 2)); /* note: '%' is still escaped */
-  if (!escape_link_controls(opt, stre, link))
-    return HTS_FALSE;
+
+  // "%68ttp://host/x" is a path of this site: "./" keeps it one (RFC 3986 4.2)
+  if (!had_scheme && link_has_scheme(lien)) {
+    const size_t len = strlen(lien);
+
+    if (len >= link.size - HTS_LINK_TAIL_ROOM - 2)
+      return link_reject(opt, stre, "path does not fit", lien);
+    memmove(lien + 2, lien, len + 1);
+    memcpy(lien, "./", 2);
+  }
 
   // decode query entities with the page charset, out-of-place
   // because the escape grows it (#854)
