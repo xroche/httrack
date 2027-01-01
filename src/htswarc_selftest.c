@@ -2715,6 +2715,7 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
   {
     char BIGSTK droot[HTS_URLMAXSIZE];
     char BIGSTK dbig[HTS_URLMAXSIZE * 2];
+    char BIGSTK dpage[HTS_URLMAXSIZE * 2];
     const size_t big_len = 1024 * 1024;
     char *bigbuf = (char *) malloct(big_len);
     struct_back *sback = NULL;
@@ -2732,9 +2733,17 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     assertf(hts_fpath_join(HTS_BUF(dbig), droot, "hop.png"));
     sf_put(droot, "hop.png", hts_span_at(bigbuf, big_len));
     st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
-    for (k = 0; k < 64; k++)
-      assertf(
-          hts_record_link(opt, "example.com", "/hop.png", dbig, "", "", NULL));
+    assertf(hts_fpath_join(HTS_BUF(dpage), droot, "hop.html"));
+    sf_put(droot, "hop.html", hts_span_at(bigbuf, big_len));
+    /* Each hop has its own URL: only the save name is shared. */
+    for (k = 0; k < 64; k++) {
+      char fil[32];
+
+      snprintf(fil, sizeof(fil), "/hop%d.png", k);
+      assertf(hts_record_link(opt, "example.com", fil, dbig, "", "", NULL));
+      snprintf(fil, sizeof(fil), "/hop%d.html", k);
+      assertf(hts_record_link(opt, "example.com", fil, dpage, "", "", NULL));
+    }
     StringCopy(opt->path_html_utf8, droot);
     opt->single_file = HTS_TRUE;
     opt->hash = NULL; /* no owned-file record: the caller vouches */
@@ -2743,7 +2752,7 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     after = sf_rchar();
     opt->hash = &hash;
     opt->single_file = saved_single;
-    sf_check(before >= 0 && after - before < (LLint) big_len * 4,
+    sf_check(before >= 0 && after - before < (LLint) big_len * 12,
              "a save name shared by many links was read once per link");
     st_mirror_wiring_free(opt, &cache, &sback, &hash);
     opt->hash = saved_hash;
