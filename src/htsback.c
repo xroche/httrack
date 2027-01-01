@@ -3551,12 +3551,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     strcpybuff(back[p].referer_fil, "");
     if ((referer_adr) && (referer_fil)) {       // existe
       if ((strnotempty(referer_adr)) && (strnotempty(referer_fil))) {   // non vide
-        if (referer_adr[0] != '!') {    // non détruit
-          if (strcmp(referer_adr, "file://")) { // PAS file://
-            if (strcmp(referer_adr, "primary")) {       // pas referer 1er lien
-              strcpybuff(back[p].referer_adr, referer_adr);
-              strcpybuff(back[p].referer_fil, referer_fil);
-            }
+        if (strcmp(referer_adr, "file://")) {   // not file://
+          if (strcmp(referer_adr, "primary")) { // not the start URLs' page
+            strcpybuff(back[p].referer_adr, referer_adr);
+            strcpybuff(back[p].referer_fil, referer_fil);
           }
         }
       }
