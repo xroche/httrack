@@ -186,7 +186,7 @@ static const _PT_Index_Functions _IndexFuncts[] = {
 
 struct _PT_Index__New {
   PT_INDEX_COMMON_STRUCTURE;
-  char path[1024];              /* either empty, or must include ending / */
+  char path[1024]; /* mirror root, ending in /; empty if none */
   int fixedPath;
   int safeCache;
   unzFile zFile;
@@ -202,7 +202,7 @@ struct _PT_Index__Old {
   PT_Mutex fileLock;
   int version;
   char lastmodified[1024];
-  char path[1024];              /* either empty, or must include ending / */
+  char path[1024]; /* mirror root, ending in /; empty if none */
   int fixedPath;
   int safeCache;
 };
@@ -928,21 +928,29 @@ static PT_Element PT_ReadCache(PT_Index index, const char *url, int flags) {
 /* New HTTrack cache (new.zip) format                           */
 /* ------------------------------------------------------------ */
 
-/* Set path to filename's parent directory, separator included, from an
-   absolute filename. Empty when there is none, or when it would not fit: a
-   truncated prefix names a different directory. */
+/* Set path to the mirror around the cache filename, separator included: the
+   parent of its hts-cache folder. Empty when filename lies in any other
+   folder, because nothing says a mirror is around it, or when the root would
+   not fit: a truncated prefix names a different directory. */
 static void index_base_path(hts_buf path, const char *filename) {
-  const char *abpath;
-  int slashes;
+  const char *name, *dir, *end;
 
-  for (slashes = 2, abpath = hts_lastcharptr(filename);
-       abpath > filename &&
-       ((*abpath != '/' && *abpath != '\\') || --slashes > 0);
-       abpath--)
-    ;
   path.p[0] = '\0';
-  if (slashes == 0 && *abpath != 0 &&
-      hts_buf_put_span(path, hts_span_between(filename, abpath + 1))) {
+  for (name = filename + strlen(filename);
+       name > filename && !HTS_IS_PATH_SEP(name[-1]); name--)
+    ;
+  if (name == filename) {
+    return;
+  }
+  for (dir = name - 1; dir > filename && !HTS_IS_PATH_SEP(dir[-1]); dir--)
+    ;
+  end = dir;
+  if (!hts_skip_prefix_ci(&end, "hts-cache") || end != name - 1) {
+    return;
+  }
+  if (dir == filename) { /* run from the mirror: "" would mean no root */
+    hts_buf_cpy(path, "./");
+  } else if (hts_buf_put_span(path, hts_span_between(filename, dir))) {
     char *c;
 
     for (c = path.p; *c != '\0'; c++) {
@@ -1030,7 +1038,8 @@ static void PT_Element_refuse_save(PT_Element r, const char *save) {
   r->statuscode = STATUSCODE_INVALID;
 }
 
-/* Resolve save under root into dst, refusing a name that leaves it.
+/* Resolve save under root into dst, refusing a name that leaves it. An empty
+   root leaves dst empty: a body kept in the archive never needs the name.
    relativeNames is set for new.zip, whose names are relative to root. */
 static void PT_resolve_previous_save(hts_buf dst, const char *root,
                                      hts_boolean relativeNames,
@@ -1051,6 +1060,9 @@ static void PT_resolve_previous_save(hts_buf dst, const char *root,
     return;
   }
   pathLen = (int) strlen(root);
+  /* no mirror around the store, so no file on disk to read */
+  if (pathLen == 0)
+    return;
   /* old (<3.40) buggy format */
   if (relativeNames ? hts_cache_save_holds_root(save, root)
                     : (pathLen > 0 && strncmp(save, root, pathLen) == 0)) {
