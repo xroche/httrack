@@ -47,3 +47,13 @@ cmp -s "$tmp/expect" "$tmp/got" || {
     diff "$tmp/expect" "$tmp/got" | cat -v >&2 || true
     fail "index.html differs"
 }
+
+# A charset iconv does not know leaves the page unconverted: still no raw byte.
+printf '<html><head><meta charset="x-unknown"></head><body>\n<a href="http://ext.invalid/u1/\202x">m</a>\n</body></html>\n' >"$root/u.html"
+local_crawl --log "$tmp/crawlu.log" "$BASEURL/u.html" -O "$tmp/outu" \
+    -r1 --robots=0 --quiet -%F '' || true
+got=$(cat "$tmp/outu/127.0.0.1_$SRV_PORT/u.html") || fail_dump "no u.html" "$tmp/crawlu.log"
+case "$got" in
+*'href="http://ext.invalid/u1/%82x"'*) ;;
+*) fail "unconverted page: $(printf '%s' "$got" | cat -v)" ;;
+esac
