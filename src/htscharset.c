@@ -913,11 +913,16 @@ static size_t html_skip_inert(hts_span s, size_t i) {
   return 0;
 }
 
-/* Store in *at where the content of an HTML page starts, past white space,
-   comments and declarations, so that a meta there keeps the doctype first.
-   FALSE when the page has no content. */
-static hts_boolean html_content_start(hts_span s, size_t *at) {
-  size_t i = 0;
+/* A browser looks for a meta charset in the first bytes of a page only. */
+#define HTML_PRESCAN_SIZE 1024
+
+/* Store in *at where a meta of size room goes in an HTML page: where its
+   content starts, past white space, comments and declarations, so that the
+   doctype stays first. When that is past the prescan window, the meta goes
+   right after the last declaration instead, before the comments. FALSE when
+   the page has no content. */
+static hts_boolean html_mark_position(hts_span s, size_t room, size_t *at) {
+  size_t i = 0, decl_end = 0;
 
   for (;;) {
     size_t next;
@@ -929,21 +934,37 @@ static hts_boolean html_content_start(hts_span s, size_t *at) {
     next = html_skip_inert(s, i);
     if (next == 0)
       break;
+    if (!hts_span_starts_with(hts_span_skip(s, i), hts_span_of("<!--")))
+      decl_end = next;
     i = next;
   }
-  *at = i;
+  *at =
+      room <= HTML_PRESCAN_SIZE && i <= HTML_PRESCAN_SIZE - room ? i : decl_end;
   return HTS_TRUE;
 }
 
+/* Is charset UTF-16 or UTF-32, whose text an ASCII mark would break? */
+static hts_boolean charset_label_wide(const char *charset) {
+  static const char *const labels[] = {
+      "utf-16",          "utf-16be",    "utf-16le", "unicodefffe",
+      "unicode",         "unicodefeff", "ucs-2",    "csunicode",
+      "iso-10646-ucs-2", "utf-32",      "utf-32be", "utf-32le",
+      "ucs-4",           NULL};
+
+  return hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
+                                                              : HTS_FALSE;
+}
+
 /* Would a copy of body, served in charset, need a mark? Not when the label
-   cannot be written safely, nothing can be misread, or a byte order mark or a
-   NUL (UTF-16 or 32) already decides the encoding. */
+   cannot be written safely, nothing can be misread, the label is UTF-16 or
+   UTF-32, or a byte order mark already decides the encoding. */
 static hts_boolean charset_mark_applies(const char *charset, hts_span body) {
-  return charset_label_plain(charset) && charset_guess_matters(body) &&
+  return charset_label_plain(charset) && !charset_label_wide(charset) &&
+         charset_guess_matters(body) &&
          !hts_span_starts_with(body, hts_span_of("\xef\xbb\xbf")) &&
          !hts_span_starts_with(body, hts_span_of("\xfe\xff")) &&
          !hts_span_starts_with(body, hts_span_of("\xff\xfe")) &&
-         memchr(body.p, '\0', body.len) == NULL;
+         !hts_span_starts_with(body, hts_span_at("\0\0\xfe\xff", 4));
 }
 
 /* Does the style sheet begin with an @charset rule naming charset? */
@@ -973,15 +994,16 @@ hts_boolean hts_charset_mark(hts_mark_kind kind, const char *charset,
      overridden by ours, placed first */
   switch (kind) {
   case HTS_MARK_HTML: {
-    char *declared = hts_getCharsetFromMeta(body);
+    char *declared = hts_getCharsetFromMeta(
+        hts_span_at(body.p, hts_min_size(body.len, HTML_PRESCAN_SIZE)));
     const hts_boolean same =
         declared != NULL && hts_equalsAlphanum(declared, charset);
 
     freet(declared);
-    ok = !same && html_content_start(body, at) &&
-         hts_buf_try_cpy(mark, HTS_CHARSET_META_OPEN) &&
+    ok = !same && hts_buf_try_cpy(mark, HTS_CHARSET_META_OPEN) &&
          hts_buf_try_cat(mark, charset) &&
-         hts_buf_try_cat(mark, HTS_CHARSET_META_CLOSE);
+         hts_buf_try_cat(mark, HTS_CHARSET_META_CLOSE) &&
+         html_mark_position(body, strlen(mark.p), at);
     break;
   }
   case HTS_MARK_SCRIPT:
@@ -1040,6 +1062,11 @@ char *hts_charset_script_to_utf8(const char *charset, hts_span body,
   if (hts_isCharsetUTF8(charset) || !charset_mark_applies(charset, body) ||
       hts_isStringAscii(body))
     return NULL;
+  /* the converted copy is a C string */
+  if (memchr(body.p, '\0', body.len) != NULL) {
+    *failed = HTS_TRUE;
+    return NULL;
+  }
   utf8 = convert_span_to_utf8(body, charset_browser_decoder(charset));
   len = utf8 != NULL ? strlen(utf8) : 0;
   out = utf8 != NULL ? malloct(sizeof(bom) + len) : NULL;

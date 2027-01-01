@@ -1073,6 +1073,10 @@ static int st_append_utf8_sized(httrackp *opt, int argc, char **argv) {
 #define SJ "\x95\x5c"
 #define SJMETA HTS_CHARSET_META_OPEN "Shift_JIS" HTS_CHARSET_META_CLOSE
 #define BOM8 "\xef\xbb\xbf"
+/* A comment that ends past the 1024 bytes a browser prescans. */
+#define C64 "<!-- 0123456789012345678901234567890123456789012345678901234 -->"
+#define C1088                                                                  \
+  C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64 C64
 
 /* hts_charset_script_to_utf8() decodes as a browser does, and gives up on
    bytes or charsets it cannot decode. Return the number of failures. */
@@ -1162,6 +1166,17 @@ static int st_charset_mark(httrackp *opt, int argc, char **argv) {
       {HTS_MARK_HTML, "Shift_JIS", " <!-- " SJ " --> ", 0, NULL},
       {HTS_MARK_HTML, "Shift_JIS", BOM8 "<p>" SJ, 0, NULL},
       {HTS_MARK_HTML, "UTF-16LE", "<\0p\0" SJ, 6, NULL},
+      {HTS_MARK_HTML, "utf-16", "<p>" SJ, 0, NULL},
+      {HTS_MARK_HTML, "Shift_JIS", "\xfe\xff\0<" SJ, 6, NULL},
+      /* a NUL is content, not a sign of UTF-16 */
+      {HTS_MARK_HTML, "Shift_JIS", "<p>\0" SJ, 6, SJMETA "<p>\0" SJ},
+      /* the meta stays in the prescan window, after the doctype */
+      {HTS_MARK_HTML, "Shift_JIS", C1088 "<p>" SJ, 0, SJMETA C1088 "<p>" SJ},
+      {HTS_MARK_HTML, "Shift_JIS", "<!doctype html>" C1088 "<p>" SJ, 0,
+       "<!doctype html>" SJMETA C1088 "<p>" SJ},
+      /* a meta past the window is not read */
+      {HTS_MARK_HTML, "Shift_JIS", C1088 "<meta charset=shift-jis><p>" SJ, 0,
+       SJMETA C1088 "<meta charset=shift-jis><p>" SJ},
       {HTS_MARK_HTML, "x\"><b>", "<p>" SJ, 0, NULL},
       {HTS_MARK_HTML, "", "<p>" SJ, 0, NULL},
       /* a script can only say UTF-8 */
@@ -1188,9 +1203,11 @@ static int st_charset_mark(httrackp *opt, int argc, char **argv) {
     const size_t len = cases[i].len != 0 ? cases[i].len : strlen(cases[i].body);
     const hts_span body = hts_span_at(cases[i].body, len);
     const char *const want = cases[i].want;
-    const size_t want_len = want != NULL ? strlen(want) : len;
+    /* a NUL in body also cuts want, after the mark */
+    const size_t want_len =
+        want != NULL ? len + strlen(want) - strlen(cases[i].body) : len;
     char mark[256];
-    char out[512];
+    char out[2048];
     size_t at = 7;
     hts_boolean got;
 
