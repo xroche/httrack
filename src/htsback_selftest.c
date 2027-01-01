@@ -5094,7 +5094,7 @@ static int st_kaunread_add(httrackp *opt, struct_back *sback, cache_back *cache,
   sback->lnk[0].ka_time_start = time_local();
   sback->lnk[0].finalized = 1;
   assertf(back_add(sback, opt, cache, adr, fil, save, NULL, NULL,
-                   save[0] == '(', HTS_FALSE, NULL) == 0);
+                   save[0] == '(', HTS_FALSE, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, adr, fil, save);
   assertf(b > 0);
   sback->connect_fallback[b].addr_count = 0; /* no DNS for a socket pair */
