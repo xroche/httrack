@@ -2979,9 +2979,9 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
 
     SOCaddr_clear(server);
 
-    // tester un éventuel port
     if (port == -1) {
-      const char *a = jump_toport_const(iadr);
+      // search all of it, since "ftp:x" without its login parses as a scheme
+      const char *a = jump_toport_const(_iadr);
 
 #if HTS_USEOPENSSL
       if (retour->ssl)
