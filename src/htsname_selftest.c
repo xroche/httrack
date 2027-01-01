@@ -967,12 +967,12 @@ static int st_savename_addstr(httrackp *opt, int argc, char **argv) {
     const char *add;
     const char *want;
   } cases[] = {
-      {8, "", "a\\b", "a/b"},
+      {8, "", "a\\b", "a\\b"},
       {8, "ab/", "cd", "ab/cd"},
       {8, "", "abcdefg", "abcdefg"}, /* exact fit, NUL on the last byte */
       {8, "", "abcdefgh", "abcdefg"},
       {8, "", "abcdefghijklmnop", "abcdefg"},
-      {8, "ab", "\\\\\\\\\\\\\\\\", "ab/////"}, /* clip inside a '\' run */
+      {8, "ab", "\\\\\\\\\\\\\\\\", "ab\\\\\\\\\\"}, /* clip inside a '\' run */
       {8, "abcdefg", "xy", "abcdefg"},
       {1, "", "abc", ""},
       {2, "", "a\\c", "a"},

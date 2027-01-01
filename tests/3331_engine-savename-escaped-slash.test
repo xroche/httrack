@@ -1,0 +1,45 @@
+#!/bin/bash
+# An escaped '/' or '\' in a URL path is part of the file name, never a folder;
+# a raw '\' is the '/' a browser reads (ANT-2026-HN7JB3FP).
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+sn() {
+    local fil=$1 ctype=$2 want=$3
+    shift 3
+    selftest_queue "savename: /dev/null/$want" savename "$fil" "$ctype" "$@"
+}
+h=www.example.com
+
+# %5C: mid-name, in a folder, last, and lower case
+sn '/static%5Cjs%5C2.chunk.js' application/octet-stream "$h/static_js_2.chunk.js"
+sn '/d%5Ce/x.txt' text/plain "$h/d_e/x.txt"
+sn '/u/notes.txt%5C' application/octet-stream "$h/u/notes.txt_"
+sn '/u/a%5cb.txt' text/plain "$h/u/a_b.txt"
+sn '/u/notes.txt%5C' application/octet-stream 'web/txt_/notes.txt_' type=4
+sn '/u/notes%5C' application/octet-stream 'web/other/notes_' type=4
+# %2F, the same positions, and between two bytes of a broken UTF-8 sequence
+sn '/esc/a%2Fb.txt' text/plain "$h/esc/a_b.txt"
+sn '/d%2fe/x.txt' text/plain "$h/d_e/x.txt"
+sn '/u/notes.txt%2F' application/octet-stream "$h/u/notes.txt_"
+sn '/esc/%C5%2F%B2.txt' text/plain "$h/esc/%C5_%B2.txt"
+sn '/u/notes.txt%2F' application/octet-stream 'web/txt_/notes.txt_' type=4
+# a raw '\' is a folder, as for a browser, wherever it stands
+sn '/q\w\evil.js' text/javascript "$h/q/w/evil.js"
+sn '/u\a.txt' text/plain "$h/u/a.txt"
+sn "/u/a\\" text/html "$h/u/a/index.html"
+# a Content-Disposition name keeps its '\' in the name
+sn '/x.php' text/plain "$h/static_js_2.chunk.js" 'cdispo=static\js\2.chunk.js'
+sn '/x.php' text/plain "$h/a.txt_" "cdispo=a.txt\\"
+sn '/x.php' text/plain 'web/images/a.b_c' 'cdispo=a.b\c' type=1
+sn '/x.php' text/plain 'web/b_c/a.b_c' 'cdispo=a.b\c' type=4
+
+# controls: a real '/' is a folder, and "%25" decodes once
+sn '/static/js/2.chunk.js' application/octet-stream "$h/static/js/2.chunk.js"
+sn '/u/notes.txt' text/plain 'web/txt/notes.txt' type=4
+sn '/a%252Fb.txt' text/plain "$h/a%2Fb.txt"
+sn '/esc/%C5%B2z.txt' text/plain "$h/esc/Ųz.txt"
+
+selftest_run_queued
