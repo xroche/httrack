@@ -915,19 +915,27 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 }
 
 /* Walk the collision names from SAVE, skipping names an earlier walk found
-   taken, until one is free, which then lands in SAVE. Set *LAST to the last
-   suffix tried. Return the number of steps. */
+   taken, until one is free, which then lands in SAVE. An irregular step, one
+   onto suffix INT_MAX or an 8.3 cut, also ends the walk, clearing *REGULAR and
+   leaving the unprobed name it made in SAVE. Set *LAST to the suffix of the
+   last regular step. Return how many regular steps were made. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
                          int max_char, char kind, int *last,
                          hts_boolean *regular) {
   int steps = 0;
 
+  *regular = HTS_TRUE;
   for (;;) {
+    int n;
+
     hash->savename_probes++;
     if (!hash_savename_taken(hash, save.p))
       break;
-    *last = savename_collision_next(
+    n = savename_collision_next(
         save, opt, max_char, hash_savename_next(hash, kind, save.p), regular);
+    if (!*regular)
+      break;
+    *last = n;
     steps++;
   }
   return steps;
@@ -1694,9 +1702,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (!hts_starts_with_ci(adr_complete, "ftp://")) {
       save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     } else {
-      if (!opt->proxy.active)
+      // the transfer's own test: -%f0 fetches a raw text listing beside -P
+      if (hts_connects_direct(opt, adr_complete))
         save_append_tail(HTS_BUF(fil), DEFAULT_FTP);
-      else // through a proxy, assume html
+      else // the proxy's page
         save_append_tail(HTS_BUF(fil), DEFAULT_HTML);
     }
   }
@@ -2416,26 +2425,27 @@ static int url_savename_try(lien_adrfilsave *const afs,
            former))) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
-    char BIGSTK first[HTS_URLMAXSIZE * 2];
-    hts_boolean regular = HTS_TRUE;
-    int last = 0, steps, s;
+    hts_boolean regular;
 
-    strcpybuff(first, afs->save);
-    steps = savename_walk(HTS_BUF(afs->save), opt, hash, max_char, kind, &last,
-                          &regular);
-    /* every name this walk passed leads to LAST: let later walks jump */
-    if (regular) {
+    /* record each run between irregular steps, or one such step would make
+       every later walk probe all the names again */
+    do {
       char BIGSTK node[HTS_URLMAXSIZE * 2];
+      int last = 0, steps, s;
 
-      strcpybuff(node, first);
+      strcpybuff(node, afs->save);
+      steps = savename_walk(HTS_BUF(afs->save), opt, hash, max_char, kind,
+                            &last, &regular);
+      /* every name this run passed leads to LAST: let later walks jump */
       for (s = 0; s < steps; s++) {
         const int skip = hash_savename_next(hash, kind, node);
+        hts_boolean step_regular = HTS_TRUE; /* already known regular */
 
         hash_savename_next_set(hash, kind, node, last);
         (void) savename_collision_next(HTS_BUF(node), opt, max_char, skip,
-                                       &regular);
+                                       &step_regular);
       }
-    }
+    } while (!regular);
   }
   /* an error page keeps today's name on purpose, so it draws no warning */
   if (opt->clean_urls && !url_only &&
