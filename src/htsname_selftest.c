@@ -1375,6 +1375,9 @@ static int st_tlssplit(httrackp *opt, int argc, char **argv) {
                            "https://foo.com", "/a.js"));
   }
   /* aliases fold across hosts, never across schemes */
+  opt->check_cert = HTS_TRUE;
+  StringCopy(opt->host_alias, "b.com=foo.com");
+  StringCopy(opt->strip_query, "utm");
   assertf(tls_split_same(opt, "https://b.com", "/a.js?utm=1", "https://foo.com",
                          "/a.js"));
   assertf(!tls_split_same(opt, "https://b.com", "/a.js", "foo.com", "/a.js"));

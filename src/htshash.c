@@ -102,8 +102,7 @@ static const char *hash_url_host(const hash_struct *hash, const char *adr) {
                          : jump_identification_const(adr);
 }
 
-/* Is ADR fetched over TLS, and must the table keep it apart from plain http?
-   The test is back_add()'s, which picks the transport. */
+/* Must the table keep ADR apart as https? Same test as back_add(). */
 static hts_boolean hash_url_tls(const hash_struct *hash, const char *adr) {
   return hash->split_tls && hts_starts_with_ci(adr, "https://");
 }
@@ -115,13 +114,14 @@ static const char *hash_url_key_(const hash_struct *hash, const char *adr_canon,
                                  hts_boolean tls, hts_buf dst,
                                  size_t *host_len) {
   const char *const adr_norm = hash_url_host(hash, adr_canon);
+  size_t len = 0;
 
   // copy address
   assertf(adr_norm != NULL);
   /* Clip, because a wire URL feeds this, and a clipped key only collides. */
-  (void) hts_buf_cpy_clip(dst, tls ? "https://" : "");
-  (void) hts_buf_cpy_clip(hts_buf_skip(dst, strlen(dst.p)), adr_norm);
-  *host_len = strlen(dst.p);
+  hts_buf_append_clip(dst, &len, hts_span_of(tls ? "https://" : ""));
+  hts_buf_append_clip(dst, &len, hts_span_of(adr_norm));
+  *host_len = len;
 
   // copy link
   assertf(fil != NULL);
@@ -207,13 +207,13 @@ key_adrfil_hashes_generic(void *arg, coucal_key_const value, const int former) {
 static int key_adrfil_equals_(hash_struct *hash, const char *a_canon,
                               const char *a_fil, const char *keysa,
                               const char *b_canon, const char *b_fil,
-                              const char *keysb, hts_boolean same_tls) {
+                              const char *keysb) {
   const char *const ja = hash_url_host(hash, a_canon);
   const char *const jb = hash_url_host(hash, b_canon);
 
   assertf(ja != NULL);
   assertf(jb != NULL);
-  if (!same_tls || hts_strcasecmp(ja, jb) != 0) {
+  if (hts_strcasecmp(ja, jb) != 0) {
     return 0;
   }
 
@@ -241,22 +241,22 @@ static int key_adrfil_equals_generic(void *arg,
   const char *const b_adr = !former ? b->adr : b->former_adr;
   const char *const a_fil = !former ? a->fil : a->former_fil;
   const char *const b_fil = !former ? b->fil : b->former_fil;
-  hts_boolean same_tls;
 
   // safety
   assertf(a_adr != NULL);
   assertf(b_adr != NULL);
   assertf(a_fil != NULL);
   assertf(b_fil != NULL);
-  same_tls = hash_url_tls(hash, a_adr) == hash_url_tls(hash, b_adr);
 
   /* the same bytes normalize the same way */
   if (strcmp(a_fil, b_fil) == 0 && strcmp(a_adr, b_adr) == 0) {
     return 1;
   }
+  if (hash_url_tls(hash, a_adr) != hash_url_tls(hash, b_adr)) {
+    return 0;
+  }
   if (!hash_has_rules(hash)) {
-    return key_adrfil_equals_(hash, a_adr, a_fil, NULL, b_adr, b_fil, NULL,
-                              same_tls);
+    return key_adrfil_equals_(hash, a_adr, a_fil, NULL, b_adr, b_fil, NULL);
   } else {
     char BIGSTK a_aliasbuf[HTS_URLMAXSIZE * 2], b_aliasbuf[HTS_URLMAXSIZE * 2];
     char BIGSTK ka[HTS_URLMAXSIZE], kb[HTS_URLMAXSIZE];
@@ -270,7 +270,7 @@ static int key_adrfil_equals_generic(void *arg,
         hts_query_strip_keys(hash->strip_query, b_canon, b_fil, HTS_BUF(kb));
 
     return key_adrfil_equals_(hash, a_canon, a_fil, keysa, b_canon, b_fil,
-                              keysb, same_tls);
+                              keysb);
   }
 }
 
