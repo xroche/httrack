@@ -1,0 +1,113 @@
+#!/bin/bash
+#
+# Only a login the user typed is kept for its folder: a start URL, an added URL,
+# --sitemap-url. A redirect's login goes with that request only.
+
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_typedlogin.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "$doc"
+printf '<html><body>start</body></html>\n' >"${doc}/index.html"
+local_server_start --root "$doc"
+require_httrack
+child() { printf '%s/127.0.0.1_%s/basicauth/child.html' "$1" "$SRV_PORT"; }
+
+# Typed as a start URL, the same login is kept for the folder.
+typed="${tmpdir}/typed"
+mkdir "$typed"
+local_crawl --log "${tmpdir}/log-typed" -O "$typed" --quiet --robots=0 \
+    --timeout=30 --retries=0 \
+    "http://user:secret@127.0.0.1:${SRV_PORT}/basicauth/index.html" ||
+    fail "typed-login crawl failed: $(cat "${tmpdir}/log-typed")"
+printf '[the stored prefix is replayed to the child] ..\t'
+grep -q AUTHED-CHILD "$(child "$typed")" ||
+    fail "the typed login did not reach the child"
+echo OK
+
+# Typed on an alias host, the login follows the requests to its canonical host.
+aliased="${tmpdir}/aliased"
+mkdir "$aliased"
+local_crawl --log "${tmpdir}/log-aliased" -O "$aliased" --quiet --robots=0 \
+    --timeout=30 --retries=0 \
+    --host-alias "localhost:${SRV_PORT}=127.0.0.1:${SRV_PORT}" \
+    "http://user:secret@localhost:${SRV_PORT}/basicauth/index.html" \
+    '+*/basicauth/*' ||
+    fail "aliased-login crawl failed: $(cat "${tmpdir}/log-aliased")"
+printf '[a typed login follows --host-alias] ..\t'
+grep -q AUTHED-CHILD "$(child "$aliased")" ||
+    fail_dump "the login typed on an alias host did not reach the child" \
+        "${aliased}/hts-log.txt"
+echo OK
+
+# A redirect target has no referer, as a start URL, but nobody typed its login.
+moved="${tmpdir}/moved"
+mkdir "$moved"
+local_crawl --log "${tmpdir}/log-moved" -O "$moved" --quiet --robots=0 \
+    --timeout=30 --retries=0 "${BASEURL}/loginmoved/index.html" ||
+    fail "redirect-login crawl failed: $(cat "${tmpdir}/log-moved")"
+printf '[a redirect login is not replayed] ..\t'
+grep -q AUTHED "${moved}/127.0.0.1_${SRV_PORT}/basicauth/index.html" ||
+    fail "the redirect was not followed with its login"
+! grep -qs AUTHED-CHILD "$(child "$moved")" ||
+    fail "a login named by a redirect was sent with another link"
+grep -q 'basicauth/child\.html' "${moved}/hts-log.txt" ||
+    fail "the link of the redirect target was not followed"
+echo OK
+
+# A --sitemap-url login is typed too, so the sitemap's login-less child gets it.
+printf '<urlset><url><loc>%s/basicauth/child.html</loc></url></urlset>\n' \
+    "$BASEURL" >"${doc}/sm.xml"
+sm="${tmpdir}/sm"
+mkdir "$sm"
+local_crawl --log "${tmpdir}/log-sm" -O "$sm" --quiet --robots=0 \
+    --timeout=30 --retries=0 "${BASEURL}/index.html" \
+    --sitemap-url "http://user:secret@127.0.0.1:${SRV_PORT}/sm.xml" ||
+    fail "sitemap-login crawl failed: $(cat "${tmpdir}/log-sm")"
+printf '[a --sitemap-url login is kept] ..\t'
+grep -q AUTHED-CHILD "$(child "$sm")" ||
+    fail_dump "the --sitemap-url login did not reach the child" "${sm}/hts-log.txt"
+echo OK
+
+# An ftp login is no Basic login, so it never goes to the host's web server.
+ftp="${tmpdir}/ftp"
+mkdir "$ftp"
+local_crawl --log "${tmpdir}/log-ftp" -O "$ftp" --quiet --robots=0 \
+    --timeout=30 --retries=0 "ftp://user:secret@127.0.0.1:${SRV_PORT}/x" \
+    "${BASEURL}/basicauth/index.html" || true
+printf '[a typed ftp login is not sent over http] ..\t'
+grep -q 'basicauth/index\.html' "${ftp}/hts-log.txt" ||
+    fail_dump "the http start URL was not fetched" "${ftp}/hts-log.txt"
+! grep -qs AUTHED "${ftp}/127.0.0.1_${SRV_PORT}/basicauth/index.html" ||
+    fail "a typed ftp login was sent over http"
+echo OK
+
+# A URL added through --control is typed as well.
+# the slow /latency/ pages keep the crawl running until the add applies
+printf '<a href="latency/p%d.html">l</a>\n' 0 1 2 3 >"${doc}/slow.html"
+ctl="${tmpdir}/add.jsonl"
+added="${tmpdir}/added"
+control_start "$added" "$ctl" --robots=0 --timeout=30 --retries=0 \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/slow.html"
+url="http://user:secret@127.0.0.1:${SRV_PORT}/basicauth/index.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}' \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${url}\"]}"
+control_await_applied '"a"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" -eq 0 || fail_dump "control crawl exited $rc" "${added}.log"
+printf '[an added URL login is kept] ..\t'
+grep -q AUTHED-CHILD "$(child "$added")" ||
+    fail_dump "the added URL login did not reach the child" "${added}/hts-log.txt"
+echo OK

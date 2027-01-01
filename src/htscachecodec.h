@@ -368,6 +368,16 @@ static HTS_UNUSED void hts_cache_trim_confines(char **headers) {
   *headers = kept;
 }
 
+/* Is a new.zip X-Save a pre-3.40 name that already holds root? Only a root no
+   relative name can begin with can tell, unlike a folder named after a host. */
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_cache_save_holds_root(const char *save, const char *root) {
+  const size_t len = strlen(root);
+
+  return len != 0 && !hts_path_is_relative_contained(root) &&
+         strncmp(save, root, len) == 0;
+}
+
 /* Append an entry's first line to headers at *used. A message too long for
    it points at X-StatusMessage instead. Returns HTS_FALSE when the line does
    not fit. */

@@ -879,6 +879,19 @@ static int dns_addr_selftests(httrackp *opt) {
   ST_CHECK(failures, hts_dns_addr_index(addrs, 3, &r.address) == 1);
   if (s != INVALID_SOCKET)
     deletesoc(s);
+
+  /* behind a login or a scheme, "ftp:name" is host "ftp" with a bad port */
+  ST_CHECK(failures, !hts_dns_cached(opt, "x@ftp:pref.test"));
+  ST_CHECK(failures,
+           hts_dns_resolve(opt, "ftp", 0, NULL, &res) == HTS_DNS_NONAME);
+  ST_CHECK(failures, hts_dns_cached(opt, "x@ftp:pref.test"));
+  ST_CHECK(failures, hts_dns_cached(opt, "https://ftp:pref.test"));
+  hts_init_htsblk(&r);
+  s = newhttp(opt, "x@ftp:pref.test", &r, -1);
+  ST_CHECK(failures, s == INVALID_SOCKET &&
+                         strcmp(r.msg, "Invalid port: pref.test") == 0);
+  if (s != INVALID_SOCKET)
+    deletesoc(s);
   return failures;
 }
 
