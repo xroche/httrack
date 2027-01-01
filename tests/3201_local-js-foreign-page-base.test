@@ -1,0 +1,104 @@
+#!/bin/bash
+# A page of a script's own host takes over as the base of its links from
+# another site's page that linked it first.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsbase.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# The shop's script loads one file by a root-relative path, one by a relative one.
+mkdir -p "${tmpdir}/shop/js" "${tmpdir}/shop/static" "${tmpdir}/shop/img"
+printf '<html><head><script src="/js/main.js"></script></head><body>shop</body></html>\n' \
+    >"${tmpdir}/shop/index.html"
+printf 'widget.src = "/static/widget.js";\nicon.src = "img/icon.js";\n' \
+    >"${tmpdir}/shop/js/main.js"
+mkdir -p "${tmpdir}/shop/sub/dir"
+printf '<html><head><script src="/js/main.js"></script></head><body>sub</body></html>\n' \
+    >"${tmpdir}/shop/sub/dir/page.html"
+printf '/* shop widget */\n' >"${tmpdir}/shop/static/widget.js"
+printf '/* shop icon */\n' >"${tmpdir}/shop/img/icon.js"
+printf 'not a page\n' >"${tmpdir}/shop/seed.txt"
+local_server_start --root "${tmpdir}/shop" --log "${tmpdir}/shop.log"
+shop=$SRV_PORT
+
+# The blog links the shop's script and serves its own files at its paths.
+mkdir -p "${tmpdir}/blog/static" "${tmpdir}/blog/img"
+printf '<html><head><script src="http://127.0.0.1:%s/js/main.js"></script></head><body>blog</body></html>\n' \
+    "$shop" >"${tmpdir}/blog/index.html"
+printf '<html><head><script src="http://127.0.0.1:%s/js/main.js"></script></head><body><a href="http://127.0.0.1:%s/index.html">shop</a></body></html>\n' \
+    "$shop" "$shop" >"${tmpdir}/blog/later.html"
+printf '/* blog widget */\n' >"${tmpdir}/blog/static/widget.js"
+printf '/* blog icon */\n' >"${tmpdir}/blog/img/icon.js"
+local_server_start --root "${tmpdir}/blog" --log "${tmpdir}/blog.log"
+blog=$SRV_PORT
+
+require_httrack
+assert_selftest 'samehost OK' samehost
+
+crawl() { # crawl LABEL URL...
+    local label=$1 rc=0
+
+    shift
+    local_crawl --log "${tmpdir}/${label}.log" -- \
+        -O "${tmpdir}/${label}" --robots=0 --retries=0 --quiet "$@" || rc=$?
+    test "$rc" -eq 0 ||
+        fail_dump "${label}: the crawl exited ${rc}" "${tmpdir}/${label}.log"
+    grep -q 'shop widget' "${tmpdir}/${label}/127.0.0.1_${shop}/static/widget.js" ||
+        fail_dump "${label}: the shop's own widget is not in the mirror" \
+            "${tmpdir}/${label}/hts-log.txt"
+}
+
+# Control: with one host, the page stays the base, so both links are fetched
+# from the page and written for it (a root-relative one as it was, see #2981).
+crawl alone "http://127.0.0.1:${shop}/index.html"
+for link in /static/widget.js img/icon.js; do
+    grep -q "\"${link}\"" "${tmpdir}/alone/127.0.0.1_${shop}/js/main.js" ||
+        fail_dump "alone: ${link} is not written from the shop's page" \
+            "${tmpdir}/alone/127.0.0.1_${shop}/js/main.js"
+done
+grep -q 'shop icon' "${tmpdir}/alone/127.0.0.1_${shop}/img/icon.js" ||
+    fail_dump "alone: img/icon.js was not fetched from the shop's page" \
+        "${tmpdir}/alone/hts-log.txt"
+ok "a page of the script's host is its base"
+
+# A second page of the same host, in another folder, does not take over.
+crawl twopages "http://127.0.0.1:${shop}/index.html" \
+    "http://127.0.0.1:${shop}/sub/dir/page.html"
+grep -q 'shop icon' "${tmpdir}/twopages/127.0.0.1_${shop}/img/icon.js" ||
+    fail_dump "twopages: img/icon.js was not fetched from the first page's folder" \
+        "${tmpdir}/twopages/hts-log.txt"
+ok "a later page of the same host keeps the first one as the base"
+
+# The blog's page is parsed first and links main.js before the shop's does.
+foreign() { # foreign LABEL URL...
+    local label=$1 dir js
+
+    crawl "$@"
+    for dir in static img; do
+        test ! -e "${tmpdir}/${label}/127.0.0.1_${blog}/${dir}" ||
+            fail_dump "${label}: ${dir}/ was fetched from the blog for the shop's script" \
+                "${tmpdir}/${label}/hts-log.txt"
+    done
+    js="${tmpdir}/${label}/127.0.0.1_${shop}/js/main.js"
+    test -s "$js" ||
+        fail_dump "${label}: ${js} was not saved" "${tmpdir}/${label}/hts-log.txt"
+    ! grep -qE "127\.0\.0\.1[:_]${blog}([^0-9]|\$)" "$js" ||
+        fail_dump "${label}: the shop's script names the blog" "$js"
+    grep -q '"/static/widget.js"' "$js" ||
+        fail_dump "${label}: the root-relative link is not kept as in alone" "$js"
+    grep -q 'shop icon' "${tmpdir}/${label}/127.0.0.1_${shop}/img/icon.js" ||
+        fail_dump "${label}: img/icon.js was not fetched from the shop" \
+            "${tmpdir}/${label}/hts-log.txt"
+    ok "${label}: the blog's page is not the base of the shop's scripts"
+}
+foreign blogfirst "http://127.0.0.1:${blog}/index.html" "http://127.0.0.1:${shop}/index.html"
+# With -p7 the script waits for the second pass, so the shop's page, recorded
+# after it, still takes over.
+foreign htmlfirst -p7 "http://127.0.0.1:${blog}/later.html" \
+    "http://127.0.0.1:${shop}/seed.txt"

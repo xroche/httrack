@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssafe.h"
 #include "htsckd.h"
 #include "htsurlport.h"
+#include "htstag.h"
 #include "htsarrays.h"
 
 #include <stdint.h>
@@ -784,102 +785,74 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
-  const char *const html = page.p;
-  const size_t size = page.len;
-  size_t i;
+/* The charset a <meta> start tag declares, or NULL. The raw value is kept,
+   and an unquoted one loses a trailing '/' as it did before "/>". */
+static char *meta_tag_charset(const hts_tag *tag) {
+  hts_tag_attr attr, content;
 
-  /* HTML5 <meta charset=X> or legacy
-     <meta http-equiv="Content-Type" content="text/html; charset=X">,
-     attributes in any order; first resolvable tag wins. */
-  for (i = 0; i + 6 < size; i++) {
-    size_t j;
-    hts_span equiv = {NULL, 0}, content = {NULL, 0};
+  if (hts_tag_find(tag, "charset", &attr)) {
+    hts_span v = attr.value;
 
-    if (skip_comments && memcmp(&html[i], "<!--", 4) == 0) {
-      // the comment ends at the first "-->", which may reuse its "<!--"
-      for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
-        ;
-      if (j + 2 >= size)
-        return NULL;
-      i = j + 2;
-      continue;
-    }
-    if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
-        !hts_is_html_space(html[i + 5])) {
-      continue;
-    }
-    /* Attribute scan, strictly bounded by size. */
-    for (j = i + 6; j < size && html[j] != '>';) {
-      size_t name, name_len, val = 0, val_len = 0;
-
-      if (hts_is_html_space(html[j]) || html[j] == '/') {
-        j++;
-        continue;
-      }
-      for (name = j; j < size && html[j] != '=' && html[j] != '>' &&
-                     html[j] != '/' && !hts_is_html_space(html[j]);
-           j++)
-        ;
-      name_len = j - name;
-      for (; j < size && hts_is_html_space(html[j]); j++)
-        ;
-      if (j < size && html[j] == '=') {
-        for (j++; j < size && hts_is_html_space(html[j]); j++)
-          ;
-        if (j < size && (html[j] == '"' || html[j] == '\'')) {
-          const char quote = html[j++];
-
-          for (val = j; j < size && html[j] != quote; j++)
-            ;
-          if (j >= size) /* unterminated quote: drop the tag */
-            break;
-          val_len = j++ - val;
-        } else {
-          /* unquoted: ends at whitespace or '>' only (HTML5 prescan); '/'
-             belongs to the value except as the tail of a self-close */
-          for (val = j;
-               j < size && !hts_is_html_space(html[j]) && html[j] != '>'; j++)
-            ;
-          val_len = j - val;
-          if (val_len != 0 && j < size && html[j] == '>' &&
-              html[val + val_len - 1] == '/') {
-            val_len--;
-          }
-        }
-      }
-      /* first occurrence of each attribute wins, as in browsers */
-      if (val_len != 0) {
-        if (name_len == 7 && hts_strncasecmp(&html[name], "charset", 7) == 0) {
-          return hts_span_dup(hts_span_at(&html[val], val_len));
-        } else if (equiv.len == 0 && name_len == 10 &&
-                   hts_strncasecmp(&html[name], "http-equiv", 10) == 0) {
-          equiv = hts_span_at(&html[val], val_len);
-        } else if (content.len == 0 && name_len == 7 &&
-                   hts_strncasecmp(&html[name], "content", 7) == 0) {
-          content = hts_span_at(&html[val], val_len);
-        }
-      }
-    }
-    if (hts_span_eq_ci(equiv, hts_span_of("content-type")) &&
-        content.len != 0) {
-      char *const s = charset_from_content(content);
-
-      if (s != NULL) {
-        return s;
-      }
-    }
-    i = j;
+    if (attr.quote == HTS_TAG_BARE && v.len != 0 && v.p[v.len - 1] == '/')
+      v.len--;
+    return v.len != 0 ? hts_span_dup(v) : NULL;
+  }
+  if (hts_tag_find(tag, "http-equiv", &attr) &&
+      hts_span_eq_ci(attr.value, hts_span_of("content-type")) &&
+      hts_tag_find(tag, "content", &content) && content.value.len != 0) {
+    return charset_from_content(content.value);
   }
   return NULL;
 }
 
 char *hts_getCharsetFromMeta(hts_span page) {
-  return charset_from_meta(page, HTS_FALSE);
-}
+  /* elements whose content is text until their end tag, not markup */
+  static const char *const text_elements[] = {"script",   "style",    "title",
+                                              "textarea", "xmp",      "iframe",
+                                              "noembed",  "noframes", NULL};
+  const char *const end = page.p + page.len;
+  hts_tag_page walk = hts_tag_page_of(page);
+  const char *p = page.p;
 
-char *hts_getCharsetFromMetaPrescan(hts_span page) {
-  return charset_from_meta(page, HTS_TRUE);
+  /* HTML5 <meta charset=X> or legacy
+     <meta http-equiv="Content-Type" content="text/html; charset=X">; first
+     resolvable tag wins. It has to be a real tag, as a browser sees it: the
+     bytes "<meta " in a comment, in a quoted attribute of another tag or in
+     the text of a script are content, and content can come from someone
+     other than the page's author. */
+  while (p < end && (p = memchr(p, '<', (size_t) (end - p))) != NULL) {
+    hts_tag tag;
+    size_t i;
+
+    if (!hts_tag_read(&walk, p, &tag)) {
+      p++;
+      continue;
+    }
+    /* an unclosed tag or comment swallows the rest of the page */
+    if (tag.cut)
+      break;
+    p = tag.all.p + tag.all.len;
+    if (tag.kind != HTS_TAG_START)
+      continue;
+    if (hts_tag_is(&tag, "meta")) {
+      char *const s = meta_tag_charset(&tag);
+
+      if (s != NULL)
+        return s;
+    } else if (hts_tag_is(&tag, "plaintext")) {
+      break; /* the rest of the page is text */
+    }
+    for (i = 0; text_elements[i] != NULL; i++) {
+      if (hts_tag_is(&tag, text_elements[i])) {
+        const hts_span body = hts_span_between(p, end);
+        const size_t off = hts_tag_body_end(body, text_elements[i]);
+
+        p = off < body.len ? p + off : end;
+        break;
+      }
+    }
+  }
+  return NULL;
 }
 
 /* Could a browser that guesses the charset of s get it wrong? Not when it is
@@ -1000,7 +973,7 @@ hts_boolean hts_charset_mark(hts_mark_kind kind, const char *charset,
      overridden by ours, placed first */
   switch (kind) {
   case HTS_MARK_HTML: {
-    char *declared = hts_getCharsetFromMetaPrescan(body);
+    char *declared = hts_getCharsetFromMeta(body);
     const hts_boolean same =
         declared != NULL && hts_equalsAlphanum(declared, charset);
 
@@ -1453,6 +1426,71 @@ size_t hts_readUTF8(hts_span src, hts_UCS4 *puc) {
 
 size_t hts_getUTF8SequenceLength(const char lead) {
   return utf8_lead_length((unsigned char) lead);
+}
+
+/* Return how a case-folding file system reads uc in ASCII, "" if it drops uc,
+   or NULL. */
+static const char *fsfold_ascii(hts_UCS4 uc) {
+  static const char *const ligatures[] = {"ff",  "fi", "fl", "ffi",
+                                          "ffl", "st", "st"};
+
+  switch (uc) {
+  case 0xDF: /* sharp s, small and capital */
+  case 0x1E9E:
+    return "ss";
+  case 0x130: /* I with dot above, dotless i */
+  case 0x131:
+    return "i";
+  case 0x17F: /* long s */
+    return "s";
+  case 0x212A: /* Kelvin sign */
+    return "k";
+  case 0x37E: /* Greek question mark */
+    return ";";
+  case 0x1FEF: /* Greek varia */
+    return "`";
+  }
+  if (uc >= 0xFB00 && uc <= 0xFB06)
+    return ligatures[uc - 0xFB00];
+  if (uc == 0xAD || uc == 0x34F || uc == 0x61C || uc == 0x115F ||
+      uc == 0x1160 || uc == 0x17B4 || uc == 0x17B5 ||
+      (uc >= 0x180B && uc <= 0x180F) || (uc >= 0x200B && uc <= 0x200F) ||
+      (uc >= 0x202A && uc <= 0x202E) || (uc >= 0x2060 && uc <= 0x206F) ||
+      uc == 0x3164 || (uc >= 0xFE00 && uc <= 0xFE0F) || uc == 0xFEFF ||
+      uc == 0xFFA0 || (uc >= 0xFFF0 && uc <= 0xFFF8) ||
+      (uc >= 0x1BCA0 && uc <= 0x1BCA3) || (uc >= 0x1D173 && uc <= 0x1D17A) ||
+      (uc >= 0xE0000 && uc <= 0xE0FFF))
+    return "";
+  return NULL;
+}
+
+hts_span hts_fsfold_next(hts_span *rest) {
+  hts_UCS4 uc = 0;
+  const char *fold = NULL;
+  size_t n = utf8_decode(*rest, &uc);
+  hts_span own;
+
+  if (n != 0)
+    fold = fsfold_ascii(uc);
+  else
+    n = 1;
+  own = hts_span_at(rest->p, n);
+  *rest = hts_span_skip(*rest, n);
+  return fold != NULL ? hts_span_of(fold) : own;
+}
+
+size_t hts_fsfold_prefix(hts_span s, hts_span name) {
+  hts_span rest = s;
+  size_t i = 0;
+
+  while (i < name.len && !hts_span_empty(rest)) {
+    const hts_span as = hts_fsfold_next(&rest);
+
+    if (!hts_span_starts_with_ci(hts_span_skip(name, i), as))
+      return 0;
+    i += as.len;
+  }
+  return i == name.len ? s.len - rest.len : 0;
 }
 
 void hts_json_string(String *out, const char *s) {

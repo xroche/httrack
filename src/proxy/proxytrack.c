@@ -148,6 +148,8 @@ Remark: If no cache newer than the added one is found, all entries can be added 
 /* Store manager */
 #include "../minizip/mztools.h"
 #include "store.h"
+#include "../htscache.h" /* the sizes htscachecodec.h expands */
+#include "../htscachecodec.h"
 
 /* threads */
 #ifdef _WIN32
@@ -483,7 +485,7 @@ static PT_Element proxytrack_process_DAV_Request(PT_Indexes indexes,
                     }
                     timestamp = timestampRep;
                   }
-                  if (file->contenttype[0] != '\0') {
+                  if (hts_mime_declared(file->contenttype)) {
                     mimeType = file->contenttype;
                   }
                 }
@@ -590,6 +592,17 @@ static size_t element_body_size(const PT_Element element) {
   return (element != NULL && element->adr != NULL) ? element->size : 0;
 }
 
+/* Drop the control bytes of a cache field, so it cannot end its header line. */
+static void strip_controls(char *s) {
+  char *out = s;
+
+  for (; *s != '\0'; s++) {
+    if ((unsigned char) *s >= 0x20 && *s != 0x7f)
+      *out++ = *s;
+  }
+  *out = '\0';
+}
+
 /* Must a reply with this status end at its headers? */
 static hts_boolean status_forbids_body(int code) {
   return code == HTTP_NO_CONTENT || code == HTTP_RESET_CONTENT ||
@@ -610,10 +623,72 @@ static hts_boolean recv_exact(T_SOC soc, hts_buf buf, time_t deadline) {
   return HTS_TRUE;
 }
 
+/* Directives a mirror cannot follow: ProxyTrack serves no https. */
+static hts_boolean policy_directive_dropped(hts_span directive) {
+  static const char *const dropped[] = {
+      HTS_SPAN_WORDS("upgrade-insecure-requests", "block-all-mixed-content")};
+  hts_span name = directive;
+
+  name.len = hts_span_find_any(name, " \t");
+  return hts_span_index_ci(name, dropped) >= 0;
+}
+
+/* Append policy to out without the directives a mirror cannot follow. */
+static void proxytrack_cat_policy(String *out, hts_span policy) {
+  hts_span policies = policy, one;
+  const char *policySep = "";
+
+  while (hts_span_next_in(&policies, ',', &one)) {
+    hts_span directive;
+    const char *sep = policySep;
+
+    while (hts_span_next_in(&one, ';', &directive)) {
+      const hts_span d = hts_span_trim(directive, " \t", " \t");
+
+      if (!hts_span_empty(d) && !policy_directive_dropped(d)) {
+        StringCat(*out, sep);
+        StringCatSpan(out, d);
+        sep = "; ";
+        policySep = ", ";
+      }
+    }
+  }
+}
+
+/* Append the confining lines among a cached entry's other headers, so a copy
+   is served as confined as the site served it. */
+static void proxytrack_cat_confines(String *out, const char *cached) {
+  hts_span rest = hts_span_of(cached != NULL ? cached : "");
+  hts_header_field f;
+
+  while (hts_header_next(&rest, &f)) {
+    const hts_cache_confine *const c = hts_cache_confine_find(f.name, HTS_TRUE);
+    String line = STRING_EMPTY;
+    hts_span value;
+
+    if (c == NULL || hts_span_empty(f.value)) {
+      continue;
+    }
+    /* a forged cache must not end the line */
+    value = hts_span_has_control(f.value, "\t") ? hts_span_of(c->stand_in)
+                                                : f.value;
+    if (strcmp(c->reply, "Content-Security-Policy") == 0) {
+      proxytrack_cat_policy(&line, value);
+    } else {
+      StringCatSpan(&line, value);
+    }
+    if (StringNotEmpty(line)) {
+      StringCatPrintf(*out, "%s: %s\r\n", c->reply, StringBuff(line));
+    }
+    StringFree(line);
+  }
+}
+
 static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
   const int timeout = 30; /* seconds a request may take */
   time_t deadline = 0;
   hts_boolean cut;
+  int got;
   int buffer_size = 32768;
   char *buffer = (char *) malloct(buffer_size);
   const size_t line1Size = 1024;
@@ -691,9 +766,8 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
       /* Set first, so Connection: and the errors below can clear it. */
       keepAlive = hts_strcasecmp(proto, "http/1.1") == 0;
       /* Flush headers */
-      while (hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
-                                  deadline, &cut) > 0 &&
-             line[0] != 0) {
+      while ((got = hts_shared_linputsoc(soc_c, hts_buf_at(line, lineSize - 2),
+                                         deadline, &cut)) > 0) {
         const char *a = line;
 
         if (cut) {
@@ -728,6 +802,9 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
                          : 0;
         }
       }
+      /* Never parse the rest of a cut request as the next one. */
+      if (got < 0)
+        break;
 
       /* Flush body */
       if (length > 0) {
@@ -880,22 +957,34 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
           /* lifted out of the format: a directive inside a macro argument list
              is undefined, and MSVC rejects it */
           const char *const davPart = StringBuff(davHeaders);
+          /* send no type, nor charset, where the server sent none */
+          const hts_boolean typed = hts_mime_declared(element->contenttype);
+          const hts_boolean charset = typed && element->charset[0] != '\0';
 
+          strip_controls(element->msg);
+          strip_controls(element->contenttype);
+          strip_controls(element->charset);
+          strip_controls(element->lastmodified);
+          strip_controls(element->etag);
+          if (element->location != NULL)
+            strip_controls(element->location);
           msgCode = element->statuscode;
           StringSprintf(
               headers,
               "HTTP/1.1 %d %s\r\n"
               "%s"
-              "Content-Type: %s%s%s%s\r\n"
+              "%s%s%s%s%s%s"
               "%s%s%s"
               "%s%s%s"
               "%s%s%s",
               /* */
               msgCode, element->msg, davPart,
               /* Content-type: foo; [ charset=bar ] */
-              hts_effective_mime(element->contenttype),
-              ((element->charset[0]) ? "; charset=\"" : ""), element->charset,
-              ((element->charset[0]) ? "\"" : ""),
+              (typed ? "Content-Type: " : ""),
+              (typed ? element->contenttype : ""),
+              (charset ? "; charset=\"" : ""),
+              (charset ? element->charset : ""), (charset ? "\"" : ""),
+              (typed ? "\r\n" : ""),
               /* location */
               ((element->location != NULL && element->location[0])
                    ? "Location: "
@@ -913,6 +1002,7 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
               ((element->etag[0]) ? "ETag: " : ""),
               ((element->etag[0]) ? element->etag : ""),
               ((element->etag[0]) ? "\r\n" : ""));
+          proxytrack_cat_confines(&headers, element->headers);
         } else {
           /* No query string, no ending / : check the the <url>/ page */
           if (StringLength(url) > 0

@@ -31,6 +31,9 @@
   WRITE_16((unsigned char*)(buff) + 2, (n) >> 16); \
 } while(0)
 
+/* A name or an extra field has a 16-bit length: this holds the longest. */
+#define FIELD_SIZE 0x10000
+
 extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* fileOutTmp, uLong* nRecovered, uLong* bytesRecovered) {
   int err = Z_OK;
   FILE* fpZip = fopen(file, "rb");
@@ -40,11 +43,15 @@ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* 
     int entries = 0;
     uLong totalBytes = 0;
     char header[30];
-    char filename[1024];
-    char extra[1024];
+    /* On the heap: the cache stores a whole header block as the extra field. */
+    char* const filename = (char*) malloc(2 * FIELD_SIZE);
+    char* const extra = filename != NULL ? filename + FIELD_SIZE : NULL;
     uLong offset = 0;
     uLong offsetCD = 0;
-    while ( fread(header, 1, 30, fpZip) == 30 ) {
+    if (filename == NULL) {
+      err = Z_MEM_ERROR;
+    }
+    while ( err == Z_OK && fread(header, 1, 30, fpZip) == 30 ) {
       uLong currentOffset = offset;
 
       /* File entry */
@@ -79,7 +86,7 @@ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* 
 
         /* Filename */
         if (fnsize > 0) {
-          if (fnsize < sizeof(filename)) {
+          if (fnsize < FIELD_SIZE) {
             if (fread(filename, 1, fnsize, fpZip) == fnsize) {
                 if (fwrite(filename, 1, fnsize, fpOut) == fnsize) {
                 offset += fnsize;
@@ -102,7 +109,7 @@ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* 
 
         /* Extra field */
         if (extsize > 0) {
-          if (extsize < sizeof(extra)) {
+          if (extsize < FIELD_SIZE) {
             if (fread(extra, 1, extsize, fpZip) == extsize) {
               if (fwrite(extra, 1, extsize, fpOut) == extsize) {
                 offset += extsize;
@@ -275,6 +282,7 @@ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* 
     }
 
     /* Close */
+    free(filename);
     fclose(fpZip);
     if (fclose(fpOut) != 0) {
       err = Z_ERRNO;

@@ -49,53 +49,8 @@ Please visit our Website: http://www.httrack.com
 typedef enum {
   SHELL_CTX_PLAIN,  /* not inside quotes */
   SHELL_CTX_SINGLE, /* inside '...' */
-  SHELL_CTX_DOUBLE, /* inside "..." */
-  SHELL_CTX_OPAQUE  /* a region whose text the shell reads again, so quotes are
-                       ordinary characters in it */
+  SHELL_CTX_DOUBLE  /* inside "..." */
 } shell_ctx_t;
-
-/*
- * A command substitution -- $( ) or `` -- starts a fresh shell, so the quoting
- * outside it says nothing about the quoting inside: in
- *   printf "[%s]" "$(printf %s '$0')"
- * the $0 sits inside '...', not the "..." that encloses the substitution. The
- * scanner keeps a stack: opening one saves the quoting it interrupts and
- * restarts at PLAIN, closing it restores what was saved.
- */
-typedef struct {
-  shell_ctx_t ctx;   /* quoting the region interrupted */
-  char closer;       /* ')', ']', '}', or '`' for a backquote */
-  unsigned int open; /* openers not yet matched, including this one */
-} shell_frame_t;
-
-/* A template nested deeper than this is refused rather than mis-tracked. */
-#define SHELL_CTX_MAX_DEPTH 16
-
-/* The opener that matches a region's closer. */
-static char usercommand_opener(char closer) {
-  switch (closer) {
-  case ')':
-    return '(';
-  case ']':
-    return '[';
-  case '}':
-    return '{';
-  }
-  return '\0';
-}
-
-/* Open a region ending at "closer"; HTS_FALSE when the stack is full. */
-static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
-                                    shell_ctx_t ctx, char closer,
-                                    unsigned int open) {
-  if (*depth == SHELL_CTX_MAX_DEPTH)
-    return HTS_FALSE;
-  stack[*depth].ctx = ctx;
-  stack[*depth].closer = closer;
-  stack[*depth].open = open;
-  (*depth)++;
-  return HTS_TRUE;
-}
 #endif
 
 static hts_boolean usercommand_append_char(hts_buf dest, size_t *pos, char c) {
@@ -112,18 +67,38 @@ static hts_boolean usercommand_append_char(hts_buf dest, size_t *pos, char c) {
 static const char *usercommand_param(shell_ctx_t ctx) {
   switch (ctx) {
   case SHELL_CTX_PLAIN:
-    return "\"${1}\"";
   case SHELL_CTX_DOUBLE:
-    /* already between quotes; braces so a digit after $0 is not read as $11 */
-    return "${1}";
+    /* one word in or out of "..." */
+    return "${1+\"$1\"}";
   case SHELL_CTX_SINGLE:
-    /* a parameter is literal inside '...', so close the quote and reopen it */
-    return "'\"${1}\"'";
-  case SHELL_CTX_OPAQUE:
-    /* bash evaluates an array subscript in arithmetic, so $1 holding
-       x[$(cmd)] runs cmd even though it arrived as a parameter */
-    return NULL;
+    /* close '...' around the parameter, which stays one word inside "..." too
+     */
+    return "'\"${1+\"$1\"}\"'";
   }
+  return NULL;
+}
+
+/*
+ * Why the construct at cmd[i] makes the shell read text again, or NULL.
+ * "ctx" is where cmd[i] sits, PLAIN or DOUBLE. A template using $0 is held to
+ * plain words, "..." and '...', which this scanner reads exactly as sh does.
+ */
+static const char *usercommand_reread(const char *cmd, size_t i,
+                                      shell_ctx_t ctx) {
+  static const char reread[] =
+      "a template using $0 must not use `...`, $( ), ${ }, $[ ], (( )), "
+      "[[ ]], <( ), >( ), $'...' or $\"...\", where the shell reads text "
+      "again";
+  const char c = cmd[i];
+  const char next = cmd[i + 1];
+
+  if (c == '`' || (c == '$' && strchr("([{", next) != NULL && next != '\0'))
+    return reread;
+  if (ctx == SHELL_CTX_PLAIN &&
+      ((c == '$' && (next == '\'' || next == '\"')) ||
+       (c == '(' && next == '(') || (c == '[' && next == '[') ||
+       ((c == '<' || c == '>') && next == '(')))
+    return reread;
   return NULL;
 }
 #endif
@@ -261,12 +236,20 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
 #ifdef _WIN32
   return usercommand_expand_cmd(dest, cmd, file, why);
 #else
-  static const char too_deep[] = "the template nests substitutions deeper than "
-                                 "the scanner tracks";
-  shell_frame_t stack[SHELL_CTX_MAX_DEPTH];
-  size_t depth = 0;
+  static const char bracket[] = "$0 must not share a word with [ or ], which "
+                                "bash may read as an array subscript";
   shell_ctx_t ctx = SHELL_CTX_PLAIN;
   hts_boolean escaped = HTS_FALSE;
+  /* does the current shell word hold $0, and a [ or ] */
+  hts_boolean word_param = HTS_FALSE;
+  hts_boolean word_bracket = HTS_FALSE;
+  /* did an unquoted $ just open a parameter, which a $0 would then extend */
+  hts_boolean live_dollar = HTS_FALSE;
+  /* is the current word the target of >& or <&, which bash expands again */
+  hts_boolean dup_target = HTS_FALSE;
+  hts_boolean word_empty = HTS_TRUE;
+  hts_boolean after_redir = HTS_FALSE;
+  const hts_boolean has_param = strstr(cmd, "$0") != NULL;
   size_t pos = 0;
   size_t i;
 
@@ -274,18 +257,22 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
   if (dest.size == 0)
     return USERCOMMAND_EXPAND_TOOLONG;
   dest.p[0] = '\0';
+  /* a comment or a heredoc would hide a quote from the scanner */
+  if (has_param && strchr(cmd, '\n') != NULL)
+    return usercommand_refuse(why, "a template using $0 must fit on one line");
   for (i = 0; cmd[i] != '\0'; i++) {
     const char c = cmd[i];
+    const hts_boolean was_escaped = escaped;
+    const hts_boolean was_live = live_dollar;
+    const hts_boolean was_redir = after_redir;
 
-    if ((c == '$') && (cmd[i + 1] == '0')) {
-      /* $0 is data only in a plain word, "..." and '...'. Elsewhere bash may
-         re-expand or evaluate it, so every region the scanner opens refuses. */
-      if (depth != 0)
-        return usercommand_refuse(why, "$0 must be a plain word, or inside "
-                                       "\"...\" or '...'; it is inside a "
-                                       "substitution, an expansion, "
-                                       "arithmetic, a subscript or [[ ]], "
-                                       "where the shell reads it again");
+    if (c == '$' && cmd[i + 1] == '0') {
+      if (live_dollar)
+        return usercommand_refuse(why, "$0 must not follow a $, which would "
+                                       "read it as another parameter");
+      if (dup_target)
+        return usercommand_refuse(why, "$0 must not be the target of >& or "
+                                       "<&, which bash expands again");
       /* Drop a backslash an outer shell left, or it eats the parameter's first
          character. This keeps the documented -V "rm \$0" working. */
       if (escaped) {
@@ -293,123 +280,66 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
         assertf(pos > 0 && dest.p[pos - 1] == '\\');
         dest.p[--pos] = '\0';
       }
-      {
-        const char *const param = usercommand_param(ctx);
-
-        if (param == NULL || !hts_buf_append(dest, &pos, hts_span_of(param)))
-          return USERCOMMAND_EXPAND_TOOLONG;
-      }
-      /* the backslash applied to this $0 and is spent; leaving it set would
-         suppress the next character's quote transition, and on the next $0
-         would delete the closing quote just emitted */
+      if (!hts_buf_append(dest, &pos, hts_span_of(usercommand_param(ctx))))
+        return USERCOMMAND_EXPAND_TOOLONG;
       escaped = HTS_FALSE;
+      word_param = HTS_TRUE;
+      word_empty = HTS_FALSE;
+      if (word_bracket)
+        return usercommand_refuse(why, bracket);
       i++;
       continue;
     }
 
-    /* A backslash only suppresses the quote transition of the next character;
-       it is still copied through verbatim. */
-    if (!escaped && ctx != SHELL_CTX_SINGLE && c == '\\') {
+    after_redir = HTS_FALSE;
+    if (escaped) {
+      escaped = HTS_FALSE;
+      word_empty = HTS_FALSE;
+    } else if (ctx == SHELL_CTX_SINGLE) {
+      if (c == '\'')
+        ctx = SHELL_CTX_PLAIN;
+    } else if (c == '\\') {
       escaped = HTS_TRUE;
     } else {
-      if (!escaped && ctx != SHELL_CTX_SINGLE && c == '`') {
-        /* A backquote closes the substitution it opened, or opens one. */
-        if (depth != 0 && stack[depth - 1].closer == '`' &&
-            ctx == SHELL_CTX_PLAIN) {
-          ctx = stack[--depth].ctx;
-        } else {
-          if (!usercommand_push(stack, &depth, ctx, '`', 0))
-            return usercommand_refuse(why, too_deep);
-          ctx = SHELL_CTX_PLAIN;
-        }
-      } else if (!escaped && ctx != SHELL_CTX_SINGLE && c == '$' &&
-                 (cmd[i + 1] == '(' || cmd[i + 1] == '[' ||
-                  cmd[i + 1] == '{')) {
-        /* $( ) and `...` start a fresh shell, so quoting is tracked inside
-           them; $(( )), $[ ] and ${ } are read again as text by this one. */
-        const char opened = cmd[i + 1];
+      if (has_param) {
+        const char *const reread = usercommand_reread(cmd, i, ctx);
 
-        if (!usercommand_push(stack, &depth, ctx,
-                              opened == '(' ? ')' : (opened == '[' ? ']' : '}'),
-                              1))
-          return usercommand_refuse(why, too_deep);
-        ctx = (opened == '{' || (opened == '(' && cmd[i + 2] != '('))
-                  ? SHELL_CTX_PLAIN
-                  : SHELL_CTX_OPAQUE;
-        /* copy the "$", then the bracket, which for arithmetic is the first of
-           two and the second is counted below, so it takes both to close */
-        if (!usercommand_append_char(dest, &pos, c))
-          return USERCOMMAND_EXPAND_TOOLONG;
-        i++;
-        if (!usercommand_append_char(dest, &pos, cmd[i]))
-          return USERCOMMAND_EXPAND_TOOLONG;
-        continue;
-      } else if (!escaped && c == '[') {
-        /* Bash evaluates a subscript (${a[$0]}, a[$0]=1) as arithmetic. A
-           subscript sticks to a word, so "[ -f $0 ]" starts none. Inside '...'
-           the emitted '"${1}"' splits the quote, so it is caught there too. */
-        if (i != 0 && strchr(" \t\n;&|", cmd[i - 1]) == NULL) {
-          if (!usercommand_push(stack, &depth, ctx, ']', 1))
-            return usercommand_refuse(why, too_deep);
-          ctx = SHELL_CTX_OPAQUE;
-        } else if (cmd[i + 1] == '[') {
-          /* [[ ]] is not a subscript, but bash re-reads its operands: -eq
-             evaluates arithmetic and =~ takes a regex. Its own region. */
-          if (!usercommand_push(stack, &depth, ctx, ']', 2))
-            return usercommand_refuse(why, too_deep);
-          if (!usercommand_append_char(dest, &pos, c))
-            return USERCOMMAND_EXPAND_TOOLONG;
-          i++;
-          if (!usercommand_append_char(dest, &pos, cmd[i]))
-            return USERCOMMAND_EXPAND_TOOLONG;
-          continue;
-        }
-      } else if (!escaped && ctx == SHELL_CTX_PLAIN && c == '(' &&
-                 cmd[i + 1] == '(') {
-        /* A bare (( )) is an arithmetic command, which covers "((n=$0))", the
-           arithmetic for loop, and the "$( ((...)) )" that the lookahead
-           above reads as an ordinary subshell. */
-        if (!usercommand_push(stack, &depth, ctx, ')', 2))
-          return usercommand_refuse(why, too_deep);
-        ctx = SHELL_CTX_OPAQUE;
-        if (!usercommand_append_char(dest, &pos, c))
-          return USERCOMMAND_EXPAND_TOOLONG;
-        i++;
-        if (!usercommand_append_char(dest, &pos, cmd[i]))
-          return USERCOMMAND_EXPAND_TOOLONG;
-        continue;
-      } else if (!escaped && depth != 0 && stack[depth - 1].closer != '`' &&
-                 (ctx == SHELL_CTX_PLAIN || ctx == SHELL_CTX_OPAQUE) &&
-                 (c == stack[depth - 1].closer ||
-                  c == usercommand_opener(stack[depth - 1].closer))) {
-        if (c == stack[depth - 1].closer) {
-          if (--stack[depth - 1].open == 0)
-            ctx = stack[--depth].ctx;
-        } else {
-          stack[depth - 1].open++;
-        }
-      } else if (!escaped) {
-        switch (ctx) {
-        case SHELL_CTX_PLAIN:
-          if (c == '\'')
-            ctx = SHELL_CTX_SINGLE;
-          else if (c == '\"')
-            ctx = SHELL_CTX_DOUBLE;
-          break;
-        case SHELL_CTX_SINGLE:
-          if (c == '\'')
-            ctx = SHELL_CTX_PLAIN;
-          break;
-        case SHELL_CTX_DOUBLE:
-          if (c == '\"')
-            ctx = SHELL_CTX_PLAIN;
-          break;
-        case SHELL_CTX_OPAQUE:
-          /* a quote here is an ordinary character, so it opens nothing */
-          break;
-        }
+        if (reread != NULL)
+          return usercommand_refuse(why, reread);
+        /* $1 holds the save name, so only the $0 we quote may read it */
+        if (c == '$' && cmd[i + 1] != '\0' &&
+            strchr("123456789*@", cmd[i + 1]) != NULL)
+          return usercommand_refuse(why, "a template using $0 must not use "
+                                         "$1 to $9, $* or $@, which hold "
+                                         "the save name");
       }
-      escaped = HTS_FALSE;
+      if (c == '\"')
+        ctx = ctx == SHELL_CTX_DOUBLE ? SHELL_CTX_PLAIN : SHELL_CTX_DOUBLE;
+      else if (ctx == SHELL_CTX_PLAIN && c == '\'')
+        ctx = SHELL_CTX_SINGLE;
+      else if (ctx == SHELL_CTX_PLAIN && strchr(" \t;&|<>()", c) != NULL) {
+        /* the shell word ends; a blank before a word keeps its redirection */
+        word_param = HTS_FALSE;
+        word_bracket = HTS_FALSE;
+        if (c != ' ' && c != '\t')
+          dup_target = c == '&' && was_redir;
+        else if (!word_empty)
+          dup_target = HTS_FALSE;
+        word_empty = HTS_TRUE;
+        after_redir = c == '<' || c == '>';
+      }
+      if (strchr(" \t;&|<>()", c) == NULL || ctx != SHELL_CTX_PLAIN)
+        word_empty = HTS_FALSE;
+    }
+    /* a backslash leaves the $ before it live, so "$\$0" is caught too */
+    if (!(escaped && !was_escaped))
+      live_dollar =
+          c == '$' && !was_escaped && !was_live && ctx != SHELL_CTX_SINGLE;
+    /* bash reads a subscript after quote removal, so any quoting counts */
+    if (c == '[' || c == ']') {
+      word_bracket = HTS_TRUE;
+      if (word_param)
+        return usercommand_refuse(why, bracket);
     }
 
     if (!usercommand_append_char(dest, &pos, c))
@@ -479,7 +409,8 @@ static int usercommand_spawn(httrackp *opt, const char *command,
 #endif
 
 /* Returns the shell's exit status, or -1 when the command was not run. */
-int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
+static int usercommand_exe_name(httrackp *opt, const char *cmd,
+                                const char *file) {
   char BIGSTK temp[8192];
   const char *why = "$0 cannot be quoted safely here";
 
@@ -518,4 +449,27 @@ int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
 #else
   return usercommand_spawn(opt, temp, file);
 #endif
+}
+
+int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
+  const size_t len = strlen(file);
+  char *dotted;
+  int status;
+
+  /* a name starting with -, + or @ would reach the command as an option */
+  if (file[0] != '-' && file[0] != '+' && file[0] != '@')
+    return usercommand_exe_name(opt, cmd, file);
+  dotted = malloct(len + 3);
+  if (dotted == NULL) {
+    printf("User command not run, out of memory: %.64s\n", cmd);
+    hts_log_print(opt, LOG_ERROR, "User command not run, out of memory: %.64s",
+                  cmd);
+    return -1;
+  }
+  dotted[0] = '.';
+  dotted[1] = PATH_SEPARATOR;
+  memcpy(dotted + 2, file, len + 1);
+  status = usercommand_exe_name(opt, cmd, dotted);
+  freet(dotted);
+  return status;
 }

@@ -1,0 +1,128 @@
+#!/bin/bash
+#
+# ProxyTrack serves a page with the headers that confined it on the site,
+# after a crawl, a 304 update and a --convert, minus the https-only directives.
+# A 304 that sends a confining header replaces the stored ones of its type.
+# A value it cannot keep whole is served as a stricter stand-in.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3251.XXXXXX")
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+cat >"$tmpdir/check.py" <<'PY'
+import http.client, re, struct, sys, zipfile
+
+port, base, round_, zip_ = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+stand_in = "sandbox allow-scripts allow-forms allow-popups allow-downloads"
+names = ("Content-Security-Policy", "X-Content-Type-Options", "Content-Disposition")
+csp = "Content-Security-Policy"
+want = {
+    "sandboxed.html": [(csp, "sandbox")],
+    "policies.html": [(csp, "default-src 'none'"), (csp, "script-src 'none'")],
+    "long.html": [(csp, "default-src 'self' " + "a" * 3000)],
+    "huge.html": [(csp, stand_in)],
+    "lower.html": [(csp, "sandbox")],
+    "folded.html": [(csp, stand_in)],
+    "vtab.html": [(csp, stand_in)],
+    "nosniff.txt": [("X-Content-Type-Options", "nosniff")],
+    "download.html": [("Content-Disposition", 'attachment; filename="d.html"')],
+    "longcd.html": [("Content-Disposition", 'attachment; filename="%s.html"' % ("d" * 3500))],
+    "tabfold.html": [(csp, stand_in)],
+    "plain.html": [],
+    "later.html": [],
+    "mixed.html": [(csp, "sandbox"), ("X-Content-Type-Options", "nosniff")],
+}
+# the 304 of the update replaces the types it carries non-empty, and only those
+if round_ != "crawl":
+    want["later.html"] = [(csp, "sandbox")]
+    want["mixed.html"] = [(csp, "script-src 'none'"), ("X-Content-Type-Options", "nosniff")]
+if round_ == "forged":
+    want["sandboxed.html"] = want["lower.html"] = want["later.html"] = [(csp, stand_in)]
+bad = 0
+for page, expected in want.items():
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    conn.request("GET", "%s/confine/%s" % (base, page))
+    reply = conn.getresponse()
+    reply.read()
+    got = [(k, v) for k, v in reply.getheaders() if k in names]
+    if reply.status != 200 or got != expected:
+        print("FAIL %s %s: %d %r" % (round_, page, reply.status, got))
+        bad += 1
+# httrack keeps X-Addr and X-Fil in every entry, and no stored policy holds a
+# control byte
+data = open(zip_, "rb").read()
+stored = re.compile(rb"(?i)^(content-security-policy|x-content-type-options|x-content-disposition):")
+pages = 0
+for info in zipfile.ZipFile(zip_).infolist():
+    if "/confine/" not in info.filename or round_ == "forged":
+        continue
+    pages += 1
+    n, m = struct.unpack("<HH", data[info.header_offset + 26 : info.header_offset + 30])
+    extra = data[info.header_offset + 30 + n : info.header_offset + 30 + n + m]
+    lines = extra.split(b"\r\n")
+    addr = any(l.startswith(b"X-Addr: ") for l in lines) and any(l.startswith(b"X-Fil: ") for l in lines)
+    if round_ != "convert" and not addr:
+        print("FAIL %s %s: no X-Addr or X-Fil" % (round_, info.filename))
+        bad += 1
+    for l in lines:
+        if stored.match(l) and re.search(rb"[\x00-\x08\x0a-\x1f\x7f]", l):
+            print("FAIL %s %s: stored %r" % (round_, info.filename, l[:80]))
+            bad += 1
+if round_ != "forged" and pages < len(want):
+    print("FAIL %s: %d pages in the cache" % (round_, pages))
+    bad += 1
+sys.exit(1 if bad else 0)
+PY
+
+check_replies() { # check_replies ROUND ZIP
+    start_proxytrack_files "$tmpdir/pt" "$2"
+    "$python" "$tmpdir/check.py" "$proxyport" "$BASEURL" "$1" "$2" ||
+        fail_dump "ProxyTrack lost a confining header" "$ptlog"
+    stop_server "$ptpid"
+    ptpid=
+}
+
+local_crawl --log "$tmpdir/crawl1.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" ||
+    fail_dump "first crawl failed" "$tmpdir/crawl1.log"
+check_replies crawl "$tmpdir/m/hts-cache/new.zip"
+"$python" -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1]).read()' \
+    "$BASEURL/confine/arm"
+
+local_crawl --log "$tmpdir/crawl2.log" "$BASEURL/confine/index.html" -O "$tmpdir/m" --update ||
+    fail_dump "update failed" "$tmpdir/crawl2.log"
+# every page must have come back 304
+n=$(grep -c "untouched.*/confine/[a-z]*\.[a-z]*[[:space:]]" "$tmpdir/m/hts-cache/new.txt" || true)
+test "$n" -eq 14 || fail_dump "$n pages untouched by the update, not 14" "$tmpdir/m/hts-cache/new.txt"
+check_replies update "$tmpdir/m/hts-cache/new.zip"
+
+proxytrack --convert "$tmpdir/conv.zip" "$tmpdir/m/hts-cache/new.zip" >"$tmpdir/conv.log" 2>&1 ||
+    fail_dump "proxytrack --convert failed" "$tmpdir/conv.log"
+check_replies convert "$tmpdir/conv.zip"
+
+# a cache written by hand must not end ProxyTrack's header line
+"$python" - "$tmpdir/m/hts-cache/new.zip" "$tmpdir/m/hts-cache/forged.zip" <<'PY'
+import sys
+
+data = open(sys.argv[1], "rb").read()
+line = b"Content-Security-Policy: sandbox\r\n"
+assert data.count(line) == 3, data.count(line)
+open(sys.argv[2], "wb").write(data.replace(line, b"Content-Security-Policy: sandbo\v\r\n"))
+PY
+check_replies forged "$tmpdir/m/hts-cache/forged.zip"
+
+httrack -#test=cache-confines
+
+echo "OK: ProxyTrack keeps the headers that confine a page"

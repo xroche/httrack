@@ -1,6 +1,6 @@
 #!/bin/bash
 # An HTML page stored without a scan, here a -n neighbour past the depth limit,
-# has its NUL bytes saved as spaces, as a scanned page has.
+# has its NUL bytes saved as DEL, as a scanned page has.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -15,5 +15,5 @@ printf '<html><body>left\0right</body></html>\n' >"$tmp/zero.html"
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 \
     --found zero.html --found zero.html.readme \
-    --file-matches zero.html 'left right' \
+    --file-matches zero.html $'left\x7fright' \
     httrack 'BASEURL/index.html' -r1 -n
