@@ -47,8 +47,15 @@ crawl first "$out" "${BASEURL}/leftover/index.html" "+localhost*"
 # name, and resumes from its own bytes when there was no leftover.
 assert_eq "- -,- -," "$(requests ours-flaky.png)" "ours-flaky.png"
 assert_eq "- -,- -," "$(requests ours-dropy.png)" "ours-dropy.png"
-assert_eq "- -,- -," "$(requests ours-cutt.png)" "ours-cutt.png"
+# A cut target keeps its own 4096 cut bytes rather than the leftover, so it resumes.
+assert_eq "- -,bytes=4096- -," "$(requests ours-cutt.png)" "ours-cutt.png"
 assert_eq "- -,bytes=4096- -," "$(requests ours-nocut.png)" "ours-nocut.png"
+# A failed resume puts its own 4096 bytes back.
+assert_eq "- -,bytes=4096- -," "$(requests ours-cutc.png)" "ours-cutc.png"
+head -c 4096 "$want" >"${tmpdir}/cutc.png"
+cmp -s "${out}/${theirs}/cutc.png" "${tmpdir}/cutc.png" ||
+    fail "cutc.png does not hold its own 4096 cut bytes"
+ok "cutc.png: a failed resume kept the target's own partial"
 for name in whole short none flaky dropy cutt nocut; do
     case $name in
     flaky | dropy | cutt | nocut) ;;

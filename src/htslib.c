@@ -715,6 +715,15 @@ hts_boolean hts_location_is_safe(const char *location) {
                                                                  : HTS_FALSE;
 }
 
+void hts_link_backslash_to_slash(char *link) {
+  char *a;
+
+  for (a = jump_identification(link); *a != '\0' && *a != '?'; a++) {
+    if (*a == '\\')
+      *a = '/';
+  }
+}
+
 static hts_boolean hts_request_is_secure(const htsblk *retour) {
 #if HTS_USEOPENSSL
   return retour->ssl ? HTS_TRUE : HTS_FALSE;
@@ -1463,19 +1472,11 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             if (typed != NULL) {
               strcpybuff(autorisation, typed);
             } else if (!merged) {
+              /* a login in the URL goes with this request only, never filed */
               const int got =
                   hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
-              if (got > 0) {
-                /* file a login only when the user typed it for this site */
-                if (cookie != NULL && !is_robots &&
-                    bauth_known(cookie, adr, autorisation) &&
-                    !bauth_add(cookie, adr, fil, autorisation))
-                  /* debug: it repeats on every request under this login */
-                  hts_log_print(
-                      opt, LOG_DEBUG,
-                      "authorization not kept for later requests to %s", a);
-              } else if (got < 0) {
+              if (got < 0) {
                 /* past the '@': logs the host, not the secret */
                 hts_log_print(
                     opt, LOG_WARNING,
@@ -1490,6 +1491,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
             !http_headers_have_field(custom, "Authorization")) {
           print_buffer(&bstr, "Authorization: Basic %s"H_CRLF, autorisation);
         }
+        retour->sent_bare = !strnotempty(autorisation) &&
+                            !http_headers_have_field(custom, "Authorization");
       }
     }
 
@@ -1958,6 +1961,8 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
           hts_log_print(NULL, LOG_WARNING,
                         "Location naming a post token, redirect ignored");
           retour->location[0] = '\0';
+        } else {
+          hts_link_backslash_to_slash(retour->location);
         }
       }
     }
@@ -1980,6 +1985,7 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
       char name[256];
       char BIGSTK value[8192];
       hts_boolean has_domain = HTS_FALSE;
+      hts_boolean has_path = HTS_FALSE;
       hts_boolean has_max_age = HTS_FALSE;
       hts_boolean has_expires = HTS_FALSE;
       int64_t max_age_when = 0, expires_when = 0;
@@ -2037,6 +2043,7 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
                 break;
               }
             } else if (hts_streq_ci(name, "path")) {
+              has_path = HTS_TRUE;
               if (value[0] != '/') {
                 strcpybuff(path, defpath); // RFC 6265 5.2.4
               } else if (v.len < sizeof(path) - 1) {
@@ -2084,9 +2091,14 @@ void treathead_opt(httrackp *opt, t_cookie *cookie, const char *adr,
             has_max_age ? max_age_when : (has_expires ? expires_when : 0);
         attr.host_only = !has_domain;
 
-        // a Domain= the host may not claim drops the cookie (5.3 step 6)
-        if (!has_domain ||
-            (adr != NULL && cookie_domain_allowed(domain, scoped))) {
+        // drop a Domain= the host may not claim (5.3 step 6) or a broken name
+        // prefix (6265bis 5.7)
+        if ((!has_domain ||
+             (adr != NULL && cookie_domain_allowed(domain, scoped))) &&
+            // __Host- needs an explicit Path attribute (6265bis 5.7)
+            cookie_prefix_allowed(cook_name, &attr, has_path ? path : "",
+                                  adr != NULL &&
+                                      hts_starts_with_ci(adr, "https://"))) {
           /* RFC 6265bis 5.6: plain http may neither set a Secure cookie nor
              shadow, replace or erase one */
           if (adr != NULL && !hts_starts_with_ci(adr, "https://") &&
@@ -4787,6 +4799,24 @@ void hts_keep_typed_login(httrackp *opt, const char *adr, const char *fil) {
     hts_log_print(opt, LOG_DEBUG,
                   "authorization not kept for later requests to %s",
                   jump_identification_const(canon.adr));
+}
+
+/* See htslib.h. */
+const char *hts_login_for_401(httrackp *opt, const htsblk *r, const char *adr,
+                              const char *fil) {
+  /* the retry's request carries a login, so it gets no second one */
+  if (r->statuscode != 401 || !r->sent_bare || link_has_authorization(adr) ||
+      strcmp(fil, "/robots.txt") == 0)
+    return NULL;
+  return bauth_site_login(opt->cookie, adr);
+}
+
+/* See htslib.h. */
+hts_boolean hts_file_login_for_401(httrackp *opt, const htsblk *r,
+                                   const char *adr, const char *fil) {
+  const char *const auth = hts_login_for_401(opt, r, adr, fil);
+
+  return auth != NULL && bauth_add(opt->cookie, adr, fil, auth);
 }
 
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {

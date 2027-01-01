@@ -68,6 +68,10 @@ typedef struct htsblk htsblk;
 HTS_CHECK_RESULT hts_boolean cache_url_key(hts_buf key, const char *adr,
                                            const char *fil);
 
+/* Drop the status cache_mayadd() remembered for adr+fil, so that the next
+   request for it goes out. */
+void cache_forget_test(cache_back *cache, const char *adr, const char *fil);
+
 // cache
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,
@@ -106,6 +110,14 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
    answer is yes. */
 HTS_CHECK_RESULT hts_boolean cache_may_hold_host(cache_back *cache,
                                                  const char *host);
+/* Is the body of adr/fil's cache entry a file on disk rather than in the zip?
+   return_save gets the file's cached name; a read of the body falls back to
+   the target name when that file is gone. */
+HTS_CHECK_RESULT hts_boolean cache_body_on_disk(httrackp *opt,
+                                                cache_back *cache,
+                                                const char *adr,
+                                                const char *fil,
+                                                hts_buf return_save);
 htsblk cache_readex(httrackp *opt, cache_back *cache, const char *adr,
                     const char *fil, const char *save, hts_buf location,
                     hts_buf return_save, int readonly);

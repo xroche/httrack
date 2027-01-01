@@ -691,8 +691,33 @@ class Handler(SimpleHTTPRequestHandler):
         ".cp1255": "text/html; charset=windows-1255",
         # FreeBSD and Fedora's build root have no system MIME table
         ".xhtml": "application/xhtml+xml",
+        ".atom": "application/atom+xml",  # unknown to Windows Python
         ".svgxml": "image/svg-xml",  # the older spelling of the svg type
     }
+
+    # A docroot file NAME.ctype gives the type of NAME, changeable between crawls.
+    def guess_type(self, path):
+        try:
+            with open(path + ".ctype", encoding="ascii") as f:
+                return f.read().strip()
+        except OSError:
+            return super().guess_type(path)
+
+    # A docroot file NAME.cdispo gives the Content-Disposition of NAME.
+    def send_head(self):
+        try:
+            cdispo_path = self.translate_path(self.path) + ".cdispo"
+            with open(cdispo_path, encoding="ascii") as f:
+                self.cdispo = f.read().strip()
+        except OSError:
+            self.cdispo = None
+        return super().send_head()
+
+    def end_headers(self):
+        if getattr(self, "cdispo", None):
+            self.send_header("Content-Disposition", self.cdispo)
+            self.cdispo = None
+        super().end_headers()
 
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
@@ -787,6 +812,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one whose Sitemap: line spells its folders with backslashes.
+    BACKSLASH_SITEMAP_UA = "bssitemap"
     # ... and one that names held/index.xml, which the test serves from --root.
     HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
@@ -925,6 +952,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.BACKSLASH_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/sitemapdir/x\\..\\index.xml\n"
         elif self.HELD_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
@@ -1565,6 +1594,109 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<script>f("api/moved.php");</script>')
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
+
+    # --- a charset only the header names (3253) -----------------------------
+    # name: (status, Content-Type, served body, the saved copy, None if same)
+    CHARSETMARK_META = (
+        b'<!-- Added by HTTrack --><meta http-equiv="content-type" '
+        b'content="text/html;charset=Shift_JIS" /><!-- /Added by HTTrack -->'
+    )
+    CHARSETMARK_FILES = {
+        "missing.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<!DOCTYPE html>\n<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+            b"<!DOCTYPE html>\n"
+            + CHARSETMARK_META
+            + b'<html><script>var q = "\x95\x5c\x5c\x22;x";</script>\n',
+        ),
+        "own.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="Shift_JIS"><p>\x95\x5c</p>\n',
+            None,
+        ),
+        "s.js": (
+            200,
+            "text/javascript; charset=utf-8",
+            b'var s = "\xe4\xb8\xad\\"";\n',
+            b'\xef\xbb\xbfvar s = "\xe4\xb8\xad\\"";\n',
+        ),
+        "s.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";a::after { content: "\x83\x5c"; }\n',
+        ),
+        "plain.js": (200, "text/javascript; charset=utf-8", b'var s = "a";\n', None),
+        # HTTP wins over the file's own declaration
+        "other.html": (
+            404,
+            "text/html; charset=Shift_JIS",
+            b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+            CHARSETMARK_META + b'<meta charset="utf-8"><p>\x95\x5c</p>\n',
+        ),
+        "other.css": (
+            200,
+            "text/css; charset=Shift_JIS",
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+            b'@charset "Shift_JIS";'
+            b'@charset "utf-8";a::after { content: "\x83\x5c"; }\n',
+        ),
+        # a script not in UTF-8 is converted, and 0x5C stays a backslash
+        "sj.js": (
+            200,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c\x5c\x22;x";\n',
+            b'\xef\xbb\xbfvar q = "\xe8\xa1\xa8\x5c\x22;x";\n',
+        ),
+        "l1.js": (
+            200,
+            "application/javascript; charset=ISO-8859-1",
+            b'var e = "\x80\xe9";\n',
+            b'\xef\xbb\xbfvar e = "\xe2\x82\xac\xc3\xa9";\n',
+        ),
+        # an error script with a NUL is saved as served, not cut at the NUL
+        "zero.js": (
+            404,
+            "text/javascript; charset=Shift_JIS",
+            b'var q = "\x95\x5c";\0var r = "\x95\x5c";\n',
+            None,
+        ),
+        # a page saved under a name a browser does not open as HTML
+        "err.txt": (404, "text/html; charset=Shift_JIS", b"<p>\x95\x5c</p>\n", None),
+    }
+
+    def route_charsetmark(self):
+        rest = urlsplit(self.path).path[len("/charsetmark/") :]
+        if rest in ("", "index.html"):
+            body = '<a href="missing.html">x</a> <a href="own.html">x</a>\n'
+            body += '<a href="deep.html">x</a> <a href="other.html">x</a>\n'
+            body += '<a href="err.txt">x</a> <script src="zero.js"></script>\n'
+            for name in self.CHARSETMARK_FILES:
+                body += '<a href="%s.bin">x</a> <a href="%s.served">x</a>\n' % (
+                    name,
+                    name,
+                )
+            self.send_html(body)
+        elif rest == "deep.html":
+            self.send_html(
+                '<script src="s.js"></script> <script src="plain.js"></script>\n'
+                '<script src="sj.js"></script> <script src="l1.js"></script>\n'
+                '<link rel="stylesheet" href="s.css" />\n'
+                '<link rel="stylesheet" href="other.css" />\n'
+            )
+        elif rest in self.CHARSETMARK_FILES:
+            status, ctype, served, _ = self.CHARSETMARK_FILES[rest]
+            self.send_raw(served, ctype, status=status)
+        elif rest.endswith(".bin") and rest[:-4] in self.CHARSETMARK_FILES:
+            _, _, served, saved = self.CHARSETMARK_FILES[rest[:-4]]
+            self.send_raw(saved or served, "application/octet-stream")
+        elif rest.endswith(".served") and rest[:-7] in self.CHARSETMARK_FILES:
+            _, _, served, _ = self.CHARSETMARK_FILES[rest[:-7]]
+            self.send_raw(served, "application/octet-stream")
+        else:
+            self.send_error(404)
 
     def route_jsmime(self):
         path = urlsplit(self.path).path
@@ -2321,6 +2453,91 @@ class Handler(SimpleHTTPRequestHandler):
     def route_ranged_gif(self):
         self.send_ranged(self.RANGED_GIF, "image/gif")
 
+    # 3272: a file always cut short, under a name another link's file held on
+    # the last run.
+    def route_diskcopy_cut(self):
+        self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # The same under a name whose type only the reply gives.
+    def route_diskcopy_cutzip(self):
+        self.send_truncated(self.RANGED_BIN, "application/zip")
+
+    def route_diskcopy_otherzip(self):
+        self.send_raw(b"MALLORY\n", "application/zip")
+
+    # Cut short when asked whole, ranged after, so a partial left by a cut
+    # server resumes on the next run.
+    def route_diskcopy_cutonce(self):
+        if re.match(r"bytes=[1-9]", self.headers.get("Range", "") or ""):
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+        else:
+            self.send_truncated(self.RANGED_BIN, "application/octet-stream")
+
+    # The second half of the file, as a 206 nobody asked for.
+    def route_diskcopy_u206(self):
+        body = self.RANGED_BIN
+        start = len(body) // 2
+        self.send_response(206, "Partial Content")
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header(
+            "Content-Range", "bytes %d-%d/%d" % (start, len(body) - 1, len(body))
+        )
+        self.send_header("Content-Length", str(len(body) - start))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body[start:])
+
+    # 3275: a redirect to a file that does not fit its name, so the moved page
+    # takes that name.
+    def route_diskcopy_moved(self):
+        self.send_redirect("/ranged/asset.gif")
+
+    # 3275: files under one name. b drops every connection before a reply, h
+    # is a page, n304 answers 304 once while the root holds n304-once, lm
+    # sends a date and answers 304 to any If-Modified-Since.
+    def route_diskcopy_splice(self):
+        part = self.path.split("/")[2]
+        once = os.path.join(self.directory, "n304-once")
+        if (part == "n304" and os.path.exists(once)) or (
+            part == "lm" and self.headers.get("If-Modified-Since")
+        ):
+            if part == "n304":
+                os.unlink(once)
+            self.send_response(304)
+            self.end_headers()
+        elif part == "lm":
+            self.send_raw(
+                b"A" * 100,
+                "application/octet-stream",
+                (("Last-Modified", "Mon, 01 Jan 2024 00:00:00 GMT"),),
+            )
+        elif part in ("a", "n304"):
+            self.send_raw(b"A" * 100, "application/octet-stream")
+        elif part == "h":
+            self.send_raw(b"A" * 100, "text/html")
+        elif part == "b":
+            self.close_connection = True
+            self.connection.close()
+        else:
+            self.send_ranged(self.RANGED_BIN, "application/octet-stream")
+
+    # A gzip-coded body too large for the crawl's -M, sent slowly so the cap
+    # stops it midway.
+    def route_diskcopy_gzip(self):
+        body = gzip.compress(os.urandom(1 << 20))  # random, so it stays large
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body), 65536):
+                self.wfile.write(body[i : i + 65536])
+                self.wfile.flush()
+                time.sleep(0.05)
+        except OSError:
+            pass
+
     # A type no extension maps to, so the mirror names this one from the URL
     # alone and the saved name carries no extension at all (#1926).
     def route_ranged_bare(self):
@@ -2417,7 +2634,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.append_log(log, "%s\t%s\t%s\n" % (name, rng, ims))
 
     LEFTOVER_ONCE = ("ours-flaky.png", "ours-dropy.png", "ours-cutt.png")
-    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png")
+    LEFTOVER_ONCE += ("ours-nocut.png", "ours-plain.png", "ours-cutc.png")
 
     def leftover_cut(self, sent):
         self.send_response(200)
@@ -2456,6 +2673,7 @@ class Handler(SimpleHTTPRequestHandler):
         there = "http://localhost:%d/leftover/" % self.server.server_address[1]
         names = ("whole.png", "short.png", "none.png", "done.png", "gone.png")
         names += ("flaky.png", "dropy.png", "cutt.png", "nocut.png", "c581.png")
+        names += ("cutc.png",)
         self.send_html("".join('<img src="%s%s">\n' % (there, n) for n in names))
 
     # The first reply announces one byte more than it sends: whole.png sends
@@ -2464,7 +2682,8 @@ class Handler(SimpleHTTPRequestHandler):
     # gone.png then redirects to a closed port. flaky.png, dropy.png and
     # cutt.png are whole.png with a target that fails once: a 500, a reply
     # with no body, and a body cut short. nocut.png is cutt.png with no
-    # leftover, like none.png.
+    # leftover, like none.png. cutc.png is cutt.png whose target answers the
+    # first resume with a whole body cut at 100 bytes.
     def route_leftover_theirs(self):
         name = self.path.rsplit("/", 1)[-1]
         self.leftover_log()
@@ -2525,7 +2744,11 @@ class Handler(SimpleHTTPRequestHandler):
     def route_leftover_ours(self):
         self.leftover_log()
         name = self.path.rsplit("/", 1)[-1]
-        first = name in self.LEFTOVER_ONCE and self.refetch_pass() == 1
+        step = self.refetch_pass() if name in self.LEFTOVER_ONCE else 0
+        first = step == 1
+        if name == "ours-cutc.png" and step == 2:
+            self.leftover_cut(100)
+            return
         if first and name == "ours-flaky.png":
             self.send_response(500)
             self.send_header("Content-Length", "0")
@@ -2540,6 +2763,40 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             return
         self.send_ranged(self.LEFTOVER_OURS, "image/png")
+
+    # 3274: a source that fails, then redirects to a target saved under the
+    # source's name. The target arrives whole once, then always cut short.
+    def route_ownredir_index(self):
+        there = "http://localhost:%d/ownredir/" % self.server.server_address[1]
+        self.send_html(
+            "".join('<img src="%s%s">\n' % (there, n) for n in ("upd.png", "updz.png"))
+        )
+
+    def route_ownredir_source(self):
+        if self.refetch_pass() % 2 == 1:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        here = "http://127.0.0.1:%d/ownredir/" % self.server.server_address[1]
+        self.send_redirect(here + "ours-" + self.path.rsplit("/", 1)[-1])
+
+    def route_ownredir_target(self):
+        body = self.LEFTOVER_OURS
+        coded = self.path.endswith("updz.png")
+        if coded:
+            body = gzip.compress(body)
+        first = self.refetch_pass() == 1
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        if coded:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(
+            body if first else body[: 100 if not coded else len(body) // 2]
+        )
+        self.close_connection = True
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
@@ -6751,10 +7008,10 @@ document.write('<a href=\'SITE/\'>q</a>');
             nuls, pad = self.CTPURGE_NULLS[name]
             child = "c%s.html" % name.split(".")[0]
             body = (
-                b'<html><body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
+                b'<body><p>CTPURGE-NULL</p><a href="%s">c</a>' % child.encode()
                 + b" " * pad
                 + b"\x00" * nuls
-                + b"</body></html>"
+                + b"</body>"
             )
             return self.send_raw(body, "text/html" if name.endswith(".html") else None)
         if name.startswith("c") and name.endswith(".html"):
@@ -6863,6 +7120,143 @@ document.write('<a href=\'SITE/\'>q</a>');
                 '<html><body>AUTHED<a href="%s">c</a></body></html>' % child
             ).encode()
         self.send_raw(body, "text/html")
+
+    # /loginscope/: pub/ c/ and x/ need no login, d/ and y/ refuse every one, the
+    # other folders want user:secret, so LOGIN-SENT-TO shows where it went.
+    # A page shows the number in the root's loginscope.rev, which v/keep.html
+    # must be 1 to accept the login.
+    LOGINSCOPE_PAGES = {
+        "a/index.html": '<a href="/loginscope/pub/hello.html">h</a>'
+        '<a href="../b/page.html">b</a><a href="sub/in.html">s</a>'
+        '<a href="../d/never.html">d</a><a href="based.html">x</a>'
+        '<a href="http://user:secret@%(host)s/loginscope/c/x.html">c</a>'
+        '<a href="http://localhost:%(port)s/loginscope/b/other.html">o</a>'
+        '<img src="../m/moved.png"><a href="sub/based.html">sb</a>'
+        '<a href="sub/other.html">so</a>'
+        '<img src="../g/img.png"><a href="../pub/missing.html">m</a>'
+        '<a href="http://wrong:w@%(host)s/loginscope/e/x.html">e</a>'
+        '<a href="../h/page.html">h</a><a href="../k/flaky.html">k</a>'
+        '<a href="../n/data">n</a><a href="../t/probe.html">t</a>'
+        '<a href="../y/data">y</a>'
+        '<a href="http://%(long)s:x@%(host)s/loginscope/l/long.html">l</a>',
+        "a/based.html": '<base href="sub/"><a href="../../pub/based.html">p</a>',
+        "a/sub/in.html": "IN",
+        "a/sub/based.html": '<base href="/loginscope/a/sub/">'
+        '<a href="q.html">q</a><img src="i.png">'
+        '<a href="/loginscope/a/sub/r.html">r</a>'
+        '<a href="/loginscope/pub/rooted.html">p</a>',
+        "a/sub/r.html": "R",
+        "pub/rooted.html": "ROOTED",
+        "a/sub/other.html": '<base href="http://localhost:%(port)s/loginscope/a/sub/">'
+        '<a href="w.html">w</a>',
+        "a/sub/w.html": "W",
+        "a/sub/q.html": "Q",
+        "a/sub/i.png": "",
+        "b/page.html": "B",
+        "b/other.html": "O",
+        "l/long.html": "L",
+        "d/never.html": "D",
+        "y/data": "",
+        "f/moved.png": "",
+        "e/x.html": "E",
+        "g/img.png": "",
+        "h/page.html": "H",
+        "k/flaky.html": "K",
+        "n/data": "",
+        "t/probe.html": "T",
+        "c/x.html": '<a href="http://%(host)s/loginscope/c/y.html">y</a>',
+        "c/y.html": "Y",
+        "pub/hello.html": '<a href="own.html">o</a>',
+        "pub/own.html": "OWN",
+        "pub/based.html": "BASED",
+        "x/p1.html": "P1",
+        "x/p2.html": '<a href="../z/s.html">s</a>',
+        "z/s.html": "S",
+        "p/index.html": "".join(
+            '<a href="../s/%d.html">%d</a>' % (i, i) for i in range(1, 7)
+        )
+        + '<a href="../v/keep.html">k</a><a href="../w/same.html">s</a>',
+        "v/keep.html": "",
+        "w/same.html": "",
+        "a/hops.html": '<a href="../x/r0">r</a>',
+        "q/data": "",
+        "a/long.html": '<a href="../U%(long)s/p.html">u</a>',
+    }
+    # x/r0 to x/r5 redirect, six hops, to q/data, which wants the login
+    LOGINSCOPE_PAGES.update(("x/r%d" % i, "") for i in range(6))
+    LOGINSCOPE_PAGES.update(("s/%d.html" % i, "S%d" % i) for i in range(1, 7))
+    # k/flaky.html fails once with the login, so its login retry is not charged
+    loginscope_flaky = [True]
+
+    def loginscope_rev(self):
+        try:
+            with open(os.path.join(self.directory, "loginscope.rev")) as f:
+                return f.read().strip()
+        except OSError:
+            return "1"
+
+    def route_loginscope(self):
+        name = urlsplit(self.path).path[len("/loginscope/") :]
+        sys.stderr.write("LOGINSCOPE-%s %s\n" % (self.command, name))
+        if self.command == "HEAD" and self.headers.get("Authorization"):
+            sys.stderr.write("LOGIN-SENT-TO /loginscope/%s HEAD\n" % name)
+        sys.stderr.flush()
+        # U<long>/p.html: too long a folder to file a login for, public at rev 1
+        if re.match(r"Uu{995}/p\.html$", name):
+            if self.loginscope_rev() == "1":
+                return self.send_raw(b"LS-long rev=1", "text/html")
+            name = "d/never.html"
+        if name not in self.LOGINSCOPE_PAGES and name != "m/moved.png":
+            return self.send_error(404)
+        want = "Basic " + base64.b64encode(b"user:secret").decode()
+        folder = name.split("/", 1)[0]
+        rev = self.loginscope_rev()
+        if (
+            folder in ("d", "y")
+            or (name == "v/keep.html" and rev != "1")
+            or (
+                folder not in ("pub", "c", "x")
+                and self.headers.get("Authorization") != want
+            )
+        ):
+            # s/ refuses slowly, so all its pages are in flight bare together
+            if folder == "s":
+                time.sleep(0.3)
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="t"')
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if name == "m/moved.png":
+            return self.send_redirect("/loginscope/f/moved.png")
+        if re.match(r"x/r\d$", name):
+            hop = int(name[3:]) + 1
+            return self.send_redirect(
+                "/loginscope/" + ("x/r%d" % hop if hop < 6 else "q/data")
+            )
+        if name == "k/flaky.html" and self.loginscope_flaky[0]:
+            self.loginscope_flaky[0] = False
+            return self.send_error(500)
+        if name == "w/same.html":
+            lastmod = (("Last-Modified", BIG_LASTMOD),)
+            if self.headers.get("If-Modified-Since"):
+                sys.stderr.write("LOGINSCOPE-304 %s\n" % name)
+                sys.stderr.flush()
+                return self.send_raw(b"", "text/html", lastmod, status=304)
+            return self.send_raw(b"LS-w/same.html", "text/html", lastmod)
+        host = self.headers.get("Host")
+        body = self.LOGINSCOPE_PAGES[name] % {
+            "host": host,
+            "port": host.rsplit(":", 1)[1],
+            "long": "u" * (800 if name == "a/index.html" else 995),
+        }
+        if name.endswith(".png") or name in ("n/data", "q/data"):
+            return self.send_raw(("LS-%s" % name).encode(), "image/png")
+        self.send_raw(
+            ("<html><body>LS-%s rev=%s %s</body></html>" % (name, rev, body)).encode(),
+            "text/html",
+        )
 
     # A second protected folder, on guest:guest, linking its child by path.
     def route_guestauth(self):
@@ -7488,6 +7882,20 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/dynfail/dynchild.html": route_dynfail_child,
         "/dynfail/dyngone.html": route_dynfail_gone,
         "/ranged/asset.bin": route_ranged_asset,
+        "/diskcopy/cut/data.bin": route_diskcopy_cut,
+        "/diskcopy/cut/get.php": route_diskcopy_cutzip,
+        "/diskcopy/m/get.php": route_diskcopy_otherzip,
+        "/diskcopy/cutonce.bin": route_diskcopy_cutonce,
+        "/diskcopy/u206/asset.bin": route_diskcopy_u206,
+        "/diskcopy/owncut.bin": route_uptrunc_file,
+        "/diskcopy/gzip/data": route_diskcopy_gzip,
+        "/diskcopy/r/cutonce.bin": route_diskcopy_moved,
+        "/diskcopy/a/x.bin": route_diskcopy_splice,
+        "/diskcopy/b/x.bin": route_diskcopy_splice,
+        "/diskcopy/c/x.bin": route_diskcopy_splice,
+        "/diskcopy/h/x.bin": route_diskcopy_splice,
+        "/diskcopy/n304/x.bin": route_diskcopy_splice,
+        "/diskcopy/lm/x.bin": route_diskcopy_splice,
         "/ranged/asset.gif": route_ranged_gif,
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,
@@ -7503,6 +7911,7 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/flaky.png": route_leftover_theirs,
         "/leftover/dropy.png": route_leftover_theirs,
         "/leftover/cutt.png": route_leftover_theirs,
+        "/leftover/cutc.png": route_leftover_theirs,
         "/leftover/nocut.png": route_leftover_theirs,
         "/leftover/c581.png": route_leftover_c581,
         "/leftover/ours-whole.png": route_leftover_ours,
@@ -7512,8 +7921,14 @@ document.write('<a href=\'SITE/\'>q</a>');
         "/leftover/ours-flaky.png": route_leftover_ours,
         "/leftover/ours-dropy.png": route_leftover_ours,
         "/leftover/ours-cutt.png": route_leftover_ours,
+        "/leftover/ours-cutc.png": route_leftover_ours,
         "/leftover/ours-nocut.png": route_leftover_ours,
         "/leftover/ours-plain.png": route_leftover_ours,
+        "/ownredir/index.html": route_ownredir_index,
+        "/ownredir/upd.png": route_ownredir_source,
+        "/ownredir/updz.png": route_ownredir_source,
+        "/ownredir/ours-upd.png": route_ownredir_target,
+        "/ownredir/ours-updz.png": route_ownredir_target,
         "/leftover/upd.html": route_leftover_updindex,
         "/leftover/updctl.png": route_leftover_upd,
         "/leftover/upd.png": route_leftover_upd,
@@ -8190,6 +8605,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/ctpurge/"):
             self.route_ctpurge()
             return True
+        if path.startswith("/charsetmark/"):
+            self.route_charsetmark()
+            return True
         if path.startswith("/jsmime/"):
             self.route_jsmime()
             return True
@@ -8247,6 +8665,9 @@ document.write('<a href=\'SITE/\'>q</a>');
         if path.startswith("/loginmoved/"):
             self.route_loginmoved()
             return True
+        if path.startswith("/loginscope/"):
+            self.route_loginscope()
+            return True
         if path.startswith("/charref/"):
             self.route_charref()
             return True
@@ -8287,6 +8708,16 @@ document.write('<a href=\'SITE/\'>q</a>');
         m = re.match(r"https?://[^/]*(/.*)?$", self.path)
         if m:
             self.path = m.group(1) or "/"
+            return
+        # an ftp:// URL through this server as a proxy: served from the root
+        m = re.match(r"ftp://([^/@]*@)?[^/]*(/.*)?$", self.path)
+        if m:
+            self.path = m.group(2) or "/"
+            sys.stderr.write(
+                "PROXY-FTP %s login=%s\n"
+                % (urlsplit(self.path).path, "yes" if m.group(1) else "no")
+            )
+            sys.stderr.flush()
 
     def do_GET(self):
         self.origin_form()
@@ -8323,6 +8754,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, help="docroot for static files")
     parser.add_argument("--bind", default="127.0.0.1", help="bind address")
+    parser.add_argument("--port", type=int, default=0, help="port (default: any)")
     parser.add_argument("--tls", action="store_true", help="serve HTTPS")
     parser.add_argument("--cert", help="TLS certificate (PEM)")
     parser.add_argument("--key", help="TLS private key (PEM)")
@@ -8354,7 +8786,9 @@ def main():
         BacklogHTTPServer.address_family = socket.AF_INET6
     # An MPTCP listener is what lets a client negotiate multipath instead of
     # being silently fallen back to TCP, so a test can tell the two apart.
-    httpd = BacklogHTTPServer((args.bind, 0), factory, bind_and_activate=not args.mptcp)
+    httpd = BacklogHTTPServer(
+        (args.bind, args.port), factory, bind_and_activate=not args.mptcp
+    )
     held = None
     for _ in range(50 if args.hold else 0):
         held = socket.socket(socket.AF_INET6 if ":" in args.hold else socket.AF_INET)

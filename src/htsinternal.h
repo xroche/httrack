@@ -118,11 +118,6 @@ extern "C" {
 /** Name given to an FTP URL that ends with a slash. */
 #define DEFAULT_FTP "index.txt"
 
-/** Extension the -N name template gives a URL that carries none. */
-#define DEFAULT_EXT ".html"
-/** Its 8.3 form, used when the mirror saves short names. */
-#define DEFAULT_EXT_SHORT ".htm"
-
 /* Stand-ins for the POSIX macros MSVC does not declare. Each answers non-zero
    for a match, not 1, so test them for truth and never against 1. */
 #if defined(_WIN32) && !defined(S_ISREG)

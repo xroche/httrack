@@ -220,6 +220,16 @@ HTS_CHECK_RESULT hts_boolean cookie_domain_same_site(const char *dom,
 HTS_CHECK_RESULT hts_boolean cookie_domain_allowed(const char *domain,
                                                    const char *host);
 
+/** Does a Set-Cookie named COOK_NAME, with ATTR and final PATH, received over
+    https when HTTPS, meet its name prefix rules (RFC 6265bis 4.1.3, any case)?
+    "__Secure-" needs Secure and https, "__Host-" also host-only and path "/"
+    ("" when no Path attribute came),
+    and "__Http-" / "__Host-Http-" add HttpOnly. Other names always pass. */
+HTS_CHECK_RESULT hts_boolean cookie_prefix_allowed(const char *cook_name,
+                                                   const cookie_attr *attr,
+                                                   const char *path,
+                                                   hts_boolean https);
+
 /** Read a Set-Cookie Max-Age VALUE received at NOW into *when, the absolute
     expiry, capped 400 days ahead and never below 1 (RFC 6265 5.2.2).
     HTS_FALSE when VALUE is not a whole number, so the attribute is ignored. */
@@ -248,16 +258,18 @@ char *cookie_nextfield(char *a);
 
 /** Register credentials (auth = base-64 user:pass) for the prefix derived from
     adr (scheme, host) and fil (path). HTS_TRUE once the prefix is stored, now
-    or earlier, where a shorter stored prefix of it counts; HTS_FALSE if cookie
-   is NULL, allocation fails, bauth_prefix builds no key, or either string is
-   too long for bauth_chain. */
+    or earlier, where a shorter stored prefix of it with the same auth counts;
+    one with another auth still answers bauth_check() first. HTS_FALSE if
+    cookie is NULL, allocation fails, bauth_prefix builds no key, or either
+    string is too long for bauth_chain. */
 HTS_CHECK_RESULT hts_boolean bauth_add(t_cookie *cookie, const char *adr,
                                        const char *fil, const char *auth);
 
-/** Is auth (base-64 user:pass) stored for some folder of adr's scheme and
-    host? HTS_FALSE when cookie is NULL or bauth_prefix builds no key. */
-HTS_CHECK_RESULT hts_boolean bauth_known(t_cookie *cookie, const char *adr,
-                                         const char *auth);
+/** Return the base-64 credentials stored for the folders of adr's scheme and
+    host, or NULL when there are none, when two folders hold different ones, or
+    when cookie is NULL. The result points into the jar, like bauth_check(). */
+HTS_CHECK_RESULT const char *bauth_site_login(t_cookie *cookie,
+                                              const char *adr);
 
 /** Return the base-64 credentials of the first stored prefix that starts
     adr+fil, or NULL when none does or cookie is NULL. An https request also

@@ -1,0 +1,249 @@
+#!/bin/bash
+#
+# A typed login goes unasked only to its folder and below, elsewhere on its
+# scheme and host only after a 401, and a login written in a page link is
+# never kept.
+
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+ident() { selftest_queue "$4" resolve "$1" "$2" "$3"; }
+
+ident '/mallory/x.html' 'u:p@h' '/alice/index.html' 'adr=h fil=/mallory/x.html'
+ident '../up.html' 'u:p@h' '/alice/sub/p.html' 'adr=h fil=/alice/up.html'
+ident '/alicex/y' 'u:p@h' '/alice/p.html' 'adr=h fil=/alicex/y'
+ident 'sub/x.html' 'u:p@h' '/alice/index.html' 'adr=u:p@h fil=/alice/sub/x.html'
+ident '?q=/x/' 'u:p@h' '/a/p.html?r' 'adr=u:p@h fil=/a/p.html?q=/x/'
+ident 'http://u:p@h/z/' 'h' '/a/b' 'adr=u:p@h fil=/z/'
+# a scheme-only link keeps the login only on the page's own scheme
+ident 'http:/a/x' 'ftp://u:p@h' '/a/b' 'adr=h fil=/a/x'
+ident 'ftp:/a/x' 'u:p@h' '/a/b' 'adr=ftp://h fil=/a/x'
+ident 'http:/a/x' 'u:p@h' '/a/b' 'adr=u:p@h fil=/a/x'
+# an FTP login covers the whole server
+ident '/x' 'ftp://u:p@h' '/a/b' 'adr=ftp://u:p@h fil=/x'
+ident 'ftp:/x' 'ftp://u:p@h' '/a/b' 'adr=ftp://u:p@h fil=/x'
+if test "${HTTPS_SUPPORT:-yes}" != "no"; then
+    ident 'https:/a/x' 'u:p@h' '/a/b' 'adr=https://h fil=/a/x'
+    ident 'https:x' 'https://u:p@h' '/a/b' 'adr=https://u:p@h fil=/a/x'
+    # an https login never goes out in cleartext
+    ident 'http:/a/x' 'https://u:p@h' '/a/b' 'adr=h fil=/a/x'
+fi
+selftest_run_queued
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_loginscope.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+mkdir "${tmpdir}/doc"
+local_server_start --root "${tmpdir}/doc"
+require_httrack
+start="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/index.html"
+
+# crawl NAME ARGS...: mirror into $tmpdir/NAME, its server lines in $tmpdir/NAME.srv
+crawl() {
+    local name=$1 from
+    shift
+    from=$(wc -l <"$SRV_LOG")
+    local_crawl --log "${tmpdir}/${name}.log" -O "${tmpdir}/${name}" --quiet \
+        --robots=0 --timeout=30 --retries=0 "$@" ||
+        fail_dump "$name crawl failed" "${tmpdir}/${name}.log"
+    # the server runs Windows Python on WSL2, which ends its lines with CRLF
+    tail -n "+$((from + 1))" "$SRV_LOG" | tr -d '\r' >"${tmpdir}/${name}.srv"
+}
+# gets NAME PATH: how many requests reached PATH
+gets() { count_matching_lines "^LOGINSCOPE-GET $2\$" "${tmpdir}/$1.srv"; }
+# logins NAME PATH: how many of them carried a login
+logins() { count_matching_lines "^LOGIN-SENT-TO /loginscope/$2\$" "${tmpdir}/$1.srv"; }
+# heads NAME PATH: how many HEAD requests reached PATH
+heads() { count_matching_lines "^LOGINSCOPE-HEAD $2\$" "${tmpdir}/$1.srv"; }
+# headlogins NAME PATH: how many of them carried a login
+headlogins() { count_matching_lines "^LOGIN-SENT-TO /loginscope/$2 HEAD\$" "${tmpdir}/$1.srv"; }
+# check NAME PATH REQUESTS LOGINS WHAT
+check() {
+    local got
+    printf '[%s: %s] ..\t' "$1" "$5"
+    got="$(gets "$1" "$2") requests and $(logins "$1" "$2") logins"
+    test "$got" = "$3 requests and $4 logins" ||
+        fail_dump "$1: $2 got $got, want $3 and $4" \
+            "${tmpdir}/$1.srv" "${tmpdir}/$1/hts-log.txt"
+    echo OK
+}
+authed() { # authed NAME PATH
+    grep -qs "LS-$2" "${tmpdir}/$1/127.0.0.1_${SRV_PORT}/loginscope/$2"
+}
+
+# A known type is fetched at once, so the 401 comes back to the link itself.
+crawl known -%N1 --retries=1 "$start" "+127.0.0.1:${SRV_PORT}/*"
+check known h/page.html 2 1 'a 401 on a link brings the login once'
+check known k/flaky.html 3 2 'that retry does not spend a --retries one'
+printf '[known: both pages saved] ..\t'
+authed known h/page.html || fail "h/page.html was not fetched with the login"
+authed known k/flaky.html || fail "k/flaky.html was not fetched with the login"
+echo OK
+
+crawl known --update -%N1 "$start" "+127.0.0.1:${SRV_PORT}/*"
+check known h/page.html 2 1 'an update asks with the login before keeping the copy'
+printf '[known: the update kept no copy over a 401] ..\t'
+! grep -q "Kept existing file.*after error 401" "${tmpdir}/known/hts-log.txt" ||
+    fail_dump "a 401 kept the old copy" "${tmpdir}/known/hts-log.txt"
+echo OK
+
+# Siblings refused together each get their own retry, not only the first.
+par="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/p/index.html"
+siblings() { # siblings NAME WHAT
+    local i n bare=0
+    printf '[%s: %s] ..\t' "$1" "$2"
+    for i in 1 2 3 4 5 6; do
+        n=$(gets "$1" "s/$i.html")
+        if test "$(logins "$1" "s/$i.html")" != 1 || test "$n" -gt 2; then
+            fail_dump "$1: s/$i.html sent the login other than once" "${tmpdir}/$1.srv"
+        fi
+        authed "$1" "s/$i.html" || fail "$1: s/$i.html was not saved with the login"
+        bare=$((bare + n - 1))
+    done
+    # the case needs two bare requests in flight at once
+    test "$bare" -ge 2 || fail_dump "$1: only $bare page(s) went bare" "${tmpdir}/$1.srv"
+    echo OK
+}
+crawl par -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings par 'a parallel 401 brings the login'
+check par v/keep.html 2 1 'a page outside the folder gets the login'
+# the server changes every page, and v/keep.html now refuses the login
+echo 2 >"${tmpdir}/doc/loginscope.rev"
+crawl par --update -c8 -%c50 -%N1 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings par 'an update retries each parallel 401'
+printf '[par: the update saved the new pages] ..\t'
+for i in 1 2 3 4 5 6; do
+    grep -qs "rev=2" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/s/$i.html" ||
+        fail_dump "s/$i.html kept its old copy" "${tmpdir}/par/hts-log.txt"
+done
+echo OK
+check par v/keep.html 2 1 'a 401 to the login is not retried'
+printf '[par: that 401 kept the old copy] ..\t'
+grep -q "Kept existing file.*after error 401.*v/keep.html" "${tmpdir}/par/hts-log.txt" ||
+    fail_dump "v/keep.html: no copy kept" "${tmpdir}/par/hts-log.txt"
+grep -qs "rev=1" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/v/keep.html" ||
+    fail "v/keep.html lost its old copy"
+echo OK
+check par w/same.html 2 1 'a 304 to the login retry asks no more'
+printf '[par: the 304 kept the page] ..\t'
+test "$(count_matching_lines '^LOGINSCOPE-304 w/same.html$' "${tmpdir}/par.srv")" = 1 ||
+    fail_dump "w/same.html got no 304" "${tmpdir}/par.srv"
+grep -qs "LS-w/same.html" "${tmpdir}/par/127.0.0.1_${SRV_PORT}/loginscope/w/same.html" ||
+    fail "w/same.html was not kept"
+echo OK
+printf '[par: no sibling kept its copy over a 401] ..\t'
+! grep -q "Kept existing file .*/loginscope/s/.* after error 401" "${tmpdir}/par/hts-log.txt" ||
+    fail_dump "a 401 kept the old copy" "${tmpdir}/par/hts-log.txt"
+echo OK
+crawl parhead -c8 -%c50 -%N0 "$par" "+127.0.0.1:${SRV_PORT}/*"
+siblings parhead 'a parallel 401 brings the login with -%N0'
+
+crawl host "$start" "+127.0.0.1:${SRV_PORT}/*" '+localhost:*'
+check host a/sub/in.html 1 1 'the folder gets the login unasked'
+check host pub/hello.html 1 0 'a link by path out of the folder goes bare'
+check host pub/own.html 1 0 'the other folder does not inherit it'
+check host pub/based.html 1 0 'a relative base drops it'
+check host b/page.html 2 1 'a 401 on the same host brings it once'
+check host d/never.html 2 1 'a second 401 stops there'
+check host b/other.html 1 0 'a 401 on another host does not'
+check host c/x.html 1 1 'a login written in a link goes with it'
+check host c/y.html 1 0 'that login is not kept for its folder'
+check host e/x.html 1 1 'a 401 to a written login brings no other'
+check host l/long.html 1 0 'nor does one to a written login too long to send'
+check host pub/missing.html 1 0 'a 404 brings no login'
+check host f/moved.png 2 1 'a redirect target gets its own 401 retry'
+check host g/img.png 2 1 'a file whose type waits asks with the login'
+check host y/data 2 1 'a file whose type waits asks once with the login'
+printf '[host: the 401 retry saved the page] ..\t'
+authed host b/page.html || fail "b/page.html was not fetched with the login"
+echo OK
+printf '[host: the retried file is named from its own type] ..\t'
+authed host g/img.png || fail "g/img.png was not saved under its own type"
+echo OK
+
+# A link test (-t) of a refused page asks again with the login too.
+crawl probe -t "$start" "+127.0.0.1:${SRV_PORT}/*" '-*/loginscope/t/*'
+check probe t/probe.html 2 1 'a link test asks again with the login'
+
+# Two logins typed for one host: a 401 offers neither.
+crawl two "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/x/p1.html" \
+    "http://bob:b@127.0.0.1:${SRV_PORT}/loginscope/x/p2.html" \
+    "+127.0.0.1:${SRV_PORT}/*"
+check two z/s.html 1 0 'two typed logins offer none'
+
+# A request that carried the user's own Authorization header gets no retry.
+crawl custom -%X 'Authorization: Basic d3Jvbmc6dw==' \
+    "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/x/p2.html" \
+    "+127.0.0.1:${SRV_PORT}/*"
+check custom z/s.html 1 1 'a 401 to a custom Authorization header is final'
+
+# A type test with HEAD asks again with the login, and names the file from it.
+crawl head -%N0 "$start" "+127.0.0.1:${SRV_PORT}/*"
+# y/data refuses the login too, and its remembered 401 must not bring it again.
+printf '[head: y/data tested once with the login, then given up] ..\t'
+got="$(heads head y/data) heads, $(headlogins head y/data) logins, $(gets head y/data) gets"
+got="$got, $(logins head y/data) logins"
+test "$got" = "2 heads, 1 logins, 0 gets, 0 logins" ||
+    fail_dump "head: y/data got $got" "${tmpdir}/head.srv"
+! grep -q "Retrying with the login.*y/data" "${tmpdir}/head/hts-log.txt" ||
+    fail_dump "head: y/data retried" "${tmpdir}/head/hts-log.txt"
+echo OK
+printf '[head: n/data tested twice, fetched with the login] ..\t'
+got="$(heads head n/data) heads, $(gets head n/data) gets, $(logins head n/data) logins"
+test "$got" = "2 heads, 1 gets, 1 logins" ||
+    fail_dump "head: n/data got $got" "${tmpdir}/head.srv"
+grep -qs LS-n/data "${tmpdir}/head/127.0.0.1_${SRV_PORT}/loginscope/n/data.png" ||
+    fail "n/data was not saved as n/data.png"
+echo OK
+
+# Without a jar, only the address carries the login, and no 401 brings it.
+crawl nojar -b0 "$start" "+127.0.0.1:${SRV_PORT}/*" '+localhost:*'
+check nojar a/sub/in.html 1 1 'the folder gets the login'
+check nojar pub/hello.html 1 0 'a link by path out of the folder goes bare'
+check nojar b/page.html 1 0 'a 401 brings no login'
+check nojar a/sub/q.html 1 1 'a base in the page folder keeps it'
+check nojar a/sub/i.png 1 1 'for every link in that folder'
+check nojar a/sub/r.html 1 1 'a link from the root keeps it in that folder'
+check nojar pub/rooted.html 1 0 'and drops it out of the folder'
+check nojar pub/based.html 1 0 'a link out of it through a base goes bare'
+check nojar a/sub/w.html 1 0 'a base on another host takes none'
+
+# The travel rules see a link that lost the login as the same address.
+crawl down -d "$start"
+check down a/sub/in.html 1 1 'the start folder is mirrored'
+check down pub/hello.html 0 0 'down only still holds'
+
+# A login retry is no redirect hop, so six hops before the 401 leave it room.
+crawl hops "http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/hops.html" \
+    "+127.0.0.1:${SRV_PORT}/*"
+check hops q/data 2 1 'a 401 after six redirects brings the login'
+printf '[hops: the file was saved] ..\t'
+grep -qs LS-q/data "${tmpdir}/hops/127.0.0.1_${SRV_PORT}/loginscope/q/data.png" ||
+    fail_dump "q/data was not saved" "${tmpdir}/hops/hts-log.txt"
+echo OK
+
+# A folder too long to file the login for keeps its old copy over a 401.
+echo 1 >"${tmpdir}/doc/loginscope.rev"
+long="http://user:secret@127.0.0.1:${SRV_PORT}/loginscope/a/long.html"
+crawl long "$long" "+127.0.0.1:${SRV_PORT}/*"
+echo 2 >"${tmpdir}/doc/loginscope.rev"
+crawl long --update "$long" "+127.0.0.1:${SRV_PORT}/*"
+printf '[long: the update kept the old copy] ..\t'
+grep -q "Kept existing file .*/p.html after error 401" "${tmpdir}/long/hts-log.txt" ||
+    fail_dump "no copy kept" "${tmpdir}/long/hts-log.txt"
+grep -qs "LS-long rev=1" "$(find "${tmpdir}/long" -name p.html)" ||
+    fail "the old copy was lost"
+echo OK
+
+# An FTP login covers the whole server, through a base too.
+mkdir "${tmpdir}/doc/fa" "${tmpdir}/doc/fb"
+printf '<base href="/fb/"><a href="q.html">q</a>' >"${tmpdir}/doc/fa/index.html"
+printf 'Q' >"${tmpdir}/doc/fb/q.html"
+crawl ftp -P "127.0.0.1:${SRV_PORT}" "ftp://bob:b@127.0.0.9/fa/index.html" '+*'
+printf '[ftp: a base link keeps the server-wide login] ..\t'
+test "$(count_matching_lines '^PROXY-FTP /fb/q.html login=yes$' "${tmpdir}/ftp.srv")" = 1 ||
+    fail_dump "q.html went without the login" "${tmpdir}/ftp.srv"
+echo OK

@@ -108,7 +108,8 @@ hts_boolean link_dir_is_multisegment(const char *lien);
 HTS_CHECK_RESULT hts_boolean link_dir_has_fragment_or_query(const char *lien);
 int link_has_authorization(const char *lien);
 /* Writes adr into out, keeping its login only when to_fil starts with
-   from_fil's folder, byte for byte. HTS_FALSE if out is short. */
+   from_fil's folder, byte for byte, or when adr is ftp. HTS_FALSE if out is
+   short. */
 HTS_CHECK_RESULT hts_boolean adr_login_for_path(hts_buf out, const char *adr,
                                                 const char *from_fil,
                                                 const char *to_fil);

@@ -323,6 +323,61 @@ static void basic_selftests(void) {
         assertf(ext[0] == '\0');
       }
     }
+    // a browser's extension: table, short plain subtype, else bin
+    {
+      static const struct {
+        const char *mime, *body, *ext;
+        hts_ext_kind kind;
+      } rows[] = {
+          {"text/csv", "", "csv", HTS_EXT_SUBTYPE},
+          {"text/x-diff", "", "diff", HTS_EXT_SUBTYPE},
+          {"image/png", "", "png", HTS_EXT_TYPE},
+          {"application/vnd.api+json", "", "json", HTS_EXT_GENERIC},
+          {"application/vnd.foo+xml", "", "xml", HTS_EXT_GENERIC},
+          {"application/xhtml+xml", "", "xhtml", HTS_EXT_SUBTYPE},
+          {"application/vnd.foo", "", "bin", HTS_EXT_GENERIC},
+          {"application/x-json+zip", "", "bin", HTS_EXT_GENERIC},
+          {"text/x-html", "", "bin", HTS_EXT_GENERIC},
+          {"text/x-ndjson", "", "bin", HTS_EXT_GENERIC},
+          {"unknown/unknown", "", "html", HTS_EXT_TYPE},
+          {"", "", "html", HTS_EXT_TYPE},
+          {"unknown/unknown", "<p>hi", "html", HTS_EXT_TYPE},
+          {"unknown/unknown", " \r\n<HTML>", "html", HTS_EXT_TYPE},
+          {"unknown/unknown", "<!-- x -->", "html", HTS_EXT_TYPE},
+          {"unknown/unknown", "\xef\xbb\xbf<html>", "html", HTS_EXT_TYPE},
+          {"unknown/unknown", "<html", "txt", HTS_EXT_TYPE},
+          {"unknown/unknown", "<pre>x", "txt", HTS_EXT_TYPE},
+          {"unknown/unknown", "hello <script>", "txt", HTS_EXT_TYPE},
+          {"unknown/unknown", "\xef\xbb\xbfhello", "txt", HTS_EXT_TYPE},
+          {"unknown/unknown", "<?xml version", "xml", HTS_EXT_TYPE},
+          {"unknown/unknown", "%PDF-1.4", "pdf", HTS_EXT_TYPE},
+          {"unknown/unknown", "\x89PNG\r\n\x1a\n", "png", HTS_EXT_TYPE},
+          {"unknown/unknown", "ab\x01", "bin", HTS_EXT_GENERIC},
+          {"text/csv", "<html>", "csv", HTS_EXT_SUBTYPE},
+          {"text/X-CSV", "", "csv", HTS_EXT_SUBTYPE},
+          {"text/x-abcd", "", "abcd", HTS_EXT_SUBTYPE},
+          {"text/x-abcde", "", "bin", HTS_EXT_GENERIC},
+          {"text/php", "", "bin", HTS_EXT_GENERIC},
+          {"text/x-php5", "", "bin", HTS_EXT_GENERIC},
+          {"application/aspx", "", "bin", HTS_EXT_GENERIC},
+          {"application/x-cgi", "", "bin", HTS_EXT_GENERIC},
+          {"application/javascript", "", "js", HTS_EXT_TYPE},
+          {"application/ecmascript", "", "js", HTS_EXT_TYPE},
+          {"audio/mpegurl", "", "m3u", HTS_EXT_TYPE},
+          {"application/x-mpegurl", "", "m3u", HTS_EXT_TYPE},
+          {"application/vnd.apple.mpegurl", "", "m3u8", HTS_EXT_TYPE},
+      };
+
+      size_t i;
+
+      for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+        ext[0] = 'X';
+        assertf(hts_mime_browser_ext(HTS_BUF(ext), rows[i].mime,
+                                     hts_span_of(rows[i].body)) ==
+                rows[i].kind);
+        assertf(strcmp(ext, rows[i].ext) == 0);
+      }
+    }
     // modern web formats -> extension. Avoid MIME types the
     // application/<=4-char-subtype fallback could fabricate without a row.
     assertf(give_mimext(HTS_BUF(ext), "image/webp") == 1);

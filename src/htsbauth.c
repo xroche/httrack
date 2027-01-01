@@ -728,6 +728,21 @@ hts_boolean cookie_domain_allowed(const char *domain, const char *host) {
   return cookie_domain_same_site(dom, host);
 }
 
+/* See htsbauth.h. */
+hts_boolean cookie_prefix_allowed(const char *cook_name,
+                                  const cookie_attr *attr, const char *path,
+                                  hts_boolean https) {
+  const hts_boolean host = hts_starts_with_ci(cook_name, "__Host-");
+  const hts_boolean http = hts_starts_with_ci(cook_name, "__Http-") ||
+                           hts_starts_with_ci(cook_name, "__Host-Http-");
+
+  if (!host && !http && !hts_starts_with_ci(cook_name, "__Secure-"))
+    return HTS_TRUE;
+  if (!https || !attr->secure || (http && !attr->http_only))
+    return HTS_FALSE;
+  return !host || (attr->host_only && strcmp(path, "/") == 0);
+}
+
 /* RFC 6265bis 5.6.1 caps a cookie's life at 400 days, which also keeps the
    sum below from overflowing. */
 #define COOKIE_MAX_LIFE ((int64_t) 400 * 24 * 3600)
@@ -1790,8 +1805,13 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
     if (prefix == NULL)
       return HTS_FALSE;
     /* exact scheme: an http entry must not hide an https login */
-    if (bauth_find(cookie, prefix))
-      return HTS_TRUE;
+    {
+      const char *const known = bauth_find(cookie, prefix);
+
+      /* another login is filed too, so bauth_site_login() sees two */
+      if (known != NULL && strcmp(known, auth) == 0)
+        return HTS_TRUE;
+    }
     {
       bauth_chain *chain = &cookie->auth;
 
@@ -1818,8 +1838,9 @@ hts_boolean bauth_add(t_cookie *cookie, const char *adr, const char *fil,
 }
 
 /* See htsbauth.h. */
-hts_boolean bauth_known(t_cookie *cookie, const char *adr, const char *auth) {
+const char *bauth_site_login(t_cookie *cookie, const char *adr) {
   char buffer[HTS_URLMAXSIZE * 2];
+  const char *found = NULL;
 
   if (cookie) {
     /* the key of the site's root: every folder key of the site starts so */
@@ -1827,14 +1848,18 @@ hts_boolean bauth_known(t_cookie *cookie, const char *adr, const char *auth) {
     const bauth_chain *chain = &cookie->auth;
 
     if (site == NULL)
-      return HTS_FALSE;
+      return NULL;
     for (; chain != NULL; chain = chain->next) {
-      if (strncmp(chain->prefix, site, strlen(site)) == 0 &&
-          strcmp(chain->auth, auth) == 0)
-        return HTS_TRUE;
+      if (strnotempty(chain->prefix) &&
+          strncmp(chain->prefix, site, strlen(site)) == 0) {
+        /* two logins on one site: neither may answer for the other */
+        if (found != NULL && strcmp(found, chain->auth) != 0)
+          return NULL;
+        found = chain->auth;
+      }
     }
   }
-  return HTS_FALSE;
+  return found;
 }
 
 /* Release the heap tail of the list; the head node is embedded in the jar. */

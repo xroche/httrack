@@ -1,0 +1,97 @@
+#!/bin/bash
+#
+# An older -N100 mirror saved com1.bin at the root, where a new run writes
+# com1_.bin. The --update purge must delete the old name as well as the new.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+skip_on_windows "an older mirror's com1.bin cannot exist on Windows"
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+mkdir -p "$work/root/prn.d"
+
+"$python" "$top_srcdir/tests/local-server.py" --root "$work/root" \
+    >"$work/server.out" 2>"$work/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$work/server.out" "$spid") || exit 1
+
+proj="$work/proj"
+page() { printf '<html><body>%s</body></html>\n' "$1" >"$work/root/$2"; }
+# Each index gets its own date, or an update may be answered 304.
+stamp=10
+index() {
+    page "$1" index.html
+    stamp=$((stamp + 1))
+    touch -t "2020010100${stamp}" "$work/root/index.html"
+}
+crawl() {
+    "$httrack_bin" "http://127.0.0.1:${port}/" -O "$proj" -q -%v0 -r3 -N100 \
+        --extra-log "$@" >>"$work/crawl.log" 2>&1
+}
+all='<a href="com1.bin">c</a> <a href="nul.txt">n</a> <a href="prn.d/y.html">y</a> <a href="keep.html">k</a>'
+kept='<a href="prn.d/y.html">y</a> <a href="keep.html">k</a>'
+# present WANT NAME...: each name is on disk (WANT=1) or gone (WANT=0)
+present() {
+    local want=$1 f
+    shift
+    for f in "$@"; do
+        if [ -e "$proj/$f" ]; then
+            [ "$want" = 1 ] || fail "$f survived the purge"
+        else
+            [ "$want" = 0 ] || fail "$f is missing"
+        fi
+    done
+}
+# Rewind the mirror to what an older release saved: no '_' at the root.
+make_old() {
+    mv "$proj/com1_.bin" "$proj/com1.bin"
+    mv "$proj/nul_.txt" "$proj/nul.txt"
+    mv "$proj/prn_.d" "$proj/prn.d"
+    sed -e 's#^\[com1_\.bin\]#[com1.bin]#' -e 's#^\[nul_\.txt\]#[nul.txt]#' \
+        -e 's#^\[prn_\.d/#[prn.d/#' "$proj/hts-cache/new.lst" >"$work/lst"
+    cat "$work/lst" >"$proj/hts-cache/new.lst"
+}
+
+echo bin >"$work/root/com1.bin"
+echo txt >"$work/root/nul.txt"
+page y prn.d/y.html
+page k keep.html
+index "$all"
+touch -t 202001010000 "$work/root/com1.bin" "$work/root/nul.txt" \
+    "$work/root/keep.html" "$work/root/prn.d/y.html"
+crawl
+present 1 com1_.bin nul_.txt prn_.d/y.html keep.html
+
+# The links stay, so the update saves the new names and purges the old ones.
+make_old
+crawl --update
+present 1 com1_.bin nul_.txt prn_.d/y.html keep.html
+present 0 com1.bin nul.txt prn.d
+ok "a still-linked file moves to its escaped name"
+
+# The links go, so the new names are purged in turn.
+index "$kept"
+crawl --update
+present 0 com1_.bin nul_.txt com1.bin nul.txt prn.d
+present 1 prn_.d/y.html keep.html
+ok "a dropped file is purged under its escaped name"
+
+# An older mirror whose links are gone loses its files too.
+index "$all"
+crawl --update
+present 1 com1_.bin nul_.txt
+make_old
+index "$kept"
+crawl --update
+present 0 com1_.bin nul_.txt com1.bin nul.txt prn.d
+present 1 prn_.d/y.html keep.html
+grep -q 'Purging .*/com1\.bin$' "$proj/hts-log.txt" ||
+    fail_dump "the log does not show com1.bin purged" "$proj/hts-log.txt"
+ok "a dropped file is purged under its old name"
