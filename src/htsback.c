@@ -773,6 +773,7 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
         return q;
       }
       coucal_remove(sback->ready, sav); /* it could not be read back */
+      opt->links_unqueued = HTS_TRUE;   /* so its page goes unparsed */
     }
   }
   return -1;
@@ -2069,9 +2070,9 @@ static int back_letlive(httrackp *opt, cache_back *cache, struct_back *sback,
   if (src && !src->is_file && src->soc != INVALID_SOCKET &&
       !statuscode_is_internal(src->statuscode) &&
       /* not yet supported (chunk trailers) */
-      src->keep_alive_trailers == 0 && !(checkerror = check_sockerror(src->soc))
-      /*&& !check_sockdata(src->soc) */ /* no unexpected data */
-  ) {
+      src->keep_alive_trailers == 0 &&
+      /* unread bytes are refused at reuse, in back_trylive() */
+      !(checkerror = check_sockerror(src->soc))) {
     htsblk tmp;
 
     memset(&tmp, 0, sizeof(tmp));
@@ -2828,6 +2829,43 @@ static void back_maydeletehttp(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Is nothing waiting on this parked connection: no byte, close or error?
+   Bytes there answer no request, and must not become the next reply. */
+static hts_boolean back_live_is_idle(htsblk *r) {
+#if HTS_USEOPENSSL
+  if (r->ssl) {
+    /* decrypted bytes may sit in OpenSSL, where select() cannot see them */
+    sigpipe_mask m;
+    hts_ssl_read_cap cap;
+    char c;
+    int ret, err;
+
+    BIO *const rbio = SSL_get_rbio(r->ssl_con);
+    const uint64_t wire = rbio != NULL ? (uint64_t) BIO_number_read(rbio) : 0;
+
+    sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
+    ERR_clear_error(); // SSL_get_error() reads this thread's queue
+    ret = SSL_peek(r->ssl_con, &c, 1);
+    err = ret > 0 ? SSL_ERROR_NONE : SSL_get_error(r->ssl_con, ret);
+    hts_ssl_read_cap_release(&cap);
+    sigpipe_release(&m);
+    if (err != SSL_ERROR_WANT_READ && err != SSL_ERROR_WANT_WRITE)
+      return HTS_FALSE;
+    /* the peek may have read part of a record it cannot decrypt yet */
+    if (rbio != NULL && (uint64_t) BIO_number_read(rbio) != wire)
+      return HTS_FALSE;
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L &&                                   \
+    (!defined(LIBRESSL_VERSION_NUMBER) ||                                      \
+     LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+    if (SSL_has_pending(r->ssl_con))
+      return HTS_FALSE;
+#endif
+  }
+#endif
+  return !check_readinput(r);
+}
+
 /* attempt to attach a live connection to this slot */
 static int back_trylive(httrackp *opt, cache_back *cache, struct_back *sback,
                         const int p) {
@@ -2836,8 +2874,15 @@ static int back_trylive(httrackp *opt, cache_back *cache, struct_back *sback,
 
   assertf(p >= 0 && p < back_max);
   if (p >= 0 && back_status(&back[p]) != STATUS_ALIVE) { // we never know..
-    int i = back_searchlive(opt, sback, back[p].url_adr);       // search slot
+    int i;
 
+    while ((i = back_searchlive(opt, sback, back[p].url_adr)) >= 0 && i != p &&
+           !back_live_is_idle(&back[i].r)) {
+      hts_log_print(opt, LOG_DEBUG,
+                    "(Keep-Alive): live socket #%d (%s) closed (not idle)",
+                    back[i].r.debugid, adr_nologin(opt, back[i].url_adr));
+      back_delete(opt, cache, sback, i);
+    }
     if (i >= 0 && i != p) {
       deletehttp(&back[p].r);   // security check
       back_connxfr(&back[i].r, &back[p].r);     // transfer live connection settings from i to p
@@ -3351,7 +3396,7 @@ int back_add_if_not_exists(struct_back *sback, httrackp *opt, cache_back *cache,
   back_clean(opt, cache, sback);        /* first cleanup the backlog to ensure that we have some entry left */
   if (!back_exist(sback, opt, adr, fil, save)) {
     return back_add(sback, opt, cache, adr, fil, save, referer_adr, referer_fil,
-                    test, HTS_FALSE, fetch);
+                    test, HTS_FALSE, HTS_FALSE, fetch);
   }
   return 0;
 }
@@ -3501,7 +3546,8 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
-             hts_boolean refetch_whole, const hts_fetch_meta *fetch) {
+             hts_boolean refetch_whole, hts_boolean disk_copy_foreign,
+             const hts_fetch_meta *fetch) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   int p = 0;
@@ -3551,12 +3597,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     strcpybuff(back[p].referer_fil, "");
     if ((referer_adr) && (referer_fil)) {       // existe
       if ((strnotempty(referer_adr)) && (strnotempty(referer_fil))) {   // non vide
-        if (referer_adr[0] != '!') {    // non détruit
-          if (strcmp(referer_adr, "file://")) { // PAS file://
-            if (strcmp(referer_adr, "primary")) {       // pas referer 1er lien
-              strcpybuff(back[p].referer_adr, referer_adr);
-              strcpybuff(back[p].referer_fil, referer_fil);
-            }
+        if (strcmp(referer_adr, "file://")) {   // not file://
+          if (strcmp(referer_adr, "primary")) { // not the start URLs' page
+            strcpybuff(back[p].referer_adr, referer_adr);
+            strcpybuff(back[p].referer_fil, referer_fil);
           }
         }
       }
@@ -3797,7 +3841,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       /* Not in cache or temporary cache ; found on disk ? (hack)
          (skipped on a forced whole refetch, #581; a placeholder name is
          numbered per run, so a file under it is another run's) */
-      else if (!refetch_whole && !IS_DELAYED_EXT(save) && fexist_utf8(save)) {
+      else if (!refetch_whole && !disk_copy_foreign && !IS_DELAYED_EXT(save) &&
+               fexist_utf8(save)) {
         const LLint sz = fsize_utf8(save);
 
         // Bon, là il est possible que le fichier ait été partiellement transféré
@@ -3923,6 +3968,12 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           launch_ftp(str);
           return 0;
         }
+        // a tunnel would carry the link and its login as http to the host
+        if (hts_proxy_is_connect(back[p].r.req.proxy.name)) {
+          back_slot_fail(opt, sback, p, STATUSCODE_NON_FATAL,
+                         "ftp:// is not supported over a CONNECT proxy");
+          return 0;
+        }
       } else if (hts_starts_with_ci(back[p].url_adr, "https://")) {
 #if HTS_USEOPENSSL
         back[p].r.ssl = 1; // let's rock
@@ -4027,6 +4078,17 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
          && (HTTP_IS_OK(back->r.statuscode)) // HTTP "OK"
          && (back->r.size >= 0)              // size>=0
       ;
+}
+
+/* Is this the finished slot of a link refused with its type unknown? No link
+   records a .delayed name, so nothing would ever claim or free it (a redirect
+   hop is still read by hts_wait_delayed() while unlocked). */
+static hts_boolean slot_is_refused_placeholder(httrackp *opt,
+                                               const lien_back *back) {
+  return back_status(back) == STATUS_READY && !back->locked &&
+         !back->testmode && back->early_add && IS_DELAYED_EXT(back->url_sav) &&
+         !HTTP_IS_REDIRECT(back->r.statuscode) &&
+         !hts_savename_claimed(opt, back->url_sav);
 }
 
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
@@ -4170,7 +4232,14 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (slot_can_be_cleaned(&back[i])) {
+    if (slot_is_refused_placeholder(opt, &back[i])) {
+      hts_log_print(opt, LOG_DEBUG, "engine: dropped refused link %s%s (%s)",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil,
+                    back[i].url_sav);
+      if (back[i].r.is_write)
+        back_delayed_discard(opt, &back[i]);
+      back_delete(opt, NULL, sback, i); /* unfinalized: nothing to save */
+    } else if (slot_can_be_cleaned(&back[i])) {
       if (slot_can_be_finalized(opt, &back[i])) {
         (void) back_flush_output(opt, cache, sback, i); // flush output buffers
         usercommand(opt, 0, NULL, back[i].url_sav, back[i].url_adr,
@@ -6124,8 +6193,8 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
       if (back[i].head_request) {
         hts_log_print(opt, LOG_DEBUG, "Tested file: %s%s",
                       adr_nologin(opt, back[i].url_adr), back[i].url_fil);
-        // close the connection
-        if (!back[i].http11) { /* NO KA */
+        // a GET test leaves its body unread, so only a HEAD may keep the socket
+        if (!back[i].http11 || back[i].head_request != 1) {
           deletehttp(&back[i].r);
         }
         back_set_finished(opt, sback, i);
