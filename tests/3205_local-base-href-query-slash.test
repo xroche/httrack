@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# A "/" in the query of a <base href> must not end the base directory.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+work=$(mktemp -d)
+trap 'set +e; rm -rf "$work"' EXIT
+
+root="$work/root"
+mkdir -p "$root"
+
+# Each start directory carries one base, and "page.html" must resolve to the
+# directory of the base's path, as a browser does.
+page() {
+    mkdir -p "$root/$1"
+    cat >"$root/$1/index.html" <<HTML
+<!DOCTYPE html><html><head><base href="$2"><title>t</title></head>
+<body><a href="page.html">p</a></body></html>
+HTML
+    printf 'reached\n' >"$root/$1/page.html"
+}
+
+page rel 'x?d=/deep/'
+page qonly '?d=/deep/'
+page abspath '/abspath/x?d=/deep/'
+page entity 'x?d=1&#35;/deep/'
+
+crawl() {
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$root" --errors 0 "$@" \
+        --debug-log
+}
+
+crawl --found rel/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/rel/index.html -q -%v0 -r3
+
+# With no path the base names the page's own directory, and is still emptied
+# in the saved copy.
+crawl --found qonly/page.html --log-not-found 'deep/page' \
+    --file-matches qonly/index.html '<base href="">' \
+    httrack BASEURL/qonly/index.html -q -%v0 -r3
+
+crawl --found abspath/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/abspath/index.html -q -%v0 -r3
+
+# An entity can bring a "#" in, and the fragment closes no directory either.
+crawl --found entity/page.html --log-not-found 'deep/page' \
+    httrack BASEURL/entity/index.html -q -%v0 -r3

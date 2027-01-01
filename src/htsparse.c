@@ -2222,6 +2222,11 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
                 url_nologin(opt, lien));
 
   if (link_role_is_base(p_type)) {
+    // only the path names the directory: a '/' in the query closes none
+    lien[strcspn(lien, "?#")] = '\0';
+    if (!strnotempty(lien))
+      hts_buf_cpy(link, "./"); // the page's own directory
+
     // a codebase names a directory
     if (p_type == HTS_LINK_CODEBASE) {
       if (strnotempty(lien)) {
