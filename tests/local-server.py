@@ -1393,7 +1393,7 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(b"<html>not found</html>\n", "text/html", status=404)
 
-    # 3166: a trailing-slash script guess waits for its reply, keeping its name
+    # 3166: a trailing-slash script guess waits for its reply
     def route_jsslash(self):
         rest = urlsplit(self.path).path[len("/jsslash/") :]
         sys.stderr.write("JSSLASH-GET %s\n" % rest)

@@ -85,6 +85,15 @@ name '/a/README' 'application/vnd.foo' 'README.bin' 'userdef=%h%p/%n%q.%t'
 name '/a/README' 'text/html' 'README.html' 'userdef=%h%p/%n%q.%t'
 name '/a/README' 'text/csv' 'README.csv' 'userdef=%h%p/%n%q.%st'
 name '/a/README' 'application/vnd.foo+json' 'README.jso' 'userdef=%h%p/%n%q.%st'
+# A slash URL takes its reply's type, and HTML keeps index.html.
+name '/api/5/' 'application/json' 'index.json' 'body={'
+name '/api/5/' 'text/html' 'index.html' 'body=<html>'
+name '/api/5/' 'text/plain' 'index.txt' 'body=hi'
+name '/api/5/' 'application/vnd.api+json' 'index.json'
+name '/api/5/' 'application/vnd.foo' 'index.bin'
+# The slash must end the path: a query's does not count.
+name '/api/6/?x=1' 'application/json' 'indexa255.json' 'body={'
+name '/api/6?x=/' 'text/plain' '61603' 'body=hi'
 # XML or a playlist at a page name is renamed unless its body starts like HTML.
 name '/a/x.html' 'text/xml' 'x.xml' 'body=<?xml version="1.0"?>'
 name '/a/x.html' 'application/xml' 'x.html' 'body=<!DOCTYPE html>'

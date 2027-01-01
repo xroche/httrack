@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A trailing-slash script guess keeps its text on a 404, and its default -u1 name
-# index.html on any other reply, whatever its type or redirect.
+# A trailing-slash script guess keeps its text on a 404. Otherwise it is named
+# like any link: index.html for HTML, index.json for JSON, a redirect's target.
 
 set -euo pipefail
 
@@ -13,13 +13,14 @@ crawl() {
 
 slash=(--file-matches 'jsslash/index.html' 'f\("api/missing/"\);'
     --file-matches 'jsslash/index.html' 'f\("api/html/index\.html"\);'
-    --file-matches 'jsslash/index.html' 'f\("api/json/index\.html"\);'
-    --file-matches 'jsslash/index.html' 'f\("api/redir-json/index\.html"\);'
-    --file-matches 'jsslash/index.html' 'f\("api/redir-html/index\.html"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/json/index\.json"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/file\.json"\);'
+    --file-matches 'jsslash/index.html' 'f\("api/redir-html/target\.html"\);'
     --not-found 'jsslash/api/missing/index.html'
-    --found 'jsslash/api/html/index.html' --found 'jsslash/api/json/index.html'
-    --found 'jsslash/api/redir-json/index.html'
-    --found 'jsslash/api/redir-html/index.html'
+    --found 'jsslash/api/html/index.html' --found 'jsslash/api/json/index.json'
+    --not-found 'jsslash/api/json/index.html' --found 'jsslash/api/file.json'
+    --not-found 'jsslash/api/redir-json/index.html'
+    --found 'jsslash/api/redir-html/target.html'
     --found 'jsslash/api/moved/index.html')
 # asked N: each guess is asked N times, a page already saved included
 asked() {

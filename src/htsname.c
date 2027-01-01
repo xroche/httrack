@@ -387,12 +387,19 @@ typedef enum wire_verdict {
   WIRE_CONTESTED
 } wire_verdict;
 
+/* Does the path, query aside, end with a slash? */
+static hts_boolean url_path_is_dir(const char *file) {
+  const size_t len = strcspn(file, "?");
+
+  return len != 0 && file[len - 1] == '/';
+}
+
 /* Does a type servers send when unsure (may_unknown2) keep the URL's
-   extension? Not XML or a playlist at a page name, which a browser would open
-   as a page. */
+   extension? Not at a slash URL, nor XML or a playlist at a page name, which
+   a browser would open as a page. */
 static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
                                        const char *file) {
-  if (!may_unknown2(opt, mime, file))
+  if (!may_unknown2(opt, mime, file) || url_path_is_dir(file))
     return HTS_FALSE;
   return ishtml_ext(hts_fil_ext(file)) != 1 ||
          !(hts_streq_ci(mime, "text/xml") ||
@@ -401,10 +408,12 @@ static hts_boolean kept_type_keeps_ext(httrackp *opt, const char *mime,
 }
 
 /* Does a generic ext (bin, or a +xml/+json syntax) replace this URL's name?
-   Only a page's name, and xml not an XML one. */
+   Only a page's name (a slash URL's is index.html), and xml not an XML one. */
 static hts_boolean generic_ext_replaces(const char *file, const char *ext) {
   const hts_span old = hts_fil_ext(file);
 
+  if (url_path_is_dir(file))
+    return HTS_TRUE;
   return hts_ext_opens_as_page(old) &&
          (ishtml_ext(old) == 1 || strcmp(ext, "xml") != 0);
 }
@@ -1305,8 +1314,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
         && protocol != PROTOCOL_FTP
       ) {
       // tester type avec requète HEAD si on ne connait pas le type du fichier
-      if (!((opt->check_type == 1) &&
-            (hts_lastchar(fil) == '/'))) // slash doit être html?
+      // -u1 spares a slash URL the probe, not the wait for its reply's type,
+      // except where --clean-urls hangs its moved pages on index.html
+      if (!((opt->check_type == 1) && (hts_lastchar(fil) == '/') &&
+            (opt->savename_delayed != HTS_SAVENAME_DELAYED_HARD ||
+             opt->clean_urls)))
         if (opt->savename_delayed == HTS_SAVENAME_DELAYED_HARD ||
             ishtml(opt, fil) < 0) { // unsure whether it's html or a file
           // lire dans le cache
