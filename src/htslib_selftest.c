@@ -1410,6 +1410,49 @@ static int ucs2_check(const unsigned short *units, size_t count,
   return err;
 }
 
+/* Does replacing the NULs of in[0..len) give out, size and the byte past it
+   kept? */
+static int nul_replace_check(const char *in, size_t len, const char *out,
+                             hts_boolean media_list) {
+  htsblk r;
+  int err = 0;
+
+  memset(&r, 0, sizeof(r));
+  r.adr = malloct(len + 1);
+  if (r.adr == NULL)
+    return 1;
+  memcpy(r.adr, in, len);
+  r.adr[len] = '\0'; /* the terminator, which must stay a NUL */
+  r.size = (LLint) len;
+  hts_blk_replace_nuls(&r, media_list);
+  ST_FAIL_IF(err, r.size != (LLint) len || memcmp(r.adr, out, len) != 0 ||
+                      r.adr[len] != '\0');
+  freet(r.adr);
+  return err;
+}
+
+static int st_nul_replace(httrackp *opt, int argc, char **argv) {
+  int err = 0;
+  htsblk empty;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err, nul_replace_check("a\0b", 3,
+                                    "a\x7f"
+                                    "b",
+                                    HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("\0=\0", 3, "\x7f=\x7f", HTS_FALSE));
+  ST_FAIL_IF(err, nul_replace_check("a b", 3, "a b", HTS_FALSE));
+  /* a .ram, .m3u or .aam entry is a link, so its NUL ends it */
+  ST_FAIL_IF(err, nul_replace_check("a\0b\0", 4, "a b ", HTS_TRUE));
+  memset(&empty, 0, sizeof(empty));
+  hts_blk_replace_nuls(&empty, HTS_FALSE);
+  ST_FAIL_IF(err, empty.adr != NULL || empty.size != 0);
+  printf("nul-replace: %s\n", err ? "FAIL" : "OK");
+  return err;
+}
+
 /* The growth is the UCS4 re-encoder's only allocation, so any return at all
    from a starved run says the refusal was not caught. */
 static int st_ucs4_oom(httrackp *opt, int argc, char **argv) {
@@ -1970,7 +2013,7 @@ static size_t st_structcheck_longpath(hts_buf dst, const char *base,
   return n;
 }
 
-/* The path guard, and the <name>.txt rename structcheck() performs when a
+/* The path guard, and the <name>~.txt rename structcheck() performs when a
    regular file sits where a directory has to go (#745). */
 static int st_structcheck(httrackp *opt, int argc, char **argv) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
@@ -2002,7 +2045,7 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   assertf(structcheck_utf8("nx/a/b/c") == 0);
   assertf(dir_exists("nx/a/b/"));
 
-  /* a regular file where a directory belongs is renamed to <name>.txt */
+  /* a regular file where a directory belongs is renamed to <name>~.txt */
   snprintf(path, sizeof(path), "%s/sc", argv[0]);
   fp = fopen(path, "wb");
   assertf(fp != NULL);
@@ -2010,8 +2053,11 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/sc/sub/", argv[0]);
   assertf(structcheck(path) == 0);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/sc.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/sc~.txt", argv[0]);
   assertf(fexist(target));
+  /* "<name>.txt" is the save name of another URL, which would resume it */
+  snprintf(target, sizeof(target), "%s/sc.txt", argv[0]);
+  assertf(!fexist(target));
 
   /* the utf-8 entry point carries the same rename */
   snprintf(path, sizeof(path), "%s/u8", argv[0]);
@@ -2021,7 +2067,7 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   snprintf(path, sizeof(path), "%s/u8/sub/", argv[0]);
   assertf(structcheck_utf8(path) == 0);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/u8.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/u8~.txt", argv[0]);
   assertf(fexist_utf8(target));
 
   /* A deep path is created, and a file in its way is moved aside. */
@@ -2036,20 +2082,20 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
   assertf(structcheck_utf8(path) == 0);
   snprintf(path, sizeof(path), "%s/d1/f/x/y/", argv[0]);
   assertf(dir_exists(path));
-  snprintf(target, sizeof(target), "%s/d1/f.txt", argv[0]);
+  snprintf(target, sizeof(target), "%s/d1/f~.txt", argv[0]);
   assertf(fexist_utf8(target));
 
-  /* an existing <name>.txt is never replaced */
+  /* an existing <name>~.txt is never replaced */
   for (int u8 = 0; u8 < 2; u8++) {
     const char *const nm = u8 ? "k8" : "kp";
     char got[16];
 
-    snprintf(path, sizeof(path), "%s/%s.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~.txt", argv[0], nm);
     fp = FOPEN(path, "wb");
     assertf(fp != NULL);
     fputs("KEEP", fp);
     fclose(fp);
-    snprintf(path, sizeof(path), "%s/%s.1.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~1.txt", argv[0], nm);
     fp = FOPEN(path, "wb");
     assertf(fp != NULL);
     fputs("TAKEN", fp);
@@ -2062,13 +2108,13 @@ static int st_structcheck(httrackp *opt, int argc, char **argv) {
     snprintf(path, sizeof(path), "%s/%s/sub/", argv[0], nm);
     assertf((u8 ? structcheck_utf8(path) : structcheck(path)) == 0);
     assertf(dir_exists(path));
-    snprintf(path, sizeof(path), "%s/%s.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~.txt", argv[0], nm);
     fp = FOPEN(path, "rb");
     assertf(fp != NULL);
     memset(got, 0, sizeof(got));
     assertf(fread(got, 1, 4, fp) == 4 && memcmp(got, "KEEP", 4) == 0);
     fclose(fp);
-    snprintf(path, sizeof(path), "%s/%s.2.txt", argv[0], nm);
+    snprintf(path, sizeof(path), "%s/%s~2.txt", argv[0], nm);
     fp = FOPEN(path, "rb");
     assertf(fp != NULL);
     assertf(fread(got, 1, 4, fp) == 4 && memcmp(got, "PAGE", 4) == 0);
@@ -7040,6 +7086,8 @@ const struct selftest_entry selftests_lib[] = {
      st_arrays},
     {"ucs4-oom", "", "a UCS4 re-encode the allocator refuses aborts",
      st_ucs4_oom},
+    {"nul-replace", "", "a page's NUL bytes become DEL, a media list's a space",
+     st_nul_replace},
     {"ucs2", "[oom]", "UCS2 to UTF-8 re-encoding, and its failure return",
      st_ucs2},
     {"lastchar", "",

@@ -2021,6 +2021,14 @@ static hts_boolean escape_link_controls(httrackp *opt,
   return HTS_TRUE;
 }
 
+/* Does LINK open with letters and a ':', which ident_url_resolve() reads as a
+   scheme? */
+static hts_boolean link_has_scheme(const char *link) {
+  while (hts_isalpha((unsigned char) *link))
+    link++;
+  return *link == ':';
+}
+
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
    re-escape its query. Returns HTS_FALSE, with *stre->error_ set, when the
    link no longer fits. */
@@ -2035,6 +2043,7 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   const char *const charset = page_charset(str, &declared);
   const int hasCharset = charset != NULL;
   char BIGSTK query[HTS_URLMAXSIZE * 2];
+  hts_boolean had_scheme;
 
   // cut query string
   {
@@ -2046,14 +2055,6 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
       query[0] = '\0';
     }
   }
-
-  // Unescape %XX, but not yet high-chars (supposedly encoded with UTF-8)
-  hts_buf_cpy(link,
-              unescape_http_unharm(catbuff.p, catbuff.size, lien,
-                                   1 | 2)); /* note: '%' is still escaped */
-
-  if (!escape_link_controls(opt, stre, link))
-    return HTS_FALSE;
 
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
@@ -2085,6 +2086,25 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   if (hts_unescapeEntities(lien, link) != 0) {
     hts_log_print(opt, LOG_WARNING, "could not decode URI '%s' as UTF-8",
                   url_nologin(opt, lien));
+  }
+
+  // a browser reads the scheme here, before any %XX is decoded
+  had_scheme = link_has_scheme(lien);
+
+  // Unescape %XX, but not yet high-chars, after the entities as a browser
+  // does: "&%73ol;" is no entity, and must not become "&sol;" then '/'
+  hts_buf_cpy(link,
+              unescape_http_unharm(catbuff.p, catbuff.size, lien,
+                                   1 | 2)); /* note: '%' is still escaped */
+
+  // "%68ttp://host/x" is a path of this site: "./" keeps it one (RFC 3986 4.2)
+  if (!had_scheme && link_has_scheme(lien)) {
+    const size_t len = strlen(lien);
+
+    if (len >= link.size - HTS_LINK_TAIL_ROOM - 2)
+      return link_reject(opt, stre, "path does not fit", lien);
+    memmove(lien + 2, lien, len + 1);
+    memcpy(lien, "./", 2);
   }
 
   // decode query entities with the page charset, out-of-place
@@ -4910,6 +4930,26 @@ static hts_boolean saved_at_url_path(httrackp *const opt,
          hts_span_eq(path, hts_span_skip(hts_span_of(fil), 1));
 }
 
+/* Does rel, a relative link to save, also name save from holder's folder? */
+static hts_boolean relative_link_reads_from(const char *const rel,
+                                            const char *const save,
+                                            const char *const holder) {
+  const char *const slash = strrchr(holder, '/');
+  char BIGSTK full[HTS_URLMAXSIZE * 4];
+  char BIGSTK want[HTS_URLMAXSIZE * 2];
+
+  if (!hts_buf_put_span(HTS_BUF(full),
+                        hts_span_at(holder, slash != NULL
+                                                ? (size_t) (slash - holder) + 1
+                                                : 0)) ||
+      !hts_buf_try_cat(HTS_BUF(full), rel) ||
+      !hts_buf_try_cpy(HTS_BUF(want), save))
+    return HTS_FALSE;
+  fil_simplifie(full);
+  fil_simplifie(want); /* drops a leading "./", as full lost its own */
+  return strcmp(full, want) == 0;
+}
+
 /* Should a root-relative link in an external .js file stay root-relative? It
    does when the link, the script and the page that loaded it share a host and
    the link is saved at its URL path, so it works from pages at any depth. */
@@ -5170,6 +5210,12 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                   : lienrelatif(HTS_BUF(tempo), afs->save,
                                 heap_relative_sav(opt, ptr, from_parent)) == 0;
 
+    /* --single-file expands a script from its own folder, so a link written
+       for the parent page is marked only when it reads the same from there. */
+    const hts_boolean sf_reads_here =
+        !opt->single_file || !built || keep_root || !from_parent ||
+        relative_link_reads_from(tempo, afs->save, heap_sav(opt, ptr));
+
     if (built) {
       sri_drop_if_copied(ps);
       if (keep_root)
@@ -5208,9 +5254,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         /* A NULL tag reads as "a CSS or JS body", so a tag
            we cannot name must not reach the classifier. */
         const char sf_class =
-            (opt->single_file && ps->doc.sf_may_mark && !ps->page.in_media &&
-             lk->p_type == HTS_LINK_PLAIN && !lk->p_searchMETAURL &&
-             (sf_tag != NULL || sf_tagless_body))
+            (opt->single_file && sf_reads_here && ps->doc.sf_may_mark &&
+             !ps->page.in_media && lk->p_type == HTS_LINK_PLAIN &&
+             !lk->p_searchMETAURL && (sf_tag != NULL || sf_tagless_body))
                 ? singlefile_ref_class(sf_tag, tag_attr_start, r->adr)
                 : 0;
         const size_t sf_start = TypedArraySize(ps->sink.buf);
@@ -6278,17 +6324,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
                   heap_sav(opt, ptr));
 
-    /* Hack to avoid NULL char problems with C syntax */
-    /* Yes, some bogus HTML pages can embed null chars
-    and therefore can not be properly handled if this hack is not done
-    */
+    /* the parser reads C strings, and a preprocess hook may add NULs */
     if (r->adr != NULL) {
-      size_t i;
-      for(i = 0 ; i < (size_t) r->size ; i++) {
-        if (r->adr[i] == '\0') {
-          r->adr[i] = ' ';
-        }
-      }
+      hts_blk_replace_nuls(
+          r, is_link_list_mime(opt, r->contenttype, heap_fil(opt, ptr)));
       /* Only chance can put this run's secret in a fetched document. */
       if (opt->single_file) {
         sf_may_mark = singlefile_may_mark(opt, hts_blk_body(r));

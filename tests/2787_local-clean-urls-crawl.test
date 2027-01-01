@@ -131,8 +131,8 @@ assert_eq 'href="../node/12/" href="../index-2.html" href="./" href="../blog/#to
 # -%t: a file at /t beside pages under /t/ keeps today's clash
 crawl clash /clash/ --clean-urls -%t "+*/t*"
 assert_eq './clash/index.html
-./t.txt
-./t/page/index.html' "$(files "$tmpdir/clash/$host")" "clash files"
+./t/page/index.html
+./t~.txt' "$(files "$tmpdir/clash/$host")" "clash files"
 assert_eq 'href="../t" href="../t/page/" ' "$(hrefs clash clash/index.html)" "clash links"
 
 # The ':' warning comes once a mirror; "myindex.html" keeps its name in a link

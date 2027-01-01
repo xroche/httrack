@@ -102,18 +102,26 @@ static const char *hash_url_host(const hash_struct *hash, const char *adr) {
                          : jump_identification_const(adr);
 }
 
+/* Must the table keep ADR apart as https? Same test as back_add(). */
+static hts_boolean hash_url_tls(const hash_struct *hash, const char *adr) {
+  return hash->split_tls && hts_starts_with_ci(adr, "https://");
+}
+
 /* Run hash_url_key() with the host alias and strip keys resolved. Store the
    length of the host part in *HOST_LEN. */
 static const char *hash_url_key_(const hash_struct *hash, const char *adr_canon,
-                                 const char *fil, const char *keys, hts_buf dst,
+                                 const char *fil, const char *keys,
+                                 hts_boolean tls, hts_buf dst,
                                  size_t *host_len) {
   const char *const adr_norm = hash_url_host(hash, adr_canon);
+  size_t len = 0;
 
   // copy address
   assertf(adr_norm != NULL);
   /* Clip, because a wire URL feeds this, and a clipped key only collides. */
-  (void) hts_buf_cpy_clip(dst, adr_norm);
-  *host_len = strlen(dst.p);
+  hts_buf_append_clip(dst, &len, hts_span_of(tls ? "https://" : ""));
+  hts_buf_append_clip(dst, &len, hts_span_of(adr_norm));
+  *host_len = len;
 
   // copy link
   assertf(fil != NULL);
@@ -144,7 +152,8 @@ static const char *url_key_split(hash_struct *hash, const char *adr,
                                  size_t *host_len) {
   assertf(adr != NULL);
   if (!hash_has_rules(hash)) {
-    return hash_url_key_(hash, adr, fil, NULL, dst, host_len);
+    return hash_url_key_(hash, adr, fil, NULL, hash_url_tls(hash, adr), dst,
+                         host_len);
   } else {
     char BIGSTK aliasbuf[HTS_URLMAXSIZE * 2];
     char BIGSTK keybuf[HTS_URLMAXSIZE];
@@ -153,7 +162,8 @@ static const char *url_key_split(hash_struct *hash, const char *adr,
     const char *const keys = hts_query_strip_keys(hash->strip_query, adr_canon,
                                                   fil, HTS_BUF(keybuf));
 
-    return hash_url_key_(hash, adr_canon, fil, keys, dst, host_len);
+    return hash_url_key_(hash, adr_canon, fil, keys, hash_url_tls(hash, adr),
+                         dst, host_len);
   }
 }
 
@@ -242,6 +252,9 @@ static int key_adrfil_equals_generic(void *arg,
   if (strcmp(a_fil, b_fil) == 0 && strcmp(a_adr, b_adr) == 0) {
     return 1;
   }
+  if (hash_url_tls(hash, a_adr) != hash_url_tls(hash, b_adr)) {
+    return 0;
+  }
   if (!hash_has_rules(hash)) {
     return key_adrfil_equals_(hash, a_adr, a_fil, NULL, b_adr, b_fil, NULL);
   } else {
@@ -327,6 +340,8 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->norm_host = normalized && !opt->no_www_dedup;
   hash->norm_slash = normalized && !opt->no_slash_dedup;
   hash->norm_query = normalized && !opt->no_query_dedup;
+  /* a verified https file must never be filled from its plain http twin */
+  hash->split_tls = opt->check_cert == HTS_TRUE;
   /* own snapshots: a front end's copy_htsopt() may realloc opt's buffers */
   hts_mutexlock(&opt->state.lock);
   hash->strip_query = StringNotEmpty(opt->strip_query)

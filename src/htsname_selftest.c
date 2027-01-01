@@ -972,12 +972,12 @@ static int st_savename_addstr(httrackp *opt, int argc, char **argv) {
     const char *add;
     const char *want;
   } cases[] = {
-      {8, "", "a\\b", "a/b"},
+      {8, "", "a\\b", "a\\b"},
       {8, "ab/", "cd", "ab/cd"},
       {8, "", "abcdefg", "abcdefg"}, /* exact fit, NUL on the last byte */
       {8, "", "abcdefgh", "abcdefg"},
       {8, "", "abcdefghijklmnop", "abcdefg"},
-      {8, "ab", "\\\\\\\\\\\\\\\\", "ab/////"}, /* clip inside a '\' run */
+      {8, "ab", "\\\\\\\\\\\\\\\\", "ab\\\\\\\\\\"}, /* clip inside a '\' run */
       {8, "abcdefg", "xy", "abcdefg"},
       {1, "", "abc", ""},
       {2, "", "a\\c", "a"},
@@ -1255,6 +1255,35 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(
       hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
 
+  /* a www label directly under a public suffix names a distinct site */
+  assertf(hash_url_equals(opt, "www-4.foo.com", "/a", "WWW.foo.com", "/a"));
+  assertf(hash_url_equals(opt, "www2.foo.co.uk:8080", "/a", "foo.co.uk:8080",
+                          "/a"));
+  assertf(hash_url_equals(opt, "www.foo.com.", "/a", "foo.com.", "/a"));
+  assertf(!hash_url_equals(opt, "www12.com", "/a", "www34.com", "/a"));
+  assertf(strcmp(jump_normalized_const("www.foo.com/x"), "foo.com/x") == 0);
+  assertf(strcmp(jump_normalized_const("www.github.io/x"), "www.github.io/x") ==
+          0);
+  assertf(strcmp(jump_normalized_const("www.github.io?x"), "www.github.io?x") ==
+          0);
+  {
+    char lng[4 + 2 * 149 + 4];
+    int i;
+
+    // a host longer than DNS allows keeps its www
+    strcpybuff(lng, "www.");
+    for (i = 0; i < 149; i++)
+      strcatbuff(lng, "a.");
+    strcatbuff(lng, "com");
+    assertf(!hash_url_equals(opt, lng, "/a", lng + 4, "/a"));
+  }
+  assertf(!hash_url_equals(opt, "www.co.uk.", "/a", "www2.co.uk.", "/a"));
+  assertf(!hash_url_equals(opt, "www-1.s3.amazonaws.com", "/a",
+                           "s3.amazonaws.com", "/a"));
+  assertf(!hash_url_equals(opt, "www.github.io:8080", "/a", "github.io:8080",
+                           "/a"));
+  assertf(!hash_url_equals(opt, "WWW.GitHub.IO", "/a", "github.io", "/a"));
+
   /* keep-www-prefix: host off; // and query still collapse */
   opt->no_www_dedup = HTS_TRUE;
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
@@ -1290,6 +1319,79 @@ static int st_urlhack(httrackp *opt, int argc, char **argv) {
   assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
   assertf(!hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
   printf("urlhack self-test OK\n");
+  return 0;
+}
+
+/* Are ADRA/FILA and ADRB/FILB one link, by compare and by hash alike? */
+static hts_boolean tls_split_same(httrackp *opt, const char *adra,
+                                  const char *fila, const char *adrb,
+                                  const char *filb) {
+  char ka[HTS_URLMAXSIZE * 2], kb[HTS_URLMAXSIZE * 2];
+  hash_struct hash;
+  hts_boolean eq;
+  coucal_hashkeys ha, hb;
+
+  hash_init(opt, &hash, opt->urlhack);
+  eq = hash_url_equals_in(&hash, adra, fila, adrb, filb);
+  ha = hash_url_hashes(&hash, adra, fila, HTS_BUF(ka));
+  hb = hash_url_hashes(&hash, adrb, filb, HTS_BUF(kb));
+  hash_free(&hash);
+  /* unequal links may share a hash, but only by chance */
+  assertf(eq == (ha.hash1 == hb.hash1 && ha.hash2 == hb.hash2));
+  return eq;
+}
+
+/* --check-cert keeps an https link apart from its http and ftp twins. */
+static int st_tlssplit(httrackp *opt, int argc, char **argv) {
+  int pass;
+
+  opt->urlhack = HTS_TRUE;
+  /* by default the scheme is not part of the link */
+  opt->check_cert = HTS_DEFAULT;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                         "/a.js"));
+  opt->check_cert = HTS_FALSE;
+  assertf(tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+  /* the second pass runs the alias and strip-key path of the compare */
+  for (pass = 0; pass < 2; pass++) {
+    opt->check_cert = HTS_TRUE;
+    if (pass == 1) {
+      StringCopy(opt->host_alias, "b.com=foo.com");
+      StringCopy(opt->strip_query, "utm");
+    }
+    assertf(
+        !tls_split_same(opt, "https://foo.com", "/a.js", "foo.com", "/a.js"));
+    assertf(!tls_split_same(opt, "foo.com:8443", "/a.js",
+                            "https://foo.com:8443", "/a.js"));
+    assertf(!tls_split_same(opt, "https://foo.com", "/a.js", "ftp://foo.com",
+                            "/a.js"));
+    assertf(!tls_split_same(opt, "https://www.foo.com", "/a.js", "foo.com",
+                            "/a.js"));
+    /* https spellings still merge, and so do http and ftp */
+    assertf(tls_split_same(opt, "HTTPS://foo.com", "/a.js", "https://FOO.com",
+                           "/a.js"));
+    assertf(tls_split_same(opt, "https://www.foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "foo.com", "/a.js", "ftp://foo.com", "/a.js"));
+    assertf(tls_split_same(opt, "http://foo.com", "/a.js", "foo.com", "/a.js"));
+    /* the login is still not part of the link */
+    assertf(tls_split_same(opt, "https://u:p@foo.com", "/a.js",
+                           "https://foo.com", "/a.js"));
+  }
+  /* aliases fold across hosts, never across schemes */
+  opt->check_cert = HTS_TRUE;
+  StringCopy(opt->host_alias, "b.com=foo.com");
+  StringCopy(opt->strip_query, "utm");
+  assertf(tls_split_same(opt, "https://b.com", "/a.js?utm=1", "https://foo.com",
+                         "/a.js"));
+  assertf(!tls_split_same(opt, "https://b.com", "/a.js", "foo.com", "/a.js"));
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  /* the link's own scheme picks the transport, not the one an alias names */
+  StringCopy(opt->host_alias, "b.com=https://foo.com");
+  assertf(!tls_split_same(opt, "b.com", "/a.js", "https://foo.com", "/a.js"));
+  assertf(tls_split_same(opt, "b.com", "/a.js", "foo.com", "/a.js"));
+  printf("tlssplit self-test OK\n");
   return 0;
 }
 
@@ -1351,6 +1453,21 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
                  "a.com") == 0);
+  /* under a public suffix the www name is a host apart, in rule and in link */
+  assertf(strcmp(hts_host_alias("www.github.io=a.com", "www.github.io",
+                                HTS_TRUE, HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(hts_host_alias("www.github.io=a.com", "github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  assertf(hts_host_alias("github.io=a.com", "www-2.github.io", HTS_TRUE,
+                         HTS_BUF(dest)) == NULL);
+  /* a glob rule still drops its www */
+  assertf(strcmp(hts_host_alias("www.*=a.com", "www.b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
+  assertf(strcmp(hts_host_alias("www.github.*=a.com", "www.github.io", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "a.com") == 0);
   /* with the collapse off the two names are distinct, and so are the rules */
   assertf(strcmp(hts_host_alias("www.b.com=a.com", "www.b.com", HTS_FALSE,
                                 HTS_BUF(dest)),
@@ -1376,6 +1493,12 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
      replaces the link's, for a host that speaks one scheme only. */
   assertf(strcmp(hts_host_alias("b.com=https://a.com", "http://b.com", HTS_TRUE,
                                 HTS_BUF(dest)),
+                 "https://a.com") == 0);
+  assertf(strcmp(hts_host_alias("b.com=HTTPS://a.com", "b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "https://a.com") == 0);
+  assertf(strcmp(hts_host_alias("c.com=b.com\nb.com=HTTPS://a.com", "c.com",
+                                HTS_TRUE, HTS_BUF(dest)),
                  "https://a.com") == 0);
   assertf(strcmp(hts_host_alias("https://www.foo.com=ftp://ftp.foo.com",
                                 "https://www.foo.com", HTS_TRUE, HTS_BUF(dest)),
@@ -2590,6 +2713,8 @@ const struct selftest_entry selftests_name[] = {
     {"urlhack", "", "-%u url-hack sub-flag (www/slash/query) self-test",
      st_urlhack},
     {"hostalias", "", "--host-alias hostname folding self-test", st_hostalias},
+    {"tlssplit", "", "--check-cert keeps https links apart from http",
+     st_tlssplit},
     {"hashkey-bounds", "", "dedup key holds a maximal host+path (#1160)",
      st_hashkey_bounds},
     {"hashdiff", "", "dedup key and compare match their frozen copies",

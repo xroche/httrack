@@ -971,7 +971,7 @@ HTSEXT_API hts_tristate hts_mirror_completed(httrackp *opt);
 /** Ensure the directory chain leading to @p path exists, creating missing
     directories. @p path ends either with '/' (a directory) or a filename (its
     basename is ignored). A regular file blocking a needed directory is renamed
-    to "<name>.txt". @p path is NOT UTF-8, and one longer than HTS_URLMAXSIZE
+    to "<name>~.txt". @p path is NOT UTF-8, and one longer than HTS_URLMAXSIZE
     bytes is refused. @return 0 on success or if it already exists, -1 on
     error. */
 HTSEXT_API int structcheck(const char *path);

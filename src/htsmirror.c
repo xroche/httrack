@@ -112,12 +112,30 @@ static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
   return memchr(head, '\0', n) != NULL ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Does this link have a mirrored subtree the purge could take? A previous run's
-   hypertext page does, and so does a redirect, whose target and everything
-   below it reached the mirror through here alone (#1395). */
-static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
-                                            const char *adr, const char *fil,
-                                            const char *save) {
+/* Did the previous run guess adr+fil binary and skip its parse? The cache holds
+   the body as received, so the same test gives the same answer. */
+static hts_boolean hts_cached_body_was_binary(httrackp *opt, cache_back *cache,
+                                              const char *adr,
+                                              const char *fil) {
+  hts_boolean binary = HTS_FALSE;
+  htsblk prev = cache_read_ro(opt, cache, adr, fil, "", hts_buf_none());
+
+  if (HTTP_IS_OK(prev.statuscode) && prev.adr != NULL && prev.size > 0) {
+    unsigned int map[256];
+
+    map_characters(hts_blk_body(&prev), map);
+    binary =
+        hts_body_guessed_binary(hts_blk_body(&prev), map, prev.contenttype);
+  }
+  freet(prev.adr);
+  return binary;
+}
+
+/* A redirect's target and everything below it reached the mirror through it
+   alone (#1395). */
+hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
+                                     const char *adr, const char *fil,
+                                     const char *save) {
   char BIGSTK prev_save[HTS_URLMAXSIZE * 2];
   char BIGSTK prev_location[HTS_LOCATION_SIZE];
   char guessed[256];
@@ -131,7 +149,8 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
   if (statuscode_is_http(prev.statuscode)) /* an error mirrored nothing */
     return HTTP_IS_OK(prev.statuscode) && strnotempty(prev_save) &&
            is_hypertext_mime(opt, prev.contenttype, prev_save) &&
-           !hts_mirrored_copy_is_binary(prev_save);
+           !hts_mirrored_copy_is_binary(prev_save) &&
+           !hts_cached_body_was_binary(opt, cache, adr, fil);
 
   /* With no usable status, a stored redirect still keeps its Location. Test it
      only here, or a stray Location on an answered blob would count too. */
@@ -190,6 +209,7 @@ static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
   heap_top(opt)->retry = retry;
   heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
   heap_top(opt)->disk_copy_foreign = heap_at(opt, ptr)->disk_copy_foreign;
+  heap_top(opt)->unnamed_move = heap_at(opt, ptr)->unnamed_move;
   // same transfer under another name: carry the restart latch
   // too, else a 206/alias alternation restarts for free
   heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
@@ -215,17 +235,15 @@ static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
   hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
 }
 
-/* Write the absolute URL of link ptr into out, as the parser writes a refused
-   link, and return out. */
+/* Write the absolute URL of link ptr, without its login, into out, as the
+   parser writes a refused link, and return out. */
 static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
   char BIGSTK bare[HTS_URLMAXSIZE * 2];
   const char *const adr = heap_adr(opt, ptr);
 
   /* A long URL is clipped, as the parser clips it. */
   (void) !hts_url_absolute(
-      out,
-      opt->passprivacy ? hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED)
-                       : adr,
+      out, hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED),
       heap_fil(opt, ptr));
   return out.p;
 }
@@ -296,7 +314,9 @@ static hts_boolean moved_target_fits_name(httrackp *opt, int ptr,
   char got[HTS_MIMETYPE_SIZE];
   char *query;
 
-  if (!savename_is_active(opt, heap_sav(opt, ptr)))
+  /* an unsaved link (a sitemap) leaves no page to stand in for the target */
+  if (!strnotempty(heap_sav(opt, ptr)) ||
+      !savename_is_active(opt, heap_sav(opt, ptr)))
     return HTS_TRUE;
   (void) !hts_buf_cpy_clip(HTS_BUF(path), fil); /* only the extension counts */
   if ((query = strchr(path, '?')) != NULL)
@@ -494,6 +514,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // the source's bytes under this name are not the target's
                     if (!same_savefile)
                       heap_top(opt)->disk_copy_foreign = HTS_TRUE;
+                    // so a page linking the target still names and saves it
+                    if (!strnotempty(heap_sav(opt, ptr)))
+                      heap_top(opt)->unnamed_move = HTS_TRUE;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -505,7 +528,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             }
           }
-        } // ident_url_xx
+        } else if (!hts_starts_with_ci(mov_url, "mailto:")) {
+          // a refused Location such as javascript: is never linked
+          moved_to_live = HTS_TRUE;
+        }
 
         // an HTML page cannot move as is, because of its relative links
         if (get_it == 0) {

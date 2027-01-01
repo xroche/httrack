@@ -1932,8 +1932,9 @@ each files ($0 is the filename: -V &quot;rm \$0&quot;)
 
 <p style="margin-left:18%;">$0 reaches the shell as a
 parameter, so a command that evaluates its <br>
-argument as an expression (let, declare -i, eval) reads it
-as code</p>
+argument (let, declare -i, eval, test -v, read, printf -v,
+trap, sh -c) <br>
+reads it as code</p>
 
 <table width="100%" border="0" rules="none" frame="void"
        cellspacing="0" cellpadding="0">

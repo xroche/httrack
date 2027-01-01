@@ -293,6 +293,8 @@ struct hash_struct {
   hts_boolean norm_host;
   hts_boolean norm_slash;
   hts_boolean norm_query;
+  /* --check-cert: keep https links apart from their http twins */
+  hts_boolean split_tls;
   /* query-strip keys (owned); copied from opt->strip_query at hash_init */
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */
@@ -655,6 +657,17 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 /* Is src UTF-16 text with a byte order mark? map counts its bytes. */
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
+
+/* Would normalize_body_chars() skip a hypertext body typed contenttype as
+   binary? map counts its bytes. */
+HTS_CHECK_RESULT hts_boolean hts_body_guessed_binary(hts_span body,
+                                                     const unsigned int *map,
+                                                     const char *contenttype);
+
+/* Replace each NUL of r's body in place: with DEL, which like a browser's
+   U+FFFD ends no tag or unquoted value, or with a space in a .ram, .m3u
+   or .aam list, where a DEL would become part of a link. */
+void hts_blk_replace_nuls(htsblk *r, hts_boolean media_list);
 
 // Flush html to save on disk; *fp closed+NULLed on write.
 // Precondition: html.len>0.
