@@ -1550,7 +1550,9 @@ static void escape_url_parens(hts_buf s) {
   hts_buf_cpy(s, buff);
 }
 
-/* Copy 's' with " ' < > encoded, \ too if script, and & as &amp; if html.
+/* Copy 's' with blanks, " ' < > and high bytes encoded, \ too if script, and &
+   as &amp; if html. A blank ends an unquoted attribute, and a raw high byte can
+   eat the next byte in a multibyte page.
    Returns the length written, or dest.size on overflow. */
 static size_t escape_url_quotes_any(const char *const s, hts_buf dest,
                                     const hts_boolean html,
@@ -1566,8 +1568,8 @@ static size_t escape_url_quotes_any(const char *const s, hts_buf dest,
     size_t n = 1;
 
     out[0] = (char) c;
-    if (c == '"' || c == '\'' || c == '<' || c == '>' ||
-        (script && c == '\\')) {
+    if (c <= ' ' || c >= 0x80 || c == '"' || c == '\'' || c == '<' ||
+        c == '>' || (script && c == '\\')) {
       out[0] = '%';
       out[1] = hex[c / 16];
       out[2] = hex[c % 16];
@@ -1733,8 +1735,9 @@ static void sink_add_htmlescaped_full(parse_sink *const sink,
                    HTS_HTMLESCAPE_FULL_MAXEXP);
 }
 
-/* Append the URL piece 's' with " ' < > percent-encoded, and \ too in a script
-   string, then html-escaped like sink_add_htmlescaped(). */
+/* Append the URL piece 's' with blanks, " ' < > and high bytes
+   percent-encoded, and \ too in a script string, then html-escaped like
+   sink_add_htmlescaped(). */
 static void sink_add_url_htmlescaped(parse_sink *const sink,
                                      const char *const s) {
   if (sink_raw_text(sink)) {

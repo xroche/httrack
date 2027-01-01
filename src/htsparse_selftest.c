@@ -1595,19 +1595,19 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
   } cases[] = {
       {HTS_TRUE, 0, 0, 0,
        "a&\"<>\\\xe9|a&amp;\"<>\\\xe9|"
-       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e\\\xe9"},
+       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e\\%e9"},
       /* Script text is raw, but a URL there gets its backslash encoded. */
       {HTS_TRUE, 1, 0, 0,
        "a&\"<>\\\xe9|a&\"<>\\\xe9|"
-       "a&amp;\"<>\\&#xe9;|a&%22%3c%3e%5c\xe9"},
+       "a&amp;\"<>\\&#xe9;|a&%22%3c%3e%5c%e9"},
       /* An event handler is markup inside a script string. */
       {HTS_TRUE, 1, 1, 0,
        "a&\"<>\\\xe9|a&amp;\"<>\\\xe9|"
-       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e%5c\xe9"},
+       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e%5c%e9"},
       /* So is a document.write string. */
       {HTS_TRUE, 1, 0, 1,
        "a&\"<>\\\xe9|a&amp;\"<>\\\xe9|"
-       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e%5c\xe9"},
+       "a&amp;\"<>\\&#xe9;|a&amp;%22%3c%3e%5c%e9"},
       /* A page not saved as HTML (-p2) buffers nothing. */
       {HTS_FALSE, 0, 0, 0, ""},
       {HTS_FALSE, 1, 0, 0, ""},
