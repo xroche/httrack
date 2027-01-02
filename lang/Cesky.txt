@@ -805,7 +805,7 @@ Základní cesta:
 Project category:
 Kategorie projektu:
 C:\\My Web Sites
-C:\\Temp\\Projekty
+C:\\Moje weby
 Type a new project name, \r\nor select existing project to update/resume
 Napiš nový název projektu, \r\nnebo vyber projekt k aktualizaci
 New project
