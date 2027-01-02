@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Írjon be egy számot %1 és %2 között.
 Report a bug
 Hiba bejelentése
+Suggest an improvement
+Fejlesztési javaslat

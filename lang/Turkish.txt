@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 %1 ile %2 arasında bir sayı girin.
 Report a bug
 Hata bildir
+Suggest an improvement
+İyileştirme öner

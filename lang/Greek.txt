@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Πληκτρολογήστε έναν αριθμό από %1 έως %2.
 Report a bug
 Αναφορά σφάλματος
+Suggest an improvement
+Πρόταση βελτίωσης

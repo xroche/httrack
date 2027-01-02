@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Skriv inn et tall fra %1 til %2.
 Report a bug
 Rapporter en feil
+Suggest an improvement
+Foreslå en forbedring

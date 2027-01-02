@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Увядзіце лік ад %1 да %2.
 Report a bug
 Паведаміць пра памылку
+Suggest an improvement
+Прапанаваць паляпшэнне
