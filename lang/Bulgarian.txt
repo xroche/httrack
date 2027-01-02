@@ -1636,3 +1636,13 @@ Report a bug
 Съобщи за грешка
 Suggest an improvement
 Предложи подобрение
+Crash report
+Отчет за срив
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt спря неочаквано при последното си стартиране. Програмата запази този отчет за срива на Вашия компютър и не изпрати нищо.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Отчетът може да съдържа имена на директории, например Вашето потребителско име. Прочетете го, преди да го споделите. За да съобщите за срива, кликнете Копирай отчета, след това Съобщи за грешка и поставете отчета във формуляра.
+Copy report
+Копирай отчета
+Open folder
+Отвори директорията

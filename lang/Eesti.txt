@@ -1636,3 +1636,13 @@ Report a bug
 Teata veast
 Suggest an improvement
 Paku välja täiustus
+Crash report
+Krahhiraport
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt lõpetas viimasel käivitamisel ootamatult töö. Programm salvestas selle krahhiraporti sinu arvutisse ega saatnud midagi.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Raport võib sisaldada kaustade nimesid, näiteks sinu kasutajanime. Loe see enne jagamist läbi. Krahhist teatamiseks kliki Kopeeri raport, seejärel Teata veast ja kleebi raport vormi.
+Copy report
+Kopeeri raport
+Open folder
+Ava kaust

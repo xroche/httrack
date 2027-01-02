@@ -1636,3 +1636,13 @@ Report a bug
 Segnala un bug
 Suggest an improvement
 Suggerisci un miglioramento
+Crash report
+Rapporto di arresto anomalo
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt si è chiuso in modo imprevisto l'ultima volta che è stato eseguito. Ha salvato questo rapporto di arresto anomalo sul tuo computer e non ha inviato nulla.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Il rapporto può contenere nomi di cartelle, come il tuo nome utente. Leggilo prima di condividerlo. Per segnalare l'arresto anomalo, clicca Copia rapporto, poi Segnala un bug, e incolla il rapporto nel modulo.
+Copy report
+Copia rapporto
+Open folder
+Apri cartella

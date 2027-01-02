@@ -1636,3 +1636,13 @@ Report a bug
 Informar de un error
 Suggest an improvement
 Sugerir una mejora
+Crash report
+Informe de fallo
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt se cerró de forma inesperada la última vez que se ejecutó. Ha guardado este informe de fallo en su ordenador y no ha enviado nada.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+El informe puede contener nombres de carpetas, como su nombre de usuario. Léalo antes de compartirlo. Para informar del fallo, pulse Copiar informe, luego Informar de un error, y pegue el informe en el formulario.
+Copy report
+Copiar informe
+Open folder
+Abrir carpeta

@@ -1636,3 +1636,13 @@ Report a bug
 Hiba bejelentése
 Suggest an improvement
 Fejlesztési javaslat
+Crash report
+Összeomlási jelentés
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+A HTTraQt a legutóbbi futásakor váratlanul leállt. Ezt az összeomlási jelentést a számítógépére mentette, és semmit sem küldött el.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+A jelentés mappaneveket tartalmazhat, például az Ön felhasználónevét. Olvassa el, mielőtt megosztja. Az összeomlás bejelentéséhez kattintson a Jelentés másolása, majd a Hiba bejelentése gombra, és illessze be a jelentést az űrlapba.
+Copy report
+Jelentés másolása
+Open folder
+Mappa megnyitása

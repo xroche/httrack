@@ -1636,3 +1636,13 @@ Report a bug
 回報錯誤
 Suggest an improvement
 建議改進
+Crash report
+當機報告
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt 上次執行時意外停止。它已將這份當機報告儲存在您的電腦上，沒有傳送任何資料。
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+報告中可能包含資料夾名稱，例如您的使用者名稱。分享之前請先閱讀。若要回報此當機，請點擊'複製報告'，然後點擊'回報錯誤'，再將報告貼到表單中。
+Copy report
+複製報告
+Open folder
+開啟資料夾

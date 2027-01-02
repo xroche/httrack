@@ -1636,3 +1636,13 @@ Report a bug
 バグを報告
 Suggest an improvement
 改善を提案
+Crash report
+クラッシュレポート
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt は前回の実行時に予期せず停止しました。このクラッシュレポートはお使いのコンピュータに保存されただけで、何も送信されていません。
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+レポートには、ユーザー名などのフォルダ名が含まれることがあります。共有する前に内容を確認してください。クラッシュを報告するには、「レポートをコピー」、次に「バグを報告」をクリックし、レポートをフォームに貼り付けてください。
+Copy report
+レポートをコピー
+Open folder
+フォルダを開く

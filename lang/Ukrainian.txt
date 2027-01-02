@@ -1636,3 +1636,13 @@ Report a bug
 Повідомити про помилку
 Suggest an improvement
 Запропонувати покращення
+Crash report
+Звіт про збій
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+Минулого разу робота HTTraQt неочікувано завершилася. Програма зберегла цей звіт про збій на вашому комп'ютері й нічого не надіслала.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Звіт може містити назви папок, наприклад ваше ім'я користувача. Прочитайте його, перш ніж ділитися ним. Щоб повідомити про збій, натисніть Копіювати звіт, потім Повідомити про помилку і вставте звіт у форму.
+Copy report
+Копіювати звіт
+Open folder
+Відкрити папку

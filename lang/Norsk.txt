@@ -1636,3 +1636,13 @@ Report a bug
 Rapporter en feil
 Suggest an improvement
 Foreslå en forbedring
+Crash report
+Krasjrapport
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt stoppet uventet forrige gang det kjørte. Det lagret denne krasjrapporten på datamaskinen din og sendte ingenting.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Rapporten kan inneholde mappenavn, for eksempel brukernavnet ditt. Les den før du deler den. For å rapportere krasjet klikker du på Kopier rapport, deretter på Rapporter en feil, og limer rapporten inn i skjemaet.
+Copy report
+Kopier rapport
+Open folder
+Åpne mappe

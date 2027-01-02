@@ -1636,3 +1636,13 @@ Report a bug
 Zgłoś błąd
 Suggest an improvement
 Zaproponuj ulepszenie
+Crash report
+Raport o awarii
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+Program HTTraQt nieoczekiwanie przestał działać podczas ostatniego uruchomienia. Zapisał ten raport o awarii na Twoim komputerze i niczego nie wysłał.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Raport może zawierać nazwy folderów, na przykład Twoją nazwę użytkownika. Przeczytaj go, zanim go udostępnisz. Aby zgłosić awarię, kliknij Kopiuj raport, potem Zgłoś błąd i wklej raport do formularza.
+Copy report
+Kopiuj raport
+Open folder
+Otwórz folder

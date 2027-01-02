@@ -1636,3 +1636,13 @@ Report a bug
 Αναφορά σφάλματος
 Suggest an improvement
 Πρόταση βελτίωσης
+Crash report
+Αναφορά κατάρρευσης
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+Το HTTraQt σταμάτησε απροσδόκητα την τελευταία φορά που εκτελέστηκε. Αποθήκευσε αυτή την αναφορά κατάρρευσης στον υπολογιστή σας και δεν έστειλε τίποτα.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Η αναφορά μπορεί να περιέχει ονόματα φακέλων, όπως το όνομα χρήστη σας. Διαβάστε την πριν τη μοιραστείτε. Για να αναφέρετε την κατάρρευση, κάντε κλικ στο Αντιγραφή αναφοράς, μετά στο Αναφορά σφάλματος και επικολλήστε την αναφορά στη φόρμα.
+Copy report
+Αντιγραφή αναφοράς
+Open folder
+Άνοιγμα φακέλου

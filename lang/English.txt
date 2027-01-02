@@ -1636,3 +1636,13 @@ Report a bug
 Report a bug
 Suggest an improvement
 Suggest an improvement
+Crash report
+Crash report
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Copy report
+Copy report
+Open folder
+Open folder

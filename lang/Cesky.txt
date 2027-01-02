@@ -1636,3 +1636,13 @@ Report a bug
 Nahlásit chybu
 Suggest an improvement
 Navrhnout vylepšení
+Crash report
+Hlášení o pádu
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+Program HTTraQt při posledním spuštění neočekávaně skončil. Toto hlášení o pádu uložil do tvého počítače a nic neodeslal.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Hlášení může obsahovat názvy složek, například tvé uživatelské jméno. Než ho budeš sdílet, přečti si ho. Chceš-li pád nahlásit, klikni na Kopírovat hlášení, potom na Nahlásit chybu a vlož hlášení do formuláře.
+Copy report
+Kopírovat hlášení
+Open folder
+Otevřít složku

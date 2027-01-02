@@ -1636,3 +1636,13 @@ Report a bug
 Prijavi napako
 Suggest an improvement
 Predlagaj izboljšavo
+Crash report
+Poročilo o sesutju
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt se je ob zadnjem zagonu nepričakovano ustavil. Program je to poročilo o sesutju shranil v vaš računalnik in ni poslal ničesar.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Poročilo lahko vsebuje imena map, na primer vaše uporabniško ime. Preberite ga, preden ga delite. Če želite prijaviti sesutje, kliknite na Kopiraj poročilo, nato na Prijavi napako in prilepite poročilo v obrazec.
+Copy report
+Kopiraj poročilo
+Open folder
+Odpri mapo

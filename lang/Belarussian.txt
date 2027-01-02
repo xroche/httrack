@@ -1636,3 +1636,13 @@ Report a bug
 Паведаміць пра памылку
 Suggest an improvement
 Прапанаваць паляпшэнне
+Crash report
+Справаздача пра збой
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+Мінулым разам праца HTTraQt нечакана спынілася. Праграма захавала гэтую справаздачу пра збой на вашым камп'ютары і нічога не адправіла.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Справаздача можа ўтрымліваць назвы тэчак, напрыклад ваша імя карыстальніка. Прачытайце яе, перш чым дзяліцца ёю. Каб паведаміць пра збой, націсніце Скапіраваць справаздачу, затым Паведаміць пра памылку і ўстаўце справаздачу ў форму.
+Copy report
+Скапіраваць справаздачу
+Open folder
+Адчыніць тэчку
