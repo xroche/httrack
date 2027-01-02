@@ -1636,3 +1636,13 @@ Report a bug
 Prijaviti pogrešku
 Suggest an improvement
 Predložiti poboljšanje
+Crash report
+Izvješće o rušenju
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt se neočekivano zaustavio pri posljednjem pokretanju. Program je ovo izvješće o rušenju spremio na Vaše računalo i nije ništa poslao.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Izvješće može sadržavati nazive mapa, primjerice Vaše korisničko ime. Pročitajte ga prije nego što ga podijelite. Kako biste prijavili rušenje, kliknite na Kopirati izvješće, zatim na Prijaviti pogrešku i zalijepite izvješće u obrazac.
+Copy report
+Kopirati izvješće
+Open folder
+Otvoriti mapu

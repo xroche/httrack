@@ -1636,3 +1636,13 @@ Report a bug
 Signaler un bug
 Suggest an improvement
 Suggérer une amélioration
+Crash report
+Rapport de plantage
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt s'est arrêté de façon inattendue lors de sa dernière exécution. Il a enregistré ce rapport de plantage sur votre ordinateur et n'a rien envoyé.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Le rapport peut contenir des noms de dossiers, comme votre nom d'utilisateur. Lisez-le avant de le partager. Pour signaler le plantage, cliquez sur Copier le rapport, puis sur Signaler un bug, et collez le rapport dans le formulaire.
+Copy report
+Copier le rapport
+Open folder
+Ouvrir le dossier

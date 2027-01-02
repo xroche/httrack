@@ -1636,3 +1636,13 @@ Report a bug
 Hata bildir
 Suggest an improvement
 İyileştirme öner
+Crash report
+Çökme raporu
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt son çalıştığında beklenmedik şekilde durdu. Bu çökme raporunu bilgisayarınıza kaydetti ve hiçbir şey göndermedi.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Rapor, kullanıcı adınız gibi klasör adları içerebilir. Paylaşmadan önce okuyun. Çökmeyi bildirmek için Raporu kopyala'ya, ardından Hata bildir'e tıklayın ve raporu forma yapıştırın.
+Copy report
+Raporu kopyala
+Open folder
+Klasörü aç

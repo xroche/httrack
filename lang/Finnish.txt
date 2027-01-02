@@ -1636,3 +1636,13 @@ Report a bug
 Ilmoita virheestä
 Suggest an improvement
 Ehdota parannusta
+Crash report
+Kaatumisraportti
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt pysähtyi odottamatta, kun se viimeksi oli käynnissä. Se tallensi tämän kaatumisraportin tietokoneellesi eikä lähettänyt mitään.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Raportissa voi olla kansioiden nimiä, kuten käyttäjänimesi. Lue se ennen kuin jaat sen. Ilmoita kaatumisesta painamalla Kopioi raportti, sitten Ilmoita virheestä, ja liitä raportti lomakkeeseen.
+Copy report
+Kopioi raportti
+Open folder
+Avaa kansio

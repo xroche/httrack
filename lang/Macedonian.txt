@@ -1636,3 +1636,13 @@ Report a bug
 Пријави грешка
 Suggest an improvement
 Предложи подобрување
+Crash report
+Извештај за пад
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt неочекувано запре при последното стартување. Програмата го зачува овој извештај за падот на вашиот компјутер и не испрати ништо.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Извештајот може да содржи имиња на фолдери, на пример вашето корисничко име. Прочитајте го пред да го споделите. За да го пријавите падот, кликнете Копирај извештај, потоа Пријави грешка и залепете го извештајот во формуларот.
+Copy report
+Копирај извештај
+Open folder
+Отвори фолдер

@@ -1636,3 +1636,13 @@ Report a bug
 Xato haqida xabar berish
 Suggest an improvement
 Yaxshilashni taklif qilish
+Crash report
+Nosozlik hisoboti
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt oxirgi marta ishlaganida kutilmaganda to’xtab qoldi. U ushbu nosozlik hisobotini kompyuteringizga saqladi va hech narsa yubormadi.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Hisobotda jild nomlari, masalan, foydalanuvchi nomingiz bo’lishi mumkin. Uni ulashishdan oldin o’qib chiqing. Nosozlik haqida xabar berish uchun Hisobotdan nusxa olish tugmasini, so’ngra Xato haqida xabar berish tugmasini bosing va hisobotni shaklga joylashtiring.
+Copy report
+Hisobotdan nusxa olish
+Open folder
+Jildni ochish

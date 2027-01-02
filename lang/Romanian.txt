@@ -1636,3 +1636,13 @@ Report a bug
 Raportează o eroare
 Suggest an improvement
 Sugerează o îmbunătăţire
+Crash report
+Raport de blocare
+HTTraQt stopped unexpectedly the last time it ran. It saved this crash report on your computer and sent nothing.
+HTTraQt s-a oprit în mod neaşteptat la ultima rulare. A salvat acest raport de blocare pe calculatorul dumneavoastră şi nu a trimis nimic.
+The report can hold folder names, such as your user name. Read it before you share it. To report the crash, click Copy report, then Report a bug, and paste the report into the form.
+Raportul poate conţine nume de dosare, cum ar fi numele dumneavoastră de utilizator. Citiţi-l înainte de a-l partaja. Pentru a raporta blocarea, faceţi clic pe Copiază raportul, apoi pe Raportează o eroare şi lipiţi raportul în formular.
+Copy report
+Copiază raportul
+Open folder
+Deschide dosarul
