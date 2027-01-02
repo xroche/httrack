@@ -106,13 +106,13 @@ static int fuzz_postprocess(t_hts_callbackarg *carg, httrackp *opt, char **html,
 }
 
 /* A page with no link is written back as it came, bar a '#' the parser may
-   add and the NUL bytes it turns into spaces. */
+   add and the NUL bytes it turns into nul_as. */
 static void fuzz_check_copy(const uint8_t *in, size_t size,
-                            const fuzz_seen *seen) {
+                            const fuzz_seen *seen, char nul_as) {
   size_t i = 0, j = 0;
 
   for (; j < seen->out_len; j++) {
-    if (i < size && seen->out[j] == (in[i] == '\0' ? ' ' : (char) in[i]))
+    if (i < size && seen->out[j] == (in[i] == '\0' ? nul_as : (char) in[i]))
       i++;
     else if (seen->out[j] != '#')
       abort();
@@ -286,7 +286,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   // the applet swap moves attributes with no link to show for it
   if (check_copy && seen.links == 0 && seen.out != NULL &&
       !fuzz_has_codebase(hts_span_at((const char *) data, size)))
-    fuzz_check_copy(data, size, &seen);
+    fuzz_check_copy(data, size, &seen,
+                    is_link_list_mime(opt, r.contenttype, heap_fil(opt, ptr))
+                        ? ' '
+                        : '\x7f');
   freet(seen.out);
 
   if (makeindex_fp != NULL)
