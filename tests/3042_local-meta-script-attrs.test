@@ -68,6 +68,9 @@ robots not-found robots-36 "<meta name=\"robots$(printf '&#32;%.0s' {1..6})\" co
 # 66 raw bytes, over the 63 compared
 robots found robots-long "<meta name=\"robots$(printf '&#32;%.0s' {1..12})\" content=nofollow>"
 robots found open-robots "<meta name=robots a='zz content=nofollow>'>"
+# a robots meta written inside an attribute is text
+robots found robots-in-meta "<meta content=nofollow a=\"<meta name=robots>\">"
+robots found robots-in-title "<a title=\"<meta name=robots content=nofollow>\">x</a>"
 robots found vt-robots $'<meta name="robots"\vcontent="nofollow">'
 # \v is no blank, so it is not trimmed either
 robots found vt-name $'<meta name="\vrobots" content=nofollow>'
