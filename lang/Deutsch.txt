@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Geben Sie eine Zahl von %1 bis %2 ein.
 Report a bug
 Fehler melden
+Suggest an improvement
+Verbesserung vorschlagen

@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 請輸入 %1 到 %2 之間的數字。
 Report a bug
 回報錯誤
+Suggest an improvement
+建議改進

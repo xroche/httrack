@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Escriba un número de %1 a %2.
 Report a bug
 Informar de un error
+Suggest an improvement
+Sugerir una mejora

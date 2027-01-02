@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Voer een getal in van %1 tot %2.
 Report a bug
 Fout melden
+Suggest an improvement
+Verbetering voorstellen

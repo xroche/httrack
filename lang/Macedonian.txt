@@ -1634,3 +1634,5 @@ Enter a number from %1 to %2.
 Внесете број од %1 до %2.
 Report a bug
 Пријави грешка
+Suggest an improvement
+Предложи подобрување
