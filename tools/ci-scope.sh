@@ -7,11 +7,14 @@ list=$1
 labels=$2
 
 # A rename counts under both names. A file added, removed, renamed or copied
-# under tools/, data/ or doc/ moves a Makefile.am entry, which only distcheck checks.
+# under tools/, data/, doc/ or tests/ (but a numbered .test, which configure
+# globs), or a new src/ header, moves a Makefile.am entry, which only distcheck
+# checks.
 paths=$(jq -r '.[] | .filename, (.previous_filename // empty),
     (select(.status != "modified" and .status != "changed")
         | .filename, (.previous_filename // empty)
-        | select(test("^(tools|data|doc)/") and (test("^tools/parser-corpus/") | not))
+        | select(test("^(tools|data|doc|tests)/|^src/.*\\.h$")
+            and (test("^tools/parser-corpus/|^tests/[0-9]+_[^/]*\\.test$") | not))
         | "moved:" + .)' "$list")
 count=$(jq -s 'map(length) | add // 0' "$list")
 # GitHub leaves out the patch of a large diff, and of a binary file.
