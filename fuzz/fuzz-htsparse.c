@@ -99,7 +99,8 @@ static int fuzz_postprocess(t_hts_callbackarg *carg, httrackp *opt, char **html,
   freet(seen->out);
   seen->out = malloct((size_t) *len + 1);
   if (seen->out != NULL) {
-    memcpy(seen->out, *html, (size_t) *len);
+    if (*len > 0) // an empty page may come back as NULL
+      memcpy(seen->out, *html, (size_t) *len);
     seen->out_len = (size_t) *len;
   }
   return 0;
